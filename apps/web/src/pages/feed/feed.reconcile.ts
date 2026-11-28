@@ -19,7 +19,7 @@ export function reconcileFeedCards(root:HTMLElement,rows:readonly {id:string;htm
     if(old.outerHTML!==replacement.outerHTML){
      if(slot==='feed-media-wrap'){
       const a=old.querySelector('video,audio,img'),b=replacement.querySelector('video,audio,img');
-      if(a&&b&&a.tagName===b.tagName&&a.getAttribute('src')===b.getAttribute('src'))continue;
+      if(a&&b&&a.tagName===b.tagName&&a.getAttribute('src')===b.getAttribute('src')&&old.getAttribute('data-media-kind')===replacement.getAttribute('data-media-kind'))continue;
      }
      releaseFeedMedia(old);old.replaceWith(replacement);
     }
