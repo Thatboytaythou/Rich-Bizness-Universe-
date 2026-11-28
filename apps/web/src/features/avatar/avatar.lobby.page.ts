@@ -5,6 +5,7 @@ import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} fr
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
+import {parkedVehicleBounds,vehicleLampLevels} from './world.vehicle.contact';
 import {createFootContact} from './avatar.foot.contact';
 import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
@@ -180,6 +181,7 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const carPositions = [
     [-4.9, -17, 0], [4.9, -31, Math.PI], [-4.9, -50, 0], [4.9, -67, Math.PI]
   ] as const;
+  world.userData.parkedVehicleObstacles=carPositions.map(([x,z,yaw])=>parkedVehicleBounds(x,z,yaw));
   // Shared original automotive shell: curved longitudinal sections, no stock cube cabin.
   const bodyShells=[0,1,2].map(i=>streetVehicleBody(i,mobile));
   const roofShell=automotiveShell([[-1.02,.58,.59,.71],[-.78,.63,.65,.91],[-.44,.67,.67,1.15],[.28,.67,.67,1.18],[.58,.64,.65,1.06],[.99,.59,.59,.72]],mobile?16:28);
@@ -191,6 +193,7 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const wheelGeo=new THREE.CylinderGeometry(.29,.29,.20,22),rimGeo=new THREE.CylinderGeometry(.18,.18,.212,16);
   const hubGeo=new THREE.CylinderGeometry(.07,.07,.23,12),spokeGeo=new THREE.BoxGeometry(.023,.28,.022);
   const rimMat=new THREE.MeshStandardMaterial({color:0x8b9a9e,metalness:.82,roughness:.25}),headMat=new THREE.MeshBasicMaterial({color:0xffebc9}),tailMat=new THREE.MeshBasicMaterial({color:0xbe273b});
+  world.userData.setVehicleDaylight=(daylight:number)=>{const levels=vehicleLampLevels(daylight);headMat.color.setHex(0xffebc9).multiplyScalar(levels.head);tailMat.color.setHex(0xbe273b).multiplyScalar(levels.tail);};
   const lampLenses=[-1,1].map(side=>({front:streetLampLens(false,side,mobile),rear:streetLampLens(true,side,mobile)}));
   const spokeMatrices:THREE.Matrix4[]=[];const spokeDummy=new THREE.Object3D();let showcase:THREE.Group|undefined;
   carPositions.forEach(([x, z, rotation], index) => {
@@ -326,7 +329,7 @@ export async function mount(): Promise<void> {
   rim.position.set(4, 4, -6);
   scene.add(rim);
   world=district==='city'?addStreetWorld(scene,abort.signal,mobile):new THREE.Group();if(district!=='city')scene.add(world);
-  const districtScene=createDistrictScene(district);world.add(districtScene.group);
+  const districtScene=createDistrictScene(district);world.add(districtScene.group);if(district==='city'&&Array.isArray(world.userData.parkedVehicleObstacles))districtScene.obstacles.push(...world.userData.parkedVehicleObstacles);
   let experience=getExperience();
   const cityLight=(now:Date)=>{const hour=now.getHours()+now.getMinutes()/60;return Math.max(.18,Math.sin((hour-6)/12*Math.PI));};
   let lastCityLight=0;const applyExperience=(value:Experience)=>{experience=value;const mode=resolveVisual(value.visual,'avatar');canvas.dataset.rbVisualMode=mode;canvas.dataset.rbBehaviorMode=value.behavior;
@@ -337,7 +340,7 @@ export async function mount(): Promise<void> {
     if(district==='personal'&&evening){sun.intensity=1.1;hemi.intensity=.95;fill.intensity=.85;rim.color.setHex(0xffbd72);rim.intensity=1.7;}
     if(district==='creative'){sun.intensity=1.8;hemi.intensity=1.6;rim.color.setHex(0x57c8a5);rim.intensity=2.7;}
     if(district==='personal'&&!evening){sun.intensity=2.25;hemi.intensity=1.55;fill.intensity=1.2;rim.intensity=1.4;}
-    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
+    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());world?.userData.setVehicleDaylight?.(daylight);const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
     root.querySelector<HTMLElement>('#alExperienceMode')!.textContent=mode+' · '+value.behavior;
     const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick or WASD to move, Space to jump, Shift to sprint and E to interact.';
     if(value.behavior==='manual')avatarRuntime?.expression?.('neutral');
