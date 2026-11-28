@@ -4,16 +4,17 @@ import './section-transition.css';
 const app=document.getElementById('app'),body=document.body;
 const protectedPages=new Set(['home','portal','tap-in']);
 const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
-let done=false,observer:MutationObserver|undefined,overlay:HTMLElement|undefined,timer=0;let removeListeners=()=>{};
-const stop=(status='complete')=>{observer?.disconnect();window.clearTimeout(timer);overlay?.remove();overlay=undefined;removeListeners();if(body.dataset.rbSectionTransition)body.dataset.rbTransitionState=status;};
+let done=false,observer:MutationObserver|undefined,overlay:HTMLElement|undefined,timer=0,frame=0;let removeListeners=()=>{};
+const stop=(status='complete')=>{observer?.disconnect();window.clearTimeout(timer);window.cancelAnimationFrame(frame);overlay?.remove();overlay=undefined;removeListeners();if(body.dataset.rbSectionTransition)body.dataset.rbTransitionState=status;};
 const reveal=()=>{
  if(done||!app||!body.dataset.rbSectionTransition||protectedPages.has(body.dataset.page??'')||app.hidden||!app.childElementCount)return;
  // The page may still be loading private content; never snapshot or obscure it.
  done=true;observer?.disconnect();
  if(reduced?.matches||document.hidden){stop('skipped');return;}
  const effect=document.createElement('div');effect.className='rb-section-reveal';effect.setAttribute('aria-hidden','true');overlay=effect;
- body.dataset.rbTransitionState='active';body.append(effect);
- effect.addEventListener('animationend',()=>stop(),{once:true});timer=window.setTimeout(()=>stop(),600);
+ body.dataset.rbTransitionState='preparing';effect.style.pointerEvents='none';body.append(effect);
+ let started=false;const prepare=()=>{if(overlay!==effect)return;if(reduced?.matches||document.hidden){stop('skipped');return;}if(getComputedStyle(effect).getPropertyValue('--rb-section-fx-ready').trim()!=='1'){frame=window.requestAnimationFrame(prepare);return;}effect.dataset.rbPlaying='true';body.dataset.rbTransitionState='active';};
+ effect.addEventListener('animationstart',()=>{started=true;body.dataset.rbTransitionRendered='true';},{once:true});effect.addEventListener('animationend',()=>stop(started?'complete':'skipped'),{once:true});timer=window.setTimeout(()=>stop(started?'complete':'skipped'),900);frame=window.requestAnimationFrame(prepare);
 };
 if(app&&body.dataset.rbSectionTransition&&!protectedPages.has(body.dataset.page??'')){
  body.dataset.rbTransitionState='waiting';

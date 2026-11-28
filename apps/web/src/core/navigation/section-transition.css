@@ -9,9 +9,13 @@ body[data-rb-section-transition] > .rb-section-reveal {
   position: fixed; inset: 0; z-index: 9998; pointer-events: none;
   background: linear-gradient(105deg,rgba(8,22,15,.22),transparent 28%,rgba(197,167,91,.12) 47%,rgba(93,235,151,.14) 51%,transparent 73%),
     linear-gradient(180deg,rgba(218,192,125,.23),transparent 12%,transparent 88%,rgba(48,174,103,.12));
-  animation: rb-section-arrival 220ms cubic-bezier(.18,.7,.24,1) both;
+  --rb-section-fx-ready: 1;
+  opacity: 0;
   contain: strict;
 }
+body[data-rb-section-transition] > .rb-section-reveal[data-rb-playing] {
+  animation: rb-section-arrival 220ms cubic-bezier(.18,.7,.24,1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  body[data-rb-section-transition] > .rb-section-reveal { display:none; animation:none; }
+  body[data-rb-section-transition] > .rb-section-reveal,body[data-rb-section-transition] > .rb-section-reveal[data-rb-playing] { display:none; animation:none; }
 }
