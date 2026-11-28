@@ -16,7 +16,7 @@ assert.deepEqual(readdirSync(dist).filter(f=>f.endsWith('.html')).sort(),names.m
 const manifest=JSON.parse(read('rb-section-release.json'));
 assert.equal(manifest.schema,1);
 if(/^[a-f0-9]{40}$/.test(process.env.VERCEL_GIT_COMMIT_SHA??''))assert.equal(manifest.release,process.env.VERCEL_GIT_COMMIT_SHA,'Stale release manifest');
-const assets=new Set();let visualPages=0,isolatedAccessPages=0;
+const assets=new Set();let visualPages=0,isolatedAccessPages=0,transitionPages=0;
 for(const name of names){
  const html=read(name+'.html');
  const scripts=[...html.matchAll(/<script\b[^>]*\bsrc=["'](\/assets\/[^"']+\.js)["'][^>]*>/gi)].map(m=>m[1]);
@@ -27,6 +27,8 @@ for(const name of names){
  assert.ok(page,'Missing page identity: '+name);
  const sourceOwner=readFileSync(resolve(source,name+'.html'),'utf8').match(/\bdata-page=["']([^"']+)["']/)?.[1];
  assert.equal(page,sourceOwner,'Compiled page owner differs from source: '+name);
+ const expectedTransition=!['home','portal','tap-in'].includes(page);assert.equal(html.includes('data-rb-section-transition="v1"'),expectedTransition,'Incorrect section transition admission: '+name);
+ if(expectedTransition){assert.ok(refs.filter(r=>r.endsWith('.css')).some(r=>read(r.slice(1)).includes('rb-section-arrival')),'Missing compiled transition CSS: '+name);transitionPages++;}
  // Rich ID intentionally has an isolated, lightweight access surface.
  // Do not reintroduce the global cinematic overlay to make this gate green.
  if(name==='tap-in'){
@@ -43,6 +45,7 @@ for(const name of names){
  if(standalone.has(name))assert.equal(page,standalone.get(name),'Incorrect standalone world owner: '+name);
  else if(!GAMES.some(g=>g.slug===name))assert.ok(manifest.sections[page],'No registered section owner for '+name+': '+page);
 }
+assert.equal(transitionPages,53,'Section transition release coverage');console.log('Cinematic section transition gate: '+transitionPages+' unlocked entries, 3 protected entries unchanged.');
 for(const variant of ['adaptive','enhanced'])assert.ok(statSync(resolve(dist,'character-assets/rb-elite-emerald-legacy-groom-'+variant+'.glb')).size>0);
 console.log('V1 built release gate: '+names.length+' HTML entries, '+assets.size+' nonempty linked assets, '+Object.keys(manifest.sections).length+' owners, '+visualPages+ ' cinematic surfaces, '+isolatedAccessPages+' isolated access surfaces, exact release '+manifest.release.slice(0,12));
 
