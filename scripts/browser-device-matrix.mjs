@@ -27,16 +27,26 @@ try{
       p=await context.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
       const owner=readFileSync(resolve('apps/web',file),'utf8').match(/<body\b[^>]*\bdata-page=["']([^"']+)["']/i)?.[1];
       const response=await p.goto(origin+'/'+file,{waitUntil:'domcontentloaded',timeout:20000});assert.ok(response?.ok(),'entry unavailable');
-      if(privatePages.has(owner))await p.locator('#authForm').waitFor({state:'visible',timeout:18000});
+      if(owner==='profile'){
+       // An anonymous visit to /profile.html without an ID intentionally enters Rich ID.
+       await p.locator('#authForm').waitFor({state:'visible',timeout:18000});
+       const redirected=new URL(p.url());assert.equal(redirected.pathname,'/tap-in.html');assert.equal(redirected.searchParams.get('next'),'/profile.html');assert.equal(await p.locator('body').getAttribute('data-rb-section-transition'),null,'protected Rich ID acquired transition layer');
+      }else if(privatePages.has(owner))await p.locator('#authForm').waitFor({state:'visible',timeout:18000});
       else if(games.has(file))await p.locator('#app h1').first().waitFor({state:'visible',timeout:18000});
       else await p.locator('#app').waitFor({state:'visible',timeout:18000});
       if(!games.has(file))await p.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,{},{timeout:18000});
-      if(!privatePages.has(owner)&&!protectedPages.has(owner)){await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',{},{timeout:5000});assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');}
+      if(owner!=='profile'&&!privatePages.has(owner)&&!protectedPages.has(owner)){await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',{},{timeout:5000});assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');}
       for(const size of sizes){
        await p.setViewportSize(size);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
        const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
        assert.ok(bounds.children>0&&bounds.appWidth>0,'blank application');
        assert.ok(bounds.overflow<=2,'overflow at '+size.width+'x'+size.height+': '+JSON.stringify(bounds));
+      }
+      if(owner==='profile'){
+       // Test public identity-addressed Profile separately, with the isolated backend blocked.
+       await p.goto(origin+'/profile.html?id=22222222-2222-4222-8222-222222222222',{waitUntil:'domcontentloaded',timeout:20000});
+       await p.waitForFunction(()=>document.body.dataset.page==='profile'&&document.body.dataset.rbTransitionState==='skipped'&&document.querySelector('#app')?.childElementCount>0,{},{timeout:20000});
+       assert.equal(new URL(p.url()).pathname,'/profile.html');assert.equal(await p.locator('.rb-section-reveal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));
       }
       assert.deepEqual(errors,[],'uncaught page errors');
       results.push({engine:name,file,passed:true,viewports:sizes.length});
