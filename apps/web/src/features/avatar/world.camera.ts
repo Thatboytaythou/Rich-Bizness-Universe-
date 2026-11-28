@@ -11,3 +11,15 @@ export function cameraClearance(x:number,z:number,tx:number,tz:number,obstacles:
  }
  return fraction;
 }
+
+export function smoothWorldHeading(current:number,target:number,dt:number,reduced=false){
+ if(!Number.isFinite(current)||!Number.isFinite(target))return 0;
+ const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ if(reduced||Math.abs(delta)<.001)return target;
+ return current+delta*(-Math.expm1(-9*Math.max(0,Math.min(.075,Number.isFinite(dt)?dt:0))));
+}
+// Recheck actual interpolated viewpoint, not just the requested endpoint.
+export function clearWorldView(x:number,z:number,cx:number,cz:number,obstacles:{minX:number;maxX:number;minZ:number;maxZ:number}[]):[number,number]{
+ if(!Number.isFinite(x+z+cx+cz))return [x,z];
+ const f=cameraClearance(x,z,cx,cz,obstacles);return [x+(cx-x)*f,z+(cz-z)*f];
+}

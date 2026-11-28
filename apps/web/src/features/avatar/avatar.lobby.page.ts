@@ -6,6 +6,7 @@ import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
 import {parkedVehicleBounds,vehicleLampLevels} from './world.vehicle.contact';
+import {smoothWorldHeading,clearWorldView} from './world.camera';
 import {createTransitionFx} from './avatar.transition.fx';
 import {createFootContact} from './avatar.foot.contact';
 import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
@@ -299,7 +300,7 @@ export async function mount(): Promise<void> {
   scene.fog = new THREE.Fog(0xa9c9d8, 32, 130);
   const camera = new THREE.PerspectiveCamera(THREE.MathUtils.clamp(Number(cameraConfig.fov ?? 48)||48,38,58), 1, .08, 180);
   const baseDistance = Math.min(5.8,Math.max(4.5, Number(cameraConfig.distance ?? 5.4)||5.4));
-  let cameraMode:'close'|'wide'='close',cameraYaw=0;const cameraTools=root.querySelectorAll<HTMLButtonElement>('[data-camera]');
+  let cameraMode:'close'|'wide'='close',cameraYaw=0,requestedYaw=0;const cameraTools=root.querySelectorAll<HTMLButtonElement>('[data-camera]');
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
@@ -441,7 +442,7 @@ export async function mount(): Promise<void> {
   };
   window.addEventListener('resize', resize);if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);}if(typeof IntersectionObserver==='function'){worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;if(!worldVisible)clearInput();syncFrames();},{threshold:.02});worldVisibility.observe(canvas);}
   resize();
-  cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){cameraYaw=(cameraYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
+  cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){requestedYaw=(requestedYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
 
   const targetCamera = new THREE.Vector3();
   const cameraLook = new THREE.Vector3();
@@ -459,7 +460,7 @@ export async function mount(): Promise<void> {
     const interval=lastFrame?now-lastFrame:0;lastFrame=now;if(interval>0&&interval<250){averageFrame+=(interval-averageFrame)*.08;frameSamples++;}
     if(frameSamples>30&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(device.constrained?640:800,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
     if(now-lastTelemetry>1000){lastTelemetry=now;const status=root.querySelector<HTMLElement>('#alPerformance');if(status)status.textContent='~'+Math.round(1000/averageFrame)+' fps · '+Math.round(renderScale*100)+'% render scale';}
-    const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);
+    const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);cameraYaw=smoothWorldHeading(cameraYaw,requestedYaw,dt,reducedFx.matches);
     try{
     world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
     if(!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
@@ -503,7 +504,8 @@ export async function mount(): Promise<void> {
     if(district!=='city'){targetCamera.z=THREE.MathUtils.clamp(targetCamera.z,definition.bounds.minZ+.15,8.5);targetCamera.x=THREE.MathUtils.clamp(targetCamera.x,-5.65,5.65);}
     const clearance=cameraClearance(position.x,position.z,targetCamera.x,targetCamera.z,districtScene.obstacles);targetCamera.x=position.x+(targetCamera.x-position.x)*clearance;targetCamera.z=position.z+(targetCamera.z-position.z)*clearance;
     // Collision moves inward immediately; outward motion eases back to the preferred view.
-    if(clearance<.99)camera.position.copy(targetCamera);else camera.position.lerp(targetCamera,1-Math.exp(-6.5*dt));
+    if(clearance<.99||reducedFx.matches)camera.position.copy(targetCamera);else camera.position.lerp(targetCamera,1-Math.exp(-6.5*dt));
+    const [safeX,safeZ]=clearWorldView(position.x,position.z,camera.position.x,camera.position.z,districtScene.obstacles);camera.position.x=safeX;camera.position.z=safeZ;
     cameraLook.set(position.x,position.y+avatarRuntime.height*.58,position.z);
     contact.position.set(position.x,.025,position.z);contact.material.opacity=Math.max(.13,1-position.y*.8);
     camera.lookAt(cameraLook);
