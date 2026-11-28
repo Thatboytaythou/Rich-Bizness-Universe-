@@ -1,4 +1,5 @@
 import {createStudioBackdrop,paintStudioBackdrop,createStudioFloor} from './avatar.studio.surface';
+import {createStudioCameraMotion} from './avatar.camera.motion';
 import {createTransitionFx} from './avatar.transition.fx';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {hasMotionBlend} from './avatar.motion.blend';
@@ -28,7 +29,7 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=!mobile;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();const backdrop=createStudioBackdrop();scene.background=backdrop;scene.fog=new THREE.FogExp2(0x08100e,.085);
   let lightMap:THREE.WebGLRenderTarget|undefined;try{if(!mobile||!device.constrained){lightMap=createCharacterLightMap(renderer);scene.environment=lightMap.texture;scene.environmentIntensity=mobile?.28:.46;}}catch{ /* direct lights remain available */ }
-  const camera=new THREE.PerspectiveCamera(34,1,.08,30);
+  const camera=new THREE.PerspectiveCamera(34,1,.08,30);const cameraMotion=createStudioCameraMotion(camera);let hasFitted=false;
   const hemi=new THREE.HemisphereLight(0xe5efff,0x534337,1.35);scene.add(hemi);
   const key=new THREE.DirectionalLight(0xffe6cc,3.1);key.position.set(-3,3.5,5);key.castShadow=!mobile;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=2;key.shadow.camera.bottom=-2;key.shadow.camera.near=.5;key.shadow.camera.far=12;key.shadow.normalBias=.018;key.shadow.bias=-.00015;scene.add(key);
   const fill=new THREE.DirectionalLight(0xb0ddff,1.65);fill.position.set(4,1.8,3);scene.add(fill);const rim=new THREE.DirectionalLight(0xe9cb81,2.5);rim.position.set(0,3,-4);scene.add(rim);
@@ -46,21 +47,20 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
   const fail=(message:string)=>{if(disposed||failed)return;failed=true;cancelAnimationFrame(raf);raf=0;onFailure(message);};
   const applyExpression=()=>expressionControl.apply(runtime?.expression);
   const automaticExpression=(value:AvatarExpression,strength=1)=>{if(expressionControl.automatic(value,strength))applyExpression();};
-  const pose=()=>{
+  const pose=(snap=false)=>{
     if(!runtime)return;
     const h=runtime.height, aspect=Math.max(.25,camera.aspect),fov=face?24:34;
     const targetY=h*(face?.89:.53);
     // Fit both axes; reserve headroom and feet. Face mode includes neck and shoulders.
     const viewHeight=h*(face?.34:1.15),viewWidth=face?h*.32:Math.max(h*.64,runtime.accessoryWidth??0);
     const distance=Math.max(viewHeight,viewWidth/aspect)/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));
-    camera.position.set(Math.sin(orbitAngle)*distance,targetY+(shot==='orbit'?.08*h:0),Math.cos(orbitAngle)*distance);camera.fov=fov;camera.zoom=zoom;
-    camera.updateProjectionMatrix();camera.lookAt(0,targetY,0);
+    cameraMotion.set({angle:orbitAngle,distance,targetY,elevation:shot==='orbit'?.08*h:0,fov,zoom},snap||reduced.matches);
   };
   const schedule=()=>{if(!disposed&&!failed&&!raf&&!document.hidden&&visible)raf=requestAnimationFrame(draw);};
   const draw=(now:number)=>{
     raf=0;if(disposed||failed||document.hidden||!visible)return;
     const anim=active!=='idle'&&(routineActive||((['jump','power','dance','combat','transformation'].includes(active))?oneShotActive(runtime?.currentAction):motionRemaining>0));const living=!!runtime&&(!reduced.matches||now<expressionUntil||hasMotionBlend(runtime));
-    if(!dirty&&!anim&&!living&&!transition.active&&active==='idle')return;
+    if(!dirty&&!anim&&!living&&!transition.active&&!cameraMotion.active&&active==='idle')return;
     if(previous&&now-previous<studioFrameInterval(mobile,drawCost,quality)){schedule();return;}
     const drawStarted=performance.now();const elapsed=previous?now-previous:0;const dt=Math.min(elapsed/1000,.075);previous=now;if(elapsed>0&&elapsed<250){frameAverage+=.08*(elapsed-frameAverage);measured++;}
     try{
@@ -78,9 +78,10 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
       }
       if(runtime){contact.material.opacity=Math.max(.14,1-runtime.root.position.y*1.6);contact.scale.setScalar(1+runtime.root.position.y*.6);directionalShade.material.opacity=Math.max(.12,.86-runtime.root.position.y);directionalShade.scale.setScalar(1+runtime.root.position.y*.4);}
       if(shot==='orbit'&&runtime&&!reduced.matches){orbitAngle=(orbitAngle+dt*.38)%(Math.PI*2);pose();}
+      cameraMotion.tick(dt,reduced.matches);canvas.dataset.rbCameraMotion=cameraMotion.active?'moving':'settled';
       transition.tick(dt,reduced.matches);canvas.dataset.rbTransitionFx=transition.active?'active':'idle';
       renderer.render(scene,camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(mobile&&runtime&&!loading&&measured>=90&&now-lastAdapt>3200){lastAdapt=now;const limit=Math.min(device.maxEdge,phoneRenderLimit(device.constrained?'auto':quality,drawCost>24?Math.max(52,frameAverage):frameAverage,measured,phoneLimit));if(limit!==phoneLimit){phoneLimit=limit;resize();}}if(!mobile&&measured>30&&now-lastAdapt>2500&&!loading){lastAdapt=now;const next=nextRenderScale(frameScale,Math.max(frameAverage,drawCost*1.15),measured,mobile);if(Math.abs(next-frameScale)>.01){frameScale=next;resize();}}if(now-lastTelemetry>1000){lastTelemetry=now;canvas.dataset.rbFps=String(Math.round(1000/frameAverage));canvas.dataset.rbResolution=renderer.domElement.width+'×'+renderer.domElement.height;canvas.dataset.rbRenderScale=String(Math.round(frameScale*100));canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbTextures=String(renderer.info.memory.textures);}if(shaderError){fail('Material shader compilation failed');return;}dirty=false;if(runtime){if(awaitingFrame){awaitingFrame=false;onAssetStatus('ready',runtime.assetLabel??'Selected fitted wardrobe rendered');}onFrame();}
-      if(anim||living||transition.active||(runtime&&hasMotionBlend(runtime))){dirty=true;schedule();}else previous=0;
+      if(anim||living||transition.active||cameraMotion.active||(runtime&&hasMotionBlend(runtime))){dirty=true;schedule();}else previous=0;
     }catch(error){fail(error instanceof Error?error.message:'WebGL draw failed');}
   };
   const invalidate=()=>{dirty=true;schedule();};
@@ -102,7 +103,7 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
     invalidate();
   };
   const stopExperience=subscribeExperience(applyExperience);
-  const resize=()=>{if(disposed||failed)return;const rect=canvas.getBoundingClientRect();if(rect.width<2||rect.height<2)return;const limit=mobile?phoneLimit:1920;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?(quality==='detail'?2.5:2):quality==='detail'?1.75:1.25),limit,frameScale,mobile?(quality==='detail'?device.enhancedPixels:device.adaptivePixels):2073600);if(!extent)return;const {width,height}=extent;canvas.dataset.rbRenderPixels=String(width*height);if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);const aspect=rect.width/rect.height;if(Math.abs(camera.aspect-aspect)>.0001){camera.aspect=aspect;pose();}invalidate();};
+  const resize=()=>{if(disposed||failed)return;const rect=canvas.getBoundingClientRect();if(rect.width<2||rect.height<2)return;const limit=mobile?phoneLimit:1920;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?(quality==='detail'?2.5:2):quality==='detail'?1.75:1.25),limit,frameScale,mobile?(quality==='detail'?device.enhancedPixels:device.adaptivePixels):2073600);if(!extent)return;const {width,height}=extent;canvas.dataset.rbRenderPixels=String(width*height);if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);const aspect=rect.width/rect.height;if(Math.abs(camera.aspect-aspect)>.0001){camera.aspect=aspect;camera.updateProjectionMatrix();pose(true);}invalidate();};
   const drain=async()=>{
     if(loading||disposed||failed)return;loading=true;
     try{
@@ -117,10 +118,10 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
         try{if(mobile){const job=mobileFitTail.then(async()=>{if(disposed||failed||generation!==revision)throw Error('Fit superseded');let fitted:SkinnedAvatarRuntime;try{fitted=await createTexturedAvatar(config.gender,config.look,config.build,fitQuality);}catch(e){if(fitQuality!=='detail'||disposed||failed||generation!==revision)throw e;fitted=await createTexturedAvatar(config.gender,config.look,config.build,'auto');fitted.assetLabel=(fitted.assetLabel??'Fitted character')+' · safe fallback (enhanced fit unavailable)';}if(disposed||failed||generation!==revision){disposeSkinnedAvatar(fitted);throw Error('Fit superseded');}return fitted;});mobileFitTail=job.then(()=>{},()=>{});next=await job;}else next=await createTexturedAvatar(config.gender,config.look,config.build,fitQuality);}catch(error){if(generation===revision&&!disposed&&!failed){onAssetStatus('error',(error instanceof Error?error.message:'Asset load failed')+(runtime?' • previous verified appearance retained':''));}continue;}
         if(disposed||failed||generation!==revision){disposeSkinnedAvatar(next);continue;}
         // Swap only after the new complete fitted mesh exists; keep old render on a failed download.
-        const replacing=!!runtime;
+        const replacing=hasFitted;
         if(runtime){scene.remove(runtime.root);disposeSkinnedAvatar(runtime);}
         runtime=next;sequence=[];routineActive=false;measured=0;frameAverage=mobile?34:17;drawCost=0;phoneLimit=device.initialEdge;canvas.dataset.rbAssetLoadMs=String(Math.round(performance.now()-loadStarted));applyExpression();expressionUntil=performance.now()+1000;runtime.root.rotation.y=yaw;setAvatarMotion(runtime,'idle',0);runtime.mixer.update(0);
-        scene.add(runtime.root);if(replacing)transition.start('arrival',aura(config.aura),runtime.height,reduced.matches);modelKey=key;active='idle';previous=0;pose();if(mobile)resize();awaitingFrame=true;invalidate();
+        scene.add(runtime.root);hasFitted=true;if(replacing)transition.start('arrival',aura(config.aura),runtime.height,reduced.matches);modelKey=key;active='idle';previous=0;pose(true);if(mobile)resize();awaitingFrame=true;invalidate();
       }
     }catch(error){if(!disposed)fail(error instanceof Error?error.message:'Textured human asset failed');}
     finally{loading=false;pendingKey='';if(desired&&!disposed&&!failed)void drain();}
@@ -129,8 +130,8 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
     if(disposed||failed)return;
     latest=config;ring.material.color.setHex(aura(config.aura));const nextKey=JSON.stringify([config.gender,config.build,config.look,quality]);if(runtime&&nextKey===modelKey&&!loading){desired=null;clearTimeout(fitTimer);revision++;awaitingFrame=true;invalidate();return;}if(loading&&!desired&&nextKey===pendingKey)return;desired={...config,look:{...config.look}};revision++;awaitingFrame=false;onAssetStatus('loading','Applying selected appearance…');clearTimeout(fitTimer);fitTimer=window.setTimeout(()=>void drain(),180);
   };
-  const motion=(value:AvatarMotion)=>{if(!runtime||failed||disposed)return;sequence=[];routineActive=false;if(experience.behavior!=='manual')automaticExpression(value==='power'?'confident':value==='run'?'focused':value==='jump'?'surprised':'neutral');active=value;runtime.root.position.y=0;if(value==='transformation'||value==='power')transition.start(value==='transformation'?'transform':'power',aura(latest.aura),runtime.height,reduced.matches);else transition.stop();setAvatarMotion(runtime,value,value==='idle'?0:.18);if(value==='idle')runtime.mixer.update(0);else{face=false;zoom=1;pose();}motionRemaining=value==='walk'||value==='run'?5:0;previous=0;invalidate();};
-  const beginGesture=(name:string,speed=1,blend=.2)=>{if(!runtime||failed||disposed)return false;const duration=playAvatarGesture(runtime,name,speed,blend);if(!duration)return false;active='power';runtime.root.position.y=0;face=false;zoom=1;pose();if(experience.behavior!=='manual')automaticExpression(['wave','soft laugh','laugh','groove','bounce'].includes(name)?'smile':'neutral');motionRemaining=0;invalidate();return true;};
+  const motion=(value:AvatarMotion)=>{if(!runtime||failed||disposed)return;sequence=[];routineActive=false;if(experience.behavior!=='manual')automaticExpression(value==='power'?'confident':value==='run'?'focused':value==='jump'?'surprised':'neutral');active=value;runtime.root.position.y=0;if(value==='transformation'||value==='power')transition.start(value==='transformation'?'transform':'power',aura(latest.aura),runtime.height,reduced.matches);else transition.stop();setAvatarMotion(runtime,value,value==='idle'?0:.18);if(value==='idle')runtime.mixer.update(0);else{face=false;shot='full';orbitAngle=0;zoom=1;pose();}motionRemaining=value==='walk'||value==='run'?5:0;previous=0;invalidate();};
+  const beginGesture=(name:string,speed=1,blend=.2)=>{if(!runtime||failed||disposed)return false;const duration=playAvatarGesture(runtime,name,speed,blend);if(!duration)return false;active='power';runtime.root.position.y=0;face=false;shot='full';orbitAngle=0;zoom=1;pose();if(experience.behavior!=='manual')automaticExpression(['wave','soft laugh','laugh','groove','bounce'].includes(name)?'smile':'neutral');motionRemaining=0;invalidate();return true;};
   const rotate=(radians:number)=>{yaw+=radians;if(runtime)runtime.root.rotation.y=yaw;invalidate();};
   let pointer:number|null=null,lastX=0;
   canvas.addEventListener('pointerdown',e=>{pointer=e.pointerId;lastX=e.clientX;try{canvas.setPointerCapture(e.pointerId);}catch{pointer=null;}},{signal});
