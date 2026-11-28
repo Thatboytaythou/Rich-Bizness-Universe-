@@ -5,6 +5,7 @@ import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} fr
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
+import {createFootContact} from './avatar.foot.contact';
 import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {studioRenderExtent} from './avatar.render.budget';
@@ -357,7 +358,7 @@ export async function mount(): Promise<void> {
   canvas.dataset.rbModelState=original?'textured-human':'unsaved-textured-human';
   if (!isCurrent()) { disposeSkinnedAvatar(avatarRuntime); return; }
   avatarRuntime.root.position.set(definition.spawn[0],0,definition.spawn[1]);
-  scene.add(avatarRuntime.root);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
+  scene.add(avatarRuntime.root);const feet=createFootContact(avatarRuntime.root);canvas.dataset.rbFootChains=String(feet.chains);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
   root.querySelector<HTMLElement>('#avatarLoading')?.remove();
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d')!;const grad=ctx.createRadialGradient(64,64,3,64,64,62);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const shadowTexture=new THREE.CanvasTexture(shadowCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.9),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;world.add(contact);
 
@@ -491,7 +492,7 @@ export async function mount(): Promise<void> {
     if(nextMotion==='walk'||nextMotion==='run'){const strideSpeed=avatarRuntime.locomotionSpeed?.[nextMotion]??(nextMotion==='run'?3.8:1.9);playbackRate=smoothPlayback(playbackRate,THREE.MathUtils.clamp(actualSpeed/strideSpeed,.12,1.45),dt);avatarRuntime.currentAction?.setEffectiveTimeScale(playbackRate);}else if(nextMotion==='jump'&&avatarRuntime.currentAction){avatarRuntime.currentAction.setEffectiveTimeScale(THREE.MathUtils.clamp(avatarRuntime.currentAction.getClip().duration/Math.max(.3,2*jumpForce/gravity),.6,2));}
     if(nextMotion==='idle')playbackRate=1;
     avatarRuntime.lookAt?.(experience.behavior!=='manual'&&activeMotion==='idle'?camera.position:null);
-    updateSkinnedAvatar(avatarRuntime, dt);
+    feet.restore();updateSkinnedAvatar(avatarRuntime, dt);feet.apply(grounded&&(nextMotion==='walk'||nextMotion==='run'||nextMotion==='idle'));
 
     const distance=cameraMode==='close'?Math.max(2.3,avatarRuntime.height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*.76)):baseDistance;
     targetCamera.set(position.x+Math.sin(cameraYaw)*distance,position.y+(cameraMode==='close'?avatarRuntime.height*.91:baseHeight),position.z+Math.cos(cameraYaw)*distance);
