@@ -17,7 +17,7 @@ jobs:
       - name: Install isolated browser runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rb-component" --ignore-scripts --no-audit --no-fund playwright@1.55.1 typescript@5.9.2 three@0.179.1 sharp@0.34.5
-          "$RUNNER_TEMP/rb-component/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/rb-component/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Generate original responsive scene
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
@@ -30,10 +30,14 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-profile-component.mjs
-      - name: Exercise actual Feed media and request lifecycle in Chromium
+      - name: Exercise actual Feed media and request lifecycle in Chromium and WebKit
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-feed-component.mjs
+      - name: Verify actual Gallery reconciliation and Watch playback CSS across both engines
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-media-layout.mjs
       - name: Render original meshes and game paint helpers in WebGL and Canvas
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component

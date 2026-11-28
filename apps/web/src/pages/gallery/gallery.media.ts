@@ -26,6 +26,7 @@ export function reconcileGalleryGrid(grid:HTMLElement,html:string){
    const oldBody=node.querySelector('.deep-card-body'),newBody=incoming.querySelector('.deep-card-body');if(oldBody&&newBody&&oldBody.outerHTML!==newBody.outerHTML)oldBody.replaceWith(newBody);
    if(node!==cursor)grid.insertBefore(node,cursor);
   }
+  const thumbnail=node.querySelector<HTMLImageElement>('.deep-card-media > img');if(thumbnail&&!thumbnail.dataset.rbErrorBound){thumbnail.dataset.rbErrorBound='1';const fail=()=>{if(!thumbnail.isConnected)return;const fallback=document.createElement('div');fallback.className='gallery-media-empty';fallback.textContent='VISUAL UNAVAILABLE';thumbnail.replaceWith(fallback);};thumbnail.addEventListener('error',fail,{once:true});if(thumbnail.complete&&!thumbnail.naturalWidth)fail();}
   keep.add(node);cursor=node.nextElementSibling;
  }
  for(const child of Array.from(grid.children))if(!keep.has(child as HTMLElement))child.remove();
