@@ -5,7 +5,7 @@ import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} fr
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
-import {boundedMotion,dampedTravel,advanceJump,radialInput} from './avatar.locomotion';
+import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {studioRenderExtent} from './avatar.render.budget';
 import {createCharacterLightMap} from './avatar.light-map';
@@ -338,7 +338,7 @@ export async function mount(): Promise<void> {
     if(district==='personal'&&!evening){sun.intensity=2.25;hemi.intensity=1.55;fill.intensity=1.2;rim.intensity=1.4;}
     if(district==='city'&&!fantasy){const daylight=cityLight(new Date());const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
     root.querySelector<HTMLElement>('#alExperienceMode')!.textContent=mode+' · '+value.behavior;
-    const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick to move. Sprint, jump or pose, then explore a world.';
+    const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick or WASD to move, Space to jump, Shift to sprint and E to interact.';
     if(value.behavior==='manual')avatarRuntime?.expression?.('neutral');
   };
   applyExperience(experience);stopExperience=subscribeExperience(applyExperience);
@@ -365,7 +365,7 @@ export async function mount(): Promise<void> {
   const stick = root.querySelector<HTMLElement>('#stick')!;
   let joyX = 0;
   let joyY = 0;
-  let sprint = false;
+  let sprint = false,keyboardSprint=false;
   let verticalVelocity = 0;
   let grounded = true;
   let powerTimer = 0;
@@ -401,27 +401,25 @@ export async function mount(): Promise<void> {
   };
   const releasePointer=(event:PointerEvent)=>{if(activePointer===event.pointerId){release();updateKeys();}};
   joystick.onpointerup=releasePointer;joystick.onpointercancel=releasePointer;joystick.onlostpointercapture=releasePointer;window.addEventListener('pointerup',releasePointer,{signal:abort.signal});window.addEventListener('pointercancel',releasePointer,{signal:abort.signal});
+  const triggerJump=()=>{if(!grounded||graphicsFailed||disposed)return;powerTimer=0;grounded=false;verticalVelocity=jumpForce;};
   const keys=new Set<string>();const updateKeys=()=>{if(activePointer!==null)return;joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
-  window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='e'&&activeAction){e.preventDefault();interaction.click();}},{signal:abort.signal});
-  window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();release();velocity.set(0,0,0);};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
+  window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='shift')keyboardSprint=true;if((k===' '||k==='spacebar')&&!e.repeat){e.preventDefault();triggerJump();}if(k==='e'&&activeAction&&!e.repeat){e.preventDefault();interaction.click();}},{signal:abort.signal});
+  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);powerTimer=0;};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
   interaction.onclick=()=>{if(!activeAction||!avatarRuntime)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
 
   root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
     button.onclick = () => {
       const action = button.dataset.action;
-      if (action === 'jump' && grounded) {
-        grounded = false;
-        verticalVelocity = jumpForce;
-      }
+      if(action==='jump')triggerJump();
       if (action === 'run') {
         sprint = !sprint;
         button.classList.toggle('active', sprint);button.setAttribute('aria-pressed',String(sprint));
       }
-      if (action === 'power' && grounded) powerTimer = 2.4;
+      if(action==='power'&&grounded){powerTimer=2.4;}
       if (action === 'idle') {
         joyX = 0;
         joyY = 0;
-        sprint = false;
+        sprint = false;keyboardSprint=false;
         powerTimer = 0;
         velocity.set(0, 0, 0);
         const sprintButton=root.querySelector<HTMLButtonElement>('[data-action="run"]');sprintButton?.classList.remove('active');sprintButton?.setAttribute('aria-pressed','false');release();keys.clear();
@@ -436,14 +434,14 @@ export async function mount(): Promise<void> {
     camera.aspect = rect.width / Math.max(1, rect.height);
     camera.updateProjectionMatrix();
   };
-  window.addEventListener('resize', resize);if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);}if(typeof IntersectionObserver==='function'){worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;syncFrames();},{threshold:.02});worldVisibility.observe(canvas);}
+  window.addEventListener('resize', resize);if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);}if(typeof IntersectionObserver==='function'){worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;if(!worldVisible)clearInput();syncFrames();},{threshold:.02});worldVisibility.observe(canvas);}
   resize();
   cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){cameraYaw=(cameraYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
 
   const targetCamera = new THREE.Vector3();
   const cameraLook = new THREE.Vector3();
   camera.position.set(definition.spawn[0],1.65,definition.spawn[1]+3.1);camera.lookAt(definition.spawn[0],avatarRuntime.height*.52,definition.spawn[1]);
-  let activeMotion: AvatarMotion = 'idle';
+  let activeMotion: ReturnType<typeof chooseWorldMotion> = 'idle';
   const presence=createWorldPresence(scene,district,user.id,()=>avatarRuntime?{x:avatarRuntime.root.position.x,y:Math.min(4,Math.max(0,avatarRuntime.root.position.y)),z:avatarRuntime.root.position.z,yaw:Math.atan2(Math.sin(avatarRuntime.root.rotation.y),Math.cos(avatarRuntime.root.rotation.y)),motion:activeMotion}:null,s=>{const el=root.querySelector<HTMLElement>('#rbPresenceStatus');if(el)el.textContent=s;});
   const toggle=root.querySelector<HTMLInputElement>('#rbPresence');if(toggle){toggle.disabled=!original;toggle.onchange=()=>{if(toggle.checked)presence.start();else presence.stop();};document.addEventListener('visibilitychange',()=>{if(document.hidden&&toggle.checked){toggle.checked=false;presence.stop();}},{signal:abort.signal});}
   const recording=root.querySelector<HTMLElement>('#rbRecording');const stopRecording=recording?mountRecordingConsole(recording):()=>{};let lifeStopped=false;stopLife=()=>{if(lifeStopped)return;lifeStopped=true;presence.dispose();stopRecording();if(toggle){toggle.checked=false;toggle.disabled=true;}};
@@ -463,8 +461,8 @@ export async function mount(): Promise<void> {
     const input=radialInput(joyX,joyY),inputMagnitude=input.magnitude;
     const moving=inputMagnitude>0;
     if(moving)powerTimer=0;
-    const nominal=avatarRuntime.locomotionSpeed?.[sprint?'run':'walk']??(sprint?3.8:1.9);
-    const topSpeed = Math.min(sprint?sprintSpeed:moveSpeed,nominal*1.28);
+    const sprinting=sprint||keyboardSprint;const nominal=avatarRuntime.locomotionSpeed?.[sprinting?'run':'walk']??(sprinting?3.8:1.9);
+    const topSpeed=Math.min(sprinting?sprintSpeed:moveSpeed,nominal*1.28);
 
     desiredVelocity.set(input.x,0,input.y).applyAxisAngle(verticalAxis,cameraYaw).multiplyScalar(topSpeed);
     const rate=moving?acceleration:deceleration,stepX=dampedTravel(velocity.x,desiredVelocity.x,rate,dt),stepZ=dampedTravel(velocity.z,desiredVelocity.z,rate,dt);velocity.set(stepX.velocity,0,stepZ.velocity);
@@ -483,7 +481,7 @@ export async function mount(): Promise<void> {
     }
 
     powerTimer = Math.max(0, powerTimer - dt);
-    const nextMotion: AvatarMotion = powerTimer > 0 ? 'power' : !grounded ? 'jump' : actualSpeed>(activeMotion==='idle'?.19:.09) ? (sprint&&actualSpeed>(avatarRuntime.locomotionSpeed?.walk??1.1)*(activeMotion==='run'?1.12:1.34)?'run':'walk') : 'idle';
+    const nextMotion=chooseWorldMotion(grounded,powerTimer,actualSpeed,sprinting,avatarRuntime.locomotionSpeed?.walk??1.1,activeMotion);
     if (nextMotion !== activeMotion) {
       activeMotion = nextMotion;
       setAvatarMotion(avatarRuntime, nextMotion,nextMotion==='idle'?.26:nextMotion==='jump'?.12:.24);

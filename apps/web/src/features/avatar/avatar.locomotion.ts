@@ -18,3 +18,11 @@ export function radialInput(x:number,y:number,deadZone=.1){
  const length=Math.hypot(x,y);if(length<=deadZone)return {x:0,y:0,magnitude:0};
  const magnitude=(Math.min(1,length)-deadZone)/(1-deadZone);return {x:x/length*magnitude,y:y/length*magnitude,magnitude};
 }
+
+export type WorldMotion='idle'|'walk'|'run'|'jump'|'power';
+export function chooseWorldMotion(grounded:boolean,poseSeconds:number,speed:number,sprint:boolean,walkSpeed:number,previous:WorldMotion):WorldMotion{
+ if(!grounded)return 'jump';
+ if(Number.isFinite(poseSeconds)&&poseSeconds>0&&speed<.12)return 'power';
+ if(!Number.isFinite(speed)||speed<=(previous==='idle'?.19:.09))return 'idle';
+ return sprint&&speed>boundedMotion(walkSpeed,1.5,.3,4)*(previous==='run'?1.12:1.34)?'run':'walk';
+}
