@@ -23,6 +23,7 @@ jobs:
         env:
           RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
           RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
+          RB_BROWSER_EXPECTED_EMAIL: ${{ secrets.RB_BROWSER_EXPECTED_EMAIL }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           node --input-type=module <<'JS'
@@ -36,11 +37,12 @@ jobs:
           const email='rb-transport-probe@example.invalid';
           const password='RB transport ! 42 + punctuation';
           const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-          const config={emailPresent:Boolean(configuredEmail),passwordPresent:Boolean(configuredPassword),bypassPresent:Boolean(bypass),emailMatchesDedicated:(configuredEmail??'').trim().toLowerCase()==='2savage18@gmail.com',emailClean:Boolean(configuredEmail&&configuredEmail===configuredEmail.trim()&&!/[\r\n\u0000]/.test(configuredEmail)),passwordClean:Boolean(configuredPassword&&!/[\r\n\u0000]/.test(configuredPassword))};
+          const config={emailPresent:Boolean(configuredEmail),passwordPresent:Boolean(configuredPassword),bypassPresent:Boolean(bypass),expectedIdentityConfigured:Boolean(process.env.RB_BROWSER_EXPECTED_EMAIL),emailMatchesDedicated:Boolean(process.env.RB_BROWSER_EXPECTED_EMAIL)&&(configuredEmail??'').trim().toLowerCase()===process.env.RB_BROWSER_EXPECTED_EMAIL.trim().toLowerCase(),emailClean:Boolean(configuredEmail&&configuredEmail===configuredEmail.trim()&&!/[\r\n\u0000]/.test(configuredEmail)),passwordClean:Boolean(configuredPassword&&!/[\r\n\u0000]/.test(configuredPassword))};
           console.log('Dedicated secret configuration booleans: '+JSON.stringify(config));
           assert.ok(bypass,'Missing automation credential');
           delete process.env.RB_BROWSER_EMAIL;
           delete process.env.RB_BROWSER_PASSWORD;
+          delete process.env.RB_BROWSER_EXPECTED_EMAIL;
           delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
           const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
           const targets=[
