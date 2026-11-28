@@ -216,7 +216,7 @@ export async function mount(): Promise<void> {
       if (refreshComments) {
         const epoch = ++requestEpoch;
         const { data, error } = await supabase.rpc('rb_watch_snapshot', { p_source_type: item.source_type, p_source_id: item.source_id });
-        if(error||!isCurrent()||epoch!==requestEpoch)return;
+        if(!isCurrent()||epoch!==requestEpoch)return;if(error){active=null;heroEl.innerHTML='<div class="media-ultimate__empty">Video connection unavailable. Select a video to retry.</div>';return;}
         apply(data);if(!active||!items.some(candidate=>itemKey(candidate)===itemKey(item))){heroEl.innerHTML='<div class="media-ultimate__empty">Video unavailable.</div>';return;}
       }
       if (!isCurrent()) return;
@@ -227,13 +227,13 @@ export async function mount(): Promise<void> {
         player.disablePictureInPicture = true;
         player.disableRemotePlayback = true;
         player.playsInline = true;
-        const currentProgress = progress.get(itemKey(item));
-        player.addEventListener('loadedmetadata', () => { if (isCurrent() && currentProgress?.position_seconds && Number(currentProgress.position_seconds) < player!.duration - 5) player!.currentTime = Number(currentProgress.position_seconds); }, { once: true });
+        const currentProgress = progress.get(itemKey(item)),mountedPlayer=player;
+        mountedPlayer.addEventListener('loadedmetadata', () => { if (isCurrent()&&player===mountedPlayer&&currentProgress?.position_seconds && Number(currentProgress.position_seconds) < mountedPlayer.duration - 5) mountedPlayer.currentTime = Number(currentProgress.position_seconds); }, { once: true });
         player.addEventListener('play', () => { if (isCurrent()) { activeSessionKey = itemKey(item); void sync(true); } });
         player.addEventListener('pause', () => { if (isCurrent()) void sync(true); });
         player.addEventListener('ended', () => { if (isCurrent()) void sync(true); });
-        player.addEventListener('stalled', () => { if (isCurrent()) detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">STREAM STALLED — retrying playback…</div>'); });
-        player.addEventListener('error', () => { if (isCurrent()) detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">This media source is unavailable.</div>'); });
+        player.addEventListener('stalled', () => { if (isCurrent()&&player===mountedPlayer&&!detail.querySelector('.watch-warning')) detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">STREAM STALLED — waiting for playback…</div>'); });
+        player.addEventListener('error', () => { if (isCurrent()&&player===mountedPlayer){const warning=detail.querySelector('.watch-warning');if(warning)warning.textContent='This media source is unavailable.';else detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">This media source is unavailable.</div>');} });
         progressTimer = window.setInterval(() => { if (isCurrent()) void sync(false); }, 15000);
       }
       q<HTMLButtonElement>('#watchPlayBtn')?.addEventListener('click', () => { if (isCurrent()) void player?.play().catch(() => undefined); });
@@ -256,11 +256,12 @@ export async function mount(): Promise<void> {
       if (error) throw error;
       if (!isCurrent() || epoch !== requestEpoch) return;
       apply(data);
+      if(!active&&player){await teardown(false);if(!isCurrent()||epoch!==requestEpoch)return;heroEl.innerHTML='<div class="media-ultimate__empty">Video no longer available.</div>';}
       renderMetrics();
       render();
     } catch (error) {
       if (!isCurrent() || epoch !== requestEpoch) return;
-      heroEl.innerHTML = `<div class="media-ultimate__empty">${esc(error instanceof Error ? error.message : 'Watch network failed to load.')}</div>`;
+      if(player&&player.isConnected){const warning=detail.querySelector('.watch-warning');if(warning)warning.textContent='Connection interrupted. Current playback retained.';else detail.insertAdjacentHTML('afterbegin','<div class="media-ultimate__empty watch-warning" role="status">Connection interrupted. Current playback retained.</div>');}else heroEl.innerHTML = `<div class="media-ultimate__empty">${esc(error instanceof Error ? error.message : 'Watch network failed to load.')}</div>`;
     } finally {
       loading = false;
       if (queued && isCurrent()) { queued = false; void load(active); }

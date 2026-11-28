@@ -130,6 +130,7 @@ export async function mountProfilePage(): Promise<void> {
   const profileId = requested || session!.user.id;
   if(!uuid.test(profileId)){root.innerHTML='<main class="pu-fail"><a href="/portal.html">← Portal</a><h1>Profile unavailable</h1><p>This Rich ID link is invalid.</p></main>';return;}
   const life=new AbortController();const cleanup=()=>{disposed=true;life.abort();};
+  root.addEventListener('error',event=>{const img=event.target;if(!isCurrent()||!(img instanceof HTMLImageElement)||!img.closest('.pu-card'))return;const fallback=document.createElement('div');fallback.className='pu-card__empty';fallback.textContent='RB';fallback.setAttribute('aria-label','Media unavailable');img.replaceWith(fallback);},{capture:true,signal:life.signal});
   // Recover a failed identity snapshot when connectivity returns; do not replace a healthy editing session.
   window.addEventListener('online',()=>{if(isCurrent()&&root.querySelector('#puRetry'))location.reload();},{signal:life.signal});
   (window as Window & {__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
