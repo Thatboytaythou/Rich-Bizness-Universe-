@@ -6,6 +6,7 @@ import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
 import {parkedVehicleBounds,vehicleLampLevels} from './world.vehicle.contact';
+import {createTransitionFx} from './avatar.transition.fx';
 import {createFootContact} from './avatar.foot.contact';
 import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
@@ -237,7 +238,7 @@ export async function mount(): Promise<void> {
   let renderer: THREE.WebGLRenderer | null = null;let lightMap:THREE.WebGLRenderTarget|undefined;
   let avatarRuntime: SkinnedAvatarRuntime | null = null;
   let world: THREE.Group | null = null;
-  let graphicsFailed=false;let stopFrames=()=>{};let syncFrames=()=>{};
+  let transition:ReturnType<typeof createTransitionFx>|undefined;let graphicsFailed=false;let stopFrames=()=>{};let syncFrames=()=>{};
   let phoneLimit=640,playbackRate=1;let renderScale=1,averageFrame=32,frameSamples=0,lastAdapt=0,lastTelemetry=0;let resize = () => {};let observer:ResizeObserver|undefined;let worldVisibility:IntersectionObserver|undefined;let worldVisible=true;let stopExperience=()=>{};let stopLife=()=>{};
   const abort = new AbortController();
   const isCurrent = () => !disposed && root.dataset.pageEpoch === epoch && root.dataset.pageOwner === OWNER;
@@ -249,7 +250,7 @@ export async function mount(): Promise<void> {
     stopFrames();
     window.removeEventListener('resize', resize);observer?.disconnect();worldVisibility?.disconnect();
     if (avatarRuntime) disposeSkinnedAvatar(avatarRuntime);
-    if (world) disposeObject(world);
+    transition?.dispose();if (world) disposeObject(world);
     lightMap?.dispose();renderer?.dispose();renderer?.forceContextLoss();
     const host = window as CleanupHost;
     if (host.__rbPageCleanup === cleanup) host.__rbPageCleanup = null;
@@ -302,7 +303,7 @@ export async function mount(): Promise<void> {
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
-  const device=currentDeviceGraphicsPolicy(mobile);phoneLimit=device.initialEdge;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
+  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');phoneLimit=device.initialEdge;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
   const failure=(message:string)=>{if(graphicsFailed||disposed)return;graphicsFailed=true;stopFrames();stopLife();root.querySelector<HTMLElement>('#avatarLoading')?.remove();const panel=document.createElement('div');panel.className='al-loading';panel.setAttribute('role','status');panel.textContent=message+' ';const link=document.createElement('a');link.href='/avatar-characters.html';link.textContent='Return to Avatar Studio';const retry=document.createElement('a');retry.href=location.pathname+location.search;retry.textContent='Retry 3D';retry.style.marginInlineStart='12px';panel.append(link,retry);canvas.parentElement?.append(panel);canvas.dataset.rbRenderState='failed';root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=true);};
   try{renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: mobile?'low-power':'high-performance' });}catch{failure('3D graphics unavailable. Your saved Rich ID is unchanged.');return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failure('3D graphics paused. Your saved Rich ID is unchanged.');},{signal:abort.signal,once:true});
@@ -361,7 +362,7 @@ export async function mount(): Promise<void> {
   canvas.dataset.rbModelState=original?'textured-human':'unsaved-textured-human';
   if (!isCurrent()) { disposeSkinnedAvatar(avatarRuntime); return; }
   avatarRuntime.root.position.set(definition.spawn[0],0,definition.spawn[1]);
-  scene.add(avatarRuntime.root);const feet=createFootContact(avatarRuntime.root);canvas.dataset.rbFootChains=String(feet.chains);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
+  scene.add(avatarRuntime.root);transition=createTransitionFx(mobile,device.constrained);scene.add(transition.group);canvas.dataset.rbFxBudget=String(transition.count);const fxTint=aura==='Neon Phantom'?0x897aff:aura==='Diamond Mist'?0x91dfff:0x65dba6;const fireFx=(kind:'arrival'|'power'|'landing')=>{if(!transition||!avatarRuntime)return;transition.group.position.set(avatarRuntime.root.position.x,0,avatarRuntime.root.position.z);transition.start(kind,fxTint,avatarRuntime.height,reducedFx.matches);};fireFx('arrival');const feet=createFootContact(avatarRuntime.root);canvas.dataset.rbFootChains=String(feet.chains);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
   root.querySelector<HTMLElement>('#avatarLoading')?.remove();
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d')!;const grad=ctx.createRadialGradient(64,64,3,64,64,62);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const shadowTexture=new THREE.CanvasTexture(shadowCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.9),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;world.add(contact);
 
@@ -408,7 +409,7 @@ export async function mount(): Promise<void> {
   const triggerJump=()=>{if(!grounded||graphicsFailed||disposed)return;powerTimer=0;grounded=false;verticalVelocity=jumpForce;};
   const keys=new Set<string>();const updateKeys=()=>{if(activePointer!==null)return;joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
   window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='shift')keyboardSprint=true;if((k===' '||k==='spacebar')&&!e.repeat){e.preventDefault();triggerJump();}if(k==='e'&&activeAction&&!e.repeat){e.preventDefault();interaction.click();}},{signal:abort.signal});
-  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);powerTimer=0;};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
+  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);powerTimer=0;transition?.stop();};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
   interaction.onclick=()=>{if(!activeAction||!avatarRuntime)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
 
   root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
@@ -481,13 +482,13 @@ export async function mount(): Promise<void> {
     }
 
     if (!grounded) {
-      const flight=advanceJump(avatarRuntime.root.position.y,verticalVelocity,gravity,dt);avatarRuntime.root.position.y=flight.height;verticalVelocity=flight.velocity;grounded=flight.grounded;
+      const flight=advanceJump(avatarRuntime.root.position.y,verticalVelocity,gravity,dt);avatarRuntime.root.position.y=flight.height;verticalVelocity=flight.velocity;grounded=flight.grounded;if(grounded)fireFx('landing');
     }
 
     powerTimer = Math.max(0, powerTimer - dt);
     const nextMotion=chooseWorldMotion(grounded,powerTimer,actualSpeed,sprinting,avatarRuntime.locomotionSpeed?.walk??1.1,activeMotion);
     if (nextMotion !== activeMotion) {
-      activeMotion = nextMotion;
+      activeMotion = nextMotion;if(nextMotion==='power')fireFx('power');
       setAvatarMotion(avatarRuntime, nextMotion,nextMotion==='idle'?.26:nextMotion==='jump'?.12:.24);
       if(experience.behavior!=='manual')avatarRuntime.expression?.(nextMotion==='power'?'confident':nextMotion==='jump'?'surprised':nextMotion==='run'?'focused':'neutral');
       if(experience.behavior==='guided')root.querySelector<HTMLElement>('#alGuide')!.textContent=nextMotion==='run'?'Sprint active. Release sprint to walk.':nextMotion==='jump'?'Landing returns you to movement.':nextMotion==='power'?'Pose active. You remain in control.':nextMotion==='walk'?'Explore the district or enter Worlds.':'Choose a direction or open Worlds.';
@@ -511,6 +512,7 @@ export async function mount(): Promise<void> {
     if(now-lastGuide>500){lastGuide=now;const guide=root.querySelector<HTMLElement>('#rbWayfinder'),selection=root.querySelector<HTMLSelectElement>('#rbTarget');if(guide){const p=avatarRuntime.root.position;const target=definition.actions.find(a=>a.id===selection?.value)??[...definition.actions].sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(target){const distance=Math.hypot(target.x-p.x,target.z-p.z);const direction=target.z<p.z?'ahead (north)':'behind (south)';guide.textContent=target.label+' · '+distance.toFixed(1)+' m · '+(distance<1.85?'within interaction range':direction+' / '+(target.x<p.x?'west':'east'));}}}
     const sky=world.getObjectByName('rb-cinematic-sky');if(sky)sky.position.copy(camera.position);
     if(!mobile){sun.position.set(position.x-9,9,position.z+6);sun.target.position.set(position.x,0,position.z);sun.target.updateMatrixWorld();}
+    transition?.tick(dt,reducedFx.matches);canvas.dataset.rbTransitionFx=transition?.active?'active':'idle';
     renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=world.userData.vehicleStatus??'fallback';}
     }catch(error){failure('Graphics stopped. Saved appearance is unchanged.');console.warn('[Avatar Lobby]',error);}
   };
