@@ -10,6 +10,7 @@ const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javas
 const server=createServer((req,res)=>{try{let path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(path===dist)path=resolve(dist,'index.html');if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const entries=readdirSync('apps/web').filter(f=>f.endsWith('.html')).sort();
+const protectedPages=new Set(['home','portal','tap-in']);let admittedTransitions=0;for(const file of entries){const source=readFileSync(resolve('apps/web',file),'utf8'),owner=source.match(/<body\b[^>]*\bdata-page=["']([^"']+)["']/i)?.[1],built=readFileSync(resolve(dist,file),'utf8');const opted=built.includes('data-rb-section-transition="v1"');assert.equal(opted,!protectedPages.has(owner),'transition scope: '+file);if(opted)admittedTransitions++;}assert.equal(admittedTransitions,53);console.log('Section transition build coverage: 53 unlocked entries, 3 protected entries excluded.');
 assert.equal(entries.length,56);
 const games=new Set(GAMES.map(g=>g.slug+'.html'));
 const privatePages=new Set(['portal','meta','creator','creator-dimensions','admin','edit-profile','settings','notifications','messages','upload','avatar','avatar-characters']);
@@ -30,6 +31,7 @@ try{
       else if(games.has(file))await p.locator('#app h1').first().waitFor({state:'visible',timeout:18000});
       else await p.locator('#app').waitFor({state:'visible',timeout:18000});
       if(!games.has(file))await p.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,{},{timeout:18000});
+      if(!privatePages.has(owner)&&!protectedPages.has(owner)){await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',{},{timeout:5000});assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');}
       for(const size of sizes){
        await p.setViewportSize(size);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
        const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
@@ -40,6 +42,7 @@ try{
       results.push({engine:name,file,passed:true,viewports:sizes.length});
     }catch(e){results.push({engine:name,file,passed:false,error:String(e.message).slice(0,350),errors});}finally{await context.close();}
    }));
+   const normal=await browser.newContext({viewport:sizes[2],isMobile:true,hasTouch:true,reducedMotion:'no-preference'});try{await normal.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());const p=await normal.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.rbTransitionEvidence=[];const mo=new MutationObserver(()=>{const el=document.querySelector('.rb-section-reveal');if(el){const s=getComputedStyle(el);window.rbTransitionEvidence.push({pointer:s.pointerEvents,animation:s.animationName,appVisible:!!document.querySelector('#app')?.getBoundingClientRect().width});}});mo.observe(document,{childList:true,subtree:true});});for(const file of ['feed.html','rich-chess.html','on-the-go-dash.html']){await p.goto(origin+'/'+file);await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='complete',{},{timeout:18000});const evidence=await p.evaluate(()=>window.rbTransitionEvidence);assert.ok(evidence.some(e=>e.pointer==='none'&&e.animation==='rb-section-arrival'&&e.appVisible),'transition effect was not rendered: '+file);assert.equal(await p.locator('.rb-section-reveal').count(),0);assert.equal(await p.locator('#app').isVisible(),true);}assert.deepEqual(errors,[]);console.log('Actual '+name+' section transitions PASS: feed, standalone game and dashboard; nonblocking effect and cleanup.');}finally{await normal.close();}
   }finally{await browser.close();}
  }
  for(const result of results)console.log(JSON.stringify(result));

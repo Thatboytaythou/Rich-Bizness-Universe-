@@ -1,0 +1,17 @@
+/* One decorative composited reveal. Never transform or fade the page itself:
+   controls, fixed headers, video, text and canvas remain visible and interactive. */
+@keyframes rb-section-arrival {
+  from { opacity: .78; transform: translate3d(-12%,0,0); }
+  38% { opacity: .40; }
+  to { opacity: 0; transform: translate3d(12%,0,0); }
+}
+body[data-rb-section-transition] > .rb-section-reveal {
+  position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+  background: linear-gradient(105deg,rgba(8,22,15,.22),transparent 28%,rgba(197,167,91,.12) 47%,rgba(93,235,151,.14) 51%,transparent 73%),
+    linear-gradient(180deg,rgba(218,192,125,.23),transparent 12%,transparent 88%,rgba(48,174,103,.12));
+  animation: rb-section-arrival 220ms cubic-bezier(.18,.7,.24,1) both;
+  contain: strict;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-rb-section-transition] > .rb-section-reveal { display:none; animation:none; }
+}

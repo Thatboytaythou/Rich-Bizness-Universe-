@@ -67,7 +67,10 @@ export default defineConfig(({ mode }) => {
           const games = new Set(["rich-chess","crown-connect-four","treehouse-ride","rich-checkers-elite","smoke-room-cards","dj-radio-run","money-road-runner","rich-samurais-son-ninja","aura-shinobi-clash","boss-walk-battle","smoke-burst-arena","hero-villain-showdown","empire-builder","market-flip","vault-unlock","portal-room-rush","avatar-free-roam","smoke-city-hustle","studio-showdown","rich-court-king","diamond-bat-flip","golf-green-gold","gym-grind-reps","cash-rain-catcher","portal-dash","bizness-party-room","rich-color-clash","rich-spades-royale"]);
           const surface = games.has(page) ? 'game' : 'universe';
           const compatibility=page==='home'||page==='portal'?'':'<link rel="stylesheet" href="/src/styles/device-compatibility.css">\n';
-          return html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"').replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n'+compatibility+'</head>');
+          const unlocked=page!=='home'&&page!=='portal';
+          const transition=unlocked?' data-rb-section-transition="v1"':'';
+          const result=html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"'+transition).replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n'+compatibility+'</head>');
+          return unlocked?result.replace('</body>','<script type="module" src="/src/core/navigation/section-transition.ts"></script></body>'):result;
         }
       }
     }],
