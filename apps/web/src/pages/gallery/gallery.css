@@ -17,7 +17,7 @@
  .gallery-lightbox{background:#020503}
  .gallery-lightbox-card{height:100dvh}
  .gallery-lightbox-layout{grid-template-rows:minmax(0,44%) minmax(0,1fr)}
- .gallery-lightbox-media{height:100%;aspect-ratio:auto;max-height:none}
+ .gallery-lightbox-layout > .gallery-lightbox-media{height:100%;aspect-ratio:auto;max-height:none}
  .gallery-lightbox-nav{top:22%;transform:translateY(-50%)}
  .gallery-lightbox-copy{padding:12px;max-height:34dvh;overflow:auto}
  .gallery-lightbox-copy h2{font-size:clamp(1.2rem,5vw,1.8rem);line-height:1.1}
