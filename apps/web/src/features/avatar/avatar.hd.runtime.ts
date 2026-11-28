@@ -1,3 +1,4 @@
+import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import * as THREE from 'three';
 import {createCharacter} from 'ara3d';
 import {mobileDetail,phoneTriangleBudget,admitsPhoneMesh} from './avatar.quality.v31';
@@ -19,6 +20,7 @@ import type {AvatarGender,AvatarExpression,SkinnedAvatarRuntime} from './avatar.
 class PhoneFitBudgetError extends Error{}
 export async function createHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail'):Promise<SkinnedAvatarRuntime>{
  const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
+ const policy=currentDeviceGraphicsPolicy(mobile);if(policy.preferLowMesh){const fitted=await fitHDCharacter(gender,raw,build,'auto',true,true);fitted.assetLabel=(fitted.assetLabel??'Fitted character')+' · constrained-device fit';return fitted;}
  try{return await fitHDCharacter(gender,raw,build,quality,mobile,false);}catch(error){if(!mobile||!(error instanceof PhoneFitBudgetError))throw error;const fallback=await fitHDCharacter(gender,raw,build,quality,true,true);fallback.assetLabel=(fallback.assetLabel??'Fitted character')+' · budget-safe lower mesh';return fallback;}
 }
 async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail',mobile:boolean,fallback:boolean):Promise<SkinnedAvatarRuntime>{
