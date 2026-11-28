@@ -62,6 +62,14 @@ jobs:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
-      - name: Record independent authentication gate
+      - name: Verify corrected dedicated browser identity and authenticated journeys
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
+          RB_REQUIRE_AUTH: '1'
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
+          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
+        run: node scripts/browser-release-smoke.mjs
+      - name: Record candidate acceptance
         run: |
-          echo 'PUBLIC HOSTED CHECK ONLY. Authenticated gate remains blocked by the previously confirmed invalid_credentials result. This workflow does not grant production promotion approval.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Exact preview candidate passed public and authenticated browser gates. Production-target staging and verification are still mandatory.' >> "$GITHUB_STEP_SUMMARY"
