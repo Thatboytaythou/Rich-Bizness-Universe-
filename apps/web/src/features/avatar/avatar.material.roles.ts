@@ -49,5 +49,5 @@ export function designerTextileNormal(role:SurfaceRole){
   const dx=(heights[y*n+(x+1)%n]!-heights[y*n+(x+n-1)%n]!)*.28,dy=(heights[((y+1)%n)*n+x]!-heights[((y+n-1)%n)*n+x]!)*.28,inv=1/Math.hypot(dx,dy,1),i=(y*n+x)*4;
   data[i]=Math.round((1-dx*inv)*127.5);data[i+1]=Math.round((1-dy*inv)*127.5);data[i+2]=Math.round((1+inv)*127.5);data[i+3]=255;
  }
- const t=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);t.colorSpace=THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(role==='tailoring'?18:role==='knit'?10:14,role==='tailoring'?18:role==='knit'?10:14);t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
+ const t=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);t.colorSpace=THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;const repeat=role==='tailoring'?6:role==='knit'?3:role==='techwear'?4:5;t.repeat.set(repeat,repeat);t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
