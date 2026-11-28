@@ -8,7 +8,9 @@ import {resolve} from 'node:path';
 const require=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'));
 const {chromium}=require('playwright'),ts=require('typescript');
 const dir='apps/web/src/features/communications/';
-const src=ts.transpileModule(readFileSync(dir+'messages.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/mock';").replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/mock';").replace(/import .*?from ['"][^'"]*config\/routes['"];?/,"import {ROUTES} from '/mock';").replace(/import ['"]\.\/[^'"]+\.css['"];?/g,'');
+const capabilityCode=ts.transpileModule(readFileSync('apps/web/src/core/lifecycle/browser-capabilities.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const capabilityUrl='data:text/javascript;base64,'+Buffer.from(capabilityCode).toString('base64');
+const src=ts.transpileModule(readFileSync(dir+'messages.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]*browser-capabilities['"];?/,`import {secureId} from '${capabilityUrl}';`).replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/mock';").replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/mock';").replace(/import .*?from ['"][^'"]*config\/routes['"];?/,"import {ROUTES} from '/mock';").replace(/import ['"]\.\/[^'"]+\.css['"];?/g,'');
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',U='11111111-1111-4111-8111-111111111111';
 const mock=`
 const A='${A}',B='${B}',U='${U}';
