@@ -2,6 +2,8 @@ name: Exact candidate hosted verification
 on:
   push:
     branches: [verification/hosted-7985762]
+    paths-ignore:
+      - '.github/workflows/verify-hosted-7985762.yml'
 permissions:
   contents: read
 jobs:
@@ -82,6 +84,23 @@ jobs:
           for old,new in replacements:
             assert s.count(old)==1,old
             s=s.replace(old,new,1)
+          # Separate actual password response from Portal rendering, without logging secrets or response bodies.
+          old="  await page.locator('#submitButton').click();"
+          new="""  const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
+            const isPasswordRequest=request=>{const target=new URL(request.url());return target.origin===authOrigin&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password'&&request.method()==='POST';};
+            assert.ok(await page.locator('#authForm').evaluate(form=>form.checkValidity()),'Dedicated account form validation failed; check stored email format.');
+            const passwordRequest=page.waitForResponse(response=>isPasswordRequest(response.request()),{timeout:20000}).catch(()=>null);
+            await page.locator('#submitButton').click();
+            const authResponse=await passwordRequest;
+            if(!authResponse)throw Error('AUTH_REQUEST_MISSING: no password response from the authoritative Supabase project; inspect the browser connection.');
+            if(!authResponse.ok()){
+              let code='unclassified';
+              try{const body=await authResponse.json();if(['invalid_credentials','email_not_confirmed','user_banned','over_request_rate_limit','over_email_send_rate_limit','validation_failed'].includes(body.error_code??body.code))code=body.error_code??body.code;}catch{}
+              throw Error('AUTH_REJECTED: HTTP '+authResponse.status()+'; category '+code+'; Portal rendering not attempted.');
+            }
+            console.log('AUTH_ACCEPTED: authoritative Supabase password request succeeded; checking Portal rendering.');"""
+          assert s.count(old)==1
+          s=s.replace(old,new,1)
           p.write_text(s)
           PY
           node --check scripts/browser-release-smoke.mjs
