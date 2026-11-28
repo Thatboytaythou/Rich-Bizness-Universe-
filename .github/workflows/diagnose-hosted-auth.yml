@@ -30,18 +30,25 @@ jobs:
           import {createRequire} from 'node:module';
           const require=createRequire(process.env.RUNNER_TEMP+'/rb-diagnostic/package.json');
           const {chromium}=require('playwright');
-          const email=process.env.RB_BROWSER_EMAIL;
-          const password=process.env.RB_BROWSER_PASSWORD;
+          const configuredEmail=process.env.RB_BROWSER_EMAIL;
+          const configuredPassword=process.env.RB_BROWSER_PASSWORD;
+          // Only synthetic, non-account credentials enter the diagnostic browser.
+          const email='rb-transport-probe@example.invalid';
+          const password='RB transport ! 42 + punctuation';
           const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-          assert.ok(email&&password&&bypass,'Missing browser-test configuration');
-          assert.ok(email===email.trim()&&!/[\r\n\u0000]/.test(email),'Email secret contains unexpected whitespace or control characters');
-          assert.ok(!/[\r\n\u0000]/.test(password),'Password secret contains a newline or NUL; verify intended value');
+          const config={emailPresent:Boolean(configuredEmail),passwordPresent:Boolean(configuredPassword),bypassPresent:Boolean(bypass),emailMatchesDedicated:(configuredEmail??'').trim().toLowerCase()==='2savage18@gmail.com',emailClean:Boolean(configuredEmail&&configuredEmail===configuredEmail.trim()&&!/[\r\n\u0000]/.test(configuredEmail)),passwordClean:Boolean(configuredPassword&&!/[\r\n\u0000]/.test(configuredPassword))};
+          console.log('Dedicated secret configuration booleans: '+JSON.stringify(config));
+          assert.ok(bypass,'Missing automation credential');
+          delete process.env.RB_BROWSER_EMAIL;
+          delete process.env.RB_BROWSER_PASSWORD;
+          delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
           const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
           const targets=[
             {label:'production',origin:'https://rich-bizness.com',sha:'2fc69d7b61273e52fb1a43c7cc581f6b432f1db8'},
             {label:'candidate',origin:'https://rich-bizness-3lgydqjop-rich-bizness-llc.vercel.app',sha:'1934b8bca462bc4f4f82556bd977620a5cdc3e1b'}
           ];
           const browser=await chromium.launch({headless:true});
+          const failures=[];
           try{
             for(const target of targets){
               const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
@@ -68,8 +75,16 @@ jobs:
                   return route.abort();
                 });
                 const manifestUrl=target.origin+'/rb-section-release.json';
-                if(target.label==='candidate')await context.request.get(manifestUrl,{headers:{'x-vercel-protection-bypass':bypass,'x-vercel-set-bypass-cookie':'true'},maxRedirects:0,timeout:15000});
+                // The already authorized project automation credential is sent only to the two exact project origins.
+                // Never follow redirects with the credential or print a response body.
+                const initial=await context.request.get(manifestUrl,{maxRedirects:0,timeout:15000});
+                console.log(target.label+' unauthenticated manifest: HTTP '+initial.status()+', JSON='+Boolean((initial.headers()['content-type']??'').includes('application/json')));
+                if(!initial.ok()||!(initial.headers()['content-type']??'').includes('application/json')){
+                  const exchange=await context.request.get(manifestUrl,{headers:{'x-vercel-protection-bypass':bypass,'x-vercel-set-bypass-cookie':'true'},maxRedirects:0,timeout:15000});
+                  console.log(target.label+' scoped access exchange: HTTP '+exchange.status());
+                }
                 const manifest=await context.request.get(manifestUrl,{maxRedirects:0,timeout:15000});
+                console.log(target.label+' final manifest: HTTP '+manifest.status()+', JSON='+Boolean((manifest.headers()['content-type']??'').includes('application/json')));
                 assert.ok(manifest.ok()&&(manifest.headers()['content-type']??'').includes('application/json'),'Manifest unavailable: '+target.label);
                 assert.ok((await manifest.json()).release===target.sha,'Unexpected deployment commit: '+target.label);
                 const page=await context.newPage();
@@ -84,10 +99,12 @@ jobs:
                 assert.ok(result,'Password request not observed: '+target.label);
                 console.log(target.label+' transport booleans: '+JSON.stringify(result));
                 assert.ok(Object.values(result).every(Boolean),'Transport mismatch: '+target.label);
-              }finally{await context.close()}
+              }catch(error){failures.push(target.label);console.log(target.label+' diagnostic stopped: '+(error instanceof assert.AssertionError?error.message:'browser or network error'));}finally{await context.close()}
             }
           }finally{await browser.close()}
-          console.log('TRANSPORT_ONLY_PASS: both exact deployed frontends preserve credentials and use the intended project. No password request left the browser; no real authentication or release gate passed.');
+          assert.ok(!failures.length,'Transport diagnostic incomplete: '+failures.join(', '));
+          assert.ok(Object.values(config).every(Boolean),'Dedicated CI secret configuration mismatch');
+          console.log('TRANSPORT_ONLY_PASS: both exact deployed frontends preserve synthetic credentials and use the intended project. No password request left the browser; no real authentication or release gate passed.');
           JS
       - name: Record diagnostic scope
         run: echo 'Transport only. Authentication and production release remain blocked pending real authenticated verification.' >> "$GITHUB_STEP_SUMMARY"
