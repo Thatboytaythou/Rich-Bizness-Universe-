@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {reducePhoneWardrobe,mobileGarmentMaterial} from '../apps/web/src/features/avatar/avatar.mobile.wardrobe.ts';
 import {thinBeardIndices} from '../apps/web/src/features/avatar/avatar.groom.lod.ts';
+import {sculptPortraitRelief} from '../apps/web/src/features/avatar/avatar.portrait.relief.ts';
 import {refinePhoneSkin} from '../apps/web/src/features/avatar/avatar.mobile.refine.ts';
 import {originalForm,secondarySurface} from '../apps/web/src/features/avatar/avatar.original.forms.ts';
 import {wristBone} from '../apps/web/src/features/avatar/avatar.cuff.art.ts';
@@ -42,7 +43,7 @@ try{
   const positionHash=createHash('sha256');const positionKeys=new Set(j.meshes.flatMap(m=>m.primitives.map(p=>p.attributes.POSITION)));const binStart=20+b.readUInt32LE(12)+8;for(const key of positionKeys){const a=j.accessors[key],v=j.bufferViews[a.bufferView];assert.equal(a.componentType,5126);assert.equal(a.type,'VEC3');const start=binStart+(v.byteOffset??0)+(a.byteOffset??0),stride=v.byteStride??12;for(let i=0;i<a.count;i++)positionHash.update(b.subarray(start+i*stride,start+i*stride+12));}const authoredPositionSha=positionHash.digest('hex');
   let densityProbe=null;
   let wardrobeProbe=null,groomProbe=null;
-  if(detail==='low'&&look.collection==='emerald-legacy'||detail==='medium'&&(look.templeVolume||gender==='boy'&&!look.designerCut&&!look.collection)){
+  if(detail==='low'&&look.collection==='emerald-legacy'||detail==='medium'&&(look.templeVolume||!look.designerCut&&!look.collection)){
    // Exercise the runtime algorithm against actual exported skin and relative
    // morph accessors. This is an admission probe, not a rewritten download.
    const skinnedNode=j.nodes.find(n=>n.skin!==undefined&&n.mesh!==undefined),skin=j.skins[skinnedNode.skin],mesh=j.meshes[skinnedNode.mesh],headIndex=skin.joints.findIndex(i=>/^head$/i.test(j.nodes[i].name??''));
@@ -55,7 +56,9 @@ try{
    };
    if(detail==='medium'&&primitive&&primitive.indices!==undefined){const geo=new THREE.BufferGeometry(),names={POSITION:'position',NORMAL:'normal',TEXCOORD_0:'uv',TEXCOORD_1:'uv1',TANGENT:'tangent',COLOR_0:'color',JOINTS_0:'skinIndex',WEIGHTS_0:'skinWeight'};for(const [name,key] of Object.entries(primitive.attributes))if(names[name])geo.setAttribute(names[name],read(key,name==='JOINTS_0'));geo.setIndex(read(primitive.indices,true));geo.morphTargetsRelative=true;
     for(const name of ['POSITION','NORMAL','TANGENT'])if(primitive.targets?.some(t=>t[name]!==undefined)){geo.morphAttributes[names[name]]=primitive.targets.map(t=>t[name]===undefined?new THREE.Float32BufferAttribute(new Float32Array(geo.attributes[names[name]].count*geo.attributes[names[name]].itemSize),geo.attributes[names[name]].itemSize):read(t[name]));}
-    densityProbe={baseTriangles:Math.round(triangles),skinTriangles:geo.index.count/3,headJoint:headIndex,morphTargets:geo.morphAttributes.position?.length??0,adaptiveAdded:0,enhancedAdded:0};
+    const protectedVertices=new Set();for(const other of mesh.primitives)if(other!==primitive&&other.attributes.POSITION===primitive.attributes.POSITION){if(other.indices!==undefined)for(const v of read(other.indices,true).array)protectedVertices.add(v);else for(let i=0;i<geo.attributes.position.count;i++)protectedVertices.add(i);}
+    const selected=[...new Set(geo.index.array)].filter(i=>!protectedVertices.has(i));const before=geo.attributes.position.array.slice(),weightsBefore=geo.attributes.skinWeight.array.slice(),morphBefore=geo.morphAttributes.position?.[0]?.array.slice();const contour=sculptPortraitRelief(geo,selected,headIndex,1);assert.ok(contour.changed>0,'Actual fitted portrait has no eligible contour vertices: '+gender);assert.ok(contour.maxDisplacement<=.0014);assert.deepEqual(geo.attributes.skinWeight.array,weightsBefore);if(morphBefore)assert.deepEqual(geo.morphAttributes.position[0].array,morphBefore);const chosen=new Set(selected);for(let i=0;i<geo.attributes.position.count;i++)if(!chosen.has(i))for(let k=0;k<3;k++)assert.equal(geo.attributes.position.array[i*3+k],before[i*3+k]);console.log('Actual '+gender+' portrait contour: '+JSON.stringify(contour));
+    densityProbe={portraitContour:contour,baseTriangles:Math.round(triangles),skinTriangles:geo.index.count/3,headJoint:headIndex,morphTargets:geo.morphAttributes.position?.length??0,adaptiveAdded:0,enhancedAdded:0};
     for(const quality of ['auto','detail']){const dense=refinePhoneSkin(geo,[0],1,headIndex,phoneTriangleBudget(quality)-triangles,Math.min(quality==='detail'?12000:6000,45000-geo.attributes.position.count));if(dense){assert.ok(admitsPhoneMesh(quality,triangles+dense.addedTriangles));assert.equal(dense.geometry.index.count,geo.index.count+dense.addedTriangles*3);assert.equal(dense.geometry.morphAttributes.position?.length,geo.morphAttributes.position?.length);densityProbe[quality==='auto'?'adaptiveAdded':'enhancedAdded']=dense.addedTriangles;dense.geometry.dispose();}}
     geo.dispose();console.log('V1 actual medium skin density probe: '+JSON.stringify(densityProbe));
    }
