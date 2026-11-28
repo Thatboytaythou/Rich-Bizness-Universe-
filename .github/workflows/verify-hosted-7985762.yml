@@ -48,8 +48,43 @@ jobs:
           });"""
           s=s.replace("reducedMotion:'reduce'","reducedMotion:'reduce',serviceWorkers:'block'",1)
           assert old in s
-          p.write_text(s.replace(old,new,1))
+          s=s.replace(old,new,1)
+          # Vercel cleanUrls redirects .html to the exact extensionless route.
+          # Accept only this canonical redirect; do not follow arbitrary locations.
+          old="     const response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});"
+          new="""     let response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});
+               if(!local&&[301,308].includes(response.status())&&path.endsWith('.html')){
+                 const location=response.headers()['location'];
+                 assert.ok(location,'Missing canonical redirect: '+path);
+                 const target=new URL(location,url);
+                 assert.equal(target.origin,url.origin,'External route redirect: '+path);
+                 assert.equal(target.pathname,path.slice(0,-5),'Unexpected canonical route: '+path);
+                 assert.equal(target.search+target.hash,'','Unexpected redirect query: '+path);
+                 response=await context.request.get(target.href,{maxRedirects:0,timeout:15000});
+               }"""
+          assert s.count(old)==1
+          s=s.replace(old,new,1)
+          old=" const visit=async(path,selector)=>"
+          assert s.count(old)==1
+          s=s.replace(old,""" const canonicalPath=path=>path==='/'?'/':path.replace(/\\.html$/,'');
+          const sameRoute=(actual,expected)=>{if(!actual||!expected)return false;const a=new URL(actual,url),b=new URL(expected,url);return a.origin===url.origin&&b.origin===url.origin&&canonicalPath(a.pathname)===canonicalPath(b.pathname)&&a.search===b.search&&a.hash===b.hash;};
+          assert.ok(sameRoute('/admin','/admin.html'));assert.ok(!sameRoute('/profile','/admin.html'));assert.ok(!sameRoute('https://example.invalid/admin','/admin.html'));assert.ok(!sameRoute('/admin?x=1','/admin.html'));
+          const visit=async(path,selector)=>""",1)
+          replacements=[
+            ("assert.equal(new URL(page.url()).searchParams.get('next'),'/portal.html','Home lost Portal return route');","assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');"),
+            ("assert.equal(destination.searchParams.get('next'),path,'World lost its Rich ID return path: '+room);","assert.ok(sameRoute(destination.searchParams.get('next'),path),'World lost its Rich ID return path: '+room);"),
+            ("assert.equal(new URL(page.url()).pathname,'/tap-in.html','Creator Secret Door must require Rich ID');","assert.ok(sameRoute(new URL(page.url()).pathname,'/tap-in.html'),'Creator Secret Door must require Rich ID');"),
+            ("assert.equal(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html','Creator Secret Door lost return route');","assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html'),'Creator Secret Door lost return route');"),
+            ("assert.equal(redirect.pathname,'/tap-in.html','Protected guest route did not reach Tap In: '+privateRoute);","assert.ok(sameRoute(redirect.pathname,'/tap-in.html'),'Protected guest route did not reach Tap In: '+privateRoute);"),
+            ("assert.equal(redirect.searchParams.get('next'),privateRoute,'Sign-in return path lost: '+privateRoute);","assert.ok(sameRoute(redirect.searchParams.get('next'),privateRoute),'Sign-in return path lost: '+privateRoute);"),
+            ("assert.equal(new URL(page.url()).pathname,route,'Authenticated route redirected');","assert.ok(sameRoute(new URL(page.url()).pathname,route),'Authenticated route redirected');")
+          ]
+          for old,new in replacements:
+            assert s.count(old)==1,old
+            s=s.replace(old,new,1)
+          p.write_text(s)
           PY
+          node --check scripts/browser-release-smoke.mjs
       - name: Render exact hosted candidate with isolated backend and no data writes
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
