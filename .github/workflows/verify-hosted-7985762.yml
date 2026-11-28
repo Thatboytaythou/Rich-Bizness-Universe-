@@ -39,14 +39,21 @@ jobs:
           for(let attempt=1;attempt<=30;attempt++){
             let response;
             try{response=await fetch(manifest,{headers:{'x-vercel-protection-bypass':secret},redirect:'manual',signal:AbortSignal.timeout(10000)});}catch{}
-            if(response?.status===200){
-              const body=await response.json();
+            const status=response?.status??0;
+            const isJson=(response?.headers.get('content-type')??'').toLowerCase().includes('application/json');
+            if(status===200&&isJson){
+              let body;
+              try{body=await response.json();}catch{throw Error('Candidate returned malformed JSON manifest');}
               assert.equal(body.release,process.env.RB_EXPECTED_COMMIT,'Wrong deployed commit; refusing to continue');
               console.log('Exact candidate manifest verified');
               process.exit(0);
             }
-            if(response&&[301,302,307,308,401,403].includes(response.status))throw Error('Candidate access denied or redirected: HTTP '+response.status);
-            if(attempt===30)throw Error('Candidate not serving expected manifest after bounded readiness checks');
+            if([301,302,307,308,401,403].includes(status))throw Error('Candidate access denied or redirected: HTTP '+status);
+            if(response?.body)await response.body.cancel().catch(()=>{});
+            // A deployment may respond HTTP 200 with a temporary Vercel loading page.
+            // Do not parse, print, or trust HTML as a release manifest.
+            if(attempt===1||attempt%5===0)console.log('Manifest not ready: attempt '+attempt+', HTTP '+status+', JSON='+isJson);
+            if(attempt===30)throw Error('Candidate not serving expected JSON manifest after bounded readiness checks');
             await new Promise(r=>setTimeout(r,10000));
           }
           JS
