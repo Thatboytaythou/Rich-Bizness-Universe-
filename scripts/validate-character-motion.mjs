@@ -97,11 +97,11 @@ assert.equal(normalizeLook({}).signature,'none');assert.equal(normalizeLook({}).
 console.log('V25: original geometry, torso attachment/disposal and bounded timeline verified');
 
 import {regaliaGeometry,regaliaTextile} from '../apps/web/src/features/avatar/avatar.original.wearables.ts';
-import {nextRenderScale} from '../apps/web/src/features/avatar/avatar.render.budget.ts';
+import {nextRenderScale,studioRenderExtent} from '../apps/web/src/features/avatar/avatar.render.budget.ts';
 const armor=regaliaGeometry();assert.equal(armor.getAttribute('uv').count,armor.getAttribute('position').count);assert.ok(armor.index.count>3000);assert.ok([...armor.getAttribute('normal').array].every(Number.isFinite));armor.dispose();
 const textile=regaliaTextile('emerald');assert.equal(textile.length,128*128*4);assert.notDeepEqual(textile,regaliaTextile('obsidian'));assert.deepEqual(textile,regaliaTextile('emerald'));
 assert.equal(normalizeLook({}).regalia,'none');
-assert.equal(nextRenderScale(1,50,31,true),.9);assert.equal(nextRenderScale(.65,60,31,true),.65);assert.equal(nextRenderScale(.8,30,31,true),.86);assert.equal(nextRenderScale(.8,60,3,true),.8);
+assert.equal(nextRenderScale(1,50,31,true),.9);assert.equal(nextRenderScale(.65,60,31,true),.65);assert.equal(nextRenderScale(.8,30,31,true),.86);assert.equal(nextRenderScale(.8,60,3,true),.8);assert.equal(nextRenderScale(NaN,50,1,true),1);assert.equal(studioRenderExtent(0,800,2,1080,1,900000),null);for(const [w,h] of [[390,844],[430,430],[1920,1080],[2560,1440]]){const ext=studioRenderExtent(w,h,2,1080,1,900000);assert.ok(ext.width*ext.height<=900000);assert.ok(Math.max(ext.width,ext.height)<=1080);assert.ok(Math.abs(ext.width/ext.height-w/h)<.01);}
 console.log('V26: Regalia geometry, UVs, deterministic original textile and render budget verified');
 
 import {atlasShoeGeometry,mantleGeometry,animateMantle} from '../apps/web/src/features/avatar/avatar.atlas.art.ts';

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {studioFrameInterval,oneShotActive} from './avatar.energy.motion';
 import {createGroundShade,groundShadeMesh} from './avatar.cinematic.depth';
 import {phoneRenderLimit} from './avatar.quality.v31';
-import {nextRenderScale} from './avatar.render.budget';
+import {nextRenderScale,studioRenderExtent} from './avatar.render.budget';
 import {createExpressionControl} from './avatar.expression.control';
 import {createCharacterLightMap} from './avatar.light-map';
 import {createTexturedAvatar} from './avatar.textured.runtime';
@@ -73,7 +73,7 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
       }
       if(runtime){contact.material.opacity=Math.max(.14,1-runtime.root.position.y*1.6);contact.scale.setScalar(1+runtime.root.position.y*.6);directionalShade.material.opacity=Math.max(.12,.86-runtime.root.position.y);directionalShade.scale.setScalar(1+runtime.root.position.y*.4);}
       if(shot==='orbit'&&runtime&&!reduced.matches){orbitAngle=(orbitAngle+dt*.38)%(Math.PI*2);pose();}
-      renderer.render(scene,camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(mobile&&runtime&&!loading&&measured>=90&&now-lastAdapt>3200){lastAdapt=now;const limit=phoneRenderLimit(quality,drawCost>24?Math.max(52,frameAverage):frameAverage,measured,phoneLimit);if(limit!==phoneLimit){phoneLimit=limit;resize();}}if(!mobile&&measured>30&&now-lastAdapt>2500&&!loading){lastAdapt=now;const next=nextRenderScale(frameScale,frameAverage,measured,mobile);if(Math.abs(next-frameScale)>.01){frameScale=next;resize();}}if(now-lastTelemetry>1000){lastTelemetry=now;canvas.dataset.rbFps=String(Math.round(1000/frameAverage));canvas.dataset.rbResolution=renderer.domElement.width+'×'+renderer.domElement.height;canvas.dataset.rbRenderScale=String(Math.round(frameScale*100));canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbTextures=String(renderer.info.memory.textures);}if(shaderError){fail('Material shader compilation failed');return;}dirty=false;if(runtime){if(awaitingFrame){awaitingFrame=false;onAssetStatus('ready',runtime.assetLabel??'Selected fitted wardrobe rendered');}onFrame();}
+      renderer.render(scene,camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(mobile&&runtime&&!loading&&measured>=90&&now-lastAdapt>3200){lastAdapt=now;const limit=phoneRenderLimit(quality,drawCost>24?Math.max(52,frameAverage):frameAverage,measured,phoneLimit);if(limit!==phoneLimit){phoneLimit=limit;resize();}}if(!mobile&&measured>30&&now-lastAdapt>2500&&!loading){lastAdapt=now;const next=nextRenderScale(frameScale,Math.max(frameAverage,drawCost*1.15),measured,mobile);if(Math.abs(next-frameScale)>.01){frameScale=next;resize();}}if(now-lastTelemetry>1000){lastTelemetry=now;canvas.dataset.rbFps=String(Math.round(1000/frameAverage));canvas.dataset.rbResolution=renderer.domElement.width+'×'+renderer.domElement.height;canvas.dataset.rbRenderScale=String(Math.round(frameScale*100));canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbTextures=String(renderer.info.memory.textures);}if(shaderError){fail('Material shader compilation failed');return;}dirty=false;if(runtime){if(awaitingFrame){awaitingFrame=false;onAssetStatus('ready',runtime.assetLabel??'Selected fitted wardrobe rendered');}onFrame();}
       if(anim||living||(runtime&&hasMotionBlend(runtime))){dirty=true;schedule();}else previous=0;
     }catch(error){fail(error instanceof Error?error.message:'WebGL draw failed');}
   };
@@ -95,7 +95,7 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
     invalidate();
   };
   const stopExperience=subscribeExperience(applyExperience);
-  const resize=()=>{if(disposed||failed)return;const rect=canvas.getBoundingClientRect();if(rect.width<2||rect.height<2)return;const limit=mobile?phoneLimit:1920;const scale=Math.min(mobile?(quality==='detail'?2.5:2):quality==='detail'?1.75:1.25,limit/Math.max(rect.width,rect.height))*frameScale;const width=Math.max(1,Math.round(rect.width*scale)),height=Math.max(1,Math.round(rect.height*scale));if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);const aspect=rect.width/rect.height;if(Math.abs(camera.aspect-aspect)>.0001){camera.aspect=aspect;pose();}invalidate();};
+  const resize=()=>{if(disposed||failed)return;const rect=canvas.getBoundingClientRect();if(rect.width<2||rect.height<2)return;const limit=mobile?phoneLimit:1920;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?(quality==='detail'?2.5:2):quality==='detail'?1.75:1.25),limit,frameScale,mobile?(quality==='detail'?900000:560000):2073600);if(!extent)return;const {width,height}=extent;canvas.dataset.rbRenderPixels=String(width*height);if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);const aspect=rect.width/rect.height;if(Math.abs(camera.aspect-aspect)>.0001){camera.aspect=aspect;pose();}invalidate();};
   const drain=async()=>{
     if(loading||disposed||failed)return;loading=true;
     try{
