@@ -11,10 +11,27 @@ assert.ok(origin,'Set RB_BROWSER_URL to the exact candidate deployment URL');
 const url=new URL(origin);const local=process.env.RB_LOCAL_BUILD==='1';if(local){assert.equal(url.origin,'http://127.0.0.1:4173');assert.notEqual(process.env.RB_REQUIRE_AUTH,'1','Local build cannot verify real authentication');}else assert.equal(url.protocol,'https:');assert.equal(url.origin,origin.replace(/\/$/,''),'Use only the deployment origin');assert.ok(!url.username&&!url.password,'Credentials must not appear in the deployment URL');assert.ok(local||url.hostname==='rich-bizness.com'||url.hostname==='rich-bizness-mobile-app.vercel.app'||/^rich-bizness-[a-z0-9]+-rich-bizness-llc\.vercel\.app$/.test(url.hostname),'Unrecognized Rich Bizness deployment');
 const expected=process.env.RB_EXPECTED_COMMIT;assert.match(expected??'',/^[a-f0-9]{40}$/);
 if(process.env.RB_REQUIRE_AUTH==='1')assert.ok(process.env.RB_BROWSER_EMAIL&&process.env.RB_BROWSER_PASSWORD,'Dedicated browser-test identity secrets are not configured');
+const authRequired=process.env.RB_REQUIRE_AUTH==='1';
+const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
+const canonicalPath=path=>local?path:path.replace(/\.html$/,'');
+const sameRoute=(actual,expected)=>{if(!actual||!expected)return false;const a=new URL(actual,url),b=new URL(expected,url);return a.origin===url.origin&&b.origin===url.origin&&canonicalPath(a.pathname)===canonicalPath(b.pathname)&&a.search===b.search&&a.hash===b.hash;};
+if(!local){assert.ok(sameRoute('/admin','/admin.html'));assert.ok(!sameRoute('/profile','/admin.html'));assert.ok(!sameRoute('https://example.invalid/admin','/admin.html'));assert.ok(!sameRoute('/admin?x=1','/admin.html'));}
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
- const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
- if(local)await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
+ // No live application writes, payment requests or socket mutations in release smoke.
+ await context.routeWebSocket('**/*', ws=>ws.close());
+ await context.route('**/*',route=>{
+   const request=route.request(),target=new URL(request.url()),method=request.method();
+   if(target.origin===url.origin&&['GET','HEAD','OPTIONS'].includes(method)&&!target.pathname.startsWith('/api/'))return route.continue();
+   if(!authRequired||target.origin!==authOrigin)return route.abort();
+   if(method==='OPTIONS')return route.continue();
+   if(['GET','HEAD'].includes(method)&&(target.pathname==='/auth/v1/user'||(target.pathname.startsWith('/rest/v1/')&&!target.pathname.startsWith('/rest/v1/rpc/'))||target.pathname.startsWith('/storage/v1/object/public/')))return route.continue();
+   if(method==='POST'&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password')return route.continue();
+   const readRpc=new Set(['rb_portal_elite_snapshot','rb_portal_universe_snapshot','rb_avatar_runtime_snapshot','rb_profile_universe_snapshot','rb_feed_snapshot']);
+   if(method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&readRpc.has(target.pathname.split('/').pop()))return route.continue();
+   return route.abort();
+ });
  const page=await context.newPage(), errors=[];
  page.on('pageerror',e=>errors.push(e.name));
  const manifestUrl=new URL('/rb-section-release.json',url).href;
@@ -47,7 +64,16 @@ try{
  for(let start=0;start<matrix.length;start+=6){
    const batch=matrix.slice(start,start+6);
    await Promise.all(batch.map(async ({path,owner})=>{
-     const response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});
+     let response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});
+     if(!local&&[301,308].includes(response.status())&&path.endsWith('.html')){
+       const location=response.headers()['location'];
+       assert.ok(location,'Missing canonical redirect: '+path);
+       const target=new URL(location,url);
+       assert.equal(target.origin,url.origin,'External route redirect: '+path);
+       assert.equal(target.pathname,canonicalPath(path),'Wrong canonical route: '+path);
+       assert.equal(target.search+target.hash,'','Unexpected redirect query: '+path);
+       response=await context.request.get(target.href,{maxRedirects:0,timeout:15000});
+     }
      assert.equal(response.status(),200,'Unavailable HTML entry: '+path);
      const html=await response.text();
      assert.ok((response.headers()['content-type']??'').toLowerCase().includes('text/html'),'Non-HTML entry: '+path);
@@ -56,6 +82,33 @@ try{
      assert.ok(scripts.length,'Missing compiled entry script: '+path);
      for(const asset of scripts)entryAssets.add(asset);
    }));
+ }
+ // Exercise every declared legacy redirect against the hosted deployment as well as all canonical entry owners.
+ if(!local){
+   const config=JSON.parse(readFileSync(resolve('vercel.json'),'utf8'));
+   assert.equal(config.cleanUrls,true,'Unexpected hosting URL contract');
+   for(const rule of config.redirects){
+     const destination=new URL(rule.destination,url);
+     assert.equal(destination.origin,url.origin,'External redirect in release configuration');
+     const owner=matrix.find(entry=>canonicalPath(entry.path)===canonicalPath(destination.pathname))?.owner;
+     assert.ok(owner,'Redirect destination lacks a real entry: '+rule.source);
+     let current=new URL(rule.source,url);
+     for(let hop=0;hop<3;hop++){
+       const response=await context.request.get(current.href,{maxRedirects:0,timeout:15000});
+       if(response.status()===200){
+         assert.ok(hop>0,'Legacy redirect not applied: '+rule.source);
+         assert.ok(sameRoute(current.href,destination.href),'Wrong legacy redirect destination: '+rule.source);
+         assert.equal(ownerOf(await response.text()),owner,'Wrong legacy redirect page owner: '+rule.source);
+         break;
+       }
+       assert.ok([301,302,307,308].includes(response.status())&&hop<2,'Legacy redirect failed: '+rule.source);
+       const location=response.headers()['location'];assert.ok(location,'Missing legacy redirect location');
+       const next=new URL(location,current);assert.equal(next.origin,url.origin,'External legacy redirect: '+rule.source);
+       assert.ok(sameRoute(next.href,destination.href)||sameRoute(next.href,new URL(canonicalPath(rule.source),url).href),'Wrong intermediate legacy redirect: '+rule.source);
+       current=next;
+     }
+   }
+   console.log('Hosted legacy redirect contract: '+config.redirects.length+' configured aliases verified');
  }
  for(const asset of entryAssets){
    const response=await context.request.get(new URL(asset,url).href,{maxRedirects:0,timeout:15000});
@@ -69,7 +122,7 @@ try{
  assert.equal(await page.locator('.rb-home').count(),1,'Duplicate Home mount');
  await page.locator('.rb-home__enter').click();
  await page.locator('#authForm').waitFor({state:'visible'});
- assert.equal(new URL(page.url()).searchParams.get('next'),'/portal.html','Home lost Portal return route');
+ assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');
  await visit('/','.rb-home h1');
  const art=await page.evaluate(async()=>{const home=document.querySelector('.rb-home');const css=getComputedStyle(home).getPropertyValue('--rb-universe-art');const source=css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];if(!source)return null;const image=new Image();image.src=source;await image.decode();return {source,width:image.naturalWidth,height:image.naturalHeight};});assert.ok(art&&art.width===1080&&art.height>650&&art.source.includes('rb-universe-mobile.webp'),'Mobile artwork missing or wrong variant');
  await visit('/on-the-go-dash.html','#app');
@@ -85,13 +138,13 @@ try{
   const tap=page.locator('a[href^="/tap-in.html?next="]');
   await tap.waitFor({state:'visible',timeout:20000});
   const destination=new URL(await tap.getAttribute('href'),url);
-  assert.equal(destination.searchParams.get('next'),path,'World lost its Rich ID return path: '+room);
+  assert.ok(sameRoute(destination.searchParams.get('next'),path),'World lost its Rich ID return path: '+room);
   assert.equal(await page.locator('#organization-workspace').count(),0,'Guest must never see organization registration');
   assert.equal(await page.locator('#app input[type="search"]').count(),0,'Guest must not see member directory controls');
  }
  await visit('/creator-dimensions.html','#authForm');
- assert.equal(new URL(page.url()).pathname,'/tap-in.html','Creator Secret Door must require Rich ID');
- assert.equal(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html','Creator Secret Door lost return route');
+ assert.ok(sameRoute(new URL(page.url()).pathname,'/tap-in.html'),'Creator Secret Door must require Rich ID');
+ assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html'),'Creator Secret Door lost return route');
  assert.equal(await page.locator('[data-enter], [data-request]').count(),0,'Guest must not access paid dimension controls');
  // Cross-section new-user regressions: compiled, real Chromium, no fake login.
  await visit('/search.html','#searchInput');
@@ -111,8 +164,8 @@ try{
  for(const privateRoute of ['/profile.html','/edit-profile.html','/settings.html','/admin.html','/messages.html','/notifications.html','/avatar-characters.html','/avatar.html']){
   await visit(privateRoute,'#authForm');
   const redirect=new URL(page.url());
-  assert.equal(redirect.pathname,'/tap-in.html','Protected guest route did not reach Tap In: '+privateRoute);
-  assert.equal(redirect.searchParams.get('next'),privateRoute,'Sign-in return path lost: '+privateRoute);
+  assert.ok(sameRoute(redirect.pathname,'/tap-in.html'),'Protected guest route did not reach Tap In: '+privateRoute);
+  assert.ok(sameRoute(redirect.searchParams.get('next'),privateRoute),'Sign-in return path lost: '+privateRoute);
  }
  await visit('/tap-in.html','#authForm');
  assert.equal(await page.locator('.auth-shell').count(),1,'Duplicate access shell');
@@ -128,7 +181,19 @@ try{
   // Never emit credentials, tokens, screenshots of private data, or browser state.
   await page.locator('#email').fill(process.env.RB_BROWSER_EMAIL);
   await page.locator('#password').fill(process.env.RB_BROWSER_PASSWORD);
+  const inputMatches=await page.locator('#authForm').evaluate((form,expected)=>form.querySelector('#email').value===expected.email&&form.querySelector('#password').value===expected.password,{email:process.env.RB_BROWSER_EMAIL,password:process.env.RB_BROWSER_PASSWORD});
+  assert.ok(inputMatches,'AUTH_INPUT_MISMATCH: browser input changed supplied credentials');
+  assert.ok(await page.locator('#authForm').evaluate(form=>form.checkValidity()),'AUTH_INPUT_INVALID: browser form validation failed');
+  const passwordResponse=page.waitForResponse(response=>{const target=new URL(response.url());return target.origin===authOrigin&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password'&&response.request().method()==='POST';},{timeout:20000}).catch(()=>null);
   await page.locator('#submitButton').click();
+  const response=await passwordResponse;
+  if(!response)throw Error('AUTH_REQUEST_MISSING: no password response from authoritative Supabase project');
+  if(!response.ok()){
+    let code='unclassified';
+    try{const body=await response.json();if(['invalid_credentials','email_not_confirmed','user_banned','over_request_rate_limit','validation_failed'].includes(body.error_code??body.code))code=body.error_code??body.code;}catch{}
+    throw Error('AUTH_REJECTED: HTTP '+response.status()+'; category '+code+'; Portal rendering not attempted.');
+  }
+  console.log('AUTH_ACCEPTED: password response succeeded; verifying actual Portal rendering');
   await page.locator('.portal-command').waitFor({state:'visible',timeout:45000});
   assert.equal(await page.locator('.portal-route-layer a').count(),8);
   await page.waitForFunction(()=>document.querySelector('#rbPortalStatus')?.textContent?.startsWith('Synced'),{},{timeout:30000});
@@ -138,7 +203,7 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('canvas')].some(c=>c.dataset.rbRenderState==='frame-rendered'),{},{timeout:90000});
   for(const route of ['/profile.html','/edit-profile.html','/settings.html','/search.html','/feed.html']){
     await visit(route,'#app[data-page-mounted="true"]');
-    assert.equal(new URL(page.url()).pathname,route,'Authenticated route redirected');
+    assert.ok(sameRoute(new URL(page.url()).pathname,route),'Authenticated route redirected');
     const mini=page.locator('#rb-omni-mini');await mini.waitFor({state:'attached'});
     await mini.getByRole('button',{name:'Open Mini Omni Dial'}).click();
     await mini.getByText(/Saved character:|Customize your character/).waitFor({state:'visible',timeout:20000});
