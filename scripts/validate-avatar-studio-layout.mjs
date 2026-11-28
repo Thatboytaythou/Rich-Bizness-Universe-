@@ -16,7 +16,7 @@ console.log('Avatar Studio: six workspaces, unique control IDs, mobile-first lay
 const graphics=readFileSync(root+'avatar.graphics.ts','utf8');
 assert.match(graphics,/if\(mobile&&runtime\)\{scene.remove\(runtime.root\);disposeSkinnedAvatar\(runtime\);runtime=null/);
 assert.match(graphics,/mobileFitTail=job\.then/);
-assert.match(graphics,/let phoneLimit=640/);assert.match(graphics,/const limit=mobile\?phoneLimit:1920/);
+assert.match(graphics,/let phoneLimit=device\.initialEdge/);assert.match(graphics,/Math\.min\(device\.maxEdge,phoneRenderLimit/);assert.match(graphics,/const limit=mobile\?phoneLimit:1920/);
 assert.match(graphics,/if\(canvas.width!==width\|\|canvas.height!==height\)renderer.setSize/);
 assert.match(graphics,/safe fallback \(enhanced fit unavailable\)/);
 assert.match(source,/if\(!mobile&&!graphics&&!graphicsLoading\)void enable\(\)/);
