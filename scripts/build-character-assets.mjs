@@ -66,7 +66,7 @@ try{
     // Export a separate index-only mobile groom and fitted garment LOD. Retain full source GLB.
     groomProbe={sourceTriangles:triangles,variants:[]};
     for(const quality of ['auto','detail']){
-      const copy=JSON.parse(JSON.stringify(j)),originalBin=Buffer.from(b.subarray(offset,offset+j.buffers[0].byteLength)),chunks=[originalBin];let length=originalBin.length,removed=0,clusters=0,cells=0;const reductions=[];
+      const copy=JSON.parse(JSON.stringify(j)),originalBin=Buffer.from(b.subarray(offset,offset+j.buffers[0].byteLength)),chunks=[originalBin];let length=originalBin.length,removed=0,clusters=0,cells=0,indexBytesSaved=0;const reductions=[];
       const copyMesh=copy.meshes[skinnedNode.mesh];
       for(const [pi,p] of mesh.primitives.entries()){
         const material=j.materials[p.material]?.name??'',beard=/^beard$/i.test(material);
@@ -77,8 +77,8 @@ try{
         if(beard)lod=thinBeardIndices(positions,idx,quality==='detail'?9000:1200,protectedVertices);
         else {const geo=new THREE.BufferGeometry();for(const [k,a] of Object.entries({position:'POSITION',normal:'NORMAL',uv:'TEXCOORD_0',skinIndex:'JOINTS_0',skinWeight:'WEIGHTS_0'}))if(p.attributes[a]!==undefined)geo.setAttribute(k,read(p.attributes[a],k==='skinIndex'));geo.setIndex(read(p.indices,true));geo.morphTargetsRelative=true;if(p.targets?.length)geo.morphAttributes.position=p.targets.map(t=>t.POSITION===undefined?new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*3),3):read(t.POSITION));const reduced=reducePhoneWardrobe(geo,[0],1,idx.length/3,protectedVertices);if(reduced){lod={indices:Array.from(reduced.geometry.index.array),removedTriangles:reduced.removedTriangles,clusters:0,cells:0};reduced.geometry.dispose();}geo.dispose();}
         if(!lod)continue;reductions.push({material,removed:lod.removedTriangles});
-        const pad=(4-length%4)%4;if(pad){chunks.push(Buffer.alloc(pad));length+=pad;}const data=Buffer.alloc(lod.indices.length*4);for(const [i,v] of lod.indices.entries())data.writeUInt32LE(v,i*4);
-        const view=copy.bufferViews.length;copy.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target:34963});const accessor=copy.accessors.length;copy.accessors.push({bufferView:view,componentType:5125,count:lod.indices.length,type:'SCALAR'});copyMesh.primitives[pi].indices=accessor;chunks.push(data);length+=data.length;removed+=lod.removedTriangles;clusters+=lod.clusters;cells+=lod.cells;
+        const pad=(4-length%4)%4;if(pad){chunks.push(Buffer.alloc(pad));length+=pad;}const short=lod.indices.every(v=>Number.isInteger(v)&&v>=0&&v<=65535),width=short?2:4;const data=Buffer.alloc(lod.indices.length*width);for(const [i,v] of lod.indices.entries()){assert.ok(Number.isInteger(v)&&v>=0&&v<positions.count);if(short)data.writeUInt16LE(v,i*width);else data.writeUInt32LE(v,i*width);}indexBytesSaved+=lod.indices.length*(4-width);
+        const view=copy.bufferViews.length;copy.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target:34963});const accessor=copy.accessors.length;copy.accessors.push({bufferView:view,componentType:short?5123:5125,count:lod.indices.length,type:'SCALAR'});copyMesh.primitives[pi].indices=accessor;chunks.push(data);length+=data.length;removed+=lod.removedTriangles;clusters+=lod.clusters;cells+=lod.cells;
       }
       const measured=triangles-removed;let filename=null;
       if(removed){copy.buffers[0].byteLength=length;const binary=Buffer.concat(chunks);let json=Buffer.from(JSON.stringify(copy));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const binPadded=Buffer.concat([binary,Buffer.alloc((4-binary.length%4)%4)]);const h=Buffer.alloc(20),bh=Buffer.alloc(8);h.writeUInt32LE(0x46546c67,0);h.writeUInt32LE(2,4);h.writeUInt32LE(20+json.length+8+binPadded.length,8);h.writeUInt32LE(json.length,12);h.writeUInt32LE(0x4e4f534a,16);bh.writeUInt32LE(binPadded.length,0);bh.writeUInt32LE(0x004e4942,4);filename='rb-elite-emerald-legacy-groom-'+(quality==='auto'?'adaptive':'enhanced')+'.glb';writeFileSync(join(dest,filename),Buffer.concat([h,json,bh,binPadded]));assert.equal(copy.skins.length,j.skins.length);assert.equal(copy.animations.length,j.animations.length);}
@@ -96,7 +96,10 @@ try{
       for(const [pi,p] of mesh.primitives.entries()){const q=writtenJson.meshes[skinnedNode.mesh].primitives[pi];assert.deepEqual(q.attributes,p.attributes);assert.deepEqual(q.targets,p.targets);assert.equal(q.material,p.material);}
       assert.ok(verified>0 && verified<phoneTriangleBudget(quality),'Emerald '+quality+' geometry budget exceeded: '+verified);
       console.log('V1 hard Emerald geometry gate: '+quality+' '+verified+' < '+phoneTriangleBudget(quality));
-      groomProbe.variants.push({quality,filename,triangles:measured,removedTriangles:removed,clusters,cells,reductions,admitted:admitsPhoneMesh(quality,measured)});
+      const writtenBin=written.subarray(20+written.readUInt32LE(12)+8);
+      for(const [pi,p] of writtenJson.meshes[skinnedNode.mesh].primitives.entries()){if(p.indices===mesh.primitives[pi].indices)continue;const a=writtenJson.accessors[p.indices],v=writtenJson.bufferViews[a.bufferView],width=a.componentType===5123?2:4;assert.ok([5123,5125].includes(a.componentType));assert.equal(v.byteLength,a.count*width);for(let i=0;i<a.count;i++){const index=width===2?writtenBin.readUInt16LE(v.byteOffset+i*width):writtenBin.readUInt32LE(v.byteOffset+i*width);assert.ok(index<writtenJson.accessors[p.attributes.POSITION].count,'Mobile index out of range');}}
+      console.log('V1 Emerald index encoding '+quality+': '+indexBytesSaved+' bytes avoided versus uint32; GLB '+written.length+' bytes');
+      groomProbe.variants.push({quality,filename,triangles:measured,removedTriangles:removed,clusters,cells,reductions,indexBytesSaved,bytes:written.length,admitted:admitsPhoneMesh(quality,measured)});
     }console.log('V1 actual Emerald groom GLB: '+JSON.stringify(groomProbe));}
   }
   let originalSculpt=null;
