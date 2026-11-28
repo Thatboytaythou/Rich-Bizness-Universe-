@@ -198,7 +198,8 @@ export function setAvatarMotion(runtime: SkinnedAvatarRuntime, motion: AvatarMot
     next.clampWhenFinished = false;
   }
   next.play();
-  beginMotionBlend(runtime,next,entries,naturalMotionFade(runtime.currentMotion,motion,fadeSeconds));
+  const gait=new Set<THREE.AnimationAction>();for(const key of ['walk','run']){const action=runtime.actions.get(key);if(action)gait.add(action);}
+  beginMotionBlend(runtime,next,entries,naturalMotionFade(runtime.currentMotion,motion,fadeSeconds),gait.has(next)?gait:undefined);
   runtime.currentAction = next;
   runtime.currentMotion = motion;
 }
