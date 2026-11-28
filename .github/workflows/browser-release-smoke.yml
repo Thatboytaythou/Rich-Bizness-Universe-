@@ -1,7 +1,7 @@
 name: Rich Bizness browser release smoke
 on:
   push:
-    branches: [release/v1-foundation]
+    branches: [release/v1-foundation, hotfix/feed-production-stability]
   workflow_dispatch:
     inputs:
       candidate:
