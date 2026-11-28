@@ -10,3 +10,8 @@ export function createCartGate(initialKey:string|null=null){
   finishCheckout(confirmed:boolean){if(busy!=='checkout')return;if(confirmed)key=null;busy=null;revision++;},
  };
 }
+
+// A paused service cannot certify a previously attempted checkout as never started.
+export function canReleaseCheckoutKey(state:unknown,previouslyPending:boolean):boolean{
+ return state==='paid'||(state==='not_started'&&!previouslyPending);
+}

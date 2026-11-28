@@ -25,3 +25,7 @@ rows=[{...row,created_at:new Date(now-21*3600000).toISOString()}];assert.equal((
 rows=[{...row,payment_status:'paid',stripe_payment_intent_id:'pi_verified'}];assert.equal((await runStoreCheckout(io,owner,nonce,now)).state,'paid');assert.equal((await runStoreCheckout({...io,hasRefund:async()=>true},owner,nonce,now)).state,'refund_review');assert.deepEqual(calls,[]);
 assert.equal(BUCKETS.podcastVideo,'podcast-video');assert.equal(uploadBucketMode('podcast-video',true),'public');assert.equal(uploadBucketMode('store-digital',false),'private');assert.equal(uploadBucketMode('store-digital',true),null);assert.equal(uploadBucketMode('Avatars',true),null);assert.equal(uploadBucketMode('avatars',false),null);
 console.log('Store V2 isolated checkout: disabled/unsupported cart, owner binding, server amount, Stripe metadata, retry reuse, old pending review, verified receipt and refund gates; canonical upload visibility passed.');
+
+const {canReleaseCheckoutKey}=await import('../apps/web/src/pages/store/store.cart-gate.ts');
+assert.equal(canReleaseCheckoutKey('not_started',false),true);assert.equal(canReleaseCheckoutKey('not_started',true),false);assert.equal(canReleaseCheckoutKey('paid',true),true);assert.equal(canReleaseCheckoutKey('pending',false),false);
+console.log('Previously submitted checkout keys survive service disablement and ambiguous responses.');

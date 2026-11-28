@@ -10,7 +10,7 @@ type Row=Record<string,any>;
 type Channel=ReturnType<typeof supabase.channel>;
 type CleanupHost=Window&{__rbPageCleanup?:(()=>void|Promise<void>)|null};
 const esc=(v:unknown)=>String(v??'').replace(/[&<>'\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','\"':'&quot;'}[c]??c));
-import {createCartGate} from './store.cart-gate';
+import {createCartGate,canReleaseCheckoutKey} from './store.cart-gate';
 const money=(c:unknown,currency='usd')=>new Intl.NumberFormat('en-US',{style:'currency',currency:String(currency||'usd').toUpperCase()}).format(Number(c??0)/100);
 const art=(p:Product)=>p.image_url||p.cover_url||'/images/brand/IMG_5997.png';
 
@@ -45,7 +45,7 @@ export async function mount():Promise<void>{
   if(!userId||!checkoutStorage){location.href='/tap-in.html?next=%2Fstore.html';return;}
   if(!userStateVerified){note('Refresh your verified store state first.');return;}
   checkoutBusy=true;button.disabled=true;button.textContent='VERIFYING SECURE CHECKOUT…';
-  let confirmed=false,redirecting=false;
+  let confirmed=false,redirecting=false;const previouslyPending=cartGate.uncertain;
   try{
    const session=getAuthSnapshot().session;
    if(!session||session.user.id!==userId)throw Error('Rich ID changed.');
@@ -56,6 +56,7 @@ export async function mount():Promise<void>{
    if(!isCurrent())return;
    const result=(payload??{}) as Row;
    if(result.state==='not_started'&&result.checkoutKey===checkoutKey){
+    if(!canReleaseCheckoutKey(result.state,previouslyPending)){note('Earlier checkout remains unconfirmed. No new payment was opened; retain this reference.');return;}
     sessionStorage.removeItem(checkoutStorage);confirmed=true;
     note(result.error==='checkout_not_enabled'?'Online checkout is not enabled yet. Your cart has not been submitted.':'This cart is not eligible for online checkout. No order was submitted.');return;
    }

@@ -78,8 +78,8 @@ export default async function handler(req,res){
    eligibleCart:async id=>{
     const cart=checked(await admin.from('store_cart_items').select('product_id,quantity,price_cents,currency').eq('user_id',id).limit(MAX_ROWS+1));
     if(!cart.length||cart.length>MAX_ROWS||cart.some(r=>!UUID.test(r.product_id)||!Number.isSafeInteger(r.quantity)||r.quantity<1||!validAmount(r.price_cents)||r.currency?.toLowerCase()!=='usd'))return false;
-    const ids=unique(cart.map(r=>r.product_id)),products=checked(await admin.from('products').select('id,is_digital,price_cents,currency,status,is_public').in('id',ids)),total=cart.reduce((sum,row)=>sum+row.quantity*row.price_cents,0);
-    return validAmount(total)&&total>=50&&ids.length===products.length&&cart.every(row=>products.some(p=>p.id===row.product_id&&p.is_digital===true&&p.status==='active'&&p.is_public===true&&p.price_cents===row.price_cents&&p.currency?.toLowerCase()==='usd'));
+    const ids=unique(cart.map(r=>r.product_id)),products=checked(await admin.from('products').select('id,is_digital,price_cents,currency,status,is_public,fulfillment_type').in('id',ids)),total=cart.reduce((sum,row)=>sum+row.quantity*row.price_cents,0);
+    return validAmount(total)&&total>=50&&ids.length===products.length&&cart.every(row=>products.some(p=>p.id===row.product_id&&p.is_digital===true&&(p.fulfillment_type??'digital')==='digital'&&p.status==='active'&&p.is_public===true&&p.price_cents===row.price_cents&&p.currency?.toLowerCase()==='usd'));
    },
    reserveOrders:async key=>{const data=checked(await user.rpc('rb_store_checkout',{p_idempotency_key:key}));if(data?.ok!==true||data.checkout_key!==key)throw Error('order_creation_unconfirmed');},
    hasRefund:async intent=>Boolean(checked(await admin.from('rb_stripe_refund_review').select('payment_intent_id').eq('payment_intent_id',intent).limit(1)).length),

@@ -1,6 +1,8 @@
 -- DEVELOPMENT PROPOSAL ONLY. Never auto-apply or enable production checkout.
 -- Positive-price USD digital orders only; existing keys and financial records remain untouched.
 begin;
+-- Refuse to activate a reserved namespace if an unexpected pre-existing row exists.
+do $$begin if exists(select 1 from public.store_orders where metadata->>'checkout_key' like 'rb-store-v2:%' and (buyer_id is null or split_part(metadata->>'checkout_key',':',2)<>buyer_id::text)) then raise exception 'existing_checkout_namespace_conflict'; end if; end$$;
 create or replace function public.rb_guard_store_checkout_v2()
 returns trigger language plpgsql set search_path='' as $$
 declare k text:=new.metadata->>'checkout_key'; old_key text;
