@@ -1,3 +1,4 @@
+import {fetchJsonWithTimeout} from '../../core/lifecycle/browser-capabilities';
 import {recentPaidReceipts} from './live.receipts';
 import './live.gifts.css';
 import type { Room, LocalAudioTrack, LocalVideoTrack } from 'livekit-client';
@@ -266,7 +267,7 @@ export async function mount(): Promise<void> {
       .subscribe();
   };
 
-  const tokenFor = async (stream: Row, role: 'host'|'viewer') => { if(!requireUser())throw new Error('Tap in to enter Live rooms.');const {data:{session}}=await supabase.auth.getSession();if(!session||session.user.id!==userId)throw new Error('Your Rich ID session expired.');const response=await fetch('/api/live/token',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({roomName:stream.livekit_room_name,streamId:stream.id,role}),signal:AbortSignal.timeout(12000)});const payload=await response.json();if(!response.ok||payload.ok!==true||payload.roomName!==stream.livekit_room_name||payload.role!==role||typeof payload.token!=='string'||typeof payload.url!=='string'||!payload.url.startsWith('wss://'))throw new Error('Live room authorization unavailable.');return payload; };
+  const tokenFor = async (stream: Row, role: 'host'|'viewer') => { if(!requireUser())throw new Error('Tap in to enter Live rooms.');const {data:{session}}=await supabase.auth.getSession();if(!session||session.user.id!==userId)throw new Error('Your Rich ID session expired.');const {response,payload}=await fetchJsonWithTimeout('/api/live/token',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({roomName:stream.livekit_room_name,streamId:stream.id,role})},12000);if(!response.ok||payload.ok!==true||payload.roomName!==stream.livekit_room_name||payload.role!==role||typeof payload.token!=='string'||typeof payload.url!=='string'||!payload.url.startsWith('wss://'))throw new Error('Live room authorization unavailable.');return payload; };
 
   const popIn = async (stream: Row) => {
     if(viewerStarting||viewerDisconnecting||!isCurrent())return;

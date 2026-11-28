@@ -1,3 +1,4 @@
+import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
@@ -24,8 +25,7 @@ export async function mount(): Promise<void> {
   const auth = getAuthSnapshot();
   const user = auth.user;
   const userId = user?.id ?? null;
-  const sessionId = localStorage.getItem('rb_watch_session') || crypto.randomUUID();
-  localStorage.setItem('rb_watch_session', sessionId);
+  const sessionId = browserSessionId('rb_watch_session');
 
   let items: Row[] = [];
   let progress = new Map<string, Row>();

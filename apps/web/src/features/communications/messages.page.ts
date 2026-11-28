@@ -1,3 +1,4 @@
+import {secureId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { ROUTES } from '../../core/config/routes';
 import { supabase } from '../../core/supabase/client';
@@ -236,7 +237,7 @@ export async function mount(): Promise<void> {
     const fileInput=panel.querySelector<HTMLInputElement>('#attachmentInput')!,attach=panel.querySelector<HTMLButtonElement>('#attachButton')!;
     attach.onclick=()=>{if(privateReady&&!attachmentBusy&&currentThread(threadId))fileInput.click();};
     fileInput.onchange=async()=>{const file=fileInput.files?.[0];if(!file||attachmentBusy||!privateReady||!currentThread(threadId))return;if(!privateMime.has(file.type)||file.size<=0||file.size>26214400){setStatus('Unsupported file type or file exceeds 25 MB.');fileInput.value='';return;}
-      attachmentBusy=true;attach.disabled=true;const path=threadId+'/'+user.id+'/'+crypto.randomUUID();
+      attachmentBusy=true;attach.disabled=true;const path=threadId+'/'+user.id+'/'+secureId();
       try{const uploaded=await supabase.storage.from('rich-dm-private').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'});if(uploaded.error||!currentThread(threadId))throw Error('Private upload not confirmed.');const result=await supabase.rpc('rb_dm_finalize_private_asset',{p_thread_id:threadId,p_object_path:path,p_file_name:file.name});if(result.error||!result.data||!currentThread(threadId))throw Error('Private file delivery not confirmed.');setStatus('Private attachment delivered.');}
       catch{if(currentThread(threadId))setStatus('Private delivery not confirmed. Check conversation before retrying.');}finally{attachmentBusy=false;if(currentThread(threadId)){attach.disabled=false;fileInput.value='';scheduleThread(threadId);}}};
     feed.querySelectorAll<HTMLButtonElement>('[data-private-asset]').forEach(button=>button.onclick=async()=>{const asset=privateAssets.find(a=>a.object_path===button.dataset.privateAsset);if(!asset||!privateReady||!currentThread(threadId)||button.disabled)return;button.disabled=true;try{const {data,error}=await supabase.storage.from('rich-dm-private').download(asset.object_path);if(error||!data||!currentThread(threadId))throw Error('Private access unavailable.');const href=URL.createObjectURL(data);downloadUrls.add(href);const a=document.createElement('a');a.href=href;a.download=asset.file_name;a.click();setTimeout(()=>{URL.revokeObjectURL(href);downloadUrls.delete(href);},15000);}catch{setStatus('Private attachment unavailable.');}finally{if(button.isConnected)button.disabled=false;}});

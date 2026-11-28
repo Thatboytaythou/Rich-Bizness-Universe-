@@ -1,3 +1,4 @@
+import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
@@ -20,8 +21,7 @@ export async function mount(): Promise<void> {
 
   const user = getAuthSnapshot().user;
   const userId = user?.id ?? null;
-  const anonymousId = sessionStorage.getItem('rb_radio_anon') || crypto.randomUUID();
-  sessionStorage.setItem('rb_radio_anon', anonymousId);
+  const anonymousId = browserSessionId('rb_radio_anon','session');
 
   root.innerHTML = `<main class="sound-universe radio-universe"><div class="sound-wrap">
     <header class="sound-head"><a href="/portal.html">←</a><div class="sound-brand"><small>RICH BIZNESS LIVE AUDIO</small><h1>RADIO UNIVERSE</h1></div><nav class="sound-nav"><a href="/music.html">MUSIC</a><a href="/podcast.html">PODCAST</a><a class="active" href="/radio.html">RADIO</a></nav></header>

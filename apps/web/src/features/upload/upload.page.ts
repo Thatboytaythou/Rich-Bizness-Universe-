@@ -1,3 +1,4 @@
+import {secureId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './upload.css';
@@ -82,7 +83,7 @@ export async function mount(): Promise<void> {
     uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea'));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
     state.textContent='UPLOADING';state.classList.add('working');bar.style.width='10%';setMessage('Uploading…');
     const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||'bin';
-    const objectPath=`${user.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+    const objectPath=`${user.id}/${Date.now()}-${secureId()}.${ext}`;
     try{
       const {error:storageError}=await supabase.storage.from(route.bucket).upload(objectPath,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
       if(storageError)throw storageError;

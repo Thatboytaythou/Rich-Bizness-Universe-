@@ -1,3 +1,4 @@
+import {fetchJsonWithTimeout} from '../lifecycle/browser-capabilities';
 import {supabase} from '../supabase/client';
 import type {Room, RemoteTrack} from 'livekit-client';
 
@@ -6,8 +7,7 @@ type CallOptions={callId:string;kind:'audio'|'video';surface:HTMLElement;valid:(
 export async function connectPrivateCall({callId,kind,surface,valid,onStatus,onClosed}:CallOptions):Promise<PrivateCallSession>{
   const {data:{session},error}=await supabase.auth.getSession();
   if(error||!session||!valid())throw Error('Verified Rich ID required.');
-  const response=await fetch('/api/live/token',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({kind:'dm_call',callId}),signal:AbortSignal.timeout(12000)});
-  const payload=await response.json();
+  const {response,payload}=await fetchJsonWithTimeout('/api/live/token',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({kind:'dm_call',callId})},12000);
   if(!response.ok||payload.ok!==true||payload.callType!==kind||typeof payload.token!=='string'||typeof payload.url!=='string'||!payload.url.startsWith('wss://')||typeof payload.roomName!=='string'||!valid())throw Error('Verified call access unavailable.');
   const {Room,RoomEvent,Track}=await import('livekit-client');
   if(!valid())throw Error('Call cancelled.');
