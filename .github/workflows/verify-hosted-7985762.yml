@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7985762be83632851d999998d3171fffdfcf89d4
+          ref: a96db4591c73a69e890bf549dd02ffb9dcca0910
           persist-credentials: false
       - name: Check existing browser-test secret availability without exposing values
         env:
@@ -21,8 +21,8 @@ jobs:
           RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
         shell: bash
         run: |
-          if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then echo 'Existing Vercel browser access credential: configured'; else echo 'Existing Vercel browser access credential: not configured'; fi
-          if [ -n "$RB_BROWSER_EMAIL" ] && [ -n "$RB_BROWSER_PASSWORD" ]; then echo 'Dedicated browser-test credentials: configured; real authentication intentionally not executed by this nonmutating probe'; else echo 'Dedicated browser-test credentials: not configured'; fi
+          if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then echo 'Vercel automation credential configured'; else echo 'Vercel automation credential missing'; exit 1; fi
+          if [ -n "$RB_BROWSER_EMAIL" ] && [ -n "$RB_BROWSER_PASSWORD" ]; then echo 'Dedicated browser-test credentials configured'; else echo 'Dedicated browser-test credentials missing'; exit 1; fi
       - name: Install pinned Chromium runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rb-hosted" --ignore-scripts --no-audit --no-fund playwright@1.55.1
@@ -34,14 +34,36 @@ jobs:
           p=Path('scripts/browser-release-smoke.mjs')
           s=p.read_text()
           old="if(local)await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());"
-          new="await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin&&['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());"
+          new="""await context.routeWebSocket('**/*', ws=>ws.close());
+          await context.route('**/*',route=>{
+            const request=route.request(), target=new URL(request.url()), method=request.method();
+            if(target.origin===url.origin&&['GET','HEAD','OPTIONS'].includes(method)&&!target.pathname.startsWith('/api/'))return route.continue();
+            if(process.env.RB_REQUIRE_AUTH!=='1'||target.origin!=='https://xfsrqomsiulswbalgknx.supabase.co')return route.abort();
+            if(method==='OPTIONS')return route.continue();
+            if(['GET','HEAD'].includes(method)&&(target.pathname==='/auth/v1/user'||(target.pathname.startsWith('/rest/v1/')&&!target.pathname.startsWith('/rest/v1/rpc/'))||target.pathname.startsWith('/storage/v1/object/public/')))return route.continue();
+            if(method==='POST'&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password')return route.continue();
+            const readRpc=new Set(['rb_portal_elite_snapshot','rb_portal_universe_snapshot','rb_avatar_runtime_snapshot','rb_profile_universe_snapshot','rb_feed_snapshot']);
+            if(method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&readRpc.has(target.pathname.split('/').pop()))return route.continue();
+            return route.abort();
+          });"""
+          s=s.replace("reducedMotion:'reduce'","reducedMotion:'reduce',serviceWorkers:'block'",1)
           assert old in s
           p.write_text(s.replace(old,new,1))
           PY
       - name: Render exact hosted candidate with isolated backend and no data writes
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
-          RB_BROWSER_URL: https://rich-bizness-kcuy8mib1-rich-bizness-llc.vercel.app
-          RB_EXPECTED_COMMIT: 7985762be83632851d999998d3171fffdfcf89d4
+          RB_BROWSER_URL: https://rich-bizness-331mgcmtm-rich-bizness-llc.vercel.app
+          RB_EXPECTED_COMMIT: a96db4591c73a69e890bf549dd02ffb9dcca0910
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/browser-release-smoke.mjs
+      - name: Authenticate dedicated test identity and verify hosted journeys with application writes blocked
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
+          RB_BROWSER_URL: https://rich-bizness-331mgcmtm-rich-bizness-llc.vercel.app
+          RB_EXPECTED_COMMIT: a96db4591c73a69e890bf549dd02ffb9dcca0910
+          RB_REQUIRE_AUTH: '1'
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
+          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
         run: node scripts/browser-release-smoke.mjs
