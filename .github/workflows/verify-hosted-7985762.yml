@@ -1,0 +1,47 @@
+name: Exact candidate hosted verification
+on:
+  push:
+    branches: [verification/hosted-7985762]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-24.04
+    environment: browser-test
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7985762be83632851d999998d3171fffdfcf89d4
+          persist-credentials: false
+      - name: Check existing browser-test secret availability without exposing values
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
+          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then echo 'Existing Vercel browser access credential: configured'; else echo 'Existing Vercel browser access credential: not configured'; fi
+          if [ -n "$RB_BROWSER_EMAIL" ] && [ -n "$RB_BROWSER_PASSWORD" ]; then echo 'Dedicated browser-test credentials: configured; real authentication intentionally not executed by this nonmutating probe'; else echo 'Dedicated browser-test credentials: not configured'; fi
+      - name: Install pinned Chromium runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rb-hosted" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          "$RUNNER_TEMP/rb-hosted/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Restrict hosted smoke to exact origin and GET HEAD requests
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/browser-release-smoke.mjs')
+          s=p.read_text()
+          old="if(local)await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());"
+          new="await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin&&['GET','HEAD','OPTIONS'].includes(route.request().method())?route.continue():route.abort());"
+          assert old in s
+          p.write_text(s.replace(old,new,1))
+          PY
+      - name: Render exact hosted candidate with isolated backend and no data writes
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
+          RB_BROWSER_URL: https://rich-bizness-kcuy8mib1-rich-bizness-llc.vercel.app
+          RB_EXPECTED_COMMIT: 7985762be83632851d999998d3171fffdfcf89d4
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/browser-release-smoke.mjs
