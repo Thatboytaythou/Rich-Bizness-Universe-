@@ -2,8 +2,6 @@ name: Exact candidate hosted verification
 on:
   push:
     branches: [verification/hosted-7985762]
-    paths-ignore:
-      - '.github/workflows/verify-hosted-7985762.yml'
 permissions:
   contents: read
 jobs:
@@ -25,11 +23,18 @@ jobs:
         run: |
           if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then echo 'Vercel automation credential configured'; else echo 'Vercel automation credential missing'; exit 1; fi
           if [ -n "$RB_BROWSER_EMAIL" ] && [ -n "$RB_BROWSER_PASSWORD" ]; then echo 'Dedicated browser-test credentials configured'; else echo 'Dedicated browser-test credentials missing'; exit 1; fi
+          node --input-type=module <<'JS'
+          const email=process.env.RB_BROWSER_EMAIL??'',password=process.env.RB_BROWSER_PASSWORD??'';
+          if(/[\r\n]/.test(email)||/[\r\n]/.test(password))throw Error('AUTH_SECRET_FORMAT: a saved login secret contains a line break; enter the value directly with no copied extra lines.');
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))throw Error('AUTH_SECRET_FORMAT: browser-test email is not an email address.');
+          if(email!==email.trim())console.log('AUTH_SECRET_FORMAT: email has surrounding whitespace; Tap In normalizes it.');
+          console.log('AUTH_SECRET_FORMAT_OK: basic credential formatting checked without revealing values.');
+          JS
       - name: Install pinned Chromium runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rb-hosted" --ignore-scripts --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/rb-hosted/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Restrict hosted smoke to exact origin and GET HEAD requests
+      - name: Prepare canonical route checks and read-only browser guard
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -84,6 +89,17 @@ jobs:
           for old,new in replacements:
             assert s.count(old)==1,old
             s=s.replace(old,new,1)
+          # Validate actual DOM input roundtrip, not the existence of a GitHub secret alone.
+          old="  await page.locator('#password').fill(process.env.RB_BROWSER_PASSWORD);"
+          new="""  await page.locator('#password').fill(process.env.RB_BROWSER_PASSWORD);
+            const inputMatches=await page.locator('#authForm').evaluate((form,expected)=>{
+              const email=form.querySelector('#email'),password=form.querySelector('#password');
+              return email.value===expected.email&&password.value===expected.password;
+            },{email:process.env.RB_BROWSER_EMAIL,password:process.env.RB_BROWSER_PASSWORD});
+            assert.ok(inputMatches,'AUTH_INPUT_MISMATCH: browser input changed a supplied credential; check line breaks or formatting in the environment secret.');
+            console.log('AUTH_INPUT_OK: both credential fields round-tripped without transformation.');"""
+          assert s.count(old)==1
+          s=s.replace(old,new,1)
           # Separate actual password response from Portal rendering, without logging secrets or response bodies.
           old="  await page.locator('#submitButton').click();"
           new="""  const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
