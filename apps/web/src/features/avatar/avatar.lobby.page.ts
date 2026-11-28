@@ -1,10 +1,12 @@
 import {renderScheduler} from '../../core/experience/render-scheduler';
 import * as THREE from 'three';
 import {automotiveShell,foliageGeometry,streetVehicleBody,streetLampLens} from './avatar.visual.assets';
-import {createCinematicSky,createGroundShade,glassGradient} from './avatar.cinematic.depth';
+import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} from './avatar.cinematic.depth';
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
+import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
+import {studioRenderExtent} from './avatar.render.budget';
 import {createCharacterLightMap} from './avatar.light-map';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
@@ -295,6 +297,7 @@ export async function mount(): Promise<void> {
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
+  const device=currentDeviceGraphicsPolicy(mobile);phoneLimit=device.initialEdge;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
   const failure=(message:string)=>{if(graphicsFailed||disposed)return;graphicsFailed=true;stopFrames();stopLife();root.querySelector<HTMLElement>('#avatarLoading')?.remove();const panel=document.createElement('div');panel.className='al-loading';panel.setAttribute('role','status');panel.textContent=message+' ';const link=document.createElement('a');link.href='/avatar-characters.html';link.textContent='Return to Avatar Studio';const retry=document.createElement('a');retry.href=location.pathname+location.search;retry.textContent='Retry 3D';retry.style.marginInlineStart='12px';panel.append(link,retry);canvas.parentElement?.append(panel);canvas.dataset.rbRenderState='failed';root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=true);};
   try{renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: mobile?'low-power':'high-performance' });}catch{failure('3D graphics unavailable. Your saved Rich ID is unchanged.');return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failure('3D graphics paused. Your saved Rich ID is unchanged.');},{signal:abort.signal,once:true});
@@ -332,7 +335,7 @@ export async function mount(): Promise<void> {
     if(district==='personal'&&evening){sun.intensity=1.1;hemi.intensity=.95;fill.intensity=.85;rim.color.setHex(0xffbd72);rim.intensity=1.7;}
     if(district==='creative'){sun.intensity=1.8;hemi.intensity=1.6;rim.color.setHex(0x57c8a5);rim.intensity=2.7;}
     if(district==='personal'&&!evening){sun.intensity=2.25;hemi.intensity=1.55;fill.intensity=1.2;rim.intensity=1.4;}
-    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
+    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
     root.querySelector<HTMLElement>('#alExperienceMode')!.textContent=mode+' · '+value.behavior;
     const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick to move. Sprint, jump or pose, then explore a world.';
     if(value.behavior==='manual')avatarRuntime?.expression?.('neutral');
@@ -427,11 +430,11 @@ export async function mount(): Promise<void> {
   resize = () => {
     if (!renderer) return;
     const rect = canvas.getBoundingClientRect();
-    const limit=mobile?phoneLimit:1440;const scale=Math.min(mobile?1.6:quality.dpr,limit/Math.max(1,rect.width,rect.height))*renderScale;const w=Math.max(1,Math.round(rect.width*scale)),h=Math.max(1,Math.round(rect.height*scale));if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    const limit=mobile?phoneLimit:1440;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?1.6:quality.dpr),limit,renderScale,mobile?device.adaptivePixels:1500000);if(!extent)return;const w=extent.width,h=extent.height;canvas.dataset.rbRenderPixels=String(w*h);if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.aspect = rect.width / Math.max(1, rect.height);
     camera.updateProjectionMatrix();
   };
-  window.addEventListener('resize', resize);observer=new ResizeObserver(resize);observer.observe(canvas);worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;syncFrames();},{threshold:.02});worldVisibility.observe(canvas);
+  window.addEventListener('resize', resize);if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);}if(typeof IntersectionObserver==='function'){worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;syncFrames();},{threshold:.02});worldVisibility.observe(canvas);}
   resize();
   cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){cameraYaw=(cameraYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
 
@@ -449,12 +452,12 @@ export async function mount(): Promise<void> {
   const loop = (now=0) => {
     if (disposed || graphicsFailed || !avatarRuntime || !renderer || document.hidden || !worldVisible) return;if(lastFrame&&now-lastFrame<studioFrameInterval(mobile,drawCost,'auto'))return;
     const interval=lastFrame?now-lastFrame:0;lastFrame=now;if(interval>0&&interval<250){averageFrame+=(interval-averageFrame)*.08;frameSamples++;}
-    if(frameSamples>30&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(640,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
+    if(frameSamples>30&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(device.constrained?640:800,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
     if(now-lastTelemetry>1000){lastTelemetry=now;const status=root.querySelector<HTMLElement>('#alPerformance');if(status)status.textContent='~'+Math.round(1000/averageFrame)+' fps · '+Math.round(renderScale*100)+'% render scale';}
     const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);
     try{
     world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
-    if(frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
+    if(!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
     const inputMagnitude = Math.min(1, Math.hypot(joyX, joyY));
     const moving = inputMagnitude > .10;
     if(moving)powerTimer=0;
