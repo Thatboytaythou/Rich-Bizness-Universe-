@@ -1,4 +1,6 @@
 import {secureId} from '../../core/lifecycle/browser-capabilities';
+import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
+import {uploadBucketMode} from '@rb/config/buckets';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './upload.css';
@@ -19,9 +21,10 @@ export async function mount(): Promise<void> {
   if (root.dataset.pageOwner !== PAGE_OWNER) return;
   const epoch = root.dataset.pageEpoch ?? '';
   let disposed = false;
-  const isCurrent = () => !disposed && root.dataset.pageOwner === PAGE_OWNER && root.dataset.pageEpoch === epoch;
   const user = getAuthSnapshot().user;
   if (!user) { location.replace(`/tap-in.html?next=${encodeURIComponent(location.pathname + location.search)}`); return; }
+  const identity=bindSectionIdentity(root);
+  const isCurrent=()=>identity.current()&&!disposed&&root.dataset.pageOwner===PAGE_OWNER&&root.dataset.pageEpoch===epoch;
 
   root.innerHTML = `<main class="upload-shell"><div class="upload-wrap">
     <header class="upload-head"><a href="/portal.html" aria-label="Back to portal">←</a><div class="upload-brand"><p>RICH BIZNESS CREATOR</p><h1>UPLOAD</h1></div><div id="creatorChip" class="creator-chip"></div><span id="uploadState" class="upload-state">READY</span></header>
@@ -53,8 +56,7 @@ export async function mount(): Promise<void> {
   let uploadChannel: Channel | null = null, queueChannel: Channel | null = null;
   let loadingSnapshot=false,snapshotQueued=false,uploadUncertain=false;
   // Audited storage contract: legacy/public buckets are not private merely because a row has private visibility.
-  const publicBuckets=new Set(['avatars','gallery-media','game-assets','game-clips','game-covers','general-uploads','live-recordings','live-thumbnails','meta-avatars','meta-worlds','music-audio','music-covers','podcast-audio','podcast-covers','podcast-video','profile-banners','radio-covers','sports-clips','sports-covers','sports-media','store-products','store-seller-media']);
-  const bucketMode=(route:Row)=>route.bucket==='store-digital'&&route.is_public===false?'private':publicBuckets.has(route.bucket)&&route.is_public===true?'public':null;
+  const bucketMode=(route:Row)=>uploadBucketMode(route.bucket,route.is_public);
   const activeRoute = () => routes.find((route) => route.route_key === routeKey.value) ?? routes[0];
   const setMessage = (value: string) => { if (isCurrent()) message.textContent = value; };
   const clearPreview = () => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; preview.querySelectorAll<HTMLMediaElement>('video,audio').forEach((media) => { media.pause(); media.removeAttribute('src'); media.load(); }); };
@@ -102,7 +104,7 @@ export async function mount(): Promise<void> {
   uploadChannel = supabase.channel(`upload-page-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'uploads', filter: `user_id=eq.${user.id}` }, scheduleSnapshot).subscribe();
   queueChannel = supabase.channel(`upload-queue-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'upload_processing_queue' }, scheduleSnapshot).subscribe();
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleSnapshot();};window.addEventListener('online',recover,{signal});document.addEventListener('visibilitychange',recover,{signal});
-  const cleanup = async () => { if (disposed) return; disposed = true; controller.abort(); clearTimeout(refreshTimer); clearPreview(); if (uploadChannel) await supabase.removeChannel(uploadChannel); if (queueChannel) await supabase.removeChannel(queueChannel); };
+  const cleanup = async () => { if (disposed) return; disposed = true; identity.dispose(); controller.abort(); clearTimeout(refreshTimer); clearPreview(); if (uploadChannel) await supabase.removeChannel(uploadChannel); if (queueChannel) await supabase.removeChannel(queueChannel); };
   (window as CleanupHost).__rbPageCleanup = cleanup;
   window.addEventListener('pagehide', cleanup, { once: true });
   window.addEventListener('beforeunload', cleanup, { once: true });

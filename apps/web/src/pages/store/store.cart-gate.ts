@@ -1,7 +1,7 @@
 // Client-side operation gate, not payment authority. Unknown checkout outcome
 // retains the same request key and freezes cart edits until a verified retry.
-export function createCartGate(){
- let busy:'cart'|'checkout'|null=null,key:string|null=null,revision=0;
+export function createCartGate(initialKey:string|null=null){
+ let busy:'cart'|'checkout'|null=null,key:string|null=initialKey,revision=0;
  return {
   get busy(){return busy!==null;},get uncertain(){return key!==null;},get revision(){return revision;},
   beginCart(){if(busy||key)return false;busy='cart';revision++;return true;},

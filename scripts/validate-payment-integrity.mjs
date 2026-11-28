@@ -37,3 +37,6 @@ const calls=[];const fakeRows={live_streams:[{id:stream}],live_tips:[{...paid,id
 
 import {createCartGate} from '../apps/web/src/pages/store/store.cart-gate.ts';
 {const gate=createCartGate();assert.equal(gate.beginCart(),true);assert.equal(gate.beginCart(),false);assert.equal(gate.beginCheckout(()=> 'first'),null);gate.finishCart();assert.equal(gate.beginCheckout(()=> 'first'),'first');assert.equal(gate.beginCart(),false);gate.finishCheckout(false);assert.equal(gate.uncertain,true);assert.equal(gate.beginCart(),false);assert.equal(gate.beginCheckout(()=> 'second'),'first');gate.finishCheckout(true);assert.equal(gate.uncertain,false);assert.equal(gate.beginCart(),true);gate.finishCart();console.log('Store operation gate: serialized cart/checkout, stable retry key, uncertain-outcome cart freeze.');}
+
+await import('./test-store-checkout-v2.mjs');
+{const resumed=createCartGate('existing-nonce');assert.equal(resumed.uncertain,true);assert.equal(resumed.beginCart(),false);assert.equal(resumed.beginCheckout(()=> 'new-nonce'),'existing-nonce');resumed.finishCheckout(true);assert.equal(resumed.uncertain,false);console.log('Store cart restoration preserves a pending checkout across a page reload.');}
