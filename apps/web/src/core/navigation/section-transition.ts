@@ -17,6 +17,7 @@ const reveal=()=>{
  effect.addEventListener('animationstart',()=>{started=true;body.dataset.rbTransitionRendered='true';},{once:true});effect.addEventListener('animationend',()=>stop(started?'complete':'skipped'),{once:true});timer=window.setTimeout(()=>stop(started?'complete':'skipped'),900);frame=window.requestAnimationFrame(prepare);
 };
 if(app&&body.dataset.rbSectionTransition&&!protectedPages.has(body.dataset.page??'')){
+ if(reduced?.matches){done=true;stop('skipped');}else{
  body.dataset.rbTransitionState='waiting';
  if(typeof MutationObserver==='function'){observer=new MutationObserver(reveal);observer.observe(app,{childList:true,attributes:true,attributeFilter:['hidden']});}
  const onExit=()=>{done=true;stop('ended');};const onVisibility=()=>{if(document.hidden&&overlay)stop('skipped');};const onReduced=()=>{if(reduced?.matches&&overlay)stop('skipped');};
@@ -24,4 +25,5 @@ if(app&&body.dataset.rbSectionTransition&&!protectedPages.has(body.dataset.page?
  window.addEventListener('pagehide',onExit,{once:true});document.addEventListener('visibilitychange',onVisibility);reduced?.addEventListener?.('change',onReduced);
  reveal();
  // Browser fallback is immediate visibility; no animation is required for navigation.
+ }
 }
