@@ -1,139 +1,60 @@
-name: Exact candidate hosted verification
+name: Exact candidate hosted path verification
 on:
   push:
     branches: [verification/hosted-7985762]
+    paths: ['.github/workflows/verify-hosted-7985762.yml']
 permissions:
   contents: read
+concurrency:
+  group: rb-exact-hosted-paths
+  cancel-in-progress: false
 jobs:
   hosted:
     runs-on: ubuntu-24.04
     environment: browser-test
-    timeout-minutes: 12
+    timeout-minutes: 15
+    env:
+      RB_BROWSER_URL: https://rich-bizness-3lgydqjop-rich-bizness-llc.vercel.app
+      RB_EXPECTED_COMMIT: 1934b8bca462bc4f4f82556bd977620a5cdc3e1b
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a96db4591c73a69e890bf549dd02ffb9dcca0910
+          ref: 1934b8bca462bc4f4f82556bd977620a5cdc3e1b
           persist-credentials: false
-      - name: Check existing browser-test secret availability without exposing values
-        env:
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
-          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
-        shell: bash
-        run: |
-          if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then echo 'Vercel automation credential configured'; else echo 'Vercel automation credential missing'; exit 1; fi
-          if [ -n "$RB_BROWSER_EMAIL" ] && [ -n "$RB_BROWSER_PASSWORD" ]; then echo 'Dedicated browser-test credentials configured'; else echo 'Dedicated browser-test credentials missing'; exit 1; fi
-          node --input-type=module <<'JS'
-          const email=process.env.RB_BROWSER_EMAIL??'',password=process.env.RB_BROWSER_PASSWORD??'';
-          if(/[\r\n]/.test(email)||/[\r\n]/.test(password))throw Error('AUTH_SECRET_FORMAT: a saved login secret contains a line break; enter the value directly with no copied extra lines.');
-          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))throw Error('AUTH_SECRET_FORMAT: browser-test email is not an email address.');
-          if(email!==email.trim())console.log('AUTH_SECRET_FORMAT: email has surrounding whitespace; Tap In normalizes it.');
-          console.log('AUTH_SECRET_FORMAT_OK: basic credential formatting checked without revealing values.');
-          JS
       - name: Install pinned Chromium runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rb-hosted" --ignore-scripts --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/rb-hosted/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Prepare canonical route checks and read-only browser guard
+      - name: Require exact candidate manifest before browser verification
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('scripts/browser-release-smoke.mjs')
-          s=p.read_text()
-          old="if(local)await context.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());"
-          new="""await context.routeWebSocket('**/*', ws=>ws.close());
-          await context.route('**/*',route=>{
-            const request=route.request(), target=new URL(request.url()), method=request.method();
-            if(target.origin===url.origin&&['GET','HEAD','OPTIONS'].includes(method)&&!target.pathname.startsWith('/api/'))return route.continue();
-            if(process.env.RB_REQUIRE_AUTH!=='1'||target.origin!=='https://xfsrqomsiulswbalgknx.supabase.co')return route.abort();
-            if(method==='OPTIONS')return route.continue();
-            if(['GET','HEAD'].includes(method)&&(target.pathname==='/auth/v1/user'||(target.pathname.startsWith('/rest/v1/')&&!target.pathname.startsWith('/rest/v1/rpc/'))||target.pathname.startsWith('/storage/v1/object/public/')))return route.continue();
-            if(method==='POST'&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password')return route.continue();
-            const readRpc=new Set(['rb_portal_elite_snapshot','rb_portal_universe_snapshot','rb_avatar_runtime_snapshot','rb_profile_universe_snapshot','rb_feed_snapshot']);
-            if(method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&readRpc.has(target.pathname.split('/').pop()))return route.continue();
-            return route.abort();
-          });"""
-          s=s.replace("reducedMotion:'reduce'","reducedMotion:'reduce',serviceWorkers:'block'",1)
-          assert old in s
-          s=s.replace(old,new,1)
-          # Vercel cleanUrls redirects .html to the exact extensionless route.
-          # Accept only this canonical redirect; do not follow arbitrary locations.
-          old="     const response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});"
-          new="""     let response=await context.request.get(new URL(path,url).href,{maxRedirects:0,timeout:15000});
-               if(!local&&[301,308].includes(response.status())&&path.endsWith('.html')){
-                 const location=response.headers()['location'];
-                 assert.ok(location,'Missing canonical redirect: '+path);
-                 const target=new URL(location,url);
-                 assert.equal(target.origin,url.origin,'External route redirect: '+path);
-                 assert.equal(target.pathname,path.slice(0,-5),'Unexpected canonical route: '+path);
-                 assert.equal(target.search+target.hash,'','Unexpected redirect query: '+path);
-                 response=await context.request.get(target.href,{maxRedirects:0,timeout:15000});
-               }"""
-          assert s.count(old)==1
-          s=s.replace(old,new,1)
-          old=" const visit=async(path,selector)=>"
-          assert s.count(old)==1
-          s=s.replace(old,""" const canonicalPath=path=>path==='/'?'/':path.replace(/\\.html$/,'');
-          const sameRoute=(actual,expected)=>{if(!actual||!expected)return false;const a=new URL(actual,url),b=new URL(expected,url);return a.origin===url.origin&&b.origin===url.origin&&canonicalPath(a.pathname)===canonicalPath(b.pathname)&&a.search===b.search&&a.hash===b.hash;};
-          assert.ok(sameRoute('/admin','/admin.html'));assert.ok(!sameRoute('/profile','/admin.html'));assert.ok(!sameRoute('https://example.invalid/admin','/admin.html'));assert.ok(!sameRoute('/admin?x=1','/admin.html'));
-          const visit=async(path,selector)=>""",1)
-          replacements=[
-            ("assert.equal(new URL(page.url()).searchParams.get('next'),'/portal.html','Home lost Portal return route');","assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');"),
-            ("assert.equal(destination.searchParams.get('next'),path,'World lost its Rich ID return path: '+room);","assert.ok(sameRoute(destination.searchParams.get('next'),path),'World lost its Rich ID return path: '+room);"),
-            ("assert.equal(new URL(page.url()).pathname,'/tap-in.html','Creator Secret Door must require Rich ID');","assert.ok(sameRoute(new URL(page.url()).pathname,'/tap-in.html'),'Creator Secret Door must require Rich ID');"),
-            ("assert.equal(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html','Creator Secret Door lost return route');","assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/creator-dimensions.html'),'Creator Secret Door lost return route');"),
-            ("assert.equal(redirect.pathname,'/tap-in.html','Protected guest route did not reach Tap In: '+privateRoute);","assert.ok(sameRoute(redirect.pathname,'/tap-in.html'),'Protected guest route did not reach Tap In: '+privateRoute);"),
-            ("assert.equal(redirect.searchParams.get('next'),privateRoute,'Sign-in return path lost: '+privateRoute);","assert.ok(sameRoute(redirect.searchParams.get('next'),privateRoute),'Sign-in return path lost: '+privateRoute);"),
-            ("assert.equal(new URL(page.url()).pathname,route,'Authenticated route redirected');","assert.ok(sameRoute(new URL(page.url()).pathname,route),'Authenticated route redirected');")
-          ]
-          for old,new in replacements:
-            assert s.count(old)==1,old
-            s=s.replace(old,new,1)
-          # Validate actual DOM input roundtrip, not the existence of a GitHub secret alone.
-          old="  await page.locator('#password').fill(process.env.RB_BROWSER_PASSWORD);"
-          new="""  await page.locator('#password').fill(process.env.RB_BROWSER_PASSWORD);
-            const inputMatches=await page.locator('#authForm').evaluate((form,expected)=>{
-              const email=form.querySelector('#email'),password=form.querySelector('#password');
-              return email.value===expected.email&&password.value===expected.password;
-            },{email:process.env.RB_BROWSER_EMAIL,password:process.env.RB_BROWSER_PASSWORD});
-            assert.ok(inputMatches,'AUTH_INPUT_MISMATCH: browser input changed a supplied credential; check line breaks or formatting in the environment secret.');
-            console.log('AUTH_INPUT_OK: both credential fields round-tripped without transformation.');"""
-          assert s.count(old)==1
-          s=s.replace(old,new,1)
-          # Separate actual password response from Portal rendering, without logging secrets or response bodies.
-          old="  await page.locator('#submitButton').click();"
-          new="""  const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
-            const isPasswordRequest=request=>{const target=new URL(request.url());return target.origin===authOrigin&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password'&&request.method()==='POST';};
-            assert.ok(await page.locator('#authForm').evaluate(form=>form.checkValidity()),'Dedicated account form validation failed; check stored email format.');
-            const passwordRequest=page.waitForResponse(response=>isPasswordRequest(response.request()),{timeout:20000}).catch(()=>null);
-            await page.locator('#submitButton').click();
-            const authResponse=await passwordRequest;
-            if(!authResponse)throw Error('AUTH_REQUEST_MISSING: no password response from the authoritative Supabase project; inspect the browser connection.');
-            if(!authResponse.ok()){
-              let code='unclassified';
-              try{const body=await authResponse.json();if(['invalid_credentials','email_not_confirmed','user_banned','over_request_rate_limit','over_email_send_rate_limit','validation_failed'].includes(body.error_code??body.code))code=body.error_code??body.code;}catch{}
-              throw Error('AUTH_REJECTED: HTTP '+authResponse.status()+'; category '+code+'; Portal rendering not attempted.');
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const origin=new URL(process.env.RB_BROWSER_URL);
+          assert.equal(origin.href,'https://rich-bizness-3lgydqjop-rich-bizness-llc.vercel.app/');
+          const secret=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+          assert.ok(secret,'Missing Vercel automation credential');
+          const manifest=new URL('/rb-section-release.json',origin);
+          for(let attempt=1;attempt<=30;attempt++){
+            let response;
+            try{response=await fetch(manifest,{headers:{'x-vercel-protection-bypass':secret},redirect:'manual',signal:AbortSignal.timeout(10000)});}catch{}
+            if(response?.status===200){
+              const body=await response.json();
+              assert.equal(body.release,process.env.RB_EXPECTED_COMMIT,'Wrong deployed commit; refusing to continue');
+              console.log('Exact candidate manifest verified');
+              process.exit(0);
             }
-            console.log('AUTH_ACCEPTED: authoritative Supabase password request succeeded; checking Portal rendering.');"""
-          assert s.count(old)==1
-          s=s.replace(old,new,1)
-          p.write_text(s)
-          PY
-          node --check scripts/browser-release-smoke.mjs
-      - name: Render exact hosted candidate with isolated backend and no data writes
+            if(response&&[301,302,307,308,401,403].includes(response.status))throw Error('Candidate access denied or redirected: HTTP '+response.status);
+            if(attempt===30)throw Error('Candidate not serving expected manifest after bounded readiness checks');
+            await new Promise(r=>setTimeout(r,10000));
+          }
+          JS
+      - name: Verify permanent hosted route contract and public rendering with writes blocked
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
-          RB_BROWSER_URL: https://rich-bizness-331mgcmtm-rich-bizness-llc.vercel.app
-          RB_EXPECTED_COMMIT: a96db4591c73a69e890bf549dd02ffb9dcca0910
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
-      - name: Authenticate dedicated test identity and verify hosted journeys with application writes blocked
-        env:
-          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-hosted
-          RB_BROWSER_URL: https://rich-bizness-331mgcmtm-rich-bizness-llc.vercel.app
-          RB_EXPECTED_COMMIT: a96db4591c73a69e890bf549dd02ffb9dcca0910
-          RB_REQUIRE_AUTH: '1'
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
-          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
-        run: node scripts/browser-release-smoke.mjs
+      - name: Record independent authentication gate
+        run: |
+          echo 'PUBLIC HOSTED CHECK ONLY. Authenticated gate remains blocked by the previously confirmed invalid_credentials result. This workflow does not grant production promotion approval.' >> "$GITHUB_STEP_SUMMARY"
