@@ -30,6 +30,10 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-profile-component.mjs
+      - name: Exercise actual Feed media and request lifecycle in Chromium
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-feed-component.mjs
       - name: Render original meshes and game paint helpers in WebGL and Canvas
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
