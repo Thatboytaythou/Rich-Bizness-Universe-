@@ -1,0 +1,93 @@
+name: Hosted authentication transport diagnostic (no login)
+on:
+  push:
+    branches: [verification/hosted-7985762]
+    paths: ['.github/workflows/diagnose-hosted-auth.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rb-auth-transport-diagnostic
+  cancel-in-progress: false
+jobs:
+  transport:
+    runs-on: ubuntu-24.04
+    environment: browser-test
+    timeout-minutes: 10
+    steps:
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rb-diagnostic" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          "$RUNNER_TEMP/rb-diagnostic/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Compare production and candidate password transport without contacting Auth
+        env:
+          RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
+          RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const require=createRequire(process.env.RUNNER_TEMP+'/rb-diagnostic/package.json');
+          const {chromium}=require('playwright');
+          const email=process.env.RB_BROWSER_EMAIL;
+          const password=process.env.RB_BROWSER_PASSWORD;
+          const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+          assert.ok(email&&password&&bypass,'Missing browser-test configuration');
+          assert.ok(email===email.trim()&&!/[\r\n\u0000]/.test(email),'Email secret contains unexpected whitespace or control characters');
+          assert.ok(!/[\r\n\u0000]/.test(password),'Password secret contains a newline or NUL; verify intended value');
+          const authOrigin='https://xfsrqomsiulswbalgknx.supabase.co';
+          const targets=[
+            {label:'production',origin:'https://rich-bizness.com',sha:'2fc69d7b61273e52fb1a43c7cc581f6b432f1db8'},
+            {label:'candidate',origin:'https://rich-bizness-3lgydqjop-rich-bizness-llc.vercel.app',sha:'1934b8bca462bc4f4f82556bd977620a5cdc3e1b'}
+          ];
+          const browser=await chromium.launch({headless:true});
+          try{
+            for(const target of targets){
+              const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+              try{
+                await context.routeWebSocket('**/*',ws=>ws.close());
+                let captured=null;
+                let settle;
+                const observed=new Promise(resolve=>{settle=resolve});
+                await context.route('**/*',async route=>{
+                  const req=route.request(), u=new URL(req.url()), method=req.method();
+                  // Intercept every password request on every origin before any network egress.
+                  if(method==='POST'&&u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='password'){
+                    let body=null;
+                    try{body=req.postDataJSON()}catch{}
+                    captured={originMatches:u.origin===authOrigin,emailMatches:body?.email===email.trim().toLowerCase(),passwordMatches:body?.password===password,apiKeyPresent:Boolean(req.headers().apikey),bypassAbsent:!req.headers()['x-vercel-protection-bypass']};
+                    await route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':target.origin},body:JSON.stringify({error_code:'diagnostic_intercepted',msg:'Transport diagnostic only; no login sent'})});
+                    settle(captured);
+                    return;
+                  }
+                  if(method==='OPTIONS'&&u.pathname.startsWith('/auth/v1/')){
+                    return route.fulfill({status:204,headers:{'access-control-allow-origin':target.origin,'access-control-allow-methods':'POST, GET, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']??'apikey,authorization,content-type,x-client-info'}});
+                  }
+                  if(u.origin===target.origin&&['GET','HEAD'].includes(method)&&!u.pathname.startsWith('/api/')&&!u.pathname.startsWith('/auth/v1/'))return route.continue();
+                  return route.abort();
+                });
+                const manifestUrl=target.origin+'/rb-section-release.json';
+                if(target.label==='candidate')await context.request.get(manifestUrl,{headers:{'x-vercel-protection-bypass':bypass,'x-vercel-set-bypass-cookie':'true'},maxRedirects:0,timeout:15000});
+                const manifest=await context.request.get(manifestUrl,{maxRedirects:0,timeout:15000});
+                assert.ok(manifest.ok()&&(manifest.headers()['content-type']??'').includes('application/json'),'Manifest unavailable: '+target.label);
+                assert.ok((await manifest.json()).release===target.sha,'Unexpected deployment commit: '+target.label);
+                const page=await context.newPage();
+                await page.goto(target.origin+'/tap-in?next=%2Fportal.html',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.locator('#email').fill(email);
+                await page.locator('#password').fill(password);
+                assert.ok(await page.locator('#authForm').evaluate(form=>form.checkValidity()),'Form invalid: '+target.label);
+                await page.locator('#submitButton').click();
+                let timeout;
+                const result=await Promise.race([observed,new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),15000)})]);
+                clearTimeout(timeout);
+                assert.ok(result,'Password request not observed: '+target.label);
+                console.log(target.label+' transport booleans: '+JSON.stringify(result));
+                assert.ok(Object.values(result).every(Boolean),'Transport mismatch: '+target.label);
+              }finally{await context.close()}
+            }
+          }finally{await browser.close()}
+          console.log('TRANSPORT_ONLY_PASS: both exact deployed frontends preserve credentials and use the intended project. No password request left the browser; no real authentication or release gate passed.');
+          JS
+      - name: Record diagnostic scope
+        run: echo 'Transport only. Authentication and production release remain blocked pending real authenticated verification.' >> "$GITHUB_STEP_SUMMARY"
