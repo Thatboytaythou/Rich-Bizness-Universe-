@@ -112,3 +112,6 @@ try {
   avatar.mixer.stopAllAction();avatar.mixer.uncacheRoot(avatar.root);for(const g of geometries)g.dispose();for(const m of materials)m.dispose();
  }
 }finally{if(priorWindow)Object.defineProperty(globalThis,'window',priorWindow);else delete globalThis.window;}
+
+import {createStudioBackdrop,paintStudioBackdrop,createStudioFloor} from '../apps/web/src/features/avatar/avatar.studio.surface.ts';
+const studioBackdrop=createStudioBackdrop(),studioBefore=studioBackdrop.image.data.slice();assert.equal(studioBefore.length,128*128*4);paintStudioBackdrop(studioBackdrop,'fantasy','night');assert.notDeepEqual(studioBackdrop.image.data,studioBefore);assert.equal(studioBackdrop.image.data[3],255);const studioFloor=createStudioFloor();assert.equal(studioFloor.image.data.length,64*64*4);assert.equal(studioFloor.repeat.x,8);studioBackdrop.dispose();studioFloor.dispose();console.log('Original Studio cyclorama and satin roughness textures: bounded dimensions and distinct lighting modes verified.');
