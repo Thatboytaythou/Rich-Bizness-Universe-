@@ -1,0 +1,33 @@
+name: Production Feed recovery gate
+on:
+  push:
+    branches: [hotfix/feed-production-stability]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install app and browser fixtures
+        run: |
+          npm install --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/rb-component" --ignore-scripts --no-audit --no-fund playwright@1.55.1 typescript@5.9.2
+          "$RUNNER_TEMP/rb-component/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Build the exact production-based hotfix
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://rb-browser-fixture.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_fixture_not_a_real_key
+          LIVEKIT_URL: wss://rb-browser-fixture.invalid
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: npm run build
+      - name: Verify Feed media and realtime regression in Chromium and WebKit
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-feed-component.mjs
