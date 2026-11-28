@@ -83,3 +83,5 @@ do $$begin if exists(select 1 from public.rb_dash_nearby(35.05,-78.88,'food','Fi
 reset role;
 
 \ir test-dm-private-storage.sql
+
+\ir test-live-entitlement.sql

@@ -6,6 +6,7 @@ type XpRuntimeState={
   owner:string;
   section:string;
   sessionId:string;
+  readOnly:boolean;
   cleanup:()=>Promise<void>;
 };
 
@@ -73,7 +74,7 @@ export async function mountXpRuntime(options:{readOnly?:boolean}={}):Promise<(()
   }
 
   const existing=window.__rbXpRuntime;
-  if(existing?.owner===RUNTIME_OWNER&&existing.section===section&&existing.sessionId===session.user.id&&document.querySelector('#rbXpDock')){pending.abort();return existing.cleanup;}
+  if(existing?.owner===RUNTIME_OWNER&&existing.section===section&&existing.sessionId===session.user.id&&existing.readOnly===!!options.readOnly&&document.querySelector('#rbXpDock')){pending.abort();return existing.cleanup;}
   if(existing)await existing.cleanup();
   if(epoch!==mountEpoch||pending.signal.aborted){pending.abort();return;}
   removeStaleDocks();
@@ -117,28 +118,29 @@ export async function mountXpRuntime(options:{readOnly?:boolean}={}):Promise<(()
     panel.querySelector<HTMLElement>('#rbXpRecent')!.innerHTML=recent.length?recent.map(row=>`<article><span>${esc(String(row.event_key??'XP EARNED').replaceAll('_',' ').toUpperCase())}</span><strong>+${Number(row.xp??0)} XP</strong></article>`).join(''):'<p>Your XP activity will appear here.</p>';
   };
   const syncStatus=panel.querySelector<HTMLElement>('#rbXpSyncStatus')!;
-  let loadRevision=0,hasSnapshot=false;
+  let loadRevision=0,hasSnapshot=false,loading=false,queued=false,revoked=false;
+  const active=()=>!signal.aborted&&!revoked;
   let refreshTimer:number|undefined;
   const load=async()=>{
-    if(signal.aborted)return;
+    if(!active())return;if(loading){queued=true;return;}loading=true;
     const own=++loadRevision;
     panel.setAttribute('aria-busy','true');
     syncStatus.textContent=hasSnapshot?'Refreshing verified progression…':'Connecting to your verified progression…';
     try{
       const {data,error}=await supabase.rpc('rb_xp_snapshot',{p_user_id:session.user.id}).abortSignal(signal);
-      if(signal.aborted||own!==loadRevision)return;
+      if(!active()||own!==loadRevision)return;
       if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error('XP snapshot unavailable');
       render(data as XpSnapshot);
       hasSnapshot=true;
       syncStatus.textContent='Verified progression • synced';
     }catch{
-      if(!signal.aborted&&own===loadRevision)syncStatus.textContent=hasSnapshot?'Showing last verified progress. Reopen to retry.':'Progress unavailable. Reopen to retry.';
+      if(active()&&own===loadRevision)syncStatus.textContent=hasSnapshot?'Showing last verified progress. Reopen to retry.':'Progress unavailable. Reopen to retry.';
     }finally{
-      if(!signal.aborted&&own===loadRevision)panel.setAttribute('aria-busy','false');
+      loading=false;if(active()&&own===loadRevision){panel.setAttribute('aria-busy','false');if(queued){queued=false;refresh();}}
     }
   };
   const refresh=()=>{
-    if(signal.aborted)return;
+    if(!active())return;
     if(refreshTimer!==undefined)window.clearTimeout(refreshTimer);
     refreshTimer=window.setTimeout(()=>{refreshTimer=undefined;void load();},180);
   };
@@ -150,24 +152,26 @@ export async function mountXpRuntime(options:{readOnly?:boolean}={}):Promise<(()
   close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');},{signal});
 
   let channel:ReturnType<typeof supabase.channel>|null=null;
-  let cleaned=false;
+  let cleaned=false;let stopAuth:(()=>void)|null=null;
   const cleanup=async()=>{
     if(cleaned)return;
-    cleaned=true;lifecycle.abort();if(refreshTimer!==undefined)window.clearTimeout(refreshTimer);dock.remove();
+    cleaned=true;revoked=true;stopAuth?.();stopAuth=null;lifecycle.abort();if(refreshTimer!==undefined)window.clearTimeout(refreshTimer);dock.remove();
     if(window.__rbXpRuntime?.cleanup===cleanup)delete window.__rbXpRuntime;
     if(channel)await supabase.removeChannel(channel);
   };
-  window.__rbXpRuntime={owner:RUNTIME_OWNER,section,sessionId:session.user.id,cleanup};
+  window.__rbXpRuntime={owner:RUNTIME_OWNER,section,sessionId:session.user.id,readOnly:!!options.readOnly,cleanup};
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{if(next?.user.id!==session.user.id){revoked=true;dock.hidden=true;window.setTimeout(()=>void cleanup(),0);}});stopAuth=()=>subscription.unsubscribe();
   signal.addEventListener('abort',()=>void cleanup(),{once:true});
   const initialize=async()=>{
     // Standalone worlds share the verified ledger without inventing reward bindings.
+    if(!active())return;
     if(!options.readOnly)try{
       const daily=await supabase.rpc('rb_award_xp',{p_event_key:'daily_tap_in',p_section:'auth',p_source_table:null,p_source_id:null,p_amount:null}).abortSignal(signal);if(daily.error&&!signal.aborted)console.warn('[Rich XP] daily award unavailable',daily.error.message);
-      if(signal.aborted)return;
+      if(!active())return;
       if(section!=='home'){const visit=await supabase.rpc('rb_award_xp',{p_event_key:'section_visit',p_section:section,p_source_table:null,p_source_id:null,p_amount:null}).abortSignal(signal);if(visit.error&&!signal.aborted)console.warn('[Rich XP] section award unavailable',visit.error.message);}
-      if(signal.aborted)return;
+      if(!active())return;
     }catch(error){if(!signal.aborted)console.warn('[Rich XP] award request unavailable',error);}
-    if(signal.aborted)return;
+    if(!active())return;
     const filter=`user_id=eq.${session.user.id}`;
     channel=supabase.channel(`xp-runtime:${session.user.id}:${section}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'user_levels',filter},refresh)
