@@ -5,6 +5,7 @@ import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} fr
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
+import {boundedMotion,dampedTravel,advanceJump,radialInput} from './avatar.locomotion';
 import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {studioRenderExtent} from './avatar.render.budget';
 import {createCharacterLightMap} from './avatar.light-map';
@@ -270,13 +271,13 @@ export async function mount(): Promise<void> {
   }
   if(!isCurrent())return;
   const cameraConfig = controller.camera_config ?? {};
-  const moveSpeed = Math.min(2.2,Math.max(1,Number(controller.move_speed ?? 2.2)));
-  const sprintSpeed = Math.min(4.2,Math.max(2.5,Number(controller.sprint_speed ?? 4.2)));
-  const jumpForce = Number(controller.jump_force ?? 6.8);
-  const gravity = Number(controller.gravity ?? 18);
-  const acceleration = Number(controller.acceleration ?? 20);
-  const deceleration = Number(controller.deceleration ?? 16);
-  const turnSpeed = Number(controller.turn_speed ?? 8);
+  const moveSpeed=boundedMotion(controller.move_speed,2.2,1,2.2);
+  const sprintSpeed=boundedMotion(controller.sprint_speed,4.2,2.5,4.2);
+  const jumpForce=boundedMotion(controller.jump_force,6.8,3,8);
+  const gravity=boundedMotion(controller.gravity,18,12,30);
+  const acceleration=boundedMotion(controller.acceleration,20,3,30);
+  const deceleration=boundedMotion(controller.deceleration,16,3,30);
+  const turnSpeed=boundedMotion(controller.turn_speed,8,2,16);
 
   root.innerHTML = `<main class="al-shell"><header><h1>${definition.title}</h1><nav><a href="/avatar-characters.html">CUSTOMIZE</a><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></nav></header><div class="al-experience"><span id="alExperienceMode"></span><span id="alGuide" role="status" hidden></span><a href="/meta.html">World Exchange ↗</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><section class="al-play"><div class="al-hud"><span class="al-mode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em>${esc(build.toUpperCase())} · ${esc(character.look.collection==='none'?character.look.outfit.toUpperCase()+' OUTFIT':ELITE_COLLECTIONS[character.look.collection as Collection]?.title??'ELITE')}</em></div></div><div class="al-stage"><canvas id="lobbyCanvas"></canvas><div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div><div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">CHARACTER</button><button type="button" data-camera="wide" aria-pressed="false">EXPLORE</button><button type="button" data-camera="turn">TURN VIEW</button></div><div class="al-controls"><div class="joystick" id="joystick"><div id="stick"></div></div><div class="actions"><button data-action="jump">JUMP</button><button data-action="run">SPRINT</button><button data-action="power">POWER</button><button data-action="idle">RESET</button></div></div></section><section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">MOVE TO A MARKER</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p><p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
 
@@ -368,15 +369,16 @@ export async function mount(): Promise<void> {
   let verticalVelocity = 0;
   let grounded = true;
   let powerTimer = 0;
-  let dragging = false;
+  let activePointer:number|null=null;
   const velocity = new THREE.Vector3();
-  const verticalAxis=new THREE.Vector3(0,1,0),stationary=new THREE.Vector3();
+  const verticalAxis=new THREE.Vector3(0,1,0);
   const desiredVelocity = new THREE.Vector3();
 
   const setJoy = (clientX: number, clientY: number) => {
     const rect = joystick.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
+    if(rect.width<1||rect.height<1)return;
     let x = (clientX - cx) / (rect.width * .34);
     let y = (clientY - cy) / (rect.height * .34);
     const length = Math.hypot(x, y);
@@ -386,22 +388,22 @@ export async function mount(): Promise<void> {
     stick.style.transform = `translate(${x * 24}px,${y * 24}px)`;
   };
   joystick.onpointerdown = (event) => {
-    dragging = true;
-    joystick.setPointerCapture(event.pointerId);
-    setJoy(event.clientX, event.clientY);
+    if(activePointer!==null||event.button!==0)return;
+    activePointer=event.pointerId;try{joystick.setPointerCapture(event.pointerId);}catch{/* window release handles older browsers */}
+    setJoy(event.clientX,event.clientY);
   };
-  joystick.onpointermove = (event) => { if (dragging) setJoy(event.clientX, event.clientY); };
+  joystick.onpointermove = (event) => { if (activePointer===event.pointerId) setJoy(event.clientX,event.clientY); };
   const release = () => {
-    dragging = false;
+    const pointer=activePointer;activePointer=null;if(pointer!==null){try{if(joystick.hasPointerCapture(pointer))joystick.releasePointerCapture(pointer);}catch{}}
     joyX = 0;
     joyY = 0;
     stick.style.transform = 'translate(0,0)';
   };
-  joystick.onpointerup = release;
-  joystick.onpointercancel = release;joystick.onlostpointercapture=release;
-  const keys=new Set<string>();const updateKeys=()=>{joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
+  const releasePointer=(event:PointerEvent)=>{if(activePointer===event.pointerId){release();updateKeys();}};
+  joystick.onpointerup=releasePointer;joystick.onpointercancel=releasePointer;joystick.onlostpointercapture=releasePointer;window.addEventListener('pointerup',releasePointer,{signal:abort.signal});window.addEventListener('pointercancel',releasePointer,{signal:abort.signal});
+  const keys=new Set<string>();const updateKeys=()=>{if(activePointer!==null)return;joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
   window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='e'&&activeAction){e.preventDefault();interaction.click();}},{signal:abort.signal});
-  window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});window.addEventListener('blur',()=>{keys.clear();release();},{signal:abort.signal});
+  window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();release();velocity.set(0,0,0);};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
   interaction.onclick=()=>{if(!activeAction||!avatarRuntime)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
 
   root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
@@ -458,22 +460,16 @@ export async function mount(): Promise<void> {
     try{
     world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
     if(!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
-    const inputMagnitude = Math.min(1, Math.hypot(joyX, joyY));
-    const moving = inputMagnitude > .10;
+    const input=radialInput(joyX,joyY),inputMagnitude=input.magnitude;
+    const moving=inputMagnitude>0;
     if(moving)powerTimer=0;
     const nominal=avatarRuntime.locomotionSpeed?.[sprint?'run':'walk']??(sprint?3.8:1.9);
     const topSpeed = Math.min(sprint?sprintSpeed:moveSpeed,nominal*1.28);
 
-    if (moving) {
-      desiredVelocity.set(joyX, 0, joyY).applyAxisAngle(verticalAxis,cameraYaw).normalize().multiplyScalar(topSpeed * inputMagnitude);
-      const blend = Math.min(1, acceleration * dt);
-      velocity.lerp(desiredVelocity, blend);
-    } else {
-      const blend = Math.min(1, deceleration * dt);
-      velocity.lerp(stationary, blend);
-    }
-
-    const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,velocity.x*dt,velocity.z*dt,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
+    desiredVelocity.set(input.x,0,input.y).applyAxisAngle(verticalAxis,cameraYaw).multiplyScalar(topSpeed);
+    const rate=moving?acceleration:deceleration,stepX=dampedTravel(velocity.x,desiredVelocity.x,rate,dt),stepZ=dampedTravel(velocity.z,desiredVelocity.z,rate,dt);velocity.set(stepX.velocity,0,stepZ.velocity);
+    const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,stepX.travel,stepZ.travel,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
+    if(Math.abs(nx-ox-stepX.travel)>1e-5)velocity.x=0;if(Math.abs(nz-oz-stepZ.travel)>1e-5)velocity.z=0;
     const actualSpeed=Math.hypot(nx-ox,nz-oz)/Math.max(dt,.001);
     const nearby=nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):'MOVE TO A MARKER';}
     if (actualSpeed > .11) {
@@ -483,13 +479,7 @@ export async function mount(): Promise<void> {
     }
 
     if (!grounded) {
-      verticalVelocity -= gravity * dt;
-      avatarRuntime.root.position.y += verticalVelocity * dt;
-      if (avatarRuntime.root.position.y <= 0) {
-        avatarRuntime.root.position.y = 0;
-        verticalVelocity = 0;
-        grounded = true;
-      }
+      const flight=advanceJump(avatarRuntime.root.position.y,verticalVelocity,gravity,dt);avatarRuntime.root.position.y=flight.height;verticalVelocity=flight.velocity;grounded=flight.grounded;
     }
 
     powerTimer = Math.max(0, powerTimer - dt);
