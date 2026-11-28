@@ -1,0 +1,48 @@
+// Exact compiled entry points, no live backend, desktop Linux browser engines with mobile emulation.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {createReadStream,statSync,readdirSync,readFileSync} from 'node:fs';
+import {resolve,extname,sep} from 'node:path';
+import {createRequire} from 'node:module';
+import {GAMES} from '../packages/config/src/games.ts';
+const {chromium,webkit}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
+const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
+const server=createServer((req,res)=>{try{let path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(path===dist)path=resolve(dist,'index.html');if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const entries=readdirSync('apps/web').filter(f=>f.endsWith('.html')).sort();
+assert.equal(entries.length,56);
+const games=new Set(GAMES.map(g=>g.slug+'.html'));
+const privatePages=new Set(['portal','meta','creator','creator-dimensions','admin','edit-profile','settings','notifications','messages','upload','avatar','avatar-characters']);
+const sizes=[{width:320,height:568},{width:360,height:640},{width:390,height:844},{width:430,height:932},{width:844,height:390},{width:768,height:1024},{width:1024,height:768}];
+const results=[];
+try{
+ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+  const browser=await engine.launch(name==='chromium'?{headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});
+  try{
+   for(let offset=0;offset<entries.length;offset+=4)await Promise.all(entries.slice(offset,offset+4).map(async file=>{
+    const context=await browser.newContext({viewport:sizes[0],deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    const errors=[];let p;try{
+      await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      p=await context.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+      const owner=readFileSync(resolve('apps/web',file),'utf8').match(/<body\b[^>]*\bdata-page=["']([^"']+)["']/i)?.[1];
+      const response=await p.goto(origin+'/'+file,{waitUntil:'domcontentloaded',timeout:20000});assert.ok(response?.ok(),'entry unavailable');
+      if(privatePages.has(owner))await p.locator('#authForm').waitFor({state:'visible',timeout:18000});
+      else if(games.has(file))await p.locator('#app h1').first().waitFor({state:'visible',timeout:18000});
+      else await p.locator('#app').waitFor({state:'visible',timeout:18000});
+      if(!games.has(file))await p.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,{},{timeout:18000});
+      for(const size of sizes){
+       await p.setViewportSize(size);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+       const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
+       assert.ok(bounds.children>0&&bounds.appWidth>0,'blank application');
+       assert.ok(bounds.overflow<=2,'overflow at '+size.width+'x'+size.height+': '+JSON.stringify(bounds));
+      }
+      assert.deepEqual(errors,[],'uncaught page errors');
+      results.push({engine:name,file,passed:true,viewports:sizes.length});
+    }catch(e){results.push({engine:name,file,passed:false,error:String(e.message).slice(0,350),errors});}finally{await context.close();}
+   }));
+  }finally{await browser.close();}
+ }
+ for(const result of results)console.log(JSON.stringify(result));
+ console.log('Cross-engine mobile matrix: '+results.filter(r=>r.passed).length+'/'+(entries.length*2)+' entry-engine combinations, '+sizes.length+' viewport sizes each (guest/isolated only)');
+ assert.equal(results.filter(r=>r.passed).length,entries.length*2,'device compatibility regression');
+}finally{await new Promise(r=>server.close(r));}
