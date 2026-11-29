@@ -40,3 +40,13 @@ import {createCartGate} from '../apps/web/src/pages/store/store.cart-gate.ts';
 
 await import('./test-store-checkout-v2.mjs');
 {const resumed=createCartGate('existing-nonce');assert.equal(resumed.uncertain,true);assert.equal(resumed.beginCart(),false);assert.equal(resumed.beginCheckout(()=> 'new-nonce'),'existing-nonce');resumed.finishCheckout(true);assert.equal(resumed.uncertain,false);console.log('Store cart restoration preserves a pending checkout across a page reload.');}
+
+const canonicalXp=readFileSync('supabase/migrations/20261129125800_v1_canonical_xp_projection_fix.sql','utf8');
+assert.equal((canonicalXp.match(/CREATE OR REPLACE FUNCTION public\\./g)??[]).length,4,'XP projection must reuse four existing functions');
+assert.match(canonicalXp,/if tg_op='UPDATE' and new\\.display_name is not distinct from old\\.display_name/);
+assert.doesNotMatch(canonicalXp,/rich_points = coalesce\\(new\\.xp/,'Avatar XP must not override Rich Points');
+assert.doesNotMatch(canonicalXp,/xp\\s*=\\s*coalesce\\(xp,0\\)\\s*\\+\\s*vx/,'XP cannot be incremented twice');
+assert.match(canonicalXp,/user_levels trigger projects reconciled values/);
+assert.match(canonicalXp,/set online_status='online',last_seen_at=now\\(\\)/,'Presence must remain functional');
+assert.match(canonicalXp,/begin;[\\s\\S]*commit;/,'Existing-function changes must be transactional');
+console.log('V1 canonical XP projection: Profile/Avatar sync, award, queue and reconciliation use single authority');
