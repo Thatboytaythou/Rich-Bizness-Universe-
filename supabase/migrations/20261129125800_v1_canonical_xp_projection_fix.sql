@@ -1,0 +1,240 @@
+-- Rich Bizness V1 consolidation: one XP authority, no user-row backfill.
+-- Corrects duplicate avatar XP increments and points overwritten by avatar XP.
+-- No trigger additions, drops, schema tables, or historical record rewrites.
+begin;
+-- Existing function: rb_sync_meta_avatar_to_profile
+CREATE OR REPLACE FUNCTION public.rb_sync_meta_avatar_to_profile()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+begin
+  -- XP and points belong to user_levels. Avatar changes only update display identity.
+  if tg_op='UPDATE' and new.display_name is not distinct from old.display_name
+      and new.avatar_url is not distinct from old.avatar_url
+      and coalesce(new.metadata->'avatar_config','{}'::jsonb) is not distinct from coalesce(old.metadata->'avatar_config','{}'::jsonb)
+  then return new; end if;
+  update public.profiles
+     set display_name = coalesce(new.display_name, profiles.display_name),
+         avatar_url = coalesce(new.avatar_url, profiles.avatar_url, '/images/brand/Avatar-hero-Banner.png.jpeg'),
+         metadata = coalesce(profiles.metadata, '{}'::jsonb)
+           || jsonb_build_object(
+                'avatar_required', true,
+                'avatar_source', 'meta_avatars',
+                'avatar_config', coalesce(new.metadata->'avatar_config', '{}'::jsonb),
+                'meta_avatar_id', new.id
+              ),
+         updated_at = now()
+   where profiles.id = new.user_id;
+  return new;
+end;
+$function$;
+
+-- Existing function: rb_apply_xp_queue_row
+CREATE OR REPLACE FUNCTION public.rb_apply_xp_queue_row(p_queue_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+declare
+  q public.xp_event_queue%rowtype;
+  e public.xp_events%rowtype;
+  vx integer := 0;
+  vc integer := 0;
+  vp integer := 0;
+  vt integer := 0;
+  vl integer := 1;
+  vcur integer := 0;
+  vnext integer := 1000;
+  vr text := 'Rookie Builder';
+begin
+  select * into q
+  from public.xp_event_queue
+  where id = p_queue_id
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'queue_not_found');
+  end if;
+
+  if q.status = 'awarded' then
+    return jsonb_build_object('ok', true, 'reason', 'already_awarded');
+  end if;
+
+  update public.xp_event_queue
+  set status = 'processing', error_message = null, processed_at = null
+  where id = q.id;
+
+  select * into e
+  from public.xp_events
+  where event_key = q.event_key
+    and coalesce(is_active, true) = true
+  limit 1;
+
+  if not found then
+    update public.xp_event_queue
+    set status = 'rejected', error_message = 'unknown_event', processed_at = now()
+    where id = q.id;
+    return jsonb_build_object('ok', false, 'reason', 'unknown_event');
+  end if;
+
+  perform 1 from public.profiles where id=q.user_id for update;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rb-xp:'||q.user_id::text,0));
+  if not public.rb_xp_event_allowed(q.user_id,q.event_key) then
+    update public.xp_event_queue set status='rejected',error_message='cooldown_or_daily_limit',processed_at=now() where id=q.id;
+    return jsonb_build_object('ok',false,'reason','cooldown_or_daily_limit');
+  end if;
+  if q.event_key='purchase_made' and not exists(select 1 from public.store_orders where id=q.source_id and buyer_id=q.user_id and payment_status='paid') then
+    update public.xp_event_queue set status='rejected',error_message='payment_not_verified',processed_at=now() where id=q.id;
+    return jsonb_build_object('ok',false,'reason','payment_not_verified');
+  end if;
+  if q.event_key in ('game_played','game_score_submit') then
+    update public.xp_event_queue set status='rejected',error_message='canonical_game_reward_required',processed_at=now() where id=q.id;
+    return jsonb_build_object('ok',false,'reason','canonical_game_reward_required');
+  end if;
+  vx := greatest(coalesce(e.xp_amount, 0), 0);
+  vc := greatest(coalesce(e.coins_amount, 0), 0);
+  vp := greatest(coalesce(e.rich_points_amount, vx, 0), 0);
+
+  insert into public.user_xp_ledger(
+    user_id,event_key,section,xp_amount,coins_amount,rich_points_amount,
+    source_table,source_id,metadata
+  ) values (
+    q.user_id,q.event_key,q.section,vx,vc,vp,q.source_table,q.source_id,
+    jsonb_build_object('queue_id',q.id,'idempotency_key',q.idempotency_key)
+  )
+  on conflict do nothing;
+
+  if not found then
+    update public.xp_event_queue
+    set status = 'awarded', error_message = null, processed_at = now()
+    where id = q.id;
+    return jsonb_build_object('ok', true, 'reason', 'duplicate_ignored');
+  end if;
+
+  insert into public.user_levels(
+    user_id,level,xp_total,xp_current,xp_next,rank_title,
+    rich_points,coins,trust_score,metadata
+  ) values (
+    q.user_id,1,0,0,1000,'Rookie Builder',0,0,100,'{}'::jsonb
+  )
+  on conflict(user_id) do nothing;
+
+  update public.user_levels
+  set xp_total = coalesce(xp_total,0) + vx,
+      rich_points = coalesce(rich_points,0) + vp,
+      coins = coalesce(coins,0) + vc,
+      updated_at = now()
+  where user_id = q.user_id
+  returning xp_total into vt;
+
+  vl := greatest(1, floor(vt / 1000.0)::integer + 1);
+  vcur := mod(vt, 1000);
+  vnext := 1000;
+  vr := public.rb_rank_for_level(vl);
+
+  update public.user_levels
+  set level = vl,
+      xp_current = vcur,
+      xp_next = vnext,
+      rank_title = vr,
+      updated_at = now()
+  where user_id = q.user_id;
+
+  insert into public.xp_section_progress(
+    user_id,section,xp_total,level,current_streak,longest_streak,
+    achievements,counters,last_event_at,updated_at
+  ) values (
+    q.user_id,q.section,vx,greatest(1,floor(vx/1000.0)::integer+1),
+    0,0,'[]'::jsonb,'{}'::jsonb,now(),now()
+  )
+  on conflict(user_id,section) do update
+  set xp_total = public.xp_section_progress.xp_total + excluded.xp_total,
+      level = greatest(1,floor((public.xp_section_progress.xp_total + excluded.xp_total)/1000.0)::integer+1),
+      last_event_at = now(),
+      updated_at = now();
+
+  -- Projection is written once by trg_user_levels_identity_sync.
+
+  update public.xp_event_queue
+  set status = 'awarded', error_message = null, processed_at = now()
+  where id = q.id;
+
+  return jsonb_build_object('ok',true,'xp',vx,'coins',vc,'points',vp,'level',vl,'rank',vr);
+exception when others then
+  update public.xp_event_queue
+  set status = 'failed', error_message = left(sqlerrm,500), processed_at = now()
+  where id = p_queue_id;
+  return jsonb_build_object('ok',false,'reason','processor_error');
+end;
+$function$;
+
+-- Existing function: rb_award_xp
+CREATE OR REPLACE FUNCTION public.rb_award_xp(p_event_key text, p_section text DEFAULT 'global'::text, p_source_table text DEFAULT NULL::text, p_source_id uuid DEFAULT NULL::uuid, p_amount integer DEFAULT NULL::integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+declare v_game_source uuid; v_user uuid:=auth.uid(); e public.xp_events%rowtype; vx int; vc int; vp int; vt int; vl int; vcur int; vr text;
+begin
+  if v_user is null then return jsonb_build_object('ok',false,'reason','not_signed_in'); end if;
+  perform 1 from public.profiles where id=v_user for update;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rb-xp:'||v_user::text,0));
+  select * into e from public.xp_events where event_key=p_event_key and is_active=true limit 1;
+  if not found then return jsonb_build_object('ok',false,'reason','unknown_event'); end if;
+  -- Only low-value presence events may be claimed without a persisted source.
+  if p_event_key in ('daily_tap_in','section_visit') then
+    if p_source_id is not null or p_source_table is not null then return jsonb_build_object('ok',false,'reason','invalid_presence_source'); end if;
+  else
+    if p_source_id is null or (
+      (p_event_key='creator_publish' and p_source_table='creator_page_settings' and exists(select 1 from public.creator_page_settings where id=p_source_id and user_id=v_user and updated_at>=now()-interval '10 minutes'))
+      or (p_event_key='sports_pick' and p_source_table='sports_picks' and exists(select 1 from public.sports_picks where id=p_source_id and user_id=v_user and created_at>=now()-interval '10 minutes'))
+      or (p_event_key='game_played' and p_source_table='game_sessions' and exists(select 1 from public.game_sessions where (id=p_source_id or session_key=p_source_id) and user_id=v_user and ended_at>=now()-interval '10 minutes' and duration_seconds>=5 and result not in ('abandoned','expired') and metadata->>'contract'='rb_game_action_v2'))
+    ) is not true then return jsonb_build_object('ok',false,'reason','verified_activity_required'); end if;
+    if p_event_key='game_played' then
+      select id into v_game_source from public.game_sessions where user_id=v_user and (id=p_source_id or session_key=p_source_id) order by id limit 1;
+      p_source_id:=v_game_source;
+    end if;
+    if exists(select 1 from public.user_xp_ledger where user_id=v_user and event_key=p_event_key and source_table=p_source_table and source_id=p_source_id) then return jsonb_build_object('ok',false,'reason','source_already_rewarded'); end if;
+  end if;
+  if not public.rb_xp_event_allowed(v_user,p_event_key) then return jsonb_build_object('ok',false,'reason','cooldown_or_daily_limit'); end if;
+  if e.section<>'global' then p_section:=e.section; elsif p_section is null or p_section !~ '^[a-z][a-z0-9_-]{0,39}$' then p_section:='global'; end if;
+  vx:=greatest(coalesce(e.xp_amount,0),0); vc:=greatest(coalesce(e.coins_amount,0),0); vp:=greatest(coalesce(e.rich_points_amount,vx),0);
+  insert into public.user_xp_ledger(user_id,event_key,section,xp_amount,coins_amount,rich_points_amount,source_table,source_id,metadata)
+  values(v_user,p_event_key,coalesce(nullif(p_section,''),e.section,'global'),vx,vc,vp,p_source_table,p_source_id,jsonb_build_object('source','rb_award_xp','requested_amount_ignored',p_amount));
+  insert into public.user_levels(user_id,level,xp_total,xp_current,xp_next,rich_points,coins,rank_title) values(v_user,1,0,0,1000,0,0,'Rookie Rich') on conflict(user_id) do nothing;
+  update public.user_levels set xp_total=coalesce(xp_total,0)+vx,rich_points=coalesce(rich_points,0)+vp,coins=coalesce(coins,0)+vc,updated_at=now() where user_id=v_user returning xp_total into vt;
+  vl:=greatest(1,floor(vt/1000.0)::int+1); vcur:=mod(vt,1000); vr:=public.rb_rank_for_level(vl);
+  update public.user_levels set level=vl,xp_current=vcur,xp_next=1000,rank_title=vr,updated_at=now() where user_id=v_user;
+  insert into public.xp_section_progress(user_id,section,xp_total,level,current_streak,longest_streak,achievements,counters,last_event_at,updated_at)
+  values(v_user,coalesce(nullif(p_section,''),e.section,'global'),vx,greatest(1,floor(vx/1000.0)::int+1),0,0,'[]','{}',now(),now())
+  on conflict(user_id,section) do update set xp_total=public.xp_section_progress.xp_total+excluded.xp_total,level=greatest(1,floor((public.xp_section_progress.xp_total+excluded.xp_total)/1000.0)::int+1),last_event_at=now(),updated_at=now();
+  -- Preserve presence updates; user_levels trigger owns XP and rank projections.
+  update public.profiles set online_status='online',last_seen_at=now(),updated_at=now() where id=v_user;
+  return jsonb_build_object('ok',true,'xp',vx,'coins',vc,'points',vp,'total',vt,'level',vl,'rank',vr,'current',vcur,'next',1000);
+end $function$;
+
+-- Existing function: rb_reconcile_xp_identity
+CREATE OR REPLACE FUNCTION public.rb_reconcile_xp_identity(p_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+declare v_total int; v_points int; v_coins int; v_level int; v_current int; v_rank text;
+begin
+  if auth.uid() is distinct from p_user_id and not public.rb_is_admin(1) then raise exception 'access_denied'; end if;
+  perform 1 from public.profiles where id=p_user_id for update;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rb-xp:'||p_user_id::text,0));
+  select coalesce(sum(xp_amount),0),coalesce(sum(rich_points_amount),0),coalesce(sum(coins_amount),0) into v_total,v_points,v_coins from public.user_xp_ledger where user_id=p_user_id;
+  v_level:=greatest(1,floor(v_total/1000.0)::int+1); v_current:=mod(v_total,1000); v_rank:=public.rb_rank_for_level(v_level);
+  insert into public.user_levels(user_id,level,xp_total,xp_current,xp_next,rank_title,rich_points,coins,trust_score,metadata)
+  values(p_user_id,v_level,v_total,v_current,1000,v_rank,v_points,v_coins,0,jsonb_build_object('reconciled_at',now()))
+  on conflict(user_id) do update set level=excluded.level,xp_total=excluded.xp_total,xp_current=excluded.xp_current,xp_next=1000,rank_title=excluded.rank_title,rich_points=excluded.rich_points,coins=excluded.coins,metadata=coalesce(public.user_levels.metadata,'{}')||excluded.metadata,updated_at=now();
+  -- user_levels trigger projects reconciled values to Profile and Avatar.
+  return public.rb_xp_snapshot(p_user_id);
+end $function$;
+commit;
