@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 -- Disposable CI database only; no production credentials, records, or external connections.
-do $begin if not exists(select 1 from pg_catalog.pg_roles where rolname='service_role') then create role service_role nologin; end if; end$;
+do $rb_fixture$ begin if not exists(select 1 from pg_catalog.pg_roles where rolname='service_role') then create role service_role nologin; end if; end $rb_fixture$;
 create table public.products(id uuid primary key,is_digital boolean);
 create table public.store_orders(id uuid primary key,buyer_id uuid,product_id uuid,fulfillment_type text,currency text,amount_total integer,metadata jsonb,payment_status text);
 insert into public.products values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
