@@ -1,6 +1,8 @@
 // Stable Feed DOM ownership. Preserve unchanged media across realtime snapshots.
 export function releaseFeedMedia(root:Element){
- root.querySelectorAll<HTMLMediaElement>('video,audio').forEach(m=>{try{m.pause();m.srcObject=null;m.removeAttribute('src');m.querySelectorAll('source').forEach(s=>s.remove());m.load();}catch{/* detached or unsupported player */}});
+ const media=Array.from(root.querySelectorAll<HTMLMediaElement>('video,audio'));
+ if(root instanceof HTMLMediaElement)media.unshift(root);
+ media.forEach(m=>{try{m.pause();m.srcObject=null;m.removeAttribute('src');m.querySelectorAll('source').forEach(s=>s.remove());m.load();}catch{/* detached or unsupported player */}});
 }
 export function reconcileFeedCards(root:HTMLElement,rows:readonly {id:string;html:string}[]){
  const existing=new Map(Array.from(root.children).filter((n):n is HTMLElement=>n instanceof HTMLElement&&!!n.dataset.post).map(n=>[n.dataset.post!,n]));
