@@ -50,6 +50,8 @@ assert.match(canonicalXp,/user_levels trigger projects reconciled values/);
 assert.match(canonicalXp,/coalesce\(new\.metadata,'\{\}'::jsonb\) - array\['xp_total','xp_current','xp_next','coins','xp_synced_at'\]/,'Internal XP metadata must not award profile-edit XP');
 assert.match(canonicalXp,/set online_status='online',last_seen_at=now\(\)/,'Presence must remain functional');
 assert.match(canonicalXp,/else to_jsonb\(s\) - array\['total_revenue_cents','platform_fee_cents','creator_amount_cents','moderation_config','metadata'\]/,'Anonymous Live responses cannot expose creator financial fields');
+assert.match(canonicalXp,/jsonb_build_object\('id',p\.id,'stream_id',p\.stream_id,'status',p\.status,'purchased_at',p\.purchased_at\)/,'Viewer Live receipts must expose only safe fields');
+assert.doesNotMatch(canonicalXp,/select \* from public\.live_stream_purchases where stream_id=p_stream_id and user_id=v_user/,'Live viewer receipts must not expose Stripe secrets');
 assert.match(canonicalXp,/preferred\.metadata->>'owner'='front-half'/,'Duplicate bindings must prefer canonical XP rules');
 assert.match(canonicalXp,/jsonb_object_keys\(coalesce\(binding_record\.conditions/,'XP bindings must enforce supported conditions');
 assert.match(canonicalXp,/begin;[\s\S]*commit;/,'Existing-function changes must be transactional');
