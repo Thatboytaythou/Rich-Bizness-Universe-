@@ -258,6 +258,8 @@ export async function mountProfilePage(): Promise<void> {
     const [{createTexturedAvatar},{disposeSkinnedAvatar,setAvatarMotion},THREE]=await Promise.all([import('../../features/avatar/avatar.textured.runtime'),import('../../features/avatar/avatar.skinned.runtime'),import('three')]);
     if(!isCurrent())return;
     const portrait=root.querySelector<HTMLImageElement>('#rbOriginalPortrait');if(!portrait)return;
+    // Reuse the already-rendered still for this mounted identity instead of allocating another GPU context.
+    if(portrait.dataset.rbRendered==='true'&&portrait.src.startsWith('data:image/png')){portrait.hidden=false;return;}
     let renderer:InstanceType<typeof THREE.WebGLRenderer>|undefined;
     let runtime:Awaited<ReturnType<typeof createTexturedAvatar>>|undefined;
     try{
@@ -268,9 +270,9 @@ export async function mountProfilePage(): Promise<void> {
       scene.add(new THREE.HemisphereLight(0xffffff,0x384b3b,2.3));const key=new THREE.DirectionalLight(0xffe4b5,2.6);key.position.set(3,4,5);scene.add(key);
       const camera=new THREE.PerspectiveCamera(32,240/288,.1,15);camera.position.set(0,runtime.height*.75,3.6);camera.lookAt(0,runtime.height*.53,0);
       renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setSize(240,288);renderer.render(scene,camera);
-      if(isCurrent()){portrait.src=renderer.domElement.toDataURL('image/png');portrait.hidden=false;}
+      if(isCurrent()){portrait.src=renderer.domElement.toDataURL('image/png');portrait.dataset.rbRendered='true';portrait.hidden=false;}
     }finally{if(runtime)disposeSkinnedAvatar(runtime);renderer?.dispose();renderer?.forceContextLoss();}
-  })().then(()=>{if(isCurrent())portraitButton.textContent='RENDER AGAIN';}).catch(()=>{if(isCurrent())portraitButton.textContent='RETRY CHARACTER';}).finally(()=>{if(isCurrent())portraitButton.disabled=false;});},{signal:life.signal});
+  })().then(()=>{if(isCurrent())portraitButton.textContent='CHARACTER READY';}).catch(()=>{if(isCurrent())portraitButton.textContent='RETRY CHARACTER';}).finally(()=>{if(isCurrent())portraitButton.disabled=false;});},{signal:life.signal});
   const buttons=[...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
   const search=root.querySelector<HTMLInputElement>('#puContentSearch');
   let activeTab='feed';
