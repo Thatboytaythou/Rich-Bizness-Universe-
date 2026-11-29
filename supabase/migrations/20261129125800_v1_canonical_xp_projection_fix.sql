@@ -237,4 +237,32 @@ begin
   -- user_levels trigger projects reconciled values to Profile and Avatar.
   return public.rb_xp_snapshot(p_user_id);
 end $function$;
+-- Existing function: rb_queue_profile_update_xp (suppress XP-driven self-rewards)
+CREATE OR REPLACE FUNCTION public.rb_queue_profile_update_xp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+begin
+  -- Ignore internal XP metadata but keep user-facing profile metadata rewardable.
+  if (to_jsonb(new) - array['rich_points','rich_level','rank_title','online_status','last_seen_at','updated_at','preferred_avatar_loadout_id','has_avatar','metadata']) is not distinct from
+     (to_jsonb(old) - array['rich_points','rich_level','rank_title','online_status','last_seen_at','updated_at','preferred_avatar_loadout_id','has_avatar','metadata']) and
+     (coalesce(new.metadata,'{}'::jsonb) - array['xp_total','xp_current','xp_next','coins','xp_synced_at']) is not distinct from
+     (coalesce(old.metadata,'{}'::jsonb) - array['xp_total','xp_current','xp_next','coins','xp_synced_at']) then return new; end if;
+  insert into public.xp_event_queue(
+    user_id,event_key,section,source_table,source_id,status,idempotency_key,payload
+  ) values (
+    new.id,
+    'profile_updated',
+    'profile',
+    'profiles',
+    new.id,
+    'queued',
+    'profile_updated:' || new.id::text || ':' || floor(extract(epoch from clock_timestamp()) / 60)::bigint::text,
+    jsonb_build_object('source_action','UPDATE','contract','profile_update_v1')
+  ) on conflict (idempotency_key) do nothing;
+  return new;
+end;
+$function$;
 commit;
