@@ -59,14 +59,25 @@ export async function bootstrap(): Promise<boolean> {
 
   const module = await registration.load();
   if(!isCurrentBoot())return false;
-  if(registration.auth==='required'){
-    const owner=getAuthSnapshot().user?.id;
-    if(!owner){location.replace('/tap-in.html?reason=session&next='+encodeURIComponent(location.pathname+location.search+location.hash));return false;}
-    let leaving=false;const stop=subscribeAuth(state=>{
+  // Home and Tap In own their protected session presentation. All other
+  // identity-aware routes must discard stale account-scoped UI on transitions.
+  if(registration.auth!=='public'&&page!=='home'&&page!=='tap-in'){
+    const required=registration.auth==='required';
+    const owner=getAuthSnapshot().user?.id??null;
+    if(required&&!owner){location.replace('/tap-in.html?reason=session&next='+encodeURIComponent(location.pathname+location.search+location.hash));return false;}
+    let leaving=false;
+    const stop=subscribeAuth(state=>{
       if(!isCurrentBoot()||leaving||!state.ready)return;
-      if(!state.user||state.user.id!==owner){leaving=true;app.hidden=true;const cleanup=(window as Window&{__rbPageCleanup?:()=>void|Promise<void>}).__rbPageCleanup;void Promise.resolve().then(()=>cleanup?.()).catch(()=>{});if(!state.user)location.replace('/tap-in.html?reason=session&next='+encodeURIComponent(location.pathname+location.search+location.hash));else location.reload();}
-    });window.addEventListener('pagehide',stop,{once:true});
-    if(leaving)return false;
+      if((state.user?.id??null)===owner)return;
+      leaving=true;
+      app.hidden=true;
+      const cleanup=(window as Window&{__rbPageCleanup?:()=>void|Promise<void>}).__rbPageCleanup;
+      void Promise.resolve().then(()=>cleanup?.()).catch(()=>{});
+      if(required&&!state.user)location.replace('/tap-in.html?reason=session&next='+encodeURIComponent(location.pathname+location.search+location.hash));
+      else location.reload();
+    });
+    window.addEventListener('pagehide',stop,{once:true});
+    if(leaving){stop();return false;}
   }
   await module.mount();
   if(!isCurrentBoot())return false;
