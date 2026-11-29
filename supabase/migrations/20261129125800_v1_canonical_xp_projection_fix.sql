@@ -365,9 +365,12 @@ begin
           jsonb_build_object('id',p.id,'stream_id',p.stream_id,'status',p.status,'purchased_at',p.purchased_at)
           order by p.created_at desc
         )
-        from public.live_stream_purchases p
-        where p.stream_id=p_stream_id and p.user_id=v_user
-        order by p.created_at desc limit 20
+        from (
+          select id,stream_id,status,purchased_at,created_at
+          from public.live_stream_purchases
+          where stream_id=p_stream_id and user_id=v_user
+          order by created_at desc limit 20
+        ) p
       ), '[]'::jsonb)
       else '[]'::jsonb
     end,
