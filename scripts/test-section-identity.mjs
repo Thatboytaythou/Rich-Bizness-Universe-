@@ -39,7 +39,7 @@ for(const scenario of [{auth:'optional',before:'A',after:'B',reload:1,redirect:0
  globalThis.window={addEventListener(){},__rbPageCleanup(){clean++;}};
  globalThis.sessionStorage={getItem:()=>null,setItem(){}};
  globalThis.__rbBootFixture={initializeAuth:async()=>state,getAuthSnapshot:()=>state,subscribeAuth(fn){subs.add(fn);fn(state);return()=>subs.delete(fn);},getPageRegistration:()=>({auth:scenario.auth,owner:'fixture',load:async()=>({mount(){app.dataset.pageMounted='true';app.dataset.pageOwner='fixture';}})})};
- const {bootstrap}=await import('data:text/javascript;base64,'+Buffer.from(bootstrapJs).toString('base64'));
+ const {bootstrap}=await import('data:text/javascript;base64,'+Buffer.from(bootstrapJs+'\n// isolated scenario '+JSON.stringify(scenario)).toString('base64'));
  assert.equal(await bootstrap(),true);
  for(const fn of subs)fn({ready:false,user:null});
  assert.equal(reload+redirect,0);
