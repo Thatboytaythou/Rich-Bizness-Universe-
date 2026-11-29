@@ -408,15 +408,16 @@ begin
     if row_data->>'payment_status' is distinct from 'paid' then return new; end if;
     if tg_op='UPDATE' and to_jsonb(old)->>'payment_status'='paid' then return new; end if;
   end if;
-  -- Prefer an authoritative front-half rule over its retired legacy duplicate.
-  -- Keep all existing reward values; never mint multiple events for one save/send.
+  -- Prefer the front-half contract only for the two verified duplicate
+  -- save/send actions. Other event bindings remain independent and awardable.
   for binding_record in
     select b.* from public.xp_rule_bindings b
     where b.source_table = tg_table_name
       and b.source_action = lower(tg_op)
       and b.is_active = true
       and (
-        b.metadata->>'owner' = 'front-half'
+        b.source_table not in ('dm_messages','user_avatar_loadouts')
+        or b.metadata->>'owner' = 'front-half'
         or not exists (
           select 1 from public.xp_rule_bindings preferred
           where preferred.source_table=b.source_table
