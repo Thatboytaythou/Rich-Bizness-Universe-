@@ -269,7 +269,7 @@ export async function mountProfilePage(): Promise<void> {
       const scene=new THREE.Scene();scene.background=new THREE.Color(0x10251a);scene.add(runtime.root);
       scene.add(new THREE.HemisphereLight(0xffffff,0x384b3b,2.3));const key=new THREE.DirectionalLight(0xffe4b5,2.6);key.position.set(3,4,5);scene.add(key);
       const camera=new THREE.PerspectiveCamera(32,240/288,.1,15);camera.position.set(0,runtime.height*.75,3.6);camera.lookAt(0,runtime.height*.53,0);
-      renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setSize(240,288);renderer.render(scene,camera);
+      renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;const rim=new THREE.DirectionalLight(0xe9cb81,1.4);rim.position.set(-2,3,-3);scene.add(rim);const fill=new THREE.DirectionalLight(0xb0ddff,.9);fill.position.set(-3,1.8,3);scene.add(fill);renderer.setPixelRatio(1);renderer.setSize(480,576);renderer.render(scene,camera);
       if(isCurrent()){portrait.src=renderer.domElement.toDataURL('image/png');portrait.dataset.rbRendered='true';portrait.hidden=false;}
     }finally{if(runtime)disposeSkinnedAvatar(runtime);renderer?.dispose();renderer?.forceContextLoss();}
   })().then(()=>{if(isCurrent())portraitButton.textContent='CHARACTER READY';}).catch(()=>{if(isCurrent())portraitButton.textContent='RETRY CHARACTER';}).finally(()=>{if(isCurrent())portraitButton.disabled=false;});},{signal:life.signal});
