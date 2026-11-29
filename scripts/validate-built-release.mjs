@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync,statSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {resolve,relative,extname} from 'node:path';
+import {createHash} from 'node:crypto';
 import {ROUTES} from '../packages/config/src/routes.ts';
 import {GAMES} from '../packages/config/src/games.ts';
 const dist=resolve('apps/web/dist');
@@ -71,3 +72,13 @@ console.log('Maximum Evolution cold module gate: Live '+total(liveCold)+' bytes;
 assert.ok([...fitCold].every(p=>!p.includes('vendor-three')),'Character configuration dispatcher still imports Three.js');assert.ok(total(fitCold)<350000,'Character dispatcher exceeds 350 KB cold dependency budget');console.log('Maximum Evolution actual dispatcher reduction: '+(1017221-total(fitCold))+' bytes versus c2a925db baseline');
 
 const art=JSON.parse(read('images/brand/rb-universe-art.json'));assert.equal(art.variants.length,3);for(const [i,w] of [1080,1920,3840].entries()){const v=art.variants[i];assert.equal(v.width,w);assert.ok(v.height>0&&Math.abs(v.width/v.height-art.original.width/art.original.height)<.005);assert.equal(statSync(resolve(dist,'images/brand',v.file)).size,v.bytes);assert.ok(v.bytes<=v.budget);}console.log('Responsive cinematic artwork budgets verified: '+art.variants.map(v=>v.width+'px / '+v.bytes+' bytes').join(', '));
+
+// Inventory the actual deployment output, including generated artwork and models.
+// Literal references are evidence of use, not proof that other files are unused.
+const inventory=[];const hashes=new Map();const textSources=[];
+function inventoryDirectory(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const full=resolve(dir,entry.name);if(entry.isDirectory()){inventoryDirectory(full);continue;}if(!entry.isFile())continue;const path=relative(dist,full).split('\\\\').join('/');const bytes=readFileSync(full);const hash=createHash('sha256').update(bytes).digest('hex');const ext=extname(path).toLowerCase()||'(none)';inventory.push({path,bytes:bytes.length,ext,hash});if(!hashes.has(hash))hashes.set(hash,[]);hashes.get(hash).push(path);if(['.html','.css','.js','.json'].includes(ext))textSources.push(bytes.toString('utf8'));}}
+inventoryDirectory(dist);
+const corpus=textSources.join('\n');const totals={};for(const item of inventory){const group=totals[item.ext]??={count:0,bytes:0};group.count++;group.bytes+=item.bytes;}
+const duplicateGroups=[...hashes.values()].filter(paths=>paths.length>1);
+const media=inventory.filter(item=>/\.(?:png|jpe?g|webp|avif|svg|mp4|webm|glb|gltf|ktx2)$/i.test(item.path)).map(item=>({path:item.path,bytes:item.bytes,literalReference:corpus.includes(item.path)||corpus.includes(item.path.split('/').pop())}));
+console.log('Deployment asset inventory: '+JSON.stringify({count:inventory.length,bytes:inventory.reduce((sum,item)=>sum+item.bytes,0),types:totals,duplicateGroups,largest:inventory.sort((a,b)=>b.bytes-a.bytes).slice(0,25).map(({path,bytes})=>({path,bytes})),media}));
