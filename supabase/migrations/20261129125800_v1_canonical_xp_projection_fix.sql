@@ -361,8 +361,13 @@ begin
         from (select * from public.live_stream_purchases where stream_id=p_stream_id order by created_at desc limit 80) p
       ), '[]'::jsonb)
       when v_user is not null then coalesce((
-        select jsonb_agg(to_jsonb(p) order by p.created_at desc)
-        from (select * from public.live_stream_purchases where stream_id=p_stream_id and user_id=v_user order by created_at desc limit 20) p
+        select jsonb_agg(
+          jsonb_build_object('id',p.id,'stream_id',p.stream_id,'status',p.status,'purchased_at',p.purchased_at)
+          order by p.created_at desc
+        )
+        from public.live_stream_purchases p
+        where p.stream_id=p_stream_id and p.user_id=v_user
+        order by p.created_at desc limit 20
       ), '[]'::jsonb)
       else '[]'::jsonb
     end,
