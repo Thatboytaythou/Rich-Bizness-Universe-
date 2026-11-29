@@ -120,7 +120,11 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
         // Swap only after the new complete fitted mesh exists; keep old render on a failed download.
         const replacing=hasFitted;
         if(runtime){scene.remove(runtime.root);disposeSkinnedAvatar(runtime);}
-        runtime=next;sequence=[];routineActive=false;measured=0;frameAverage=mobile?34:17;drawCost=0;phoneLimit=device.initialEdge;canvas.dataset.rbAssetLoadMs=String(Math.round(performance.now()-loadStarted));applyExpression();expressionUntil=performance.now()+1000;runtime.root.rotation.y=yaw;setAvatarMotion(runtime,'idle',0);runtime.mixer.update(0);
+        runtime=next;
+        // Sharpen existing mipmapped color textures at oblique angles without increasing geometry or texture dimensions.
+        const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),device.constrained?1:mobile?2:8);
+        const sampled=new Set<THREE.Texture>();runtime.root.traverse(object=>{if(!(object instanceof THREE.Mesh))return;for(const material of Array.isArray(object.material)?object.material:[object.material]){if(!(material instanceof THREE.MeshStandardMaterial))continue;const texture=material.map;if(!texture||sampled.has(texture)||!texture.generateMipmaps)continue;sampled.add(texture);if(texture.anisotropy<anisotropy){texture.anisotropy=anisotropy;texture.needsUpdate=true;}}});
+        sequence=[];routineActive=false;measured=0;frameAverage=mobile?34:17;drawCost=0;phoneLimit=device.initialEdge;canvas.dataset.rbAssetLoadMs=String(Math.round(performance.now()-loadStarted));applyExpression();expressionUntil=performance.now()+1000;runtime.root.rotation.y=yaw;setAvatarMotion(runtime,'idle',0);runtime.mixer.update(0);
         scene.add(runtime.root);hasFitted=true;if(replacing)transition.start('arrival',aura(config.aura),runtime.height,reduced.matches);modelKey=key;active='idle';previous=0;pose(true);if(mobile)resize();awaitingFrame=true;invalidate();
       }
     }catch(error){if(!disposed)fail(error instanceof Error?error.message:'Textured human asset failed');}
