@@ -381,4 +381,67 @@ begin
   return v_result;
 end;
 $function$;
+-- Existing function: rb_queue_bound_xp_event (respect conditions and rule precedence)
+CREATE OR REPLACE FUNCTION public.rb_queue_bound_xp_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  row_data jsonb;
+  binding_record record;
+  derived_user_id uuid;
+  derived_source_id uuid;
+  idem text;
+begin
+  row_data := to_jsonb(new);
+  if tg_table_name='store_orders' then
+    if row_data->>'payment_status' is distinct from 'paid' then return new; end if;
+    if tg_op='UPDATE' and to_jsonb(old)->>'payment_status'='paid' then return new; end if;
+  end if;
+  -- Prefer an authoritative front-half rule over its retired legacy duplicate.
+  -- Keep all existing reward values; never mint multiple events for one save/send.
+  for binding_record in
+    select b.* from public.xp_rule_bindings b
+    where b.source_table = tg_table_name
+      and b.source_action = lower(tg_op)
+      and b.is_active = true
+      and (
+        b.metadata->>'owner' = 'front-half'
+        or not exists (
+          select 1 from public.xp_rule_bindings preferred
+          where preferred.source_table=b.source_table
+            and preferred.source_action=b.source_action
+            and preferred.is_active=true
+            and preferred.metadata->>'owner'='front-half'
+        )
+      )
+  loop
+    -- Fail closed on unsupported condition keys, rather than silently awarding.
+    if exists (
+      select 1 from jsonb_object_keys(coalesce(binding_record.conditions,'{}'::jsonb)) as condition_name(key)
+      where condition_name.key not in ('message_type','viewer_id')
+    ) then continue; end if;
+    if binding_record.conditions ? 'message_type'
+       and binding_record.conditions->'message_type' ? 'neq'
+       and (row_data->>'message_type' is null
+            or row_data->>'message_type' = binding_record.conditions->'message_type'->>'neq')
+    then continue; end if;
+    if binding_record.conditions ? 'viewer_id'
+       and binding_record.conditions->'viewer_id'->>'not_null'='true'
+       and nullif(row_data->>'viewer_id','') is null
+    then continue; end if;
+    derived_user_id := nullif(row_data ->> binding_record.user_column,'')::uuid;
+    derived_source_id := nullif(row_data ->> 'id','')::uuid;
+    if derived_user_id is not null then
+      idem := tg_table_name || ':' || coalesce(derived_source_id::text, gen_random_uuid()::text) || ':' || binding_record.event_key;
+      insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,idempotency_key,payload)
+      values(derived_user_id,binding_record.event_key,binding_record.section,tg_table_name,derived_source_id,idem,row_data)
+      on conflict (idempotency_key) do nothing;
+    end if;
+  end loop;
+  return new;
+end;
+$function$;
 commit;
