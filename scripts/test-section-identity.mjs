@@ -25,3 +25,31 @@ const guest=bindSectionIdentity(visitor);assert.equal(guest.current(),true);
 emit({ready:true,user:{id:'fixture-C'}});assert.equal(guest.current(),false);assert.equal(visitor.hidden,true);assert.equal(reloads,2);guest.dispose();
 delete globalThis.__rbIdentityFixture;delete globalThis.location;delete globalThis.window;
 console.log('Section identity boundary: same-user refresh, account switch, sign-in from guest, media teardown and observer disposal passed.');
+
+
+ // Exercise actual bootstrap source with isolated browser and auth fixtures.
+const bootstrapSource=readFileSync('apps/web/src/bootstrap.ts','utf8');
+const bootstrapJs=ts.transpileModule(bootstrapSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+ .replace(/import .*?from ['"][^'"]+['"];?/g, line=>line.includes('auth-store')?'const {initializeAuth,getAuthSnapshot,subscribeAuth}=globalThis.__rbBootFixture;':'const {getPageRegistration}=globalThis.__rbBootFixture;');
+for(const scenario of [{auth:'optional',before:'A',after:'B',reload:1,redirect:0},{auth:'optional',before:null,after:'A',reload:1,redirect:0},{auth:'required',before:'A',after:null,reload:0,redirect:1},{auth:'required',before:'A',after:'A',reload:0,redirect:0}]){
+ let state={ready:true,user:scenario.before?{id:scenario.before}:null},reload=0,redirect=0,clean=0;
+ const subs=new Set(),app={dataset:{},hidden:false};
+ globalThis.document={body:{dataset:{page:'fixture'}},querySelector:()=>app};
+ globalThis.location={pathname:'/fixture.html',search:'',hash:'',reload(){reload++;},replace(){redirect++;}};
+ globalThis.window={addEventListener(){},__rbPageCleanup(){clean++;}};
+ globalThis.sessionStorage={getItem:()=>null,setItem(){}};
+ globalThis.__rbBootFixture={initializeAuth:async()=>state,getAuthSnapshot:()=>state,subscribeAuth(fn){subs.add(fn);fn(state);return()=>subs.delete(fn);},getPageRegistration:()=>({auth:scenario.auth,owner:'fixture',load:async()=>({mount(){app.dataset.pageMounted='true';app.dataset.pageOwner='fixture';}})})};
+ const {bootstrap}=await import('data:text/javascript;base64,'+Buffer.from(bootstrapJs).toString('base64'));
+ assert.equal(await bootstrap(),true);
+ for(const fn of subs)fn({ready:false,user:null});
+ assert.equal(reload+redirect,0);
+ state={ready:true,user:scenario.after?{id:scenario.after}:null};
+ for(const fn of subs)fn(state);
+ for(const fn of subs)fn(state);
+ await Promise.resolve();
+ assert.equal(reload,scenario.reload);assert.equal(redirect,scenario.redirect);
+ assert.equal(clean,scenario.reload+scenario.redirect);
+ assert.equal(app.hidden,Boolean(scenario.reload+scenario.redirect));
+}
+for(const key of ['document','location','window','sessionStorage','__rbBootFixture'])delete globalThis[key];
+console.log('Bootstrap identity transitions: optional and required routes, unresolved sessions, same-account refresh and single cleanup passed.');
