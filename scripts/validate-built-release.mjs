@@ -73,12 +73,36 @@ assert.ok([...fitCold].every(p=>!p.includes('vendor-three')),'Character configur
 
 const art=JSON.parse(read('images/brand/rb-universe-art.json'));assert.equal(art.variants.length,3);for(const [i,w] of [1080,1920,3840].entries()){const v=art.variants[i];assert.equal(v.width,w);assert.ok(v.height>0&&Math.abs(v.width/v.height-art.original.width/art.original.height)<.005);assert.equal(statSync(resolve(dist,'images/brand',v.file)).size,v.bytes);assert.ok(v.bytes<=v.budget);}console.log('Responsive cinematic artwork budgets verified: '+art.variants.map(v=>v.width+'px / '+v.bytes+' bytes').join(', '));
 
-// Inventory the actual deployment output, including generated artwork and models.
-// Literal references are evidence of use, not proof that other files are unused.
-const inventory=[];const hashes=new Map();const textSources=[];
-function inventoryDirectory(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const full=resolve(dir,entry.name);if(entry.isDirectory()){inventoryDirectory(full);continue;}if(!entry.isFile())continue;const path=relative(dist,full).split('\\\\').join('/');const bytes=readFileSync(full);const hash=createHash('sha256').update(bytes).digest('hex');const ext=extname(path).toLowerCase()||'(none)';inventory.push({path,bytes:bytes.length,ext,hash});if(!hashes.has(hash))hashes.set(hash,[]);hashes.get(hash).push(path);if(['.html','.css','.js','.json'].includes(ext))textSources.push(bytes.toString('utf8'));}}
-inventoryDirectory(dist);
-const corpus=textSources.join('\n');const totals={};for(const item of inventory){const group=totals[item.ext]??={count:0,bytes:0};group.count++;group.bytes+=item.bytes;}
-const duplicateGroups=[...hashes.values()].filter(paths=>paths.length>1);
-const media=inventory.filter(item=>/\.(?:png|jpe?g|webp|avif|svg|mp4|webm|glb|gltf|ktx2)$/i.test(item.path)).map(item=>({path:item.path,bytes:item.bytes,literalReference:corpus.includes(item.path)||corpus.includes(item.path.split('/').pop())}));
-console.log('Deployment asset inventory: '+JSON.stringify({count:inventory.length,bytes:inventory.reduce((sum,item)=>sum+item.bytes,0),types:totals,duplicateGroups,largest:inventory.sort((a,b)=>b.bytes-a.bytes).slice(0,25).map(({path,bytes})=>({path,bytes})),media}));
+// Inventory the actual deployment output. Limit log volume so CI stays useful.
+// Literal references alone cannot establish whether a resource is used at runtime.
+const inventory=[];const hashes=new Map();const sources=[];
+function walkInventory(dir){
+ for(const entry of readdirSync(dir,{withFileTypes:true})){
+  const full=resolve(dir,entry.name);
+  if(entry.isDirectory()){walkInventory(full);continue;}
+  if(!entry.isFile())continue;
+  const path=relative(dist,full).replaceAll('\\','/');
+  const bytes=readFileSync(full);
+  const hash=createHash('sha256').update(bytes).digest('hex');
+  const ext=extname(path).toLowerCase()||'(none)';
+  inventory.push({path,bytes:bytes.length,ext,hash});
+  if(!hashes.has(hash))hashes.set(hash,[]);
+  hashes.get(hash).push(path);
+  if(['.html','.css','.js','.json'].includes(ext))sources.push(bytes.toString('utf8'));
+ }
+}
+walkInventory(dist);
+const corpus=sources.join('\n');
+const totals={};
+for(const item of inventory){const group=totals[item.ext]??={count:0,bytes:0};group.count++;group.bytes+=item.bytes;}
+const duplicateGroups=[...hashes.values()].filter(paths=>paths.length>1).sort((a,b)=>b.length-a.length);
+const media=inventory.filter(item=>/\.(?:png|jpe?g|webp|avif|svg|mp4|webm|glb|gltf|ktx2)$/i.test(item.path));
+const unreferenced=media.filter(item=>!corpus.includes(item.path)&&!corpus.includes(item.path.split('/').pop()));
+const largest=[...inventory].sort((a,b)=>b.bytes-a.bytes).slice(0,25).map(({path,bytes})=>({path,bytes}));
+const describe=items=>items.map(({path,bytes})=>({path,bytes}));
+console.log('Deployment asset inventory: '+JSON.stringify({
+ count:inventory.length,totalBytes:inventory.reduce((sum,item)=>sum+item.bytes,0),
+ types:totals,duplicateGroupCount:duplicateGroups.length,duplicateGroups:duplicateGroups.slice(0,25),
+ largest,mediaCount:media.length,mediaNotLiterallyReferencedCount:unreferenced.length,
+ largestMediaNotLiterallyReferenced:describe(unreferenced.sort((a,b)=>b.bytes-a.bytes).slice(0,25))
+}));
