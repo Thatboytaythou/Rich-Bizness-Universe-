@@ -52,3 +52,21 @@ const command=read('apps/web/src/pages/portal/portal.command.css');assert.match(
 assert.match(portalShell,/selectDestination/);assert.match(portalShell,/data-portal-focus/);assert.match(portalShell,/addEventListener\('focus'/);console.log('Portal destination focus and independent route links verified');
 
 for(const alias of ['/api/livekit-token','/api/livekit/token'])assert.ok(vercel.rewrites.some(r=>r.source===alias&&r.destination==='/api/live/token'),'Missing secure LiveKit compatibility route: '+alias);
+
+ // Exercise recovered discovery handler, not just route spelling.
+ const {default:discoveryHandler,discovery}=await import('../api/discovery.js');
+ assert.equal(discovery('games').games.length,28);
+ assert.equal(discovery('routes').routes.length,56);
+ assert.equal(discovery('sections').sections.length,55);
+ assert.equal(discovery('unknown'),null);
+ for(const kind of ['index','health','config','domains','routes','sections','games']){
+ assert.ok(vercel.rewrites.some(r=>r.source==='/api/'+kind&&r.destination==='/api/discovery?kind='+kind));
+ const response={headers:{},setHeader(k,v){this.headers[k]=v;},end(body){this.body=JSON.parse(body);}};
+ discoveryHandler({method:'GET',query:{kind}},response);
+ assert.equal(response.statusCode,200);assert.equal(response.body.ok,true);assert.equal(response.headers['Cache-Control'],'no-store');
+ }
+ for(const [method,kind,status] of [['POST','games',405],['GET','unknown',404],['GET',['games'],404]]){
+ const response={setHeader(){},end(){}};
+ discoveryHandler({method,query:{kind}},response);assert.equal(response.statusCode,status);
+ }
+ console.log('Historical public discovery: seven aliases, 56 routes, 28 games and method rejection verified');
