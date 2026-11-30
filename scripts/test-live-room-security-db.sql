@@ -8,6 +8,9 @@ begin
   if not exists (select 1 from pg_roles where rolname='authenticated') then
     create role authenticated nologin;
   end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then
+    create role service_role nologin;
+  end if;
 end
 $roles$;
 create schema auth;
@@ -40,7 +43,10 @@ create table public.live_reactions(stream_id uuid,user_id uuid,reaction text,met
 create table public.live_member_activity(stream_id uuid,user_id uuid,activity_type text,metadata jsonb);
 create table public.rb_stripe_refund_review(payment_intent_id text,refunded_cents integer);
 
+-- Model the original broad direct table grants, then verify the new migration removes them.
+grant insert,update,delete on public.live_chat_messages,public.live_reactions,public.live_stream_members to anon,authenticated,service_role;
 \i supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql
+\i supabase/migrations/20261130110900_v1_live_authoritative_rpc_write_boundary.sql
 
 do $tests$
 declare
@@ -127,6 +133,18 @@ begin
   if not public.rb_live_can_access(paid_room,owner_id) then raise exception 'Host denied own room'; end if;
   perform set_config('request.jwt.claim.sub','',true);
   if public.rb_live_can_access(free_room,viewer_id) then raise exception 'No session granted access'; end if;
+  if exists (
+    select 1 from (values('live_chat_messages'),('live_reactions'),('live_stream_members')) t(name)
+    where has_table_privilege('anon','public.'||t.name,'INSERT')
+       or has_table_privilege('authenticated','public.'||t.name,'INSERT')
+       or has_table_privilege('authenticated','public.'||t.name,'UPDATE')
+       or has_table_privilege('authenticated','public.'||t.name,'DELETE')
+  ) then raise exception 'Direct client Live table writes remain permitted'; end if;
+  if exists (
+    select 1 from (values('live_chat_messages'),('live_reactions'),('live_stream_members')) t(name)
+    where not has_table_privilege('service_role','public.'||t.name,'INSERT')
+       or not has_table_privilege('service_role','public.'||t.name,'UPDATE')
+  ) then raise exception 'Service role Live DML accidentally revoked'; end if;
   if has_function_privilege('anon','public.rb_live_action(text,uuid,jsonb)','execute') then
     raise exception 'Anonymous mutation execute grant';
   end if;
@@ -136,6 +154,6 @@ begin
   if not has_function_privilege('authenticated','public.rb_live_action(text,uuid,jsonb)','execute') then
     raise exception 'Authenticated live action missing';
   end if;
-  raise notice 'PASS: live owner, public, paid, refunds, bans, VIP, private, denied chat/reactions, host heartbeat isolation, role grants';
+  raise notice 'PASS: live owner, public, paid, refunds, bans, VIP, private, denied chat/reactions, host heartbeat isolation, role grants, client table write isolation';
 end
 $tests$;
