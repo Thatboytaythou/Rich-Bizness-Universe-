@@ -64,3 +64,8 @@ Baseline shared checks passed: [compiler](https://github.com/Thatboytaythou/Rich
 | 56 | Crown Connect Four | [crown-connect-four](../apps/web/crown-connect-four.html) | Pending | Pending | Pending | Pending |
 
 Live: two pending source migrations for room authorization, settled-receipt display and direct client write boundaries; isolated regression passed at baseline. Production database unchanged. Full visual/functional review pending. No new upgrades.
+
+## Owner-confirmed connected journey (2026-11-30)
+Home → Tap In → Portal; Portal and Omni Dial are the primary navigation. Combine compatible historical repairs while preserving original design. Present live section and verification evidence before owner approval.
+
+Shared XP display repair: [b5247ce](../packages/config/src/xp.ts), regression checks in scripts/validate-routes.mjs (57606d4). Invalid and overflowing values normalized without changing stored XP or financial records. New checks pending; no per-section completion claimed.
