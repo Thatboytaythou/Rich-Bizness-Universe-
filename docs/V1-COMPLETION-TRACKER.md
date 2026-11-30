@@ -79,3 +79,6 @@ Mini Omni only when paused or outside active gameplay; shared level and total XP
 
 ## Owner-confirmed game HUD and navigation
 Games without pause: Mini Omni before/after gameplay only. Hide local XP and level displays while retaining mechanics and saves. Avatar Free Roam HUD hidden without removing elements used by its controller. Mini Omni source currently excludes individual games; safe integration requires each actual gameplay lifecycle, not a blanket allowlist change. All 28 navigation checks, shared XP presentation and authenticated mobile/desktop proof remain pending. No production or database changes.
+
+## Gameplay navigation implementation checkpoint
+Existing Mini Omni opt-in gameplay visibility (af16ee4); Avatar Free Roam actual start/finish integration (9e61edb). Added browser assertions for visible idle navigation, hidden local HUD at 390/1440 widths and hidden navigation after starting. Tests pending; finish transition not yet exercised by automated browser test. Other 27 game integrations pending. Shared XP synchronization and authenticated production verification pending. No live writes or promotion.
