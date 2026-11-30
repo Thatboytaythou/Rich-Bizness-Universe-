@@ -33,6 +33,8 @@ const pages = new Set<string>(destinations.map(([key]) => key));
 pages.delete('portal');
 const HOST_ID = 'rb-omni-mini';
 const css = `
+:host([data-game-navigation][hidden]){display:none!important}
+
 :host([data-character-flow]){position:relative!important;inset:auto!important;z-index:auto!important;display:flex!important;flex-wrap:wrap;justify-content:space-between;gap:8px;max-width:100%;padding:6px 0;background:transparent;border:0}
 :host([data-character-flow]) .trigger{order:0;float:none;flex:0 0 auto;margin-left:auto}
 :host([data-character-flow]) .panel{position:static!important;inset:auto!important;order:1;width:100%;max-height:none;box-shadow:none;border-radius:12px;flex:1 1 100%}
@@ -66,11 +68,12 @@ a{display:flex;flex-direction:column;align-items:center;justify-content:center;g
 details{border-top:1px solid #385243;padding-top:9px;color:#b8c7be}summary{cursor:pointer;font-weight:700;color:#d4e7d9}pre{font:11px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .copy{width:100%;border:1px solid #6f8c73;background:#142a1e;padding:8px;border-radius:9px}.feedback{display:block;font-size:11px;margin-top:4px}
 `;
-export function mountOmniMini(page: string, failure = false): void {
-  if (!pages.has(page)) return;
+export function mountOmniMini(page: string, failure = false, gameLifecycle = false): void {
+  if (!pages.has(page) && !gameLifecycle) return;
   const existing = document.getElementById(HOST_ID);
   if (existing) { if (failure) existing.dataset.bootFailed = 'true'; return; }
   const host = document.createElement('div');
+  if(gameLifecycle)host.dataset.gameNavigation='true';
   host.id = HOST_ID;
   if(page==='avatar'||page==='avatar-characters')host.dataset.characterFlow='true';
   if (failure) host.dataset.bootFailed = 'true';
@@ -174,6 +177,10 @@ export function mountOmniMini(page: string, failure = false): void {
     place();
     if(!host.dataset.inline){slotObserver=new MutationObserver(()=>{place();if(host.dataset.inline)slotObserver?.disconnect();});slotObserver.observe(document.getElementById('app')??document.body,{childList:true,subtree:true});}
     window.addEventListener('pagehide',()=>slotObserver?.disconnect(),{once:true});
+  }
+  if(gameLifecycle){
+    const sync=()=>{const active=document.querySelector<HTMLElement>('#app')?.dataset.gameplayActive!=='false';if(active&&!panel.hidden){panel.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Open Mini Omni Dial');clearCharacter();}host.hidden=active;};
+    const root=document.querySelector<HTMLElement>('#app');const observer=new MutationObserver(sync);if(root)observer.observe(root,{attributes:true,attributeFilter:['data-gameplay-active']});sync();window.addEventListener('pagehide',event=>{if(!event.persisted)observer.disconnect();});
   }
   update();
 }
