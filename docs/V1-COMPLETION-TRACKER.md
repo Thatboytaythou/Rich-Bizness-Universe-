@@ -85,3 +85,6 @@ Existing Mini Omni opt-in gameplay visibility (af16ee4); Avatar Free Roam actual
 
 ## Rich Chess and historical failure checkpoint
 Main and development shared identical chess CSS; main history introduces runtime 93d529b (July 14) and duplicate XP correction 0241b18 (August 4). Original vector pieces 4959e8a, render/hidden local XP/undo parity d931eb5, responsive CSS b648122. Tests pending. Missing castling, en passant, promotion selection and online synchronization remain open. Main Actions reports 128 failed runs; earliest cause not yet established. Prior 2f6690d compiler 46538617580, database 46538617642, browser 46538617681 passed. No production promotion.
+
+## Historical audit recovery
+Original July 9 audit source retrieved at 9e061d6; job 86226344251 log request returned HTTP 410. Nine historical pattern checks are not proof of nine current failures. Baseline d4b8ac3 compiler 46539925200, database 46539925145, browser 46539925164 passed. Chess repair c7fc669b257a82293a66c0200574cbf4e84c70f7: undo pending AI turn and fresh board on new online room. New tests pending. Full historical replay and section-level verification remain incomplete.
