@@ -82,3 +82,6 @@ Games without pause: Mini Omni before/after gameplay only. Hide local XP and lev
 
 ## Gameplay navigation implementation checkpoint
 Existing Mini Omni opt-in gameplay visibility (af16ee4); Avatar Free Roam actual start/finish integration (9e61edb). Added browser assertions for visible idle navigation, hidden local HUD at 390/1440 widths and hidden navigation after starting. Tests pending; finish transition not yet exercised by automated browser test. Other 27 game integrations pending. Shared XP synchronization and authenticated production verification pending. No live writes or promotion.
+
+## Rich Chess and historical failure checkpoint
+Main and development shared identical chess CSS; main history introduces runtime 93d529b (July 14) and duplicate XP correction 0241b18 (August 4). Original vector pieces 4959e8a, render/hidden local XP/undo parity d931eb5, responsive CSS b648122. Tests pending. Missing castling, en passant, promotion selection and online synchronization remain open. Main Actions reports 128 failed runs; earliest cause not yet established. Prior 2f6690d compiler 46538617580, database 46538617642, browser 46538617681 passed. No production promotion.
