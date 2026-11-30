@@ -19,7 +19,8 @@ create table public.profiles(id uuid primary key,username text,display_name text
 create table public.live_streams (
   id uuid primary key,creator_id uuid not null,access_type text,status text not null default 'live',
   started_at timestamptz default now(),updated_at timestamptz default now(),
-  last_activity_at timestamptz default now()
+  last_activity_at timestamptz default now(),is_chat_enabled boolean default true,
+  total_chat_messages integer default 0,total_reactions integer default 0
 );
 create table public.live_stream_members(stream_id uuid,user_id uuid,status text);
 create table public.live_stream_bans(stream_id uuid,banned_user_id uuid,expires_at timestamptz);
@@ -30,6 +31,13 @@ create table public.live_stream_purchases(
 );
 create table public.live_tips(stream_id uuid,to_user_id uuid,status text,
   stripe_payment_intent_id text,amount_cents integer);
+create table public.live_chat_messages (
+  id uuid default gen_random_uuid() primary key,stream_id uuid,user_id uuid,
+  username text,display_name text,message text,body text,metadata jsonb,
+  is_deleted boolean default false
+);
+create table public.live_reactions(stream_id uuid,user_id uuid,reaction text,metadata jsonb);
+create table public.live_member_activity(stream_id uuid,user_id uuid,activity_type text,metadata jsonb);
 create table public.rb_stripe_refund_review(payment_intent_id text,refunded_cents integer);
 
 \i supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql
@@ -43,7 +51,9 @@ declare
   vip_room constant uuid := '00000000-0000-4000-8000-0000000000a3';
   private_room constant uuid := '00000000-0000-4000-8000-0000000000a4';
   unknown_room constant uuid := '00000000-0000-4000-8000-0000000000a5';
+  heartbeat_before timestamptz;
 begin
+  insert into public.profiles(id,username,display_name) values(viewer_id,'viewer-fixture','Fixture Viewer'),(owner_id,'owner-fixture','Fixture Owner');
   insert into public.live_streams(id,creator_id,access_type) values
     (paid_room,owner_id,'paid'),(free_room,owner_id,'free'),(vip_room,owner_id,'vip'),
     (private_room,owner_id,'private'),(unknown_room,owner_id,'unknown');
@@ -52,6 +62,18 @@ begin
   -- Attendance can be forged/stale; it must not grant paid access.
   insert into public.live_stream_members(stream_id,user_id,status) values(paid_room,viewer_id,'active');
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Forged attendance granted paid entry'; end if;
+  begin
+    perform public.rb_live_action('chat',paid_room,'{"message":"forbidden"}'::jsonb);
+    raise exception 'Pending viewer chat unexpectedly allowed';
+  exception when others then
+    if sqlerrm <> 'Room access required for chat' then raise; end if;
+  end;
+  begin
+    perform public.rb_live_action('reaction',paid_room,'{"reaction":"💨"}'::jsonb);
+    raise exception 'Pending viewer reaction unexpectedly allowed';
+  exception when others then
+    if sqlerrm <> 'Room access required for reactions' then raise; end if;
+  end;
   insert into public.live_stream_purchases(stream_id,user_id,status,amount_cents)
     values(paid_room,viewer_id,'pending',500);
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Pending purchase granted entry'; end if;
@@ -60,6 +82,12 @@ begin
   update public.live_stream_purchases set stripe_payment_intent_id='pi_test_fixture'
     where stream_id=paid_room;
   if not public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Verified receipt rejected'; end if;
+  select last_activity_at into heartbeat_before from public.live_streams where id=paid_room;
+  perform public.rb_live_action('chat',paid_room,'{"message":"allowed"}'::jsonb);
+  perform public.rb_live_action('reaction',paid_room,'{"reaction":"💨"}'::jsonb);
+  if (select count(*) from public.live_chat_messages where stream_id=paid_room)<>1 then raise exception 'Authorized chat not saved'; end if;
+  if (select count(*) from public.live_reactions where stream_id=paid_room)<>1 then raise exception 'Authorized reaction not saved'; end if;
+  if (select last_activity_at from public.live_streams where id=paid_room) is distinct from heartbeat_before then raise exception 'Audience refreshed host heartbeat'; end if;
   update public.live_stream_purchases set refunded_amount_cents=1 where stream_id=paid_room;
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Refunded receipt granted entry'; end if;
   update public.live_stream_purchases set refunded_amount_cents=0 where stream_id=paid_room;
@@ -85,6 +113,12 @@ begin
   insert into public.live_stream_bans(stream_id,banned_user_id,expires_at)
     values(free_room,viewer_id,null);
   if public.rb_live_can_access(free_room,viewer_id) then raise exception 'Banned public viewer allowed'; end if;
+  begin
+    perform public.rb_live_action('reaction',free_room,'{"reaction":"💨"}'::jsonb);
+    raise exception 'Banned viewer reacted';
+  exception when others then
+    if sqlerrm <> 'Room access required for reactions' then raise; end if;
+  end;
   update public.live_stream_bans set expires_at=now()-interval '1 minute';
   if not public.rb_live_can_access(free_room,viewer_id) then raise exception 'Expired ban still blocks'; end if;
 
@@ -102,6 +136,6 @@ begin
   if not has_function_privilege('authenticated','public.rb_live_action(text,uuid,jsonb)','execute') then
     raise exception 'Authenticated live action missing';
   end if;
-  raise notice 'PASS: live owner, public, paid, refunds, bans, VIP, private, role grants, fail-closed authorization';
+  raise notice 'PASS: live owner, public, paid, refunds, bans, VIP, private, denied chat/reactions, host heartbeat isolation, role grants';
 end
 $tests$;
