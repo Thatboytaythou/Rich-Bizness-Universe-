@@ -69,3 +69,7 @@ Live: two pending source migrations for room authorization, settled-receipt disp
 Home → Tap In → Portal; Portal and Omni Dial are the primary navigation. Combine compatible historical repairs while preserving original design. Present live section and verification evidence before owner approval.
 
 Shared XP display repair: [b5247ce](../packages/config/src/xp.ts), regression checks in scripts/validate-routes.mjs (57606d4). Invalid and overflowing values normalized without changing stored XP or financial records. New checks pending; no per-section completion claimed.
+
+## Owner-confirmed shared foundation
+Signed-in Home automatically resumes Portal; signed-out Home retains Tap In. Both existing Mini Omni and full Portal navigation remain. One shared XP level and balance; existing activity history retained, not a separate spendable balance.
+Home behavior repaired in c38034d; original markup, CSS, dial and Portal unchanged. Source contract assertions added; actual authenticated browser verification pending. Mini Omni currently has an explicit page allowlist, so full game/standalone coverage is not established. Shared XP runtime reads rb_xp_snapshot; cross-page consistency not yet verified. Prior XP compiler and isolated database runs 46421843965 and 46421844144 passed; browser 46421843904 still running at check. No owner approvals or production promotion.
