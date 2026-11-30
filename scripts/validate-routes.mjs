@@ -82,3 +82,8 @@ assert.equal(levelFromXp(1000),2);
 assert.equal(currentLevelXp(1999.9),999);
 assert.equal(nextLevelXp(1999),2000);
 assert.ok(Number.isSafeInteger(nextLevelXp(Number.MAX_VALUE)));
+
+// Owner-approved Home resume: defer navigation, recheck identity and cancel on disposal.
+assert.match(home,/if\(state.ready&&state.user&&state.session\)/);
+assert.match(home,/latest.ready&&latest.session&&latest.user\?\.id===userId\)location.replace\('\/portal.html'\)/);
+assert.match(home,/disposed=true;if\(redirectTimer!==undefined\)window.clearTimeout\(redirectTimer\)/);
