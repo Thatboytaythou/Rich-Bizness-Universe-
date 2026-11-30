@@ -20,6 +20,18 @@ try{
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
    const response=await p.goto(origin+'/'+game.slug+'.html',{waitUntil:'domcontentloaded',timeout:15000});assert.ok(response?.ok(),'HTML unavailable');
    await p.locator('#app h1').first().waitFor({state:'visible',timeout:15000});
+   if(game.slug==='avatar-free-roam'){
+     for(const width of [390,1440]){
+       await p.setViewportSize({width,height:844});
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       assert.equal(await p.locator('#xp').isVisible(),false);
+       assert.equal(await p.locator('#level').isVisible(),false);
+     }
+     await p.setViewportSize({width:390,height:844});
+     await p.locator('#start').click();
+     await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+   }
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
      await p.setViewportSize({width:390,height:844});await p.locator('#start').click();await p.locator('#buy1').click();assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);await p.locator('#sell1').click();assert.match(await p.locator('#portfolio').innerText(),/No positions/);await p.locator('#next').click();assert.equal(await p.locator('#day').innerText(),'2');
