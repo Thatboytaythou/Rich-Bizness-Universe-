@@ -35,13 +35,19 @@ export const XP_SECTIONS = Object.freeze([
 
 export const XP_PER_LEVEL = 1000;
 
+// Display calculations only; never award XP or modify stored balances.
+function normalizeXp(totalXp: number): number {
+  const value = Number(totalXp);
+  return Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER - XP_PER_LEVEL, Math.max(0, Math.floor(value))) : 0;
+}
+
 export function levelFromXp(totalXp: number): number {
-  const safeXp = Math.max(0, Math.floor(Number(totalXp) || 0));
+  const safeXp = normalizeXp(totalXp);
   return Math.floor(safeXp / XP_PER_LEVEL) + 1;
 }
 
 export function currentLevelXp(totalXp: number): number {
-  const safeXp = Math.max(0, Math.floor(Number(totalXp) || 0));
+  const safeXp = normalizeXp(totalXp);
   return safeXp % XP_PER_LEVEL;
 }
 
