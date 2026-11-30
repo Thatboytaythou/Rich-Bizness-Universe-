@@ -1,7 +1,15 @@
 -- Disposable PostgreSQL 17 test. No Supabase connection, payments, or real users.
 \set ON_ERROR_STOP on
-create role anon nologin;
-create role authenticated nologin;
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then
+    create role anon nologin;
+  end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then
+    create role authenticated nologin;
+  end if;
+end
+$roles$;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
