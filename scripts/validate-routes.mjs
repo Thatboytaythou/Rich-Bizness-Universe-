@@ -70,3 +70,15 @@ for(const alias of ['/api/livekit-token','/api/livekit/token'])assert.ok(vercel.
  discoveryHandler({method,query:{kind}},response);assert.equal(response.statusCode,status);
  }
  console.log('Historical public discovery: seven aliases, 56 routes, 28 games and method rejection verified');
+
+// Shared XP display arithmetic must never produce Infinity or NaN.
+const {levelFromXp,currentLevelXp,nextLevelXp}=await import('../packages/config/src/xp.ts');
+for(const invalid of [NaN,Infinity,-Infinity,-1]) {
+ assert.equal(levelFromXp(invalid),1);
+ assert.equal(currentLevelXp(invalid),0);
+ assert.equal(nextLevelXp(invalid),1000);
+}
+assert.equal(levelFromXp(1000),2);
+assert.equal(currentLevelXp(1999.9),999);
+assert.equal(nextLevelXp(1999),2000);
+assert.ok(Number.isSafeInteger(nextLevelXp(Number.MAX_VALUE)));
