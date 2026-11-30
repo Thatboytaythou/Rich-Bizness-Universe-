@@ -8,6 +8,7 @@ export async function mountHomePage():Promise<void>{
   if(!app)throw new Error('Missing #app mount');
   const mountEpoch=app.dataset.pageEpoch??'';
   let disposed=false;
+  let redirectTimer:number|undefined;
   const isCurrent=()=>!disposed&&app.dataset.pageEpoch===mountEpoch&&app.dataset.pageOwner===HOME_OWNER;
   if(!isCurrent())return;
 
@@ -48,10 +49,19 @@ export async function mountHomePage():Promise<void>{
   </main>`;
 
   const unsubscribe=subscribeAuth(state=>{
-    if(!isCurrent())return;const signedIn=Boolean(state.user),href=signedIn?'/portal.html':'/tap-in.html?next=%2Fportal.html',label=signedIn?'ENTER UNIVERSE':'TAP IN';
+    if(!isCurrent())return;
+    if(redirectTimer!==undefined){window.clearTimeout(redirectTimer);redirectTimer=undefined;}
+    if(state.ready&&state.user&&state.session){
+      const userId=state.user.id;
+      redirectTimer=window.setTimeout(()=>{
+        const latest=getAuthSnapshot();
+        if(isCurrent()&&latest.ready&&latest.session&&latest.user?.id===userId)location.replace('/portal.html');
+      },0);
+    }
+    const signedIn=Boolean(state.user),href=signedIn?'/portal.html':'/tap-in.html?next=%2Fportal.html',label=signedIn?'ENTER UNIVERSE':'TAP IN';
     for(const link of app.querySelectorAll<HTMLAnchorElement>('.rb-home__enter,.rb-home__actions .primary,.rb-home__gateway')){link.href=href;if(link.classList.contains('rb-home__gateway')){link.setAttribute('aria-label',label);const small=link.querySelector('small');if(small)small.textContent=label;}else link.textContent=label;}
   });
-  const cleanup=()=>{if(disposed)return;disposed=true;unsubscribe();};
+  const cleanup=()=>{if(disposed)return;disposed=true;if(redirectTimer!==undefined)window.clearTimeout(redirectTimer);unsubscribe();};
   (window as Window&{__rbPageCleanup?:(()=>void|Promise<void>)|null}).__rbPageCleanup=cleanup;
   window.addEventListener('pagehide',cleanup,{once:true});
 }
