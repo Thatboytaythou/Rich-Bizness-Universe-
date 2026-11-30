@@ -76,3 +76,6 @@ Home behavior repaired in c38034d; original markup, CSS, dial and Portal unchang
 
 ## Owner-confirmed gameplay and XP presentation
 Mini Omni only when paused or outside active gameplay; shared level and total XP with activity history, no separate Rich section levels. Existing game mechanics and saves must remain intact. Baseline f266255: compiler 46422277700, isolated database 46422277875, browser 46422277654 all passed. These are not authenticated production proof. Game controllers use distinct lifecycle states; do not expose a floating dial based solely on network session state. Avatar Free Roam locally computes world progression and uses it for combat; corrected misleading Rich XP/level labels without changing mechanics or saves. Full 28-game navigation integration and cross-section XP verification remain pending.
+
+## Owner-confirmed game HUD and navigation
+Games without pause: Mini Omni before/after gameplay only. Hide local XP and level displays while retaining mechanics and saves. Avatar Free Roam HUD hidden without removing elements used by its controller. Mini Omni source currently excludes individual games; safe integration requires each actual gameplay lifecycle, not a blanket allowlist change. All 28 navigation checks, shared XP presentation and authenticated mobile/desktop proof remain pending. No production or database changes.
