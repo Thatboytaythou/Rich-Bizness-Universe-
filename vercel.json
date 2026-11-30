@@ -210,6 +210,38 @@
   ],
   "rewrites": [
     {
+      "source": "/api",
+      "destination": "/api/discovery?kind=index"
+    },
+    {
+      "source": "/api/games",
+      "destination": "/api/discovery?kind=games"
+    },
+    {
+      "source": "/api/sections",
+      "destination": "/api/discovery?kind=sections"
+    },
+    {
+      "source": "/api/routes",
+      "destination": "/api/discovery?kind=routes"
+    },
+    {
+      "source": "/api/domains",
+      "destination": "/api/discovery?kind=domains"
+    },
+    {
+      "source": "/api/config",
+      "destination": "/api/discovery?kind=config"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/discovery?kind=health"
+    },
+    {
+      "source": "/api/index",
+      "destination": "/api/discovery?kind=index"
+    },
+    {
       "source": "/api/livekit-token",
       "destination": "/api/live/token"
     },
