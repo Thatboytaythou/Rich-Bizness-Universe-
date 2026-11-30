@@ -56,8 +56,7 @@ begin
       )
   );
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.rb_live_action(p_action text, p_stream_id uuid, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
@@ -145,7 +144,7 @@ begin
     if v_stream.access_type='private' then raise exception 'Private rooms require an invite.'; end if;
     if v_stream.access_type not in ('paid','vip') then return jsonb_build_object('ok',true,'already_open',true); end if;
     if v_stream.access_type='vip' and exists(select 1 from public.vip_live_access where stream_id=p_stream_id and user_id=v_user and access_status='active' and (expires_at is null or expires_at>now())) then return jsonb_build_object('ok',true,'already_open',true); end if;
-    if v_stream.access_type='paid' and exists(select 1 from public.live_stream_purchases where stream_id=p_stream_id and user_id=v_user and status='paid') then return jsonb_build_object('ok',true,'already_open',true); end if;
+    if v_stream.access_type='paid' and public.rb_live_can_access(p_stream_id,v_user) then return jsonb_build_object('ok',true,'already_open',true); end if;
     v_amount:=greatest(0,coalesce(v_stream.price_cents,0));
     select id into v_reference_id from public.live_stream_purchases where stream_id=p_stream_id and user_id=v_user and status='pending' order by created_at desc limit 1;
     if v_reference_id is null then
@@ -166,8 +165,7 @@ begin
     raise exception 'Unsupported live action';
   end if;
 end;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.rb_live_snapshot(p_stream_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
