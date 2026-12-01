@@ -6,6 +6,8 @@ import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
+// Recover main a2b3494: the obsolete 24-game root page must never shadow apps/web.
+assert.ok(!readdirSync(root).includes('gaming.html'),'Retired root Gaming entry restored; apps/web/gaming.html is the sole owner');
 import {GAMES} from '../packages/config/src/games.ts';
 import {ROUTES} from '../packages/config/src/routes.ts';
 const routeNames=[...new Set(Object.values(ROUTES).map(route=>route==='/'?'index':route.slice(1).replace(/\.html$/,'')))];
