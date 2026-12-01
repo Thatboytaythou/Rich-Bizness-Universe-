@@ -11,7 +11,7 @@ export function publishSectionUpdate(section:string):void{
   try{localStorage.setItem(KEY,JSON.stringify(message));}catch{}
   window.dispatchEvent(new CustomEvent('rb:section-update',{detail:message}));
 }
-export function mountSectionUpdates(page:string):()=>void{
+export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean}>={}):()=>void{
   if(!page||page==='home'||page==='portal')return ()=>{};
   const controller=new AbortController(),signal=controller.signal;
   let bus:BroadcastChannel|undefined,last=0,notice:HTMLElement|undefined,release='',checking=false;
@@ -19,7 +19,7 @@ export function mountSectionUpdates(page:string):()=>void{
   const markHealth=(state:string)=>{if(!signal.aborted){document.body.dataset.rbSectionHealth=state;document.body.dataset.rbSectionHealthAt=String(Date.now());}};
   const show=(message:string)=>{
     document.body.dataset.rbSectionFreshness='update-available';
-    if(notice)return;
+    if(options.quiet||notice)return;
     notice=document.createElement('aside');notice.setAttribute('role','status');
     notice.style.cssText='position:relative;max-width:680px;margin:10px auto;padding:12px;background:#14271d;color:#f4eed7;border:1px solid #b8a66b;border-radius:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font:13px system-ui;box-shadow:0 4px 20px #0006';
     const label=document.createElement('span');label.textContent=message;
@@ -42,10 +42,10 @@ export function mountSectionUpdates(page:string):()=>void{
     try{
       const response=await fetch('/rb-section-release.json',{cache:'no-store',signal:request.signal});
       if(!response.ok){markHealth('release-unavailable');return;}
-      const data=await response.json() as {schema?:number;release?:string;sections?:Record<string,{owner:string;revision:string}>};
+      const data=await response.json() as {schema?:number;release?:string;sections?:Record<string,{owner:string;revision:string}>;entries?:Record<string,{owner:string;revision:string}>};
       if(signal.aborted)return;
       if(data.schema!==1||typeof data.release!=='string'){markHealth('invalid-release');return;}
-      const current=data.sections?.[page];if(!current){markHealth('missing-owner');return;}
+      const current=data.entries?.[page]??data.sections?.[page];if(!current){markHealth('missing-owner');return;}
       document.body.dataset.rbSectionRevision=current.revision;
       if(!release){release=data.release;document.body.dataset.rbSectionRelease=release;}
       else if(data.release!==release){markHealth('update-available');show('A new Rich Bizness release is available. Refresh when ready.');return;}
