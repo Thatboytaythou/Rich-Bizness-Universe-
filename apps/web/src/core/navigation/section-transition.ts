@@ -39,14 +39,3 @@ if(standaloneHealth){
    if(!closed)disposeHealth=mountSectionUpdates(sectionPage,{quiet:true});
  }).catch(()=>{if(!closed)body.dataset.rbSectionHealth='monitor-unavailable';});
 }
-
-// Only enable gameplay-aware navigation for controllers that publish explicit
-// start/end state. Do not guess activity from a button label or canvas presence.
-const standaloneGameplayNavigation=['money-road-runner','crown-connect-four'].includes(sectionPage);
-if(standaloneGameplayNavigation){
- let closed=false;
- window.addEventListener('pagehide',()=>{closed=true;},{once:true});
- void import('./omni-mini').then(({mountOmniMini})=>{
-   if(!closed)mountOmniMini(sectionPage,false,true);
- }).catch(()=>{});
-}

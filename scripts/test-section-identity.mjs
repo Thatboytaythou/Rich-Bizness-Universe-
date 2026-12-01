@@ -53,3 +53,34 @@ for(const scenario of [{auth:'optional',before:'A',after:'B',reload:1,redirect:0
 }
 for(const key of ['document','location','window','sessionStorage','__rbBootFixture'])delete globalThis[key];
 console.log('Bootstrap identity transitions: optional and required routes, unresolved sessions, same-account refresh and single cleanup passed.');
+
+
+// Actual standalone entry owner: verify identity before evaluating a controller.
+const standaloneSource=readFileSync('apps/web/src/pages/games/standalone-entry.ts','utf8');
+const standaloneJs=ts.transpileModule(standaloneSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/g,line=>line.includes('auth-store')?'const {initializeAuth,getAuthSnapshot,subscribeAuth}=globalThis.__rbStandaloneFixture;':'const {mountOmniMini}=globalThis.__rbStandaloneFixture;');
+for(const scenario of [{name:'account',initial:'A',ready:true,after:'B'},{name:'guest',initial:null,ready:true,after:'A'},{name:'same',initial:'A',ready:true,after:'A'},{name:'unconfirmed',initial:null,ready:false,after:null}]){
+ const subs=new Set(),handlers=new Map(),events=[];
+ let state={ready:false,user:null},release;
+ const authPending=new Promise(resolve=>release=resolve);
+ const app={dataset:{},hidden:false,inert:false,style:{},replaceChildren(){events.push('reconnect')}};
+ const element=()=>({style:{},setAttribute(){},append(){}});
+ globalThis.document={body:{dataset:{page:'money-road-runner'}},querySelector:()=>app,createElement:element};
+ globalThis.location={pathname:'/money-road-runner.html',search:'',hash:'',reload(){events.push('reload')}};
+ globalThis.window={addEventListener:(name,fn)=>handlers.set(name,fn),__rbPageCleanup(){events.push('cleanup')}};
+ globalThis.__rbStandaloneFixture={initializeAuth:()=>authPending,getAuthSnapshot:()=>state,subscribeAuth(fn){subs.add(fn);fn(state);return()=>subs.delete(fn)},mountOmniMini(slug,failure,lifecycle){assert.equal(slug,'money-road-runner');assert.equal(lifecycle,true);events.push('mini')}};
+ const {bootStandaloneGame}=await import('data:text/javascript;base64,'+Buffer.from(standaloneJs+'\n// '+scenario.name).toString('base64'));
+ const start=bootStandaloneGame('money-road-runner',async()=>{assert.equal(state.ready,true);events.push('controller')});
+ assert.deepEqual(events,[]);assert.equal(app.dataset.rbGameEntry,'initializing');
+ state={ready:scenario.ready,user:scenario.initial?{id:scenario.initial}:null};release(state);
+ assert.equal(await start,scenario.ready);
+ if(scenario.ready){
+   assert.deepEqual(events,['controller','mini']);assert.equal(app.dataset.rbGameAuth,scenario.initial?'account':'guest');
+   assert.equal(await bootStandaloneGame('money-road-runner',async()=>assert.fail('duplicate controller')),false);
+   state={ready:true,user:scenario.after?{id:scenario.after}:null};
+   for(const fn of subs)fn(state);for(const fn of subs)fn(state);
+   if(scenario.initial!==scenario.after){assert.deepEqual(events,['controller','mini','cleanup','reload']);assert.equal(app.hidden,true);assert.equal(app.inert,true);}else assert.deepEqual(events,['controller','mini']);
+ }else{assert.deepEqual(events,['reconnect']);assert.equal(app.dataset.rbGameEntry,'reconnect');}
+ handlers.get('pagehide')();assert.equal(subs.size,0);
+}
+for(const key of ['document','location','window','__rbStandaloneFixture'])delete globalThis[key];
+console.log('Standalone game entry PASS: verified identity before controller evaluation, confirmed guest, unresolved session isolation, duplicate boot, account switch cleanup and same-account refresh.');

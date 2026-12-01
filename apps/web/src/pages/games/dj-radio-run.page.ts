@@ -1,5 +1,4 @@
 import {enterGameRoom} from './room-gateway';
-import {mountOmniMini} from '../../core/navigation/omni-mini';
 import {arenaLight} from './arcade-cinematic';
 import {createArcadePersistence} from './arcade-persistence';
 import {createGameBestRecord} from './game-runtime-client';
@@ -41,7 +40,7 @@ root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach(b=>b.onclick=()=
 window.addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,button,[contenteditable="true"]')))return;const map:Record<string,number>={a:0,s:1,k:2,l:3,ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3};const lane=map[e.key];if(lane!==undefined&&running&&!paused){e.preventDefault();hit(lane);}},{signal:inputSignal});
 const setPaused=(value:boolean)=>{if(!running||disposed)return;paused=value;last=0;root.dataset.gameplayActive=String(!paused);$('#pause').textContent=paused?'RESUME':'PAUSE';};
 $('#start').onclick=()=>startRun();$('#pause').onclick=()=>setPaused(!paused);$('#reset').onclick=()=>startRun(true);$('#end').onclick=()=>void finish('ended');$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();
-root.dataset.gameplayActive='false';mountOmniMini(GAME_SLUG,false,true);
+root.dataset.gameplayActive='false';
 window.addEventListener('resize',resize,{signal:inputSignal});
 const cleanup=()=>{if(disposed)return;disposed=true;matchEpoch++;running=false;inputLifecycle.abort();lifecycle.dispose();delete root.dataset.gameplayActive;if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;

@@ -23,6 +23,10 @@ try{
    if(game.slug==='avatar-free-roam')await p.addInitScript(({historicalRaw,currentRaw})=>{if(!localStorage.getItem('rb.avatar-free-roam.save.v1'))localStorage.setItem('rb.avatar-free-roam.save.v1',historicalRaw);if(!localStorage.getItem('rb-afr-v1'))localStorage.setItem('rb-afr-v1',currentRaw);},{historicalRaw,currentRaw});
    const response=await p.goto(origin+'/'+game.slug+'.html',{waitUntil:'domcontentloaded',timeout:15000});assert.ok(response?.ok(),'HTML unavailable');
    await p.locator('#app h1').first().waitFor({state:'visible',timeout:15000});
+   if(game.slug!=='avatar-free-roam'){
+     await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+     assert.equal(await p.locator('#app').getAttribute('data-rb-game-auth'),'guest','offline fixture must boot with confirmed guest identity');
+   }
    await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
    if(game.slug==='money-road-runner'||game.slug==='crown-connect-four'){
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});

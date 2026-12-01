@@ -69,7 +69,16 @@ export default defineConfig(({ mode }) => {
           const compatibility=page==='home'||page==='portal'?'':'<link rel="stylesheet" href="/src/styles/device-compatibility.css">\n';
           const unlocked=page!=='home'&&page!=='portal';
           const transition=unlocked?' data-rb-section-transition="v1"':'';
-          const result=html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"'+transition).replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n'+compatibility+'</head>');
+          let result=html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"'+transition).replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n'+compatibility+'</head>');
+          // Standalone game controllers execute at import time. Run the existing
+          // Rich ID verification first, instead of racing it in a second script.
+          // Avatar Free Roam already uses main.ts; never wrap that bootstrap.
+          if(games.has(page)&&page!=='avatar-free-roam'){
+            const entry=/<script\s+type="module"\s+src="(\/src\/[^"]+\.ts)"\s*><\/script>/;
+            const match=result.match(entry);
+            if(!match||match[1]==='/src/main.ts')throw Error('Unexpected standalone game entry: '+page);
+            result=result.replace(entry,()=>'<script type="module">import {bootStandaloneGame} from "/src/pages/games/standalone-entry.ts"; void bootStandaloneGame('+JSON.stringify(page)+',()=>import('+JSON.stringify(match[1])+'));</script>');
+          }
           return unlocked?result.replace('</body>','<script type="module" src="/src/core/navigation/section-transition.ts"></script></body>'):result;
         }
       }
