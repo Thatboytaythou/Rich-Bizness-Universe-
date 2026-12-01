@@ -6,62 +6,62 @@ Baseline shared checks passed: [compiler](https://github.com/Thatboytaythou/Rich
 
 | # | Existing title | Source | Function | Mobile/Desktop | Production | Owner approval |
 |---|---|---|---|---|---|---|
-| 1 | Rich Bizness Universe | [index](../apps/web/index.html) | Pending | Pending | Pending | Pending |
-| 2 | Portal • Rich Bizness Universe | [portal](../apps/web/portal.html) | Pending | Pending | Pending | Pending |
-| 3 | Tap In • Rich Bizness | [tap-in](../apps/web/tap-in.html) | Pending | Pending | Pending | Pending |
-| 4 | Profile · Rich Bizness Universe | [profile](../apps/web/profile.html) | Pending | Pending | Pending | Pending |
-| 5 | Edit Profile · Rich Bizness | [edit-profile](../apps/web/edit-profile.html) | Pending | Pending | Pending | Pending |
-| 6 | Universe Settings • Rich Bizness | [settings](../apps/web/settings.html) | Pending | Pending | Pending | Pending |
-| 7 | Notifications • Rich Bizness | [notifications](../apps/web/notifications.html) | Pending | Pending | Pending | Pending |
-| 8 | Rich‑DM • Rich Bizness | [messages](../apps/web/messages.html) | Pending | Pending | Pending | Pending |
-| 9 | Search the Universe · Rich Bizness | [search](../apps/web/search.html) | Pending | Pending | Pending | Pending |
-| 10 | Upload Command · Rich Bizness | [upload](../apps/web/upload.html) | Pending | Pending | Pending | Pending |
-| 11 | Creator · Rich Bizness | [creator](../apps/web/creator.html) | Pending | Pending | Pending | Pending |
-| 12 | Creator Dimensions · Rich Bizness | [creator-dimensions](../apps/web/creator-dimensions.html) | Pending | Pending | Pending | Pending |
-| 13 | Admin Core · Rich Bizness | [admin](../apps/web/admin.html) | Pending | Pending | Pending | Pending |
-| 14 | Rich Feed · Rich Bizness | [feed](../apps/web/feed.html) | Pending | Pending | Pending | Pending |
-| 15 | Gallery Universe · Rich Bizness | [gallery](../apps/web/gallery.html) | Pending | Pending | Pending | Pending |
-| 16 | WE LIT 🔥 • Rich Bizness Live | [live](../apps/web/live.html) | Pending | Pending | Pending | Pending |
-| 17 | WE 🔥 📺 • Rich Bizness | [watch](../apps/web/watch.html) | Pending | Pending | Pending | Pending |
-| 18 | Music Universe · Rich Bizness | [music](../apps/web/music.html) | Pending | Pending | Pending | Pending |
-| 19 | Podcast Universe · Rich Bizness | [podcast](../apps/web/podcast.html) | Pending | Pending | Pending | Pending |
-| 20 | Radio Universe · Rich Bizness | [radio](../apps/web/radio.html) | Pending | Pending | Pending | Pending |
-| 21 | Sports Arena · Rich Bizness | [sports](../apps/web/sports.html) | Pending | Pending | Pending | Pending |
-| 22 | Store Universe · Rich Bizness | [store](../apps/web/store.html) | Pending | Pending | Pending | Pending |
-| 23 | Gaming Universe • 28 Worlds • Rich Bizness | [gaming](../apps/web/gaming.html) | Pending | Pending | Pending | Pending |
-| 24 | Meta World Command · Rich Bizness | [meta](../apps/web/meta.html) | Pending | Pending | Pending | Pending |
-| 25 | 3D Avatar Lobby • Rich Bizness | [avatar](../apps/web/avatar.html) | Pending | Pending | Pending | Pending |
-| 26 | Avatar Characters • Rich Bizness | [avatar-characters](../apps/web/avatar-characters.html) | Pending | Pending | Pending | Pending |
-| 27 | Rich Bizness Worlds | [rb-secret-door](../apps/web/rb-secret-door.html) | Pending | Pending | Pending | Pending |
-| 28 | On The Go Dash \| Rich Bizness | [on-the-go-dash](../apps/web/on-the-go-dash.html) | Pending | Pending | Pending | Pending |
-| 29 | Rich Chess | [rich-chess](../apps/web/rich-chess.html) | Pending | Pending | Pending | Pending |
-| 30 | Smoke Room Cards | [smoke-room-cards](../apps/web/smoke-room-cards.html) | Pending | Pending | Pending | Pending |
-| 31 | DJ Radio Run | [dj-radio-run](../apps/web/dj-radio-run.html) | Pending | Pending | Pending | Pending |
-| 32 | Money Road Runner | [money-road-runner](../apps/web/money-road-runner.html) | Pending | Pending | Pending | Pending |
-| 33 | Rich Samurai's Son Ninja | [rich-samurais-son-ninja](../apps/web/rich-samurais-son-ninja.html) | Pending | Pending | Pending | Pending |
-| 34 | Aura Shinobi Clash | [aura-shinobi-clash](../apps/web/aura-shinobi-clash.html) | Pending | Pending | Pending | Pending |
-| 35 | Boss Walk Battle | [boss-walk-battle](../apps/web/boss-walk-battle.html) | Pending | Pending | Pending | Pending |
-| 36 | Smoke Burst Arena | [smoke-burst-arena](../apps/web/smoke-burst-arena.html) | Pending | Pending | Pending | Pending |
-| 37 | Hero Villain Showdown | [hero-villain-showdown](../apps/web/hero-villain-showdown.html) | Pending | Pending | Pending | Pending |
-| 38 | Empire Builder | [empire-builder](../apps/web/empire-builder.html) | Pending | Pending | Pending | Pending |
-| 39 | Market Flip | [market-flip](../apps/web/market-flip.html) | Pending | Pending | Pending | Pending |
-| 40 | Vault Unlock | [vault-unlock](../apps/web/vault-unlock.html) | Pending | Pending | Pending | Pending |
-| 41 | Portal Room Rush | [portal-room-rush](../apps/web/portal-room-rush.html) | Pending | Pending | Pending | Pending |
-| 42 | Avatar Free Roam | [avatar-free-roam](../apps/web/avatar-free-roam.html) | Pending | Pending | Pending | Pending |
-| 43 | Smoke City Hustle | [smoke-city-hustle](../apps/web/smoke-city-hustle.html) | Pending | Pending | Pending | Pending |
-| 44 | Treehouse Ride | [treehouse-ride](../apps/web/treehouse-ride.html) | Pending | Pending | Pending | Pending |
-| 45 | Studio Showdown | [studio-showdown](../apps/web/studio-showdown.html) | Pending | Pending | Pending | Pending |
-| 46 | Rich Court King | [rich-court-king](../apps/web/rich-court-king.html) | Pending | Pending | Pending | Pending |
-| 47 | Diamond Bat Flip | [diamond-bat-flip](../apps/web/diamond-bat-flip.html) | Pending | Pending | Pending | Pending |
-| 48 | Golf Green Gold | [golf-green-gold](../apps/web/golf-green-gold.html) | Pending | Pending | Pending | Pending |
-| 49 | Gym Grind Reps | [gym-grind-reps](../apps/web/gym-grind-reps.html) | Pending | Pending | Pending | Pending |
-| 50 | Cash Rain Catcher | [cash-rain-catcher](../apps/web/cash-rain-catcher.html) | Pending | Pending | Pending | Pending |
-| 51 | Portal Dash | [portal-dash](../apps/web/portal-dash.html) | Pending | Pending | Pending | Pending |
-| 52 | Bizness Party Room | [bizness-party-room](../apps/web/bizness-party-room.html) | Pending | Pending | Pending | Pending |
-| 53 | Rich Color Clash | [rich-color-clash](../apps/web/rich-color-clash.html) | Pending | Pending | Pending | Pending |
-| 54 | Rich Spades Royale | [rich-spades-royale](../apps/web/rich-spades-royale.html) | Pending | Pending | Pending | Pending |
-| 55 | Rich Checkers Elite | [rich-checkers-elite](../apps/web/rich-checkers-elite.html) | Pending | Pending | Pending | Pending |
-| 56 | Crown Connect Four | [crown-connect-four](../apps/web/crown-connect-four.html) | Pending | Pending | Pending | Pending |
+| 1 | Rich Bizness Universe | [index](../apps/web/index.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 2 | Portal • Rich Bizness Universe | [portal](../apps/web/portal.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 3 | Tap In • Rich Bizness | [tap-in](../apps/web/tap-in.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 4 | Profile · Rich Bizness Universe | [profile](../apps/web/profile.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 5 | Edit Profile · Rich Bizness | [edit-profile](../apps/web/edit-profile.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 6 | Universe Settings • Rich Bizness | [settings](../apps/web/settings.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 7 | Notifications • Rich Bizness | [notifications](../apps/web/notifications.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 8 | Rich‑DM • Rich Bizness | [messages](../apps/web/messages.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 9 | Search the Universe · Rich Bizness | [search](../apps/web/search.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 10 | Upload Command · Rich Bizness | [upload](../apps/web/upload.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 11 | Creator · Rich Bizness | [creator](../apps/web/creator.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 12 | Creator Dimensions · Rich Bizness | [creator-dimensions](../apps/web/creator-dimensions.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 13 | Admin Core · Rich Bizness | [admin](../apps/web/admin.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 14 | Rich Feed · Rich Bizness | [feed](../apps/web/feed.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 15 | Gallery Universe · Rich Bizness | [gallery](../apps/web/gallery.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 16 | WE LIT 🔥 • Rich Bizness Live | [live](../apps/web/live.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 17 | WE 🔥 📺 • Rich Bizness | [watch](../apps/web/watch.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 18 | Music Universe · Rich Bizness | [music](../apps/web/music.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 19 | Podcast Universe · Rich Bizness | [podcast](../apps/web/podcast.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 20 | Radio Universe · Rich Bizness | [radio](../apps/web/radio.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 21 | Sports Arena · Rich Bizness | [sports](../apps/web/sports.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 22 | Store Universe · Rich Bizness | [store](../apps/web/store.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 23 | Gaming Universe • 28 Worlds • Rich Bizness | [gaming](../apps/web/gaming.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 24 | Meta World Command · Rich Bizness | [meta](../apps/web/meta.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 25 | 3D Avatar Lobby • Rich Bizness | [avatar](../apps/web/avatar.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 26 | Avatar Characters • Rich Bizness | [avatar-characters](../apps/web/avatar-characters.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 27 | Rich Bizness Worlds | [rb-secret-door](../apps/web/rb-secret-door.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 28 | On The Go Dash \| Rich Bizness | [on-the-go-dash](../apps/web/on-the-go-dash.html) | Pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 29 | Rich Chess | [rich-chess](../apps/web/rich-chess.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 30 | Smoke Room Cards | [smoke-room-cards](../apps/web/smoke-room-cards.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 31 | DJ Radio Run | [dj-radio-run](../apps/web/dj-radio-run.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 32 | Money Road Runner | [money-road-runner](../apps/web/money-road-runner.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 33 | Rich Samurai's Son Ninja | [rich-samurais-son-ninja](../apps/web/rich-samurais-son-ninja.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 34 | Aura Shinobi Clash | [aura-shinobi-clash](../apps/web/aura-shinobi-clash.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 35 | Boss Walk Battle | [boss-walk-battle](../apps/web/boss-walk-battle.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 36 | Smoke Burst Arena | [smoke-burst-arena](../apps/web/smoke-burst-arena.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 37 | Hero Villain Showdown | [hero-villain-showdown](../apps/web/hero-villain-showdown.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 38 | Empire Builder | [empire-builder](../apps/web/empire-builder.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 39 | Market Flip | [market-flip](../apps/web/market-flip.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 40 | Vault Unlock | [vault-unlock](../apps/web/vault-unlock.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 41 | Portal Room Rush | [portal-room-rush](../apps/web/portal-room-rush.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 42 | Avatar Free Roam | [avatar-free-roam](../apps/web/avatar-free-roam.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 43 | Smoke City Hustle | [smoke-city-hustle](../apps/web/smoke-city-hustle.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 44 | Treehouse Ride | [treehouse-ride](../apps/web/treehouse-ride.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 45 | Studio Showdown | [studio-showdown](../apps/web/studio-showdown.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 46 | Rich Court King | [rich-court-king](../apps/web/rich-court-king.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 47 | Diamond Bat Flip | [diamond-bat-flip](../apps/web/diamond-bat-flip.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 48 | Golf Green Gold | [golf-green-gold](../apps/web/golf-green-gold.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 49 | Gym Grind Reps | [gym-grind-reps](../apps/web/gym-grind-reps.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 50 | Cash Rain Catcher | [cash-rain-catcher](../apps/web/cash-rain-catcher.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 51 | Portal Dash | [portal-dash](../apps/web/portal-dash.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 52 | Bizness Party Room | [bizness-party-room](../apps/web/bizness-party-room.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 53 | Rich Color Clash | [rich-color-clash](../apps/web/rich-color-clash.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 54 | Rich Spades Royale | [rich-spades-royale](../apps/web/rich-spades-royale.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 55 | Rich Checkers Elite | [rich-checkers-elite](../apps/web/rich-checkers-elite.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
+| 56 | Crown Connect Four | [crown-connect-four](../apps/web/crown-connect-four.html) | Mount passed; gameplay pending | Isolated 7 viewports × 2 engines passed; visual approval pending | Pending | Pending |
 
 Live: two pending source migrations for room authorization, settled-receipt display and direct client write boundaries; isolated regression passed at baseline. Production database unchanged. Full visual/functional review pending. No new upgrades.
 
@@ -88,3 +88,10 @@ Main and development shared identical chess CSS; main history introduces runtime
 
 ## Historical audit recovery
 Original July 9 audit source retrieved at 9e061d6; job 86226344251 log request returned HTTP 410. Nine historical pattern checks are not proof of nine current failures. Baseline d4b8ac3 compiler 46539925200, database 46539925145, browser 46539925164 passed. Chess repair c7fc669b257a82293a66c0200574cbf4e84c70f7: undo pending AI turn and fresh board on new online room. New tests pending. Full historical replay and section-level verification remain incomplete.
+
+## Executed evidence checkpoint — dc14a355
+
+- Exact browser run [46563847864](https://github.com/Thatboytaythou/Rich-Bizness-Universe-/actions/runs/46563847864) passed 112/112 entry-engine combinations (784 viewport checks) and 28/28 mounted game surfaces. This supports every row's isolated viewport check, not individual aesthetic or authenticated acceptance.
+- Avatar Free Roam controller: historical mission recovery, zero-coordinate preservation, upgrade persistence and expedition shard isolation passed. Historical source remains read-only.
+- Compiler [46563848001](https://github.com/Thatboytaythou/Rich-Bizness-Universe-/actions/runs/46563848001), isolated DB [46563847879](https://github.com/Thatboytaythou/Rich-Bizness-Universe-/actions/runs/46563847879), exact Vercel candidate and isolated LiveKit transport passed. Production and owner acceptance remain pending.
+- Current batch consolidates room requests and scopes session caches, queued operations and stale responses to the existing Rich ID lifetime. Executable fixture added; this batch's results are pending. No historical save key or persisted record changed. Account-scoped local save migration and cloud checkpoint restoration remain separate pending work.

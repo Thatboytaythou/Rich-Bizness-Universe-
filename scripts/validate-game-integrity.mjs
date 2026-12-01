@@ -21,18 +21,21 @@ for(const game of GAMES){const html=readFileSync('apps/web/'+game.slug+'.html','
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
 
-const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/rb_game_room_action/);assert.match(roomGateway,/game_key!==slug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
+const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/runGameRoomAction/);const canonicalRoomRuntime=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');assert.match(canonicalRoomRuntime,/rb_game_room_action/);assert.match(canonicalRoomRuntime,/game_key!==gameSlug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
 
  // Execute the actual runtime with an isolated RPC fixture; no real account or network.
  const {default:runtimeTs}=await import('typescript');
  const runtimeSource=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');
- const runtimeJs=runtimeTs.transpileModule(runtimeSource,{compilerOptions:{target:runtimeTs.ScriptTarget.ES2022,module:runtimeTs.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/, 'const {supabase}=globalThis.__rbGameFixture;');
+ const runtimeJs=runtimeTs.transpileModule(runtimeSource,{compilerOptions:{target:runtimeTs.ScriptTarget.ES2022,module:runtimeTs.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/g,line=>line.includes('auth-store')?'const {getAuthSnapshot,subscribeAuth}=globalThis.__rbGameFixture;':'const {supabase}=globalThis.__rbGameFixture;');
  const descriptors=new Map(),install=(key,value)=>{descriptors.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});};
  const store=new Map();let response={ok:true,session_key:'fixture-session',game_id:'fixture',contract:'fixture'},rpcCount=0;
  try{
    install('window',{addEventListener(){}});install('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});
    install('navigator',{onLine:true,maxTouchPoints:0,language:'en'});install('matchMedia',()=>({matches:false}));install('innerWidth',390);install('innerHeight',844);install('devicePixelRatio',1);
-   install('__rbGameFixture',{supabase:{rpc(){rpcCount++;return {abortSignal:async()=>({data:response,error:null})};},removeChannel:async()=>{}}});
+   let snapshot={ready:true,user:{id:'fixture-A'}},held=null;
+   const listeners=new Set(),calls=[],aborted=[];
+   const emit=id=>{snapshot={ready:true,user:id?{id}:null};for(const fn of listeners)fn(snapshot);};
+   install('__rbGameFixture',{getAuthSnapshot:()=>snapshot,subscribeAuth(fn){listeners.add(fn);fn(snapshot);return()=>listeners.delete(fn);},supabase:{auth:{getSession:async()=>({data:{session:snapshot.user?{user:snapshot.user}:null},error:null})},rpc(fn,args){rpcCount++;calls.push({fn,args,owner:snapshot.user?.id});const deferred=held;held=null;const ownResponse=response;return {abortSignal:async signal=>{signal.addEventListener('abort',()=>aborted.push(args.p_action),{once:true});return {data:deferred?await deferred:ownResponse,error:null};}};},removeChannel:async()=>{}}});
    const runtime=await import('data:text/javascript;base64,'+Buffer.from(runtimeJs).toString('base64'));
    const key=runtime.RichBiznessGameRuntime.saves.key('rich-chess'),saved=JSON.stringify({checkpoint:{wins:9}});
    store.set(key,saved);store.set('legacy-fixture',JSON.stringify({wins:1}));
@@ -45,5 +48,38 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
    assert.equal(runtime.getActiveGameSession('rich-chess'),null);
    response={ok:false,session_key:'rejected-session'};await assert.rejects(runtime.startGameSession('rich-chess'),/not confirmed/);
    assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+
+   const waitForCalls=async count=>{for(let attempt=0;attempt<100&&calls.length<count;attempt++)await Promise.resolve();assert.equal(calls.length,count);};
+   const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+   response={ok:true,session_key:'A-session',game_id:'fixture',contract:'fixture'};
+   let before=calls.length;
+   await Promise.all([runtime.startGameSession('rich-chess'),runtime.startGameSession('rich-chess')]);assert.equal(calls.length,before+1);
+   emit('fixture-A');assert.equal(runtime.getActiveGameSession('rich-chess'),'A-session');
+   const finish=deferred();held=finish.promise;before=calls.length;
+   const f1=runtime.finishGameSession('rich-chess'),f2=runtime.finishGameSession('rich-chess');await waitForCalls(before+1);
+   await assert.rejects(runtime.startGameSession('rich-chess'),/completion pending/);
+   finish.resolve({ok:true,session_key:'A-session',score:100,xp:10});await Promise.all([f1,f2]);assert.equal(calls.length,before+1);
+   await assert.rejects(runtime.finishGameSession('rich-chess'),/No active canonical session/);
+
+   const startA=deferred();held=startA.promise;before=calls.length;const stale=runtime.startGameSession('rich-chess');const staleCheck=assert.rejects(stale,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-B');response={ok:true,session_key:'B-session',game_id:'fixture',contract:'fixture'};
+   await runtime.startGameSession('rich-chess');assert.equal(runtime.getActiveGameSession('rich-chess'),'B-session');
+   startA.resolve({ok:true,session_key:'A-late',game_id:'fixture',contract:'fixture'});await staleCheck;assert.equal(runtime.getActiveGameSession('rich-chess'),'B-session');assert.ok(aborted.includes('start_session'));
+
+   response={ok:true,room:{id:'B-room',room_code:'RB123',game_key:'rich-chess'}};
+   await runtime.createGameRoom('rich-chess');assert.equal(runtime.getActiveGameRoom('rich-chess'),'B-room');
+   const room=deferred();held=room.promise;before=calls.length;
+   const inFlight=runtime.joinGameRoom('rich-chess','OLD');const inFlightCheck=assert.rejects(inFlight,/Stale game identity/);
+   const queued=runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'});const queuedCheck=assert.rejects(queued,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-C');assert.equal(runtime.getActiveGameRoom('rich-chess'),null);assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+   response={ok:true,room:{id:'C-room',room_code:'RB456',game_key:'rich-chess'}};await runtime.createGameRoom('rich-chess');
+   room.resolve({ok:true,room:{id:'late-B',room_code:'OLD',game_key:'rich-chess'}});await Promise.all([inFlightCheck,queuedCheck]);assert.equal(calls.length,before+2);assert.equal(runtime.getActiveGameRoom('rich-chess'),'C-room');
+   await assert.rejects(runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'}),/Stale game room/);
+   const cancelled=new AbortController();cancelled.abort();before=calls.length;await assert.rejects(runtime.runGameRoomAction('rich-chess','join',{},cancelled.signal),/cancelled/);assert.equal(calls.length,before);
+   emit(null);await assert.rejects(runtime.startGameSession('rich-chess'),/session unavailable/);assert.equal(runtime.getActiveGameRoom('rich-chess'),null);
+   assert.equal(store.get(key),saved);assert.equal(store.get('legacy-fixture'),JSON.stringify({wins:1}));
+   await runtime.disposeGameRuntime();assert.equal(listeners.size,0);
  }finally{for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}
  console.log('Canonical game save retention and confirmed session lifecycle fixture passed');
+
+ console.log('Shared game identity fixture PASS: concurrent starts, duplicate completion, account switch, delayed response rejection, queued room isolation, cancellation, save retention and cleanup.');
