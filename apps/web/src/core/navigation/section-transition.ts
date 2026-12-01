@@ -27,3 +27,15 @@ if(app&&body.dataset.rbSectionTransition&&!protectedPages.has(body.dataset.page?
  // Browser fallback is immediate visibility; no animation is required for navigation.
  }
 }
+
+// Standalone entries do not go through main.ts. Reuse the existing section-update
+// owner in quiet mode; never insert a refresh banner into an active game.
+const sectionPage=body.dataset.page??'';
+const standaloneHealth=(body.dataset.rbVisual==='game'&&sectionPage!=='avatar-free-roam')||['secret-world','on-the-go-dash'].includes(sectionPage);
+if(standaloneHealth){
+ let closed=false,disposeHealth:(()=>void)|undefined;
+ window.addEventListener('pagehide',()=>{closed=true;disposeHealth?.();},{once:true});
+ void import('../section-update/runtime').then(({mountSectionUpdates})=>{
+   if(!closed)disposeHealth=mountSectionUpdates(sectionPage,{quiet:true});
+ }).catch(()=>{if(!closed)body.dataset.rbSectionHealth='monitor-unavailable';});
+}
