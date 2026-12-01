@@ -106,3 +106,28 @@ console.log('Deployment asset inventory: '+JSON.stringify({
  largest,mediaCount:media.length,mediaNotLiterallyReferencedCount:unreferenced.length,
  largestMediaNotLiterallyReferenced:describe(unreferenced.sort((a,b)=>b.bytes-a.bytes).slice(0,25))
 }));
+
+ // Inspect actual raster bytes rather than trusting filenames or nonempty size.
+ // Preserve originals; report duplicates and oversized textures without deleting assets.
+ const {default:sharp}=await import('sharp');
+ const rasterFormats={'.png':['png'],'.jpg':['jpeg'],'.jpeg':['jpeg'],'.webp':['webp'],'.avif':['heif','.avif','avif'],'.gif':['gif'],'.tiff':['tiff'],'.tif':['tiff']};
+ const rasterFailures=[],rasterMismatches=[],largeRasters=[];
+ let rasterCount=0,decoded=0;
+ for(const item of inventory){
+   if(!Object.hasOwn(rasterFormats,item.ext))continue;
+   rasterCount++;
+   try{
+     const full=resolve(dist,item.path);
+     const info=await sharp(full,{failOn:'error'}).metadata();
+     if(!info.width||!info.height)throw Error('Missing dimensions');
+     if(!rasterFormats[item.ext].includes(info.format))rasterMismatches.push({path:item.path,expected:item.ext,actual:info.format});
+     // Small decoded sample verifies the decoder can read pixels, not merely headers.
+     await sharp(full,{failOn:'error'}).resize(1,1,{fit:'fill'}).raw().toBuffer();
+     decoded++;
+     if(info.width>4096||info.height>4096)largeRasters.push({path:item.path,width:info.width,height:info.height,bytes:item.bytes});
+   }catch(error){rasterFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
+ }
+ const byPath=new Map(inventory.map(item=>[item.path,item.bytes]));
+ const duplicateBytes=duplicateGroups.reduce((sum,group)=>sum+group.slice(1).reduce((n,path)=>n+(byPath.get(path)??0),0),0);
+ console.log('Raster decode evidence: '+JSON.stringify({rasterCount,decoded,failures:rasterFailures,extensionMismatchCount:rasterMismatches.length,extensionMismatches:rasterMismatches.slice(0,30),oversizedCount:largeRasters.length,oversized:largeRasters.slice(0,30),duplicateBytes}));
+ assert.equal(rasterFailures.length,0,'Raster decode failures; inspect exact paths above before releasing');
