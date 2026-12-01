@@ -31,6 +31,11 @@ try{
        await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
        const canvas=p.locator('#game');
+       // A hidden countdown must not paint or intercept the actual touch controls.
+       const countdown=p.locator('#countdown');
+       assert.equal(await countdown.getAttribute('hidden'),'');
+       assert.equal(await countdown.evaluate(el=>getComputedStyle(el).display),'none','hidden countdown must not cover the runner stage');
+       assert.equal(await countdown.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative countdown must never capture controls');
        assert.equal(await canvas.getAttribute('data-lane'),'1');
        await p.locator('[data-a="left"]').tap();
        assert.equal(await canvas.getAttribute('data-lane'),'0');
