@@ -35,7 +35,18 @@ try{
       else if(games.has(file))await p.locator('#app h1').first().waitFor({state:'visible',timeout:18000});
       else await p.locator('#app').waitFor({state:'visible',timeout:18000});
       if(!games.has(file))await p.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,{},{timeout:18000});
-      if(owner!=='profile'&&!privatePages.has(owner)&&!protectedPages.has(owner)){await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',{},{timeout:5000});assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');}
+      if(owner!=='profile'&&!privatePages.has(owner)&&!protectedPages.has(owner)){
+       // Reduced-motion readiness is a DOM-state check, not an animation-frame
+       // check. Concurrent mobile WebKit pages can throttle background frames.
+       // Keep the same 5s deadline and exact skipped/overlay assertions.
+       try{
+        await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',undefined,{polling:100,timeout:5000});
+       }catch(error){
+        const state=await p.evaluate(()=>({transition:document.body.dataset.rbTransitionState??null,admitted:document.body.dataset.rbSectionTransition??null,owner:document.body.dataset.page,gameOwner:document.querySelector('#app')?.getAttribute('data-game-owner'),children:document.querySelector('#app')?.childElementCount,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,ready:document.readyState,overlays:document.querySelectorAll('.rb-section-reveal').length})).catch(()=>null);
+        throw new Error('Reduced-motion readiness: '+JSON.stringify(state)+'; '+error.message,{cause:error});
+       }
+       assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');
+      }
       for(const size of sizes){
        await p.setViewportSize(size);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
        const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
@@ -50,7 +61,7 @@ try{
       }
       assert.deepEqual(errors,[],'uncaught page errors');
       results.push({engine:name,file,passed:true,viewports:sizes.length});
-    }catch(e){results.push({engine:name,file,passed:false,error:String(e.message).slice(0,350),errors});}finally{await context.close();}
+    }catch(e){results.push({engine:name,file,passed:false,error:String(e.message).slice(0,900),errors});}finally{await context.close();}
    }));
    const normal=await browser.newContext({viewport:sizes[2],isMobile:true,hasTouch:true,reducedMotion:'no-preference'});try{await normal.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());const p=await normal.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.rbTransitionEvidence=[];document.addEventListener('animationstart',event=>{const el=event.target;if(!(el instanceof Element)||!el.classList.contains('rb-section-reveal'))return;const s=getComputedStyle(el);window.rbTransitionEvidence.push({pointer:s.pointerEvents,animation:event.animationName,appVisible:!!document.querySelector('#app')?.getBoundingClientRect().width});},true);});for(const [i,file] of ['feed.html','rich-chess.html','on-the-go-dash.html'].entries()){if(i===0)await p.goto(origin+'/'+file);else{await p.evaluate(target=>{const a=document.createElement('a');a.id='rbTransitionTestLink';a.href='/'+target;a.textContent='Transition fixture link';a.style.cssText='position:fixed;top:0;left:0;z-index:10000;background:white;color:black;padding:8px';document.body.append(a);},file);await Promise.all([p.waitForURL(origin+'/'+file),p.locator('#rbTransitionTestLink').click()]);}await p.waitForFunction(()=>['complete','skipped'].includes(document.body.dataset.rbTransitionState??''),{},{timeout:18000});assert.equal(await p.locator('body').getAttribute('data-rb-transition-rendered'),'true','transition animation never started: '+file);const evidence=await p.evaluate(()=>window.rbTransitionEvidence);assert.ok(evidence.some(e=>e.pointer==='none'&&e.animation==='rb-section-arrival'&&e.appVisible),'transition effect was not rendered: '+file);assert.equal(await p.locator('.rb-section-reveal').count(),0);assert.equal(await p.locator('#app').isVisible(),true);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'transition caused horizontal overflow');}assert.deepEqual(errors,[]);console.log('Actual '+name+' section transitions PASS: feed, standalone game and dashboard; nonblocking effect and cleanup.');}finally{await normal.close();}
   }finally{await browser.close();}
