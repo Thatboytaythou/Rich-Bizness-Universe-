@@ -9,8 +9,9 @@ type ObjectRow={lane:number;y:number;kind:Kind;size:number;spin:number};
 const SLUG='money-road-runner';
 const cloudGame=createArcadePersistence(SLUG),arcade=createArcadeLifecycle();
 let disposed=false,finishing=false;
-const root=document.querySelector<HTMLElement>('#app');
-if(!root)throw new Error('Missing #app mount');
+const mountRoot=document.querySelector<HTMLElement>('#app');
+if(!mountRoot)throw new Error('Missing #app mount');
+const root:HTMLElement=mountRoot;
 if(root.dataset.gameOwner===`${SLUG}-v5`)throw new Error('Duplicate Money Road Runner mount blocked');
 root.dataset.gameOwner=`${SLUG}-v5`;
 root.innerHTML=`<main class="mrr-shell"><div class="mrr-wrap">
