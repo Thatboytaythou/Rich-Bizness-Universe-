@@ -131,3 +131,36 @@ console.log('Deployment asset inventory: '+JSON.stringify({
  const duplicateBytes=duplicateGroups.reduce((sum,group)=>sum+group.slice(1).reduce((n,path)=>n+(byPath.get(path)??0),0),0);
  console.log('Raster decode evidence: '+JSON.stringify({rasterCount,decoded,failures:rasterFailures,extensionMismatchCount:rasterMismatches.length,extensionMismatches:rasterMismatches.slice(0,30),oversizedCount:largeRasters.length,oversized:largeRasters.slice(0,30),duplicateBytes}));
  assert.equal(rasterFailures.length,0,'Raster decode failures; inspect exact paths above before releasing');
+
+ // All binary models: validate glTF 2.0 container structure and embedded buffer bounds.
+ const modelFailures=[],modelInventory=[];
+ for(const item of inventory.filter(x=>x.ext==='.glb')){
+   try{
+     const b=readFileSync(resolve(dist,item.path));
+     assert.ok(b.length>=20,'Truncated GLB header');
+     assert.equal(b.readUInt32LE(0),0x46546c67,'Invalid GLB magic');
+     assert.equal(b.readUInt32LE(4),2,'Unsupported GLB version');
+     assert.equal(b.readUInt32LE(8),b.length,'GLB declared length mismatch');
+     let offset=12,model,binLength=0,chunks=0,hasBin=false;
+     while(offset<b.length){
+       assert.ok(offset+8<=b.length,'Truncated chunk header');
+       const length=b.readUInt32LE(offset),type=b.readUInt32LE(offset+4);
+       offset+=8;assert.ok(length%4===0&&offset+length<=b.length,'Invalid GLB chunk bounds');
+       if(chunks===0){assert.equal(type,0x4e4f534a,'First chunk must be JSON');model=JSON.parse(b.toString('utf8',offset,offset+length));}
+       else if(type===0x004e4942){assert.ok(!hasBin,'Multiple BIN chunks');hasBin=true;binLength=length;}
+       offset+=length;chunks++;
+     }
+     assert.equal(offset,b.length);assert.equal(model?.asset?.version,'2.0','Invalid glTF asset version');
+     const buffers=model.buffers??[];
+     if(buffers[0]&&!buffers[0].uri){assert.ok(hasBin&&Number.isSafeInteger(buffers[0].byteLength)&&buffers[0].byteLength>=0&&buffers[0].byteLength<=binLength&&binLength-buffers[0].byteLength<=3,'Invalid embedded buffer length');}
+     for(const view of model.bufferViews??[]){
+       const buffer=buffers[view.buffer],start=view.byteOffset??0;
+       assert.ok(buffer&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(view.byteLength)&&view.byteLength>=0&&start+view.byteLength<=buffer.byteLength,'Invalid bufferView bounds');
+     }
+     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0});
+   }catch(error){modelFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
+ }
+ console.log('GLB container evidence: '+JSON.stringify({models:modelInventory.length,failures:modelFailures}));
+ for(const model of modelInventory)console.log('GLB asset: '+JSON.stringify(model));
+ for(const group of duplicateGroups)console.log('Duplicate asset group: '+JSON.stringify({bytes:byPath.get(group[0]),paths:group}));
+ assert.equal(modelFailures.length,0,'Invalid GLB models; inspect exact paths above before releasing');
