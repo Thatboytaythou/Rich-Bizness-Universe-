@@ -1,4 +1,4 @@
-import {readFile,writeFile,mkdir,access} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,access,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 const root=process.cwd(),src=resolve(root,'apps/web/src'),registry=await readFile(resolve(src,'route-loader.ts'),'utf8');
@@ -13,8 +13,20 @@ for(const [,quoted,bare,body] of rows){
   sections[page]={owner,revision:createHash('sha256').update(source).digest('hex').slice(0,12)};
 }
 for(const page of ['home','portal','profile','avatar','avatar-characters','meta','store'])if(!sections[page])throw Error('Missing core section '+page);
+// Inventory every real HTML entry, including standalone game owners, without altering registration.
+const entries={};
+const web=resolve(root,'apps/web');
+for(const filename of (await readdir(web)).filter(name=>name.endsWith('.html')).sort()){
+  const html=await readFile(resolve(web,filename),'utf8');
+  const page=html.match(/\bdata-page=["']([^"']+)["']/)?.[1];
+  const module=html.match(/<script[^>]+src=["'](\/src\/[^"']+\.ts)["']/)?.[1];
+  if(!page||!module||entries[page])throw Error('Invalid or duplicate HTML identity: '+filename);
+  const controller=await readFile(resolve(web,module.slice(1)),'utf8');
+  entries[page]={entry:filename,owner:sections[page]?.owner??page,revision:createHash('sha256').update(html).update(controller).update(sections[page]?.revision??'').digest('hex').slice(0,12)};
+}
+if(Object.keys(entries).length!==56)throw Error('Expected all 56 V1 HTML entries');
 const sha=process.env.VERCEL_GIT_COMMIT_SHA;
-const release=sha&&/^[a-f0-9]{40}$/.test(sha)?sha:createHash('sha256').update(registry).update(JSON.stringify(sections)).digest('hex');
+const release=sha&&/^[a-f0-9]{40}$/.test(sha)?sha:createHash('sha256').update(registry).update(JSON.stringify(sections)).update(JSON.stringify(entries)).digest('hex');
 const dir=resolve(root,'apps/web/public');await mkdir(dir,{recursive:true});
-await writeFile(resolve(dir,'rb-section-release.json'),JSON.stringify({schema:1,release,sections}));
-console.log('Section update contract verified: '+Object.keys(sections).length+' owners / '+release.slice(0,12));
+await writeFile(resolve(dir,'rb-section-release.json'),JSON.stringify({schema:1,release,sections,entries}));
+console.log('Section update contract verified: '+Object.keys(sections).length+' registered owners, '+Object.keys(entries).length+' HTML entries / '+release.slice(0,12));
