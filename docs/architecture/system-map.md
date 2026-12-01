@@ -16,6 +16,18 @@ Migration filenames must be reconciled against the applied Supabase ledger and a
 
 Remaining migration collisions and unmatched SQL need separate evidence and isolated verification. No automatic production migration execution is authorized.
 
+Follow-up at `72f30c1dd669dcfb48d3550bee2aa5377a19a6fc`: four migration statements matched the applied ledger after token comparison ignoring whitespace, comments and trailing terminators. The source SQL blobs remain unchanged; only filenames were aligned to the applied versions:
+
+| Prior filename | Applied version |
+| --- | --- |
+| `20260713233000_livekit_room_authorization.sql` | `20260713233327` |
+| `20260714013000_full_xp_runtime_and_schema_parity.sql` | `20260714012816` |
+| `20260714013000_portal_motion_universe_snapshot.sql` | `20260714020853` |
+| `20260715152000_activate_rich_spades_royale_runtime.sql` | `20260715151826` |
+
+The route-registry foundation and Color Clash SQL differences remain unresolved despite removal of the version collisions. Do not treat collision removal as full ledger parity. Production RPC definitions for Live access, chat/reactions, settled revenue and XP projection differ materially from the November 29–30 candidate migrations. The Live direct-table write boundary is not deployed; release remains blocked pending authorized schema reconciliation and real integration verification. Existing isolated tests are not evidence of production database parity.
+
+
 
 The complete live database, Auth, Storage, Realtime, migration, table-domain, and GitHub ownership map is maintained in [`docs/architecture/supabase-master-map.md`](./supabase-master-map.md). The machine-readable introspection query is [`supabase/schema-map.sql`](../../supabase/schema-map.sql).
 
