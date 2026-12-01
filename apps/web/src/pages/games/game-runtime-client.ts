@@ -197,6 +197,47 @@ export async function loadGameCheckpoint(gameSlug: string, input: Readonly<{ leg
     : { ok: true, game_slug: gameSlug, exists: false, checkpoint: {}, contract: 'rb-game-save-v2' };
 }
 
+// Best-score records are local display state, not authoritative rewards.
+export function createGameBestRecord(gameSlug:'money-road-runner'|'dj-radio-run',legacyKey:string){
+ const auth=getAuthSnapshot();
+ const scope=auth.ready&&auth.user?captureGameIdentity(auth.user.id):null;
+ const owner=scope?.owner??null;
+ const key=owner?accountGameSaveKey(legacyKey,owner):legacyKey+':guest';
+ const current=()=>{
+   if(scope){try{assertGameIdentity(scope);return true;}catch{return false;}}
+   return !getAuthSnapshot().user;
+ };
+ const scoreValue=(value:unknown):number|null=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=2147483647?value:null;
+ const localValue=(k:string)=>{const raw=readLocal(k);return raw!==null&&/^\d+$/.test(raw)?scoreValue(Number(raw))??0:0;};
+ let best=Math.max(localValue(key),owner?0:localValue(legacyKey)),ready=!scope,cloudConfirmed=false;
+ async function restore():Promise<boolean>{
+   if(!scope)return current();
+   try{
+     const result=await loadGameCheckpoint(gameSlug);
+     assertGameIdentity(scope);
+     if(result.exists){
+       const checkpoint=result.save?.checkpoint;
+       if(!checkpoint||typeof checkpoint!=='object'||Array.isArray(checkpoint))throw Error('Invalid score checkpoint');
+       const raw=checkpoint as Json;
+       const historical=raw.best===undefined?raw.score:raw.best;
+       const recovered=scoreValue(historical);
+       if(recovered===null)throw Error('Invalid historical score');
+       best=Math.max(best,recovered);
+     }
+     cloudConfirmed=true;return true;
+   }catch{return false;}
+   finally{ready=true;}
+ }
+ function record(value:number):number{
+   if(!current()||!ready)return best;
+   const valid=scoreValue(value);if(valid===null)return best;
+   best=Math.max(best,valid);
+   try{localStorage.setItem(key,String(best));}catch{}
+   return best;
+ }
+ return {restore,record,best:()=>current()?best:0,ready:()=>ready&&current(),cloudOwner:()=>ready&&cloudConfirmed&&current()?owner:undefined};
+}
+
 export async function getGameSaveHistory(gameSlug: string): Promise<SaveResult> {
   return action<SaveResult>('rb_game_save_action', { p_action: 'history', p_game_slug: gameSlug, p_payload: {} });
 }

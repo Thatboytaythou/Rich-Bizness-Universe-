@@ -90,7 +90,28 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
    const loadDeferred=deferred();held=loadDeferred.promise;before=calls.length;
    const delayedSave=runtime.loadGameCheckpoint('rich-chess');const delayedCheck=assert.rejects(delayedSave,/Stale game identity/);await waitForCalls(before+1);
    emit('fixture-A');loadDeferred.resolve({ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:999}}});await delayedCheck;assert.equal(store.get(key),saved);
-   emit(null);await assert.rejects(runtime.startGameSession('rich-chess'),/session unavailable/);assert.equal(runtime.getActiveGameRoom('rich-chess'),null);
+   // Historical score compatibility: restore only display state, never issue reward or save RPC.
+   const legacyRunner='rb-mrr-best',legacyDJ='rb-dj-radio-run-best';
+   store.set(legacyRunner,'9000');store.set(legacyDJ,'8000');
+   const runnerA=runtime.createGameBestRecord('money-road-runner',legacyRunner);
+   assert.equal(runnerA.best(),0);assert.equal(runnerA.ready(),false);
+   response={ok:true,game_slug:'money-road-runner',exists:true,save:{contract:'rb-game-save-v2',game_slug:'money-road-runner',checkpoint:{score:750}}};
+   before=calls.length;assert.equal(await runnerA.restore(),true);assert.equal(runnerA.best(),750);assert.equal(runnerA.cloudOwner(),'fixture-A');
+   assert.equal(calls.length,before+1);assert.equal(calls.at(-1).args.p_action,'load');assert.equal(store.get(legacyRunner),'9000');
+   assert.equal(store.has(runtime.accountGameSaveKey(legacyRunner,'fixture-A')),false);
+   assert.equal(runnerA.record(700),750);assert.equal(runnerA.record(900),900);
+   emit('fixture-B');assert.equal(runnerA.record(1000),900);assert.equal(runnerA.cloudOwner(),undefined);
+   const runnerB=runtime.createGameBestRecord('money-road-runner',legacyRunner);assert.equal(runnerB.best(),0);
+   response={ok:true,game_slug:'money-road-runner',exists:false};assert.equal(await runnerB.restore(),true);assert.equal(runnerB.best(),0);
+   const djB=runtime.createGameBestRecord('dj-radio-run',legacyDJ);
+   response={ok:true,game_slug:'dj-radio-run',exists:true,save:{contract:'rb-game-save-v2',game_slug:'dj-radio-run',checkpoint:{score:120,best:650,combo:3,difficulty:2}}};
+   assert.equal(await djB.restore(),true);assert.equal(djB.best(),650);assert.equal(djB.record(50),650);
+   const badDJ=runtime.createGameBestRecord('dj-radio-run',legacyDJ);response={...response,save:{...response.save,checkpoint:{best:'bad'}}};
+   assert.equal(await badDJ.restore(),false);assert.equal(badDJ.cloudOwner(),undefined);assert.equal(badDJ.best(),650);
+   assert.equal(store.get(runtime.accountGameSaveKey(legacyRunner,'fixture-A')),'900');
+   emit(null);
+   const guest=runtime.createGameBestRecord('money-road-runner',legacyRunner);before=calls.length;assert.equal(await guest.restore(),true);assert.equal(calls.length,before);assert.equal(guest.best(),9000);guest.record(9100);assert.equal(store.get(legacyRunner),'9000');assert.equal(store.get(legacyRunner+':guest'),'9100');
+   await assert.rejects(runtime.startGameSession('rich-chess'),/session unavailable/);assert.equal(runtime.getActiveGameRoom('rich-chess'),null);
    assert.equal(store.get(key),saved);assert.equal(store.get('legacy-fixture'),JSON.stringify({wins:1}));
    await runtime.disposeGameRuntime();assert.equal(listeners.size,0);
  }finally{for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}
@@ -106,3 +127,5 @@ assert.equal(restored.x,0);assert.equal(restored.y,0);assert.equal(restored.port
 assert.equal(decodeCloudFreeRoam({...historicalCloud,xp:5400,score:20}).xp,5400);
 for(const invalid of [{},{...historicalCloud,portalShards:-1},{...historicalCloud,position:{x:0,y:'0'}},{...historicalCloud,upgrades:['unknown']},{...historicalCloud,xp:'100'}])assert.equal(decodeCloudFreeRoam(invalid),null);
 console.log('Account checkpoint fixture PASS: separate owner keys, unowned legacy retention, read-only cloud restore, malformed envelope rejection, stale load cancellation and validated historical Free Roam fields without invented XP.');
+
+console.log('Historical score recovery fixture PASS: Runner and DJ best records, owner isolation, no reward RPC, malformed cloud rejection, preserved original guest bytes.');
