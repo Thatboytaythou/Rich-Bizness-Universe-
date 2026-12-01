@@ -15,6 +15,7 @@ export function mountSectionUpdates(page:string):()=>void{
   if(!page||page==='home'||page==='portal')return ()=>{};
   const controller=new AbortController(),signal=controller.signal;
   let bus:BroadcastChannel|undefined,last=0,notice:HTMLElement|undefined,release='',checking=false;
+  const markHealth=(state:string)=>{if(!signal.aborted){document.body.dataset.rbSectionHealth=state;document.body.dataset.rbSectionHealthAt=String(Date.now());}};
   const show=(message:string)=>{
     document.body.dataset.rbSectionFreshness='update-available';
     if(notice)return;
@@ -32,16 +33,23 @@ export function mountSectionUpdates(page:string):()=>void{
     last=at;show('Rich ID was updated in another section. Refresh when ready.');
   };
   const check=async()=>{
-    if(checking||signal.aborted||document.hidden)return;checking=true;
+    if(checking||signal.aborted||document.hidden)return;
+    if(navigator.onLine===false){markHealth('offline');return;}
+    checking=true;markHealth('checking');
+    const request=new AbortController(),cancel=()=>request.abort();signal.addEventListener('abort',cancel,{once:true});
+    const timeout=window.setTimeout(cancel,8000);
     try{
-      const response=await fetch('/rb-section-release.json',{cache:'no-store',signal});
-      if(!response.ok)return;
+      const response=await fetch('/rb-section-release.json',{cache:'no-store',signal:request.signal});
+      if(!response.ok){markHealth('release-unavailable');return;}
       const data=await response.json() as {schema?:number;release?:string;sections?:Record<string,{owner:string;revision:string}>};
-      if(signal.aborted||data.schema!==1||typeof data.release!=='string')return;
-      const current=data.sections?.[page];if(current)document.body.dataset.rbSectionRevision=current.revision;
+      if(signal.aborted)return;
+      if(data.schema!==1||typeof data.release!=='string'){markHealth('invalid-release');return;}
+      const current=data.sections?.[page];if(!current){markHealth('missing-owner');return;}
+      document.body.dataset.rbSectionRevision=current.revision;
       if(!release){release=data.release;document.body.dataset.rbSectionRelease=release;}
-      else if(data.release!==release)show('A new Rich Bizness release is available. Refresh when ready.');
-    }catch{}finally{checking=false;}
+      else if(data.release!==release){markHealth('update-available');show('A new Rich Bizness release is available. Refresh when ready.');return;}
+      markHealth('release-confirmed');
+    }catch{markHealth(navigator.onLine===false?'offline':'release-unavailable');}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
   };
   // Cross-device check compares only the signed-in member's saved appearance; no data enters browser storage.
   let baseline:string|undefined,baselineUser='',identityChecking=false;
@@ -74,10 +82,12 @@ export function mountSectionUpdates(page:string):()=>void{
   const timer=window.setInterval(checkAll,120000);
   document.addEventListener('visibilitychange',checkAll,{signal});
   window.addEventListener('focus',checkAll,{signal});
+  window.addEventListener('online',checkAll,{signal});
+  window.addEventListener('offline',()=>markHealth('offline'),{signal});
   checkAll();
   try{bus=new BroadcastChannel(CHANNEL);bus.onmessage=e=>receive(e.data);}catch{}
   window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{receive(JSON.parse(e.newValue));}catch{}}},{signal});
   document.body.dataset.rbSectionUpdate='v2';
   document.body.dataset.rbSectionFreshness='current-session';
-  return ()=>{controller.abort();clearInterval(timer);bus?.close();notice?.remove();};
+  return ()=>{controller.abort();clearInterval(timer);bus?.close();notice?.remove();delete document.body.dataset.rbSectionHealth;delete document.body.dataset.rbSectionHealthAt;};
 }
