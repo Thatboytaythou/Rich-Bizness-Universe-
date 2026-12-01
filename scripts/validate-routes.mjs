@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync,readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import {safeInternalRoute} from '../packages/config/src/routes.ts';
+import {safeInternalRoute,isOnboardingRoute,onboardingReturnRoute,onboardingEntry} from '../packages/config/src/routes.ts';
 import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -31,6 +31,26 @@ for(const entry of implementedEntries){
 }
 for(const game of GAMES)assert.ok(vercel.redirects.some(r=>r.source==='/games/'+game.slug&&r.destination===game.route),'Missing game legacy redirect: '+game.slug);
 assert.ok(vercel.redirects.some(r=>r.source==='/auth.html'&&r.destination==='/tap-in'),'Missing Auth alias');
+for(const alias of ['/onboarding','/onboarding.html']){
+ assert.equal(vercel.rewrites.filter(r=>r.source===alias&&r.destination==='/edit-profile.html').length,1);
+ assert.equal(vercel.redirects.some(r=>r.source===alias),false);
+ assert.equal(isOnboardingRoute(alias,''),true);
+}
+assert.equal(isOnboardingRoute('/edit-profile.html','?onboarding=1'),true);
+assert.equal(isOnboardingRoute('/edit-profile.html',''),false);
+assert.equal(isOnboardingRoute('/profile.html','?onboarding=1'),false);
+for(const bad of [null,'https://evil.example','//evil.example','/api/stripe-webhook','/tap-in.html','/onboarding.html','/edit-profile.html','/a/..//evil.example','/unknown.html','/auth.html','/login']){
+ assert.equal(onboardingReturnRoute(bad),'/profile.html','unsafe onboarding return: '+bad);
+}
+for(const valid of ['/','/portal.html','/feed.html?post=abc#comments','/rich-chess','/avatar-free-roam.html','/rb-secret-door','/on-the-go-dash']){
+ assert.equal(onboardingReturnRoute(valid),valid);
+ const entry=new URL(onboardingEntry(valid),'https://rb.invalid');
+ assert.equal(entry.pathname,'/edit-profile.html');assert.equal(entry.searchParams.get('onboarding'),'1');assert.equal(entry.searchParams.get('next'),valid);
+ assert.equal(onboardingEntry(entry.pathname+entry.search),entry.pathname+entry.search,'onboarding route recursion');
+}
+assert.equal(new URL(onboardingEntry('/onboarding.html?next=%2Fmusic.html'),'https://rb.invalid').searchParams.get('next'),'/music.html');
+assert.equal(actualEntries.length,56);
+console.log('Historical onboarding aliases and executable safe-return contracts passed (56 owners preserved).');
 
 const missing=[];
 for(const entry of implementedEntries){try{await access(resolve(root,entry));}catch{missing.push(entry)}}

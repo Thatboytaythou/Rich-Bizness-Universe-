@@ -24,3 +24,42 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
 
 // Run the standalone Rich-DM component fixture using the same isolated runner.
 await import('./browser-messages-component.mjs');
+
+
+// Run the real Edit Profile controller with mock transport; no live auth or DB.
+const epPath='apps/web/src/features/edit-profile/edit-profile.page.ts';
+const transpile=s=>ts.transpileModule(s,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const editSource=transpile(readFileSync(epPath,'utf8'))
+ .replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/identity-mock';")
+ .replace(/import .*?from ['"]@rb\/config\/routes['"];?/,"import {ROUTES,isOnboardingRoute,onboardingReturnRoute} from '/identity-routes';")
+ .replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/identity-mock';")
+ .replace(/import ['"]\.\/edit-profile\.css['"];?/,'');
+const routeSource=transpile(readFileSync('packages/config/src/routes.ts','utf8')).replace(/from ['"]\.\/games\.ts['"]/,"from '/identity-games'");
+const gameSource=transpile(readFileSync('packages/config/src/games.ts','utf8'));
+const identityMock=`const mode=new URLSearchParams(location.search).get('fixture');const id='11111111-1111-4111-8111-111111111111';export const getAuthSnapshot=()=>({user:mode==='guest'?null:{id}});window.identityCalls=[];export const supabase={from(table){window.identityCalls.push('read:'+table);return{select(){return this},eq(){return this},async single(){return{data:{username:'fixture_member',display_name:'Fixture Member',bio:'Saved biography',favorite_section:'feed',has_profile_identity:mode==='complete',onboarding_state:mode==='complete'?'complete':'pending'},error:null}}}},async rpc(name,payload){window.identityCalls.push(name);sessionStorage.setItem('fixture-rpc',name);return mode==='failure'?{error:{message:'Fixture save rejected'},data:null}:{error:null,data:{saved:true}}},auth:{async updateUser(){sessionStorage.setItem('fixture-mirror','true');return{error:null}}}};`;
+const identityServer=createServer((req,res)=>{const pathname=new URL(req.url,'http://127.0.0.1').pathname;const modules={'/identity-edit':editSource,'/identity-mock':identityMock,'/identity-routes':routeSource,'/identity-games':gameSource};if(modules[pathname]!==undefined){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(modules[pathname]);return;}if(['/onboarding','/onboarding.html','/edit-profile.html'].includes(pathname)){res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body><div id="app" data-page-owner="rich-bizness-edit-profile-v2" data-page-epoch="1"></div><script type="module">import {mount} from "/identity-edit";mount();</script></body></html>');return;}res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body>Fixture destination</body></html>');});
+await new Promise(r=>identityServer.listen(0,'127.0.0.1',r));const identityOrigin='http://127.0.0.1:'+identityServer.address().port;let identityBrowser;
+try{
+ identityBrowser=await chromium.launch({headless:true});
+ for(const scenario of ['guest','complete','success','failure','normal','unsafe']){
+  const page=await identityBrowser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).origin===identityOrigin?r.continue():r.abort());
+  const next=scenario==='unsafe'?'//evil.example':'/feed.html?post=fixture#comments';
+  const path=scenario==='normal'?'/edit-profile.html':'/onboarding.html';
+  const url=identityOrigin+path+'?fixture='+scenario+'&next='+encodeURIComponent(next);
+  await page.goto(url);
+  if(scenario==='guest'){
+   await page.waitForURL(u=>u.pathname==='/tap-in.html');assert.equal(new URL(page.url()).searchParams.get('next'),new URL(url).pathname+new URL(url).search);
+  }else if(scenario==='complete'){
+   await page.waitForURL(identityOrigin+next);assert.equal(await page.evaluate(()=>sessionStorage.getItem('fixture-rpc')),null);
+  }else{
+   await page.locator('#saveButton').waitFor();assert.equal(await page.locator('h1').textContent(),scenario==='normal'?'Edit Profile':'Complete Rich ID');
+   await page.locator('#saveButton').click();
+   if(scenario==='failure'){await page.waitForFunction(()=>document.querySelector('#saveState')?.textContent==='ERROR');assert.equal(page.url(),url);assert.equal(await page.evaluate(()=>sessionStorage.getItem('fixture-mirror')),null);}
+   else if(scenario==='normal'){await page.waitForFunction(()=>document.querySelector('#saveState')?.textContent==='SAVED');assert.equal(page.url(),url);}
+   else{await page.waitForURL(identityOrigin+(scenario==='unsafe'?'/profile.html':next));assert.equal(await page.evaluate(()=>sessionStorage.getItem('fixture-mirror')),'true');}
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fixture-rpc')),'rb_save_profile_identity');
+  }
+  assert.deepEqual(errors,[]);await page.close();
+ }
+ console.log('Real Chromium historical onboarding PASS: guest auth return, completed identity, RPC success/failure, normal editing and unsafe return rejection.');
+}finally{await identityBrowser?.close();await new Promise(r=>identityServer.close(r));}

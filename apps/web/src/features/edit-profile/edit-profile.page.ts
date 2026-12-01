@@ -1,5 +1,5 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
-import { ROUTES } from '../../core/config/routes';
+import { ROUTES, isOnboardingRoute, onboardingReturnRoute } from '@rb/config/routes';
 import { supabase } from '../../core/supabase/client';
 import './edit-profile.css';
 
@@ -18,6 +18,8 @@ type ProfileDraft = {
   favorite_section: string | null;
   rich_level: number | null;
   rank_title: string | null;
+  has_profile_identity?: boolean | null;
+  onboarding_state?: string | null;
 };
 
 type SaveResult = {
@@ -78,15 +80,22 @@ export async function mount(): Promise<void> {
   const isCurrent = () => !destroyed && root.dataset.pageOwner === OWNER && root.dataset.pageEpoch === mountEpoch;
 
   const user = getAuthSnapshot().user;
+  const onboarding=isOnboardingRoute(location.pathname,location.search);
+  const destination=onboardingReturnRoute(new URLSearchParams(location.search).get('next'));
   if (!user) {
-    location.replace(`/tap-in.html?next=${encodeURIComponent(ROUTES.editProfile)}`);
+    const requested=onboarding?location.pathname+location.search+location.hash:ROUTES.editProfile;
+    location.replace(`/tap-in.html?next=${encodeURIComponent(requested)}`);
     return;
   }
 
-  const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', user.id).single();
+  const { data, error } = await supabase.from('profiles').select(onboarding?PROFILE_COLUMNS+',has_profile_identity,onboarding_state':PROFILE_COLUMNS).eq('id', user.id).single();
   if (!isCurrent()) return;
   if (error) { root.innerHTML='<main class="edit-profile-shell"><h1>Identity unavailable</h1><p role="status">Your saved profile could not be loaded. No changes have been made.</p><button type="button" id="retryIdentity">Retry connection</button><a href="/profile.html">Return to Profile</a></main>';root.querySelector<HTMLButtonElement>('#retryIdentity')!.onclick=()=>location.reload();return; }
   const profile = data as ProfileDraft;
+  if (onboarding && profile.has_profile_identity === true && profile.onboarding_state === 'complete') {
+    location.replace(destination);
+    return;
+  }
   const avatarFallback = '/brand/icons/profile-placeholder.svg';
   const avatarInitial = profile.avatar_url || avatarFallback;
   const bannerInitial = profile.banner_url || '/images/brand/Avatar-hero-Banner.png.jpeg';
@@ -95,7 +104,7 @@ export async function mount(): Promise<void> {
     <div class="edit-profile-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="edit-profile-header">
       <a href="${ROUTES.profile}" aria-label="Back to profile">←</a>
-      <div><p>RICH BIZNESS IDENTITY ENGINE</p><h1>Edit Profile</h1></div>
+      <div><p>RICH BIZNESS IDENTITY ENGINE</p><h1>${onboarding?'Complete Rich ID':'Edit Profile'}</h1></div>
       <span id="saveState">READY</span>
     </header>
 
@@ -154,7 +163,7 @@ export async function mount(): Promise<void> {
 
       <div class="edit-profile-save-zone">
         <p id="formMessage" class="form-message" role="status" aria-live="polite">Profile, Meta avatar and Rich ID will sync together.</p>
-        <button id="saveButton" class="save-profile-button" type="submit">SAVE IDENTITY</button>
+        <button id="saveButton" class="save-profile-button" type="submit">${onboarding?'COMPLETE RICH ID':'SAVE IDENTITY'}</button>
       </div>
     </form>
   </main>`;
@@ -299,6 +308,7 @@ export async function mount(): Promise<void> {
       message.textContent = 'Profile, Rich ID and Meta avatar are synchronized.';
       saveState.textContent = 'SAVED';
       updateCompletion();
+      if (onboarding && getAuthSnapshot().user?.id===user.id) location.replace(destination);
     } catch (caught) {
       if (!isCurrent()) return;
       message.textContent = caught instanceof Error ? caught.message : 'Unable to save profile.';

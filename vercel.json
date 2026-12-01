@@ -210,6 +210,14 @@
   ],
   "rewrites": [
     {
+      "source": "/onboarding",
+      "destination": "/edit-profile.html"
+    },
+    {
+      "source": "/onboarding.html",
+      "destination": "/edit-profile.html"
+    },
+    {
       "source": "/api",
       "destination": "/api/discovery?kind=index"
     },
