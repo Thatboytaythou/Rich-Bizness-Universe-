@@ -64,7 +64,7 @@ export async function startGameSession(gameSlug: string, metadata: Json = {}): P
     p_action: 'start_session', p_game_slug: gameSlug,
     p_payload: { platform_type: 'web', device_info: deviceInfo(), metadata: { ...metadata, client_contract: 'rich-bizness-game-runtime-client-v3' } }
   });
-  if (!result?.session_key) throw new Error('Game session did not return a session key');
+  if (!result?.ok || !result.session_key) throw new Error('Game session start not confirmed');
   activeSessions.set(gameSlug, result.session_key);
   return result;})();starting.set(gameSlug,job);try{return await job;}finally{if(starting.get(gameSlug)===job)starting.delete(gameSlug);}
 }
@@ -83,6 +83,7 @@ export async function finishGameSession(gameSlug: string, input: Readonly<{ scor
       platform_type: 'web', metadata: { ...(input.metadata ?? {}), client_contract: 'rich-bizness-game-runtime-client-v3' }
     }
   });
+  if(!result?.ok)throw new Error('Game completion not confirmed');
   if(activeSessions.get(gameSlug)===sessionKey)activeSessions.delete(gameSlug);
   return result;})();finishing.set(gameSlug,job);try{return await job;}finally{if(finishing.get(gameSlug)===job)finishing.delete(gameSlug);}
 }
@@ -108,7 +109,7 @@ export async function saveGameCheckpoint(gameSlug: string, checkpoint: Json, inp
 export async function loadGameCheckpoint(gameSlug: string, input: Readonly<{ legacyKeys?: string[]; preferLocal?: boolean }> = {}): Promise<SaveResult> {
   const canonicalLocal = parseLocalSave(readLocal(canonicalSaveKey(gameSlug)));
   let migratedLocal: Json | null = null;
-  for (const key of input.legacyKeys ?? []) {
+  for (const key of canonicalLocal ? [] : (input.legacyKeys ?? [])) {
     const legacy = parseLocalSave(readLocal(key));
     if (!legacy) continue;
     migratedLocal = {
