@@ -54,7 +54,15 @@ try{
      assert.equal(await p.locator('#missions').textContent(),'1');
      assert.equal(await p.locator('#best').textContent(),'99');
      assert.match(await p.locator('#inventory').innerText(),/Shards: 7/);
-     assert.match(await p.locator('#quests').innerText(),/Collect Portal Shards\s+0 \/ 4/);
+     // Read the actual objective and counter independently of CSS whitespace.
+     const shardObjective=p.locator('#quests .afr-quest').filter({has:p.locator('b',{hasText:/^Collect Portal Shards$/})});
+     const assertFreshShardObjective=async()=>{
+       assert.equal(await shardObjective.count(),1,'Unique shard objective required');
+       assert.equal(await shardObjective.locator('b').innerText(),'Collect Portal Shards');
+       assert.equal(await shardObjective.locator('small').innerText(),'0 / 4','Historical inventory must not count toward expedition progress');
+       assert.equal(await shardObjective.locator('span').innerText(),'ACTIVE','Historical inventory must not complete the new objective');
+     };
+     await assertFreshShardObjective();
      assert.equal(await p.evaluate(()=>localStorage.getItem('rb-afr-v1')),currentRaw);
      assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
      await p.locator('[data-up="armor"]').click();
@@ -74,7 +82,7 @@ try{
      await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      assert.match(await p.locator('#inventory').innerText(),/Shards: 3/);
-     assert.match(await p.locator('#quests').innerText(),/Collect Portal Shards\s+0 \/ 4/);
+     await assertFreshShardObjective();
      assert.equal(await p.locator('#xp').textContent(),'100');
      assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
      console.log('Avatar Free Roam real controller PASS: historical recovery read-only, current zero coordinates, upgrade persistence and expedition shards reset without inventory loss.');
