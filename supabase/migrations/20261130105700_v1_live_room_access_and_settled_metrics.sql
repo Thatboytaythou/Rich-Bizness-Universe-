@@ -202,6 +202,29 @@ begin
     end if;
   end if;
 
+  -- USD checkout receipts only. A repeated processor reference is ambiguous:
+  -- exclude every occurrence rather than count a duplicate or choose an owner.
+  with receipt_rows as (
+    select t.stripe_payment_intent_id as payment_ref,t.stream_id,t.to_user_id as owner_id,
+           'tip'::text as kind,t.amount_cents,t.status,t.currency,t.paid_at as settled_at,
+           0 as refunded_cents
+    from public.live_tips t
+    where nullif(btrim(t.stripe_payment_intent_id),'') is not null
+    union all
+    select p.stripe_payment_intent_id,p.stream_id,s.creator_id,'purchase'::text,
+           p.amount_cents,p.status,p.currency,p.purchased_at,coalesce(p.refunded_amount_cents,0)
+    from public.live_stream_purchases p join public.live_streams s on s.id=p.stream_id
+    where nullif(btrim(p.stripe_payment_intent_id),'') is not null
+  ), checked_receipts as (
+    select r.*,count(*) over(partition by payment_ref) as reference_count
+    from receipt_rows r
+  ), settled_receipts as (
+    select r.* from checked_receipts r
+    where r.reference_count=1 and r.status='paid' and lower(r.currency)='usd'
+      and r.settled_at is not null and r.amount_cents>0 and r.refunded_cents=0
+      and not exists(select 1 from public.rb_stripe_refund_review rr
+                     where rr.payment_intent_id=r.payment_ref and coalesce(rr.refunded_cents,0)>0)
+  )
   select jsonb_build_object(
     'profile', case when v_user is null then null else (
       select to_jsonb(p) from (
@@ -280,21 +303,10 @@ begin
       'viewer_count',(select coalesce(sum(viewer_count),0) from public.live_streams where status='live' and (creator_id=v_user or coalesce(access_type,'free') in ('free','public'))),
       'chat_count',(select coalesce(sum(total_chat_messages),0) from public.live_streams where status='live' and (creator_id=v_user or coalesce(access_type,'free') in ('free','public'))),
       'reaction_count',(select coalesce(sum(total_reactions),0) from public.live_streams where status='live' and (creator_id=v_user or coalesce(access_type,'free') in ('free','public'))),
-      'revenue_cents',case when v_user is null then 0 else (select coalesce(sum(t.amount_cents),0) from public.live_tips t where t.to_user_id=v_user and t.status='paid' and t.stripe_payment_intent_id is not null
-          and not exists (select 1 from public.rb_stripe_refund_review rr
-                          where rr.payment_intent_id=t.stripe_payment_intent_id
-                            and coalesce(rr.refunded_cents,0)>0)) + (select coalesce(sum(p.amount_cents),0) from public.live_stream_purchases p join public.live_streams s on s.id=p.stream_id where s.creator_id=v_user and p.status='paid' and coalesce(p.refunded_amount_cents,0)=0 and p.stripe_payment_intent_id is not null
-          and not exists (select 1 from public.rb_stripe_refund_review rr
-                          where rr.payment_intent_id=p.stripe_payment_intent_id
-                            and coalesce(rr.refunded_cents,0)>0)) end,
-      'tip_cents',case when p_stream_id is null or not (v_is_owner or v_is_admin) then 0 else (select coalesce(sum(t.amount_cents),0) from public.live_tips t where t.stream_id=p_stream_id and t.status='paid' and t.stripe_payment_intent_id is not null
-          and not exists (select 1 from public.rb_stripe_refund_review rr
-                          where rr.payment_intent_id=t.stripe_payment_intent_id
-                            and coalesce(rr.refunded_cents,0)>0)) end,
-      'purchase_cents',case when p_stream_id is null or not (v_is_owner or v_is_admin) then 0 else (select coalesce(sum(p.amount_cents),0) from public.live_stream_purchases p where p.stream_id=p_stream_id and p.status='paid' and coalesce(p.refunded_amount_cents,0)=0 and p.stripe_payment_intent_id is not null
-          and not exists (select 1 from public.rb_stripe_refund_review rr
-                          where rr.payment_intent_id=p.stripe_payment_intent_id
-                            and coalesce(rr.refunded_cents,0)>0)) end,
+      'revenue_currency','usd',
+      'revenue_cents',case when v_user is null then 0 else (select coalesce(sum(amount_cents),0) from settled_receipts where owner_id=v_user) end,
+      'tip_cents',case when p_stream_id is null or not (v_is_owner or v_is_admin) then 0 else (select coalesce(sum(amount_cents),0) from settled_receipts where stream_id=p_stream_id and kind='tip') end,
+      'purchase_cents',case when p_stream_id is null or not (v_is_owner or v_is_admin) then 0 else (select coalesce(sum(amount_cents),0) from settled_receipts where stream_id=p_stream_id and kind='purchase') end,
       'member_count',case when p_stream_id is null or not v_can_access then 0 else (select count(*) from public.live_stream_members where stream_id=p_stream_id and status='active') end
     )
   ) into v_result;
