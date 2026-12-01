@@ -22,3 +22,28 @@ assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
 
 const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/rb_game_room_action/);assert.match(roomGateway,/game_key!==slug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
+
+ // Execute the actual runtime with an isolated RPC fixture; no real account or network.
+ const {default:runtimeTs}=await import('typescript');
+ const runtimeSource=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');
+ const runtimeJs=runtimeTs.transpileModule(runtimeSource,{compilerOptions:{target:runtimeTs.ScriptTarget.ES2022,module:runtimeTs.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/, 'const {supabase}=globalThis.__rbGameFixture;');
+ const descriptors=new Map(),install=(key,value)=>{descriptors.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});};
+ const store=new Map();let response={ok:true,session_key:'fixture-session',game_id:'fixture',contract:'fixture'},rpcCount=0;
+ try{
+   install('window',{addEventListener(){}});install('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});
+   install('navigator',{onLine:true,maxTouchPoints:0,language:'en'});install('matchMedia',()=>({matches:false}));install('innerWidth',390);install('innerHeight',844);install('devicePixelRatio',1);
+   install('__rbGameFixture',{supabase:{rpc(){rpcCount++;return {abortSignal:async()=>({data:response,error:null})};},removeChannel:async()=>{}}});
+   const runtime=await import('data:text/javascript;base64,'+Buffer.from(runtimeJs).toString('base64'));
+   const key=runtime.RichBiznessGameRuntime.saves.key('rich-chess'),saved=JSON.stringify({checkpoint:{wins:9}});
+   store.set(key,saved);store.set('legacy-fixture',JSON.stringify({wins:1}));
+   const loaded=await runtime.loadGameCheckpoint('rich-chess',{legacyKeys:['legacy-fixture'],preferLocal:true});
+   assert.equal(loaded.save.checkpoint.wins,9);assert.equal(store.get(key),saved);assert.equal(rpcCount,0);
+   await runtime.startGameSession('rich-chess');
+   response={ok:false};await assert.rejects(runtime.finishGameSession('rich-chess'),/not confirmed/);
+   assert.equal(runtime.getActiveGameSession('rich-chess'),'fixture-session');
+   response={ok:true,session_key:'fixture-session',score:100,xp:0};await runtime.finishGameSession('rich-chess');
+   assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+   response={ok:false,session_key:'rejected-session'};await assert.rejects(runtime.startGameSession('rich-chess'),/not confirmed/);
+   assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+ }finally{for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}
+ console.log('Canonical game save retention and confirmed session lifecycle fixture passed');
