@@ -15,6 +15,7 @@ export function mountSectionUpdates(page:string):()=>void{
   if(!page||page==='home'||page==='portal')return ()=>{};
   const controller=new AbortController(),signal=controller.signal;
   let bus:BroadcastChannel|undefined,last=0,notice:HTMLElement|undefined,release='',checking=false;
+  const isOffline=()=>navigator.onLine===false;
   const markHealth=(state:string)=>{if(!signal.aborted){document.body.dataset.rbSectionHealth=state;document.body.dataset.rbSectionHealthAt=String(Date.now());}};
   const show=(message:string)=>{
     document.body.dataset.rbSectionFreshness='update-available';
@@ -34,7 +35,7 @@ export function mountSectionUpdates(page:string):()=>void{
   };
   const check=async()=>{
     if(checking||signal.aborted||document.hidden)return;
-    if(navigator.onLine===false){markHealth('offline');return;}
+    if(isOffline()){markHealth('offline');return;}
     checking=true;markHealth('checking');
     const request=new AbortController(),cancel=()=>request.abort();signal.addEventListener('abort',cancel,{once:true});
     const timeout=window.setTimeout(cancel,8000);
@@ -49,7 +50,7 @@ export function mountSectionUpdates(page:string):()=>void{
       if(!release){release=data.release;document.body.dataset.rbSectionRelease=release;}
       else if(data.release!==release){markHealth('update-available');show('A new Rich Bizness release is available. Refresh when ready.');return;}
       markHealth('release-confirmed');
-    }catch{markHealth(navigator.onLine===false?'offline':'release-unavailable');}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
+    }catch{markHealth(isOffline()?'offline':'release-unavailable');}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
   };
   // Cross-device check compares only the signed-in member's saved appearance; no data enters browser storage.
   let baseline:string|undefined,baselineUser='',identityChecking=false;
