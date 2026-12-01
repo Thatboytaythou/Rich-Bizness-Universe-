@@ -66,8 +66,12 @@ function nonnegativeInteger(value:unknown,fallback=0):number{const n=Number(valu
 function readLocal(key:string):string|null{try{return localStorage.getItem(key);}catch{return null;}}
 function writeLocal(key:string,value:Json):boolean{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}}
 
-function canonicalSaveKey(gameSlug: string): string {
-  return `rb:game:${gameSlug}:save:v2`;
+export function accountGameSaveKey(key:string,owner:string):string{
+  if(!owner)throw Error('Rich ID required for account save');
+  return key+':owner:'+encodeURIComponent(owner);
+}
+function canonicalSaveKey(gameSlug:string):string{
+  return accountGameSaveKey(`rb:game:${gameSlug}:save:v2`,captureGameIdentity().owner);
 }
 
 function parseLocalSave(raw: string | null): Json | null {
@@ -145,14 +149,16 @@ export async function saveGameCheckpoint(gameSlug: string, checkpoint: Json, inp
   const envelope: Json = {
     contract: 'rb-game-save-v2', save_version: Math.max(2,nonnegativeInteger(input.saveVersion??2,2)),
     game_slug: gameSlug, saved_at: new Date().toISOString(), source: 'canonical-client',
-    checkpoint, device: deviceInfo(), metadata: input.metadata ?? {}
+    owner_id:scope.owner, checkpoint, device: deviceInfo(), metadata: input.metadata ?? {}
   };
   const mirrored=input.mirrorLocal!==false&&writeLocal(canonicalSaveKey(gameSlug),envelope);
   try {
-    return await action<SaveResult>('rb_game_save_action', {
+    const result=await action<SaveResult>('rb_game_save_action', {
       p_action: 'save', p_game_slug: gameSlug,
       p_payload: { checkpoint, save_version: envelope.save_version, source: 'canonical-client', device: deviceInfo(), metadata: { ...(input.metadata ?? {}), client_contract: 'rich-bizness-game-runtime-client-v3' } }
     },scope);
+    if(!result?.ok||result.game_slug!==gameSlug)throw Error('Cloud checkpoint not confirmed');
+    return result;
   } catch (error) {
     assertGameIdentity(scope);
     if (!navigator.onLine&&mirrored) return { ok: true, game_slug: gameSlug, save_version: Number(envelope.save_version), saved_at: String(envelope.saved_at), contract: 'rb-game-save-v2' };
@@ -162,24 +168,26 @@ export async function saveGameCheckpoint(gameSlug: string, checkpoint: Json, inp
 
 export async function loadGameCheckpoint(gameSlug: string, input: Readonly<{ legacyKeys?: string[]; preferLocal?: boolean }> = {}): Promise<SaveResult> {
   const scope=captureGameIdentity();
-  const canonicalLocal = parseLocalSave(readLocal(canonicalSaveKey(gameSlug)));
-  let migratedLocal: Json | null = null;
-  for (const key of canonicalLocal ? [] : (input.legacyKeys ?? [])) {
-    const legacy = parseLocalSave(readLocal(key));
-    if (!legacy) continue;
-    migratedLocal = {
-      contract: 'rb-game-save-v2', save_version: 2, game_slug: gameSlug,
-      saved_at: new Date().toISOString(), source: 'legacy-local-migration',
-      legacy_key: key, checkpoint: legacy
-    };
-    writeLocal(canonicalSaveKey(gameSlug),migratedLocal);
-    break;
+  const validLocal=(value:Json|null):value is Json=>!!value&&value.owner_id===scope.owner&&value.game_slug===gameSlug&&value.contract==='rb-game-save-v2'&&!!value.checkpoint&&typeof value.checkpoint==='object'&&!Array.isArray(value.checkpoint);
+  const canonicalLocal=parseLocalSave(readLocal(canonicalSaveKey(gameSlug)));
+  let localSave:Json|null=validLocal(canonicalLocal)?canonicalLocal:null;
+  // Old unowned keys remain intact and are never assigned to the signed-in user.
+  // Only an already owner-marked, game-specific envelope is eligible for recovery.
+  if(!localSave){
+    for(const key of [`rb:game:${gameSlug}:save:v2`,...(input.legacyKeys??[])]){
+      const value=parseLocalSave(readLocal(key));
+      if(validLocal(value)){localSave=value;break;}
+    }
   }
-  const localSave = canonicalLocal ?? migratedLocal;
   if (input.preferLocal && localSave) return { ok: true, game_slug: gameSlug, exists: true, save: localSave, contract: 'rb-game-save-v2' };
   try {
     const cloud = await action<SaveResult>('rb_game_save_action', { p_action: 'load', p_game_slug: gameSlug, p_payload: {} },scope);
-    if (cloud.exists) return cloud;
+    if(!cloud?.ok||cloud.game_slug!==gameSlug||typeof cloud.exists!=='boolean')throw Error('Cloud checkpoint not confirmed');
+    if(cloud.exists){
+      const envelope=cloud.save;
+      if(!envelope||envelope.contract!=='rb-game-save-v2'||envelope.game_slug!==gameSlug||!envelope.checkpoint||typeof envelope.checkpoint!=='object'||Array.isArray(envelope.checkpoint)||(envelope.owner_id!==undefined&&envelope.owner_id!==scope.owner))throw Error('Invalid cloud checkpoint envelope');
+      return cloud;
+    }
   } catch (error) {
     assertGameIdentity(scope);
     if (!localSave || navigator.onLine) throw error;

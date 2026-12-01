@@ -37,10 +37,21 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
    const emit=id=>{snapshot={ready:true,user:id?{id}:null};for(const fn of listeners)fn(snapshot);};
    install('__rbGameFixture',{getAuthSnapshot:()=>snapshot,subscribeAuth(fn){listeners.add(fn);fn(snapshot);return()=>listeners.delete(fn);},supabase:{auth:{getSession:async()=>({data:{session:snapshot.user?{user:snapshot.user}:null},error:null})},rpc(fn,args){rpcCount++;calls.push({fn,args,owner:snapshot.user?.id});const deferred=held;held=null;const ownResponse=response;return {abortSignal:async signal=>{signal.addEventListener('abort',()=>aborted.push(args.p_action),{once:true});return {data:deferred?await deferred:ownResponse,error:null};}};},removeChannel:async()=>{}}});
    const runtime=await import('data:text/javascript;base64,'+Buffer.from(runtimeJs).toString('base64'));
-   const key=runtime.RichBiznessGameRuntime.saves.key('rich-chess'),saved=JSON.stringify({checkpoint:{wins:9}});
+   const key=runtime.RichBiznessGameRuntime.saves.key('rich-chess'),saved=JSON.stringify({owner_id:'fixture-A',game_slug:'rich-chess',contract:'rb-game-save-v2',checkpoint:{wins:9}});
    store.set(key,saved);store.set('legacy-fixture',JSON.stringify({wins:1}));
    const loaded=await runtime.loadGameCheckpoint('rich-chess',{legacyKeys:['legacy-fixture'],preferLocal:true});
    assert.equal(loaded.save.checkpoint.wins,9);assert.equal(store.get(key),saved);assert.equal(rpcCount,0);
+   const oldKey='rb:game:rich-chess:save:v2',oldRaw=JSON.stringify({checkpoint:{wins:123}});
+   store.set(oldKey,oldRaw);
+   emit('fixture-B');assert.notEqual(runtime.RichBiznessGameRuntime.saves.key('rich-chess'),key);
+   response={ok:true,game_slug:'rich-chess',exists:false};
+   const unowned=await runtime.loadGameCheckpoint('rich-chess',{legacyKeys:['legacy-fixture'],preferLocal:true});assert.equal(unowned.exists,false);assert.equal(store.get(oldKey),oldRaw);
+   const bKey=runtime.RichBiznessGameRuntime.saves.key('rich-chess');
+   response={ok:true,game_slug:'rich-chess',save_version:2};await runtime.saveGameCheckpoint('rich-chess',{wins:3});assert.equal(JSON.parse(store.get(bKey)).owner_id,'fixture-B');assert.equal(store.get(key),saved);
+   response={ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:5}}};
+   const remote=await runtime.loadGameCheckpoint('rich-chess');assert.equal(remote.save.checkpoint.wins,5);assert.equal(JSON.parse(store.get(bKey)).checkpoint.wins,3);
+   response={...response,save:{...response.save,game_slug:'wrong-game'}};await assert.rejects(runtime.loadGameCheckpoint('rich-chess'),/Invalid cloud checkpoint/);
+   emit('fixture-A');response={ok:true,session_key:'fixture-session',game_id:'fixture',contract:'fixture'};
    await runtime.startGameSession('rich-chess');
    response={ok:false};await assert.rejects(runtime.finishGameSession('rich-chess'),/not confirmed/);
    assert.equal(runtime.getActiveGameSession('rich-chess'),'fixture-session');
@@ -76,6 +87,9 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
    room.resolve({ok:true,room:{id:'late-B',room_code:'OLD',game_key:'rich-chess'}});await Promise.all([inFlightCheck,queuedCheck]);assert.equal(calls.length,before+2);assert.equal(runtime.getActiveGameRoom('rich-chess'),'C-room');
    await assert.rejects(runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'}),/Stale game room/);
    const cancelled=new AbortController();cancelled.abort();before=calls.length;await assert.rejects(runtime.runGameRoomAction('rich-chess','join',{},cancelled.signal),/cancelled/);assert.equal(calls.length,before);
+   const loadDeferred=deferred();held=loadDeferred.promise;before=calls.length;
+   const delayedSave=runtime.loadGameCheckpoint('rich-chess');const delayedCheck=assert.rejects(delayedSave,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-A');loadDeferred.resolve({ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:999}}});await delayedCheck;assert.equal(store.get(key),saved);
    emit(null);await assert.rejects(runtime.startGameSession('rich-chess'),/session unavailable/);assert.equal(runtime.getActiveGameRoom('rich-chess'),null);
    assert.equal(store.get(key),saved);assert.equal(store.get('legacy-fixture'),JSON.stringify({wins:1}));
    await runtime.disposeGameRuntime();assert.equal(listeners.size,0);
@@ -83,3 +97,12 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
  console.log('Canonical game save retention and confirmed session lifecycle fixture passed');
 
  console.log('Shared game identity fixture PASS: concurrent starts, duplicate completion, account switch, delayed response rejection, queued room isolation, cancellation, save retention and cleanup.');
+
+
+const {decodeCloudFreeRoam}=await import('../games/avatar-free-roam/save-schema.ts');
+const historicalCloud={mission:3,level:4,best:88,missionsDone:2,coins:40,portalShards:7,upgrades:['armor'],position:{x:0,y:0}};
+const restored=decodeCloudFreeRoam(historicalCloud);
+assert.equal(restored.x,0);assert.equal(restored.y,0);assert.equal(restored.portalShards,7);assert.equal(restored.level,4);assert.equal(restored.xp,0);
+assert.equal(decodeCloudFreeRoam({...historicalCloud,xp:5400,score:20}).xp,5400);
+for(const invalid of [{},{...historicalCloud,portalShards:-1},{...historicalCloud,position:{x:0,y:'0'}},{...historicalCloud,upgrades:['unknown']},{...historicalCloud,xp:'100'}])assert.equal(decodeCloudFreeRoam(invalid),null);
+console.log('Account checkpoint fixture PASS: separate owner keys, unowned legacy retention, read-only cloud restore, malformed envelope rejection, stale load cancellation and validated historical Free Roam fields without invented XP.');

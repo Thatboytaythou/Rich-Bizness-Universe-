@@ -48,3 +48,15 @@ export function decodeCurrentFreeRoam(raw:string|null){
  const xp=integer(data.xp),score=integer(data.score);
  return {score,best:integer(data.best),xp,level:integer(data.level,1,1),mission:integer(data.mission,1,1,1000),missionsDone:integer(data.missionsDone),coins:integer(data.coins),portalShards:integer(data.portalShards),upgrades:Array.isArray(data.upgrades)?[...new Set(data.upgrades.filter((id):id is string=>typeof id==='string'&&validUpgrades.has(id)))]:[],x:coordinate(data.x,640,2600),y:coordinate(data.y,400,1800)};
 }
+
+
+// The historical cloud writer used nested 2D position and omitted world XP
+// and run score. Recover known fields only; never manufacture missing XP.
+export function decodeCloudFreeRoam(value:unknown):ReturnType<typeof decodeCurrentFreeRoam>|null{
+ const data=object(value),position=object(data?.position);
+ if(!data||!position||!finite(position.x)||!finite(position.y)||position.x<0||position.x>2600||position.y<0||position.y>1800)return null;
+ const integerField=(key:string,min=0,max=2147483647)=>typeof data[key]==='number'&&Number.isSafeInteger(data[key])&&(data[key] as number)>=min&&(data[key] as number)<=max;
+ if(!['best','missionsDone','coins','portalShards'].every(key=>integerField(key))||!integerField('level',1)||!integerField('mission',1,1000)||!Array.isArray(data.upgrades)||data.upgrades.some(id=>typeof id!=='string'||!validUpgrades.has(id)))return null;
+ if((data.xp!==undefined&&!integerField('xp'))||(data.score!==undefined&&!integerField('score')))return null;
+ return decodeCurrentFreeRoam(JSON.stringify({...data,x:position.x,y:position.y}));
+}
