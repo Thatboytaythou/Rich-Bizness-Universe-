@@ -2,6 +2,21 @@
 
 This document is the source of truth for the rebuild. The platform is one connected product, not a collection of disconnected pages.
 
+## V1 historical reconciliation and failure-first release lock
+
+The original architecture lock (commit `f37b0ccdf6418b0e80a0ad539c1203ec740a11b2`) and its pre-wipe extension (`0cc295310c1a5eb397f80eeeb2ccb4843e892186:docs/ARCHITECTURE_LOCK.md`) govern recovery: extend existing owners in place; do not stack competing shells, routers or runtime wrappers; scope and dispose realtime subscriptions; retain server-owned identity, XP and financial authority; verify each repair before the next batch. The current V1 registry and build inputs, not the historical 24-game examples below, govern the 56 entries and 28 games. Keep Omni, Portal, Rich ID and original assets protected. Development verification is not production approval.
+
+Migration filenames must be reconciled against the applied Supabase ledger and actual SQL contents, not merely matching names. Never replay historical SQL, alter the live ledger, or weaken current security to reconcile repository history. The read-only comparison at `e6907bf6727db1395f156220111b6d12fc2c1bf9` found 100 repository migration files, 316 applied ledger records, and 54 byte-identical reconstructed SQL blobs (50 matching names and four renamed ledger records). A nonmatch is unresolved, not proof a migration was never applied. This batch only corrects three confirmed duplicate-version paths using the already-applied versions; the SQL blobs are unchanged:
+
+| Prior filename | Applied version |
+| --- | --- |
+| `20260714041000_fix_live_mobile_camera_and_stale_rooms.sql` | `20260714035037` |
+| `20260714041500_lock_sensitive_rpc_execution_roles.sql` | `20260714043458` |
+| `20260715173500_normalize_route_registry_canonical_owners.sql` | `20260715173316` |
+
+Remaining migration collisions and unmatched SQL need separate evidence and isolated verification. No automatic production migration execution is authorized.
+
+
 The complete live database, Auth, Storage, Realtime, migration, table-domain, and GitHub ownership map is maintained in [`docs/architecture/supabase-master-map.md`](./supabase-master-map.md). The machine-readable introspection query is [`supabase/schema-map.sql`](../../supabase/schema-map.sql).
 
 ## Root architecture
