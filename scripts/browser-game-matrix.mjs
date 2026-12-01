@@ -30,8 +30,23 @@ try{
        await p.locator('#start').click();
        await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+       const canvas=p.locator('#game');
+       assert.equal(await canvas.getAttribute('data-lane'),'1');
+       await p.locator('[data-a="left"]').tap();
+       assert.equal(await canvas.getAttribute('data-lane'),'0');
+       await p.locator('[data-a="right"]').tap();
+       assert.equal(await canvas.getAttribute('data-lane'),'1','one touch must move exactly one lane');
+       await p.locator('#roomCode').fill('ABCD');await p.locator('#roomCode').press('ArrowRight');
+       assert.equal(await canvas.getAttribute('data-lane'),'1','editing room input must not steer');
+       await canvas.tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
+       await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       const pausedScore=await p.locator('#score').textContent();
+       await p.locator('[data-a="right"]').tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
+       assert.equal(await p.locator('#score').textContent(),pausedScore);
+       await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        await p.locator('#end').click();
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       console.log('Money Road Runner actual touch, room-input isolation, pause, resume and end PASS');
      }else{
        assert.equal(await p.locator('#xp').isVisible(),false);
        await p.locator('[data-mode="local"]').click();
@@ -43,6 +58,18 @@ try{
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      }
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+   }
+   if(game.slug==='dj-radio-run'){
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     await p.locator('#start').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     const before=await p.locator('#score').textContent();await p.locator('[data-lane="0"]').tap();assert.equal(await p.locator('#score').textContent(),before);
+     await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     await p.locator('#reset').click();assert.equal(await p.locator('#lives').textContent(),'3');assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     await p.locator('#end').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+     console.log('DJ Radio Run actual start, pause, resume, reset and end navigation PASS');
    }
    if(game.slug==='avatar-free-roam'){
      await p.locator('#historicalSave summary').click();
