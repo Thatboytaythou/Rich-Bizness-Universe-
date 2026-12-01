@@ -121,7 +121,8 @@ export function mountOmniMini(page: string, failure = false, gameLifecycle = fal
     report.textContent=[
       'Release: '+(app?.dataset.rbStudioRelease??document.body.dataset.rbSectionRelease??'not yet confirmed'),'Section: '+page,'Path: '+location.pathname,
       'Page: '+(host.dataset.bootFailed==='true'?'Bootstrap error':app?.dataset.pageMounted==='true'?'Controller mounted':'Not confirmed'),
-      'Owner: '+(app?.dataset.pageOwner??'not assigned'),
+      'Owner: '+(app?.dataset.pageOwner??app?.dataset.gameOwner??'not assigned'),
+      'Release health: '+(document.body.dataset.rbSectionHealth??'not checked'),
       'Identity: '+(!auth.ready?'checking':auth.user?'signed in':'guest'),
       'Viewport: '+innerWidth+' × '+innerHeight+' CSS px',
       'Pixel ratio: '+devicePixelRatio,
