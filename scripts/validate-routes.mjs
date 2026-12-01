@@ -109,3 +109,17 @@ assert.ok(Number.isSafeInteger(nextLevelXp(Number.MAX_VALUE)));
 assert.match(home,/if\(state.ready&&state.user&&state.session\)/);
 assert.match(home,/latest.ready&&latest.session&&latest.user\?\.id===userId\)location.replace\('\/portal.html'\)/);
 assert.match(home,/disposed=true;if\(redirectTimer!==undefined\)window.clearTimeout\(redirectTimer\)/);
+
+
+// Exercise both actual Avatar Free Roam save contracts; recovery is read-only.
+const {decodeCurrentFreeRoam,decodeHistoricalFreeRoam}=await import('../games/avatar-free-roam/save-schema.ts');
+const legacyFixture=JSON.stringify({version:1,position:{x:0,y:0,z:-6},completedMissionIds:['enter-emerald-portal','enter-emerald-portal','unknown','treehouse-return'],bestScore:900,totalDistance:24,totalPlaySeconds:100,updatedAt:'2026-07-15T00:00:00Z'});
+const legacy=decodeHistoricalFreeRoam(legacyFixture);
+assert.deepEqual(legacy.position,{x:0,y:0,z:-6});assert.deepEqual(legacy.completedMissionIds,['enter-emerald-portal','treehouse-return']);assert.equal(legacy.bestScore,900);
+for(const bad of [null,'broken','{}','[]','{"version":2}',legacyFixture.replace('"bestScore":900','"bestScore":-1')])assert.equal(decodeHistoricalFreeRoam(bad),null);
+const current=decodeCurrentFreeRoam(JSON.stringify({score:88,best:900,xp:100,level:1,mission:2,missionsDone:1,coins:20,portalShards:7,upgrades:['armor','armor','bad'],x:0,y:0}));
+assert.equal(current.x,0);assert.equal(current.y,0);assert.equal(current.portalShards,7);assert.deepEqual(current.upgrades,['armor']);assert.equal(current.xp,100);
+const invalid=decodeCurrentFreeRoam('{"xp":-1,"mission":999999999,"coins":"900","portalShards":-3,"x":-8,"y":999999,"upgrades":{}}');
+assert.equal(invalid.xp,0);assert.equal(invalid.mission,1);assert.equal(invalid.coins,0);assert.equal(invalid.portalShards,0);assert.equal(invalid.x,0);assert.equal(invalid.y,1800);assert.deepEqual(invalid.upgrades,[]);
+assert.equal(decodeCurrentFreeRoam('broken').x,640);
+console.log('Avatar Free Roam save contracts PASS: historical missions, zero coordinates, malformed data and current inventory.');

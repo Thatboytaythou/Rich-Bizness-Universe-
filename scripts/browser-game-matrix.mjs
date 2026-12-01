@@ -18,6 +18,9 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+   const historicalRaw=JSON.stringify({version:1,position:{x:0,y:0,z:-6},completedMissionIds:['enter-emerald-portal','treehouse-return'],bestScore:900,totalDistance:24,totalPlaySeconds:100,updatedAt:'2026-07-15T00:00:00Z'});
+   const currentRaw=JSON.stringify({score:88,best:99,xp:100,level:1,mission:2,missionsDone:1,coins:20,portalShards:7,upgrades:[],x:0,y:0});
+   if(game.slug==='avatar-free-roam')await p.addInitScript(({historicalRaw,currentRaw})=>{if(!localStorage.getItem('rb.avatar-free-roam.save.v1'))localStorage.setItem('rb.avatar-free-roam.save.v1',historicalRaw);if(!localStorage.getItem('rb-afr-v1'))localStorage.setItem('rb-afr-v1',currentRaw);},{historicalRaw,currentRaw});
    const response=await p.goto(origin+'/'+game.slug+'.html',{waitUntil:'domcontentloaded',timeout:15000});assert.ok(response?.ok(),'HTML unavailable');
    await p.locator('#app h1').first().waitFor({state:'visible',timeout:15000});
    await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
@@ -42,6 +45,24 @@ try{
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
    }
    if(game.slug==='avatar-free-roam'){
+     await p.locator('#historicalSave summary').click();
+     assert.match(await p.locator('#historicalMissions').innerText(),/Enter the Emerald Portal — COMPLETE/);
+     assert.match(await p.locator('#historicalMissions').innerText(),/Boss Walk Route — NOT COMPLETED/);
+     assert.match(await p.locator('#historicalMissions').innerText(),/Treehouse Return — COMPLETE/);
+     assert.match(await p.locator('#historicalStats').innerText(),/Best score: 900/);
+     assert.equal(await p.locator('#xp').textContent(),'100');
+     assert.equal(await p.locator('#missions').textContent(),'1');
+     assert.equal(await p.locator('#best').textContent(),'99');
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 7/);
+     assert.match(await p.locator('#quests').innerText(),/Collect Portal Shards\s+0 \/ 4/);
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb-afr-v1')),currentRaw);
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
+     await p.locator('[data-up="armor"]').click();
+     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-afr-v1')));
+     assert.equal(saved.x,0);assert.equal(saved.y,0);assert.equal(saved.portalShards,3);assert.deepEqual(saved.upgrades,['armor']);assert.equal(saved.xp,100);
+     await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 3/);
+     assert.equal(await p.locator('[data-up="armor"]').isDisabled(),true);
      for(const width of [390,1440]){
        await p.setViewportSize({width,height:844});
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
@@ -52,6 +73,11 @@ try{
      await p.locator('#start').click();
      await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 3/);
+     assert.match(await p.locator('#quests').innerText(),/Collect Portal Shards\s+0 \/ 4/);
+     assert.equal(await p.locator('#xp').textContent(),'100');
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
+     console.log('Avatar Free Roam real controller PASS: historical recovery read-only, current zero coordinates, upgrade persistence and expedition shards reset without inventory loss.');
    }
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
