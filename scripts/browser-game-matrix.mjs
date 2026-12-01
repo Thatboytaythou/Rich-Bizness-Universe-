@@ -20,6 +20,27 @@ try{
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
    const response=await p.goto(origin+'/'+game.slug+'.html',{waitUntil:'domcontentloaded',timeout:15000});assert.ok(response?.ok(),'HTML unavailable');
    await p.locator('#app h1').first().waitFor({state:'visible',timeout:15000});
+   await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
+   if(game.slug==='money-road-runner'||game.slug==='crown-connect-four'){
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     if(game.slug==='money-road-runner'){
+       await p.locator('#start').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+       await p.locator('#end').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     }else{
+       assert.equal(await p.locator('#xp').isVisible(),false);
+       await p.locator('[data-mode="local"]').click();
+       await p.locator('[data-col="0"]').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+       await p.locator('#board .ccf-disc').first().waitFor({state:'visible'});
+       await p.waitForFunction(()=>document.querySelector('#turn')?.textContent==='GREEN EMPIRE TURN');
+       await p.locator('#resign').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     }
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+   }
    if(game.slug==='avatar-free-roam'){
      for(const width of [390,1440]){
        await p.setViewportSize({width,height:844});
