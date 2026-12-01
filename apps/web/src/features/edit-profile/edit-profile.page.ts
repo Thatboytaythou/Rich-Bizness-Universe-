@@ -35,6 +35,7 @@ type SaveResult = {
 type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | null };
 
 const PROFILE_COLUMNS = 'username,display_name,bio,avatar_url,banner_url,website_url,instagram_url,youtube_url,tiktok_url,facebook_url,snapchat_url,favorite_section,rich_level,rank_title';
+const ONBOARDING_PROFILE_COLUMNS = `${PROFILE_COLUMNS},has_profile_identity,onboarding_state` as const;
 const FAVORITE_SECTIONS = ['portal', 'feed', 'gallery', 'live', 'watch', 'music', 'podcast', 'radio', 'sports', 'store', 'gaming', 'meta', 'profile'];
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const OWNER = 'rich-bizness-edit-profile-v2';
@@ -88,7 +89,10 @@ export async function mount(): Promise<void> {
     return;
   }
 
-  const { data, error } = await supabase.from('profiles').select(onboarding?PROFILE_COLUMNS+',has_profile_identity,onboarding_state':PROFILE_COLUMNS).eq('id', user.id).single();
+  // Keep both projections literal so PostgREST's type parser can infer each row.
+  const { data, error } = onboarding
+    ? await supabase.from('profiles').select(ONBOARDING_PROFILE_COLUMNS).eq('id', user.id).single()
+    : await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', user.id).single();
   if (!isCurrent()) return;
   if (error) { root.innerHTML='<main class="edit-profile-shell"><h1>Identity unavailable</h1><p role="status">Your saved profile could not be loaded. No changes have been made.</p><button type="button" id="retryIdentity">Retry connection</button><a href="/profile.html">Return to Profile</a></main>';root.querySelector<HTMLButtonElement>('#retryIdentity')!.onclick=()=>location.reload();return; }
   const profile = data as ProfileDraft;
