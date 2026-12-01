@@ -265,3 +265,168 @@ begin
  raise notice 'PASS: canonical XP trigger selection, conditions, paid transition, internal metadata suppression and avatar progression isolation';
 end
 $xp$;
+
+-- Complete progression fixture. All rows below are synthetic and disposable.
+-- The queue/award/reconciliation functions above are loaded from the candidate
+-- migration itself. Supporting historical definitions are copied verbatim from
+-- the identified migrations, not stubbed to return success.
+alter table public.xp_events add column cooldown_seconds integer default 0,add column daily_limit integer default 0;
+alter table public.meta_avatars add column updated_at timestamptz;
+create table public.user_levels(user_id uuid primary key,level integer,xp_total integer,xp_current integer,xp_next integer,rank_title text,rank_style text,rich_points integer,coins integer,trust_score integer,metadata jsonb default '{}',updated_at timestamptz);
+create table public.user_xp_ledger(id uuid primary key default gen_random_uuid(),user_id uuid,event_key text,section text,xp_amount integer,coins_amount integer,rich_points_amount integer,source_table text,source_id uuid,metadata jsonb,created_at timestamptz default now());
+create unique index user_xp_ledger_source_event_unique on public.user_xp_ledger(user_id,event_key,source_table,source_id) where source_id is not null;
+create table public.xp_section_progress(user_id uuid,section text,xp_total bigint,level integer,current_streak integer,longest_streak integer,achievements jsonb,counters jsonb,last_event_at timestamptz,updated_at timestamptz,primary key(user_id,section));
+
+-- Actual deployed rank function, read-only definition retrieved from pg_proc.
+CREATE OR REPLACE FUNCTION public.rb_rank_for_level(p_level integer)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when coalesce(p_level,1) >= 50 then 'Rich Bizness Legend'
+    when coalesce(p_level,1) >= 35 then 'Biz Legend'
+    when coalesce(p_level,1) >= 25 then 'Empire Boss'
+    when coalesce(p_level,1) >= 15 then 'Universe Elite'
+    when coalesce(p_level,1) >= 8 then 'Smoke Cloud Star'
+    when coalesce(p_level,1) >= 4 then 'Rich Playa'
+    else 'Rookie Rich'
+  end;
+$function$;
+-- 20260714012816_full_xp_runtime_and_schema_parity.sql
+create or replace function public.rb_xp_snapshot(p_user_id uuid default auth.uid())
+returns jsonb language sql security invoker set search_path=public as $$
+select jsonb_build_object('user_id',u.user_id,'level',u.level,'xp_total',u.xp_total,'xp_current',u.xp_current,'xp_next',u.xp_next,'progress_percent',case when coalesce(u.xp_next,0)>0 then least(100,round((u.xp_current::numeric/u.xp_next::numeric)*100,1)) else 0 end,'rank_title',u.rank_title,'rank_style',u.rank_style,'rich_points',u.rich_points,'coins',u.coins,'trust_score',u.trust_score,'sections',coalesce((select jsonb_agg(jsonb_build_object('section',s.section,'xp_total',s.xp_total,'level',s.level,'current_streak',s.current_streak,'longest_streak',s.longest_streak) order by s.xp_total desc) from public.xp_section_progress s where s.user_id=u.user_id),'[]'::jsonb),'recent',coalesce((select jsonb_agg(jsonb_build_object('event_key',l.event_key,'section',l.section,'xp',l.xp_amount,'coins',l.coins_amount,'points',l.rich_points_amount,'created_at',l.created_at) order by l.created_at desc) from (select * from public.user_xp_ledger where user_id=u.user_id order by created_at desc limit 20) l),'[]'::jsonb)) from public.user_levels u where u.user_id=p_user_id and (p_user_id=auth.uid() or public.rb_is_admin(1));
+$$;
+
+grant execute on function public.rb_xp_snapshot(uuid) to authenticated;
+revoke execute on function public.rb_xp_snapshot(uuid) from anon;
+-- 20260714013500_enforce_xp_cooldowns_and_daily_limits.sql
+create or replace function public.rb_xp_event_allowed(p_user_id uuid,p_event_key text)
+returns boolean language plpgsql security invoker set search_path=public as $$
+declare e public.xp_events%rowtype; v_last timestamptz; v_today int;
+begin
+  select * into e from public.xp_events where event_key=p_event_key and is_active=true limit 1;
+  if not found then return false; end if;
+  select max(created_at),count(*) filter(where created_at>=date_trunc('day',now())) into v_last,v_today from public.user_xp_ledger where user_id=p_user_id and event_key=p_event_key;
+  if coalesce(e.daily_limit,0)>0 and v_today>=e.daily_limit then return false; end if;
+  if coalesce(e.cooldown_seconds,0)>0 and v_last is not null and v_last>now()-make_interval(secs=>e.cooldown_seconds) then return false; end if;
+  return true;
+end $$;
+-- 20260714014500_complete_xp_identity_sync_and_rewards.sql
+create or replace function public.rb_sync_level_identity()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  update public.profiles set rich_level=new.level,rich_points=new.rich_points,rank_title=new.rank_title,metadata=coalesce(metadata,'{}')||jsonb_build_object('xp_total',new.xp_total,'xp_current',new.xp_current,'xp_next',new.xp_next,'coins',new.coins,'xp_synced_at',now()),updated_at=now() where id=new.user_id;
+  update public.meta_avatars set level=new.level,xp=new.xp_total,rank=new.rank_title,metadata=coalesce(metadata,'{}')||jsonb_build_object('rich_points',new.rich_points,'coins',new.coins,'xp_current',new.xp_current,'xp_next',new.xp_next),updated_at=now() where user_id=new.user_id;
+  return new;
+end $$;
+
+drop trigger if exists trg_user_levels_identity_sync on public.user_levels;
+create trigger trg_user_levels_identity_sync after insert or update of level,xp_total,xp_current,xp_next,rank_title,rich_points,coins on public.user_levels for each row execute function public.rb_sync_level_identity();
+
+insert into public.xp_events(event_key,section,is_active,xp_amount,coins_amount,rich_points_amount,cooldown_seconds,daily_limit) values
+ ('message_send','messages',true,900,2,40,60,0),
+ ('dm_sent','messages',true,20,1,20,0,0),
+ ('avatar_saved','avatar',true,12,0,4,0,0),
+ ('avatar_save','avatar',true,75,3,75,0,0),
+ ('daily_tap_in','global',true,10,1,2,0,1);
+
+do $progression$
+declare
+ u constant uuid:='00000000-0000-4000-8000-000000000099';
+ other_user constant uuid:='00000000-0000-4000-8000-000000000002';
+ old_both uuid:=gen_random_uuid();
+ old_single uuid:=gen_random_uuid();
+ fresh_avatar uuid:=gen_random_uuid();
+ fresh_message uuid:=gen_random_uuid();
+ avatar_id uuid:=gen_random_uuid();
+ qid uuid;
+ reply jsonb;
+ historical jsonb;
+ actual jsonb;
+begin
+ insert into public.profiles(id,username,display_name,metadata) values(u,'progress-fixture','Progress Fixture','{}');
+ insert into public.meta_avatars(id,user_id,display_name,metadata,xp,level,rank) values(avatar_id,u,'Progress Fixture','{}',0,1,'Rookie Rich');
+ -- Existing avatar creation can legitimately queue a profile edit. Do not
+ -- mistake that initial event for a progression feedback loop.
+ delete from public.xp_event_queue where user_id=u and event_key='profile_updated';
+ insert into public.user_xp_ledger(user_id,event_key,section,xp_amount,coins_amount,rich_points_amount,source_table,source_id,metadata) values
+   (u,'avatar_save','avatar',75,3,75,'user_avatar_loadouts',old_both,'{"historical":true}'),
+   (u,'avatar_saved','avatar',12,0,4,'user_avatar_loadouts',old_both,'{"historical":true}'),
+   (u,'avatar_save','avatar',75,3,75,'user_avatar_loadouts',old_single,'{"historical":true}');
+ select jsonb_agg(to_jsonb(l) order by l.id) into historical from public.user_xp_ledger l where user_id=u;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ reply:=public.rb_reconcile_xp_identity(u);
+ if reply->>'xp_total' is distinct from '162' or reply->>'rich_points' is distinct from '154' or reply->>'coins' is distinct from '6' then
+   raise exception 'Reconciliation lost historical rewards: %',reply;
+ end if;
+ if not exists(select 1 from public.profiles where id=u and rich_points=154 and rich_level=1)
+    or not exists(select 1 from public.meta_avatars where id=avatar_id and xp=162 and level=1) then
+   raise exception 'Historical progression projection failed';
+ end if;
+ -- Replayed canonical alias must not re-award an old legacy-only source.
+ insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,idempotency_key) values(u,'avatar_saved','avatar','user_avatar_loadouts',old_single,'fixture-historical-alias') returning id into qid;
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'reason' is distinct from 'duplicate_ignored' then raise exception 'Historical alias replay not ignored: %',reply; end if;
+
+ insert into public.dm_messages values(fresh_message,u,'text');
+ select id into strict qid from public.xp_event_queue where user_id=u and source_id=fresh_message and event_key='message_send';
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'ok' is distinct from 'true' or reply->>'xp' is distinct from '900' then
+   raise exception 'Real queue processor failed: %, %',reply,(select error_message from public.xp_event_queue where id=qid);
+ end if;
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'reason' is distinct from 'already_awarded' then raise exception 'Queue replay not idempotent: %',reply; end if;
+ insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,idempotency_key) values(u,'dm_sent','messages','dm_messages',fresh_message,'fixture-message-alias') returning id into qid;
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'reason' is distinct from 'duplicate_ignored' then raise exception 'Legacy message alias re-awarded: %',reply; end if;
+ insert into public.dm_messages values(gen_random_uuid(),u,'text');
+ select id into strict qid from public.xp_event_queue where user_id=u and event_key='message_send' and status='queued';
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'reason' is distinct from 'cooldown_or_daily_limit' then raise exception 'Cooldown failed: %',reply; end if;
+
+ insert into public.user_avatar_loadouts values(fresh_avatar,u);
+ select id into strict qid from public.xp_event_queue where user_id=u and source_id=fresh_avatar and event_key='avatar_saved';
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'ok' is distinct from 'true' then raise exception 'Avatar queue processor failed: %',reply; end if;
+ insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,idempotency_key) values(u,'avatar_save','avatar','user_avatar_loadouts',fresh_avatar,'fixture-avatar-alias') returning id into qid;
+ reply:=public.rb_apply_xp_queue_row(qid);
+ if reply->>'reason' is distinct from 'duplicate_ignored' then raise exception 'Legacy avatar alias re-awarded: %',reply; end if;
+
+ reply:=public.rb_award_xp('daily_tap_in','global',null,null,999999);
+ if reply->>'ok' is distinct from 'true' or reply->>'xp' is distinct from '10' then raise exception 'Server-owned direct award failed: %',reply; end if;
+ reply:=public.rb_award_xp('daily_tap_in');
+ if reply->>'reason' is distinct from 'cooldown_or_daily_limit' then raise exception 'Daily limit failed: %',reply; end if;
+ if (select count(*) from public.user_xp_ledger where user_id=u)<>6 then raise exception 'Unexpected ledger row count'; end if;
+ if not exists(select 1 from public.user_levels where user_id=u and xp_total=1084 and rich_points=200 and coins=9 and level=2 and xp_current=84 and xp_next=1000)
+    or not exists(select 1 from public.profiles where id=u and rich_points=200 and rich_level=2 and metadata->>'xp_total'='1084')
+    or not exists(select 1 from public.meta_avatars where id=avatar_id and xp=1084 and level=2 and metadata->>'rich_points'='200')
+    or not exists(select 1 from public.xp_section_progress where user_id=u and section='messages' and xp_total=900)
+    or exists(select 1 from public.xp_event_queue where user_id=u and event_key='profile_updated') then
+   raise exception 'Ledger/levels/profile/avatar/section parity or feedback isolation failed';
+ end if;
+ select jsonb_agg(to_jsonb(l) order by l.id) into actual from public.user_xp_ledger l where user_id=u and metadata->>'historical'='true';
+ if actual is distinct from historical then raise exception 'Historical ledger rows changed'; end if;
+
+ -- Introduce projection-only drift in the disposable fixture, then reconcile.
+ update public.user_levels set xp_total=9999,rich_points=9999,coins=9999 where user_id=u;
+ reply:=public.rb_reconcile_xp_identity(u);
+ if reply->>'xp_total' is distinct from '1084' or reply->>'rich_points' is distinct from '200' or reply->>'coins' is distinct from '9'
+    or not exists(select 1 from public.profiles where id=u and rich_points=200)
+    or not exists(select 1 from public.meta_avatars where id=avatar_id and xp=1084)
+    or (select count(*) from public.user_xp_ledger where user_id=u)<>6
+    or exists(select 1 from public.xp_event_queue where user_id=u and event_key='profile_updated') then
+   raise exception 'Reconciliation failed or rewrote ledger: %',reply;
+ end if;
+ perform set_config('request.jwt.claim.sub',other_user::text,true);
+ begin
+   perform public.rb_reconcile_xp_identity(u);
+   raise exception 'Cross-user reconciliation allowed';
+ exception when others then
+   if sqlerrm <> 'access_denied' then raise; end if;
+ end;
+ raise notice 'PASS: actual ledger processor, historical alias replay, cooldown, daily limit, server-owned amount, rank progression, identity projection, ledger preservation and reconciliation authorization';
+end
+$progression$;

@@ -82,6 +82,22 @@ begin
 
   perform 1 from public.profiles where id=q.user_id for update;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rb-xp:'||q.user_id::text,0));
+  -- Historical aliases identify the same persisted action. Under the existing
+  -- per-user lock, acknowledge a replay without modifying any earlier ledger rows.
+  if q.source_id is not null and (
+      (q.source_table='dm_messages' and q.event_key in ('dm_sent','message_send')
+       and exists(select 1 from public.user_xp_ledger l
+         where l.user_id=q.user_id and l.source_table=q.source_table
+           and l.source_id=q.source_id and l.event_key in ('dm_sent','message_send')))
+      or
+      (q.source_table='user_avatar_loadouts' and q.event_key in ('avatar_save','avatar_saved')
+       and exists(select 1 from public.user_xp_ledger l
+         where l.user_id=q.user_id and l.source_table=q.source_table
+           and l.source_id=q.source_id and l.event_key in ('avatar_save','avatar_saved')))
+  ) then
+    update public.xp_event_queue set status='awarded',error_message=null,processed_at=now() where id=q.id;
+    return jsonb_build_object('ok',true,'reason','duplicate_ignored');
+  end if;
   if not public.rb_xp_event_allowed(q.user_id,q.event_key) then
     update public.xp_event_queue set status='rejected',error_message='cooldown_or_daily_limit',processed_at=now() where id=q.id;
     return jsonb_build_object('ok',false,'reason','cooldown_or_daily_limit');
