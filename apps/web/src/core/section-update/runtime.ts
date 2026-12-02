@@ -15,7 +15,7 @@ export function publishSectionUpdate(section:string):void{
 export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean}>={}):()=>void{
   if(!page||page==='home'||page==='portal')return ()=>{};
   const controller=new AbortController(),signal=controller.signal;
-  let bus:BroadcastChannel|undefined,last=0,notice:HTMLElement|undefined,release='',checking=false;
+  let bus:BroadcastChannel|undefined,last=0,notice:HTMLElement|undefined,release='',checking=false,retryTimer:number|undefined,failures=0;
   const isOffline=()=>navigator.onLine===false;
   const markHealth=(state:string)=>{if(!signal.aborted){document.body.dataset.rbSectionHealth=state;document.body.dataset.rbSectionHealthAt=String(Date.now());}};
   const show=(message:string)=>{
@@ -34,15 +34,18 @@ export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean
     if(typeof at!=='number'||at<=last||!consumers[section]?.includes(page))return;
     last=at;show('Rich ID was updated in another section. Refresh when ready.');
   };
+  // Only retry the read-only release probe, never a write, payment or sign-in.
+  const retryRelease=()=>{if(signal.aborted||document.hidden||isOffline()||retryTimer!==undefined||failures>=3)return;const delay=[1000,3000,8000][failures]??8000;failures++;retryTimer=window.setTimeout(()=>{retryTimer=undefined;void check();},delay);};
   const check=async()=>{
     if(checking||signal.aborted||document.hidden)return;
     if(isOffline()){markHealth('offline');return;}
+    if(retryTimer!==undefined){clearTimeout(retryTimer);retryTimer=undefined;}
     checking=true;markHealth('checking');
     const request=new AbortController(),cancel=()=>request.abort();signal.addEventListener('abort',cancel,{once:true});
     const timeout=window.setTimeout(cancel,8000);
     try{
       const response=await fetch('/rb-section-release.json',{cache:'no-store',signal:request.signal});
-      if(!response.ok){markHealth('release-unavailable');return;}
+      if(!response.ok){markHealth('release-unavailable');if(response.status===429||response.status>=500)retryRelease();return;}
       const data=await response.json() as {schema?:number;release?:string;sections?:Record<string,{owner:string;revision:string}>;entries?:Record<string,{owner:string;revision:string}>};
       if(signal.aborted)return;
       if(data.schema!==1||!validRelease(data.release)){markHealth('invalid-release');return;}
@@ -50,8 +53,8 @@ export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean
       if(!release){release=data.release;document.body.dataset.rbSectionRelease=release;}
       else if(data.release!==release){markHealth('update-available');show('A new Rich Bizness release is available. Refresh when ready.');return;}
       document.body.dataset.rbSectionRevision=current.revision;
-      markHealth('release-confirmed');
-    }catch{markHealth(isOffline()?'offline':'release-unavailable');}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
+      failures=0;markHealth('release-confirmed');
+    }catch{markHealth(isOffline()?'offline':'release-unavailable');retryRelease();}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
   };
   // Cross-device check compares only the signed-in member's saved appearance; no data enters browser storage.
   let baseline:string|undefined,baselineUser='',identityChecking=false;
@@ -91,5 +94,5 @@ export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean
   window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{receive(JSON.parse(e.newValue));}catch{}}},{signal});
   document.body.dataset.rbSectionUpdate='v2';
   document.body.dataset.rbSectionFreshness='current-session';
-  return ()=>{controller.abort();clearInterval(timer);bus?.close();notice?.remove();delete document.body.dataset.rbSectionHealth;delete document.body.dataset.rbSectionHealthAt;};
+  return ()=>{controller.abort();clearInterval(timer);if(retryTimer!==undefined)clearTimeout(retryTimer);bus?.close();notice?.remove();delete document.body.dataset.rbSectionHealth;delete document.body.dataset.rbSectionHealthAt;};
 }
