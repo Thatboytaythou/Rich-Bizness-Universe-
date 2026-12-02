@@ -168,7 +168,23 @@ console.log('Deployment asset inventory: '+JSON.stringify({
        const group=embeddedImageHashes.get(hash)??{bytes:view.byteLength,refs:[]};
        group.refs.push({model:item.path,image:imageIndex});embeddedImageHashes.set(hash,group);embeddedImageBytes+=view.byteLength;
      }
-     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0,embeddedImageBytes});
+     // Count bufferView ownership by actual accessor references; overlapping roles are reported separately.
+     const roles=new Map();
+     const mark=(view,role)=>{if(!Number.isInteger(view)||!model.bufferViews?.[view])return;const set=roles.get(view)??new Set();set.add(role);roles.set(view,set);};
+     const accessor=(id,role)=>{const a=model.accessors?.[id];if(!a)return;mark(a.bufferView,role);mark(a.sparse?.indices?.bufferView,role);mark(a.sparse?.values?.bufferView,role);};
+     for(const mesh of model.meshes??[])for(const primitive of mesh.primitives??[]){
+       accessor(primitive.indices,'geometry');for(const id of Object.values(primitive.attributes??{}))accessor(id,'geometry');
+       for(const target of primitive.targets??[])for(const id of Object.values(target))accessor(id,'morph');
+     }
+     for(const animation of model.animations??[])for(const sampler of animation.samplers??[]){accessor(sampler.input,'animation');accessor(sampler.output,'animation');}
+     for(const skin of model.skins??[])accessor(skin.inverseBindMatrices,'rig');
+     for(const image of model.images??[])mark(image.bufferView,'image');
+     const bufferRoleBytes={};
+     for(const [i,view] of (model.bufferViews??[]).entries()){
+       const role=[...(roles.get(i)??[])].sort().join('+')||'other';
+       bufferRoleBytes[role]=(bufferRoleBytes[role]??0)+view.byteLength;
+     }
+     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0,embeddedImageBytes,bufferRoleBytes});
    }catch(error){modelFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
  }
  console.log('GLB container evidence: '+JSON.stringify({models:modelInventory.length,failures:modelFailures}));

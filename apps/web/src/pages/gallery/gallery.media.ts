@@ -31,3 +31,20 @@ export function reconcileGalleryGrid(grid:HTMLElement,html:string){
  }
  for(const child of Array.from(grid.children))if(!keep.has(child as HTMLElement))child.remove();
 }
+
+// Keep comment DOM identity and scroll position during engagement and clock updates.
+export function reconcileGalleryComments(root:HTMLElement,rows:readonly {id:string;author:string;age:string;body:string}[]){
+ const bottom=root.scrollHeight-root.scrollTop-root.clientHeight<24;
+ const existing=new Map(Array.from(root.querySelectorAll<HTMLElement>(':scope > [data-comment-id]')).map(node=>[node.dataset.commentId!,node]));
+ const keep=new Set<string>();let cursor=root.firstElementChild;
+ for(const row of rows){
+  if(!row.id||keep.has(row.id))continue;keep.add(row.id);
+  let node=existing.get(row.id);
+  if(!node){node=document.createElement('article');node.className='gallery-comment';node.dataset.commentId=row.id;const head=document.createElement('div');head.append(document.createElement('strong'),document.createElement('span'));node.append(head,document.createElement('p'));}
+  for(const [selector,value] of [['strong',row.author],['span',row.age],['p',row.body]] as const){const field=node.querySelector(selector);if(field&&field.textContent!==value)field.textContent=value;}
+  if(node!==cursor)root.insertBefore(node,cursor);cursor=node.nextElementSibling;
+ }
+ for(const child of Array.from(root.children))if(!(child instanceof HTMLElement)||!keep.has(child.dataset.commentId??''))child.remove();
+ if(!keep.size){const empty=document.createElement('div');empty.className='deep-empty';empty.textContent='Start the visual conversation.';root.append(empty);}
+ if(bottom)root.scrollTop=root.scrollHeight;
+}
