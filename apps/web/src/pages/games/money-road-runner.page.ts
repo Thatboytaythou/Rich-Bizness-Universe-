@@ -1,6 +1,8 @@
 import {metalPanel} from './arcade-cinematic';
 import {createArcadePersistence} from './arcade-persistence';
-import {createGameBestRecord} from './game-runtime-client';
+import {createGameBestRecord,runGameRoomAction,trackGameRealtimeChannel,releaseGameRealtimeChannel} from './game-runtime-client';
+import {enterGameRoom} from './room-gateway';
+import {getAuthSnapshot} from '../../core/auth/auth-store';
 import {createArcadeLifecycle,escapeGameText} from './arcade-lifecycle';
 import { supabase } from '../../core/supabase/client';
 import './money-road-runner.css';
@@ -23,7 +25,11 @@ root.innerHTML=`<main class="mrr-shell"><div class="mrr-wrap">
 </div></main>`;
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const canvas=$<HTMLCanvasElement>('#game'); const ctx=canvas.getContext('2d')!;
-let lane=1,objects:ObjectRow[]=[],running=false,paused=false,jump=0,slide=0,score=0,combo=1,lives=3,speed=8,spawn=0,last=0,user:any=null,startAt=0,room:any=null,channel:any=null,rival=0,rush=0,distance=0,cashCount=0,invincible=0,magnet=0,localTarget=0;
+let lane=1,objects:ObjectRow[]=[],running=false,paused=false,jump=0,slide=0,score=0,combo=1,lives=3,speed=8,spawn=0,last=0,startAt=0,rival=0,rush=0,distance=0,cashCount=0,invincible=0,magnet=0,localTarget=0;
+const user=getAuthSnapshot().user;
+let room:{id:string;code:string}|null=null;
+let channel:ReturnType<typeof supabase.channel>|null=null;
+let admitting=false,scoreWrites=0,lastConfirmedScore:number|null=null,needsFinalScore=false;
 let swipe:{id:number;x:number;y:number}|null=null;
 const inputLifecycle=new AbortController();
 const {signal:inputSignal}=inputLifecycle;
@@ -39,16 +45,90 @@ function draw(t=performance.now()){const w=canvas.clientWidth,h=canvas.clientHei
 function act(a:string){if(disposed||!running||paused)return;if(a==='left')lane=Math.max(0,lane-1);if(a==='right')lane=Math.min(2,lane+1);if(a==='jump'&&jump<2&&slide===0)jump=96;if(a==='slide'&&jump<2)slide=520;hud();}
 function togglePause(){if(disposed||!running)return;paused=!paused;swipe=null;last=0;root.dataset.gameplayActive=String(!paused);$('#pause').textContent=paused?'RESUME':'PAUSE';}
 function spawnObject(){const r=Math.random(),difficulty=Number($<HTMLSelectElement>('#difficulty').value);const kind:Kind=r<.46?'cash':r<.60?'boost':r<.69?'magnet':r<.83+(difficulty-1)*.03?'barrier':'car';objects.push({lane:Math.floor(Math.random()*3),y:-40,kind,size:22,spin:0})}
-async function startRun(local=false){if(disposed||running||finishing||!bestRecord.ready())return;reset();localTarget=local?best():0;running=true;paused=false;root.dataset.gameplayActive='true';$('#pause').textContent='PAUSE';$('#log').textContent=local?`Beat ${localTarget.toLocaleString()} points.`:'Run live.';cloudGame.begin(bestRecord.cloudOwner(),{difficulty:Number($<HTMLSelectElement>('#difficulty').value),mode:room?'online':local?'local':'solo'});}
+async function startRun(local=false){if(disposed||admitting||running||finishing||!bestRecord.ready())return;reset();localTarget=local?best():0;running=true;paused=false;root.dataset.gameplayActive='true';$('#pause').textContent='PAUSE';$('#log').textContent=local?`Beat ${localTarget.toLocaleString()} points.`:'Run live.';needsFinalScore=false;if(room)void publishScore(0);cloudGame.begin(bestRecord.cloudOwner(),{difficulty:Number($<HTMLSelectElement>('#difficulty').value),mode:room?'online':local?'local':'solo'});}
 function hit(o:ObjectRow){if(o.kind==='cash'){score+=120*combo;combo=Math.min(20,combo+1);rush=Math.min(100,rush+9);cashCount++;return}if(o.kind==='boost'){score+=300*combo;speed=Math.min(23,speed+1.8);rush=Math.min(100,rush+18);combo=Math.min(20,combo+2);return}if(o.kind==='magnet'){magnet=6000;score+=180;return}const safe=o.kind==='car'?jump>40:o.kind==='barrier'?slide>0:false;if(safe){score+=90*combo;combo=Math.min(20,combo+1);return}if(invincible>0)return;lives--;combo=1;rush=Math.max(0,rush-30);speed=Math.max(7,speed-1.4);invincible=1300}
-function loop(t:number){if(disposed)return;const dt=last?Math.max(0,Math.min(34,t-last)):0;last=t;if(running&&!paused){spawn+=dt;distance+=dt*speed*.006;invincible=Math.max(0,invincible-dt);magnet=Math.max(0,magnet-dt);if(rush>=100){invincible=Math.max(invincible,3500);speed=Math.min(24,speed+2);rush=0;$('#log').textContent='RICH RUSH ACTIVATED.'}if(spawn>Math.max(250,820-speed*23)){spawn=0;spawnObject()}jump=Math.max(0,jump-dt*.29);slide=Math.max(0,slide-dt);score+=dt*.02*speed*combo;objects.forEach(o=>{o.y+=speed*dt*.092;o.spin+=dt*.0018;if(magnet>0&&o.kind==='cash'&&o.y>canvas.clientHeight*.25)o.lane=lane});objects=objects.filter(o=>{if(o.y>canvas.clientHeight*.72&&o.y<canvas.clientHeight*.93&&o.lane===lane){hit(o);return false}return o.y<canvas.clientHeight+80});speed=Math.min(23,speed+dt*.00095);if(room&&Math.floor(score)%350<5)void syncRoom();if(lives<=0)void finish('crash');hud()}draw(t);arcade.frame(loop)}
-async function finish(result:string){if(disposed||!running||finishing)return;running=false;finishing=true;root.dataset.gameplayActive='false';paused=false;swipe=null;$('#pause').textContent='PAUSE';const final=Math.floor(score),duration=Math.max(1,Math.floor((Date.now()-startAt)/1000)),meters=Math.floor(distance),metadata={combo,cash_count:cashCount,distance:meters,difficulty:Number($<HTMLSelectElement>('#difficulty').value)};try{bestRecord.record(final);$('#log').textContent=`Run complete — ${final.toLocaleString()} points · ${meters}m.`;const status=await cloudGame.complete(final,room?'online':localTarget?'local':'solo',result,{best:Math.max(best(),final),...metadata},{durationSeconds:duration,metadata});if(disposed)return;$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await leaders();if(!disposed)hud();}finally{finishing=false}}
+function loop(t:number){if(disposed)return;const dt=last?Math.max(0,Math.min(34,t-last)):0;last=t;if(running&&!paused){spawn+=dt;distance+=dt*speed*.006;invincible=Math.max(0,invincible-dt);magnet=Math.max(0,magnet-dt);if(rush>=100){invincible=Math.max(invincible,3500);speed=Math.min(24,speed+2);rush=0;$('#log').textContent='RICH RUSH ACTIVATED.'}if(spawn>Math.max(250,820-speed*23)){spawn=0;spawnObject()}jump=Math.max(0,jump-dt*.29);slide=Math.max(0,slide-dt);score+=dt*.02*speed*combo;objects.forEach(o=>{o.y+=speed*dt*.092;o.spin+=dt*.0018;if(magnet>0&&o.kind==='cash'&&o.y>canvas.clientHeight*.25)o.lane=lane});objects=objects.filter(o=>{if(o.y>canvas.clientHeight*.72&&o.y<canvas.clientHeight*.93&&o.lane===lane){hit(o);return false}return o.y<canvas.clientHeight+80});speed=Math.min(23,speed+dt*.00095);if(lives<=0)void finish('crash');hud()}draw(t);arcade.frame(loop)}
+async function finish(result:string){if(disposed||!running||finishing)return;running=false;finishing=true;root.dataset.gameplayActive='false';paused=false;swipe=null;$('#pause').textContent='PAUSE';const final=Math.min(2147483647,Math.floor(score)),duration=Math.max(1,Math.floor((Date.now()-startAt)/1000)),meters=Math.floor(distance),metadata={combo,cash_count:cashCount,distance:meters,difficulty:Number($<HTMLSelectElement>('#difficulty').value)};if(room){needsFinalScore=true;void publishScore(final);}try{bestRecord.record(final);$('#log').textContent=`Run complete — ${final.toLocaleString()} points · ${meters}m.`;const status=await cloudGame.complete(final,room?'online':localTarget?'local':'solo',result,{best:Math.max(best(),final),...metadata},{durationSeconds:duration,metadata});if(disposed)return;$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await leaders();if(!disposed)hud();}finally{finishing=false}}
 async function leaders(){const {data}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',SLUG).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(data||[]).map((v:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(v.display_name||v.username||'Rich Runner')}</span><strong>${Number(v.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="mrr-log">No ranked runs yet.</p>'}
-async function makeRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=Math.random().toString(36).slice(2,8).toUpperCase();const {data,error}=await supabase.from('game_rooms').insert({room_code:code,game_key:SLUG,host_user_id:user.id,status:'active',game_state:{scores:{[user.id]:0}}}).select().single();if(error)return $('#roomState').textContent=error.message;room=data;$<HTMLInputElement>('#roomCode').value=code;watchRoom();$('#roomState').textContent=`ROOM ${code} READY`}
-async function joinRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const {data}=await supabase.from('game_rooms').select('*').eq('room_code',code).eq('game_key',SLUG).maybeSingle();if(!data)return $('#roomState').textContent='Room not found.';room=data;watchRoom();$('#roomState').textContent=`JOINED ${code}`}
-function watchRoom(){if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`mrr:${room.id}`).on('postgres_changes',{event:'UPDATE',schema:'public',table:'game_rooms',filter:`id=eq.${room.id}`},(p:any)=>{const scores=p.new?.game_state?.scores||{};rival=Math.max(0,...Object.entries(scores).filter(([id])=>id!==user?.id).map(([,v])=>Number(v||0)));hud()}).subscribe();$('#net').textContent='REALTIME RACE'}
-async function syncRoom(){if(!room||!user)return;const {data}=await supabase.from('game_rooms').select('game_state').eq('id',room.id).single();if(!data)return;const raw=data.game_state,state=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},prior=state.scores,scores=prior&&typeof prior==='object'&&!Array.isArray(prior)?prior:{};await supabase.from('game_rooms').update({game_state:{...state,scores:{...scores,[user.id]:Math.floor(score)}}}).eq('id',room.id)}
-$('#start').onclick=()=>void startRun(false);$('#pause').onclick=togglePause;$('#local').onclick=()=>void startRun(true);$('#end').onclick=()=>void finish('ended');$('#createRoom').onclick=()=>void makeRoom();$('#joinRoom').onclick=()=>void joinRoom();
+async function enterRace(action:'create'|'join'){
+ if(disposed||admitting)return;
+ const status=$('#roomState'),input=$<HTMLInputElement>('#roomCode');
+ if(!user){status.textContent='Tap In required.';return;}
+ if(running||finishing){status.textContent='End the current run to change rooms.';return;}
+ const code=input.value.trim().toUpperCase();
+ if(action==='join'&&!code){status.textContent='Enter a room code.';return;}
+ admitting=true;
+ try{
+   const row=await enterGameRoom(SLUG,action,action==='create'?{room_type:'score_race'}:{room_code:code},inputSignal);
+   if(disposed)return;
+   const race={id:String(row.id),code:String(row.room_code)};
+   room=race;input.value=race.code;needsFinalScore=false;lastConfirmedScore=null;
+   status.textContent='ROOM '+race.code+' · SCORE RACE';
+   watchRoom(race,row.game_state);
+ }catch(error){
+   if(!disposed)status.textContent=error instanceof Error?error.message:'Room unavailable. Check the code and try again.';
+ }finally{admitting=false;}
+}
+
+function showRival(state:unknown){
+ const scores=(state as {scores?:Record<string,unknown>}|null)?.scores;
+ rival=0;
+ if(scores&&typeof scores==='object'&&!Array.isArray(scores)){
+   for(const [owner,value] of Object.entries(scores)){
+     const n=Number(value);
+     if(owner!==user?.id&&Number.isSafeInteger(n)&&n>=0&&n<=2147483647)rival=Math.max(rival,n);
+   }
+ }
+ hud();
+}
+
+function watchRoom(race:{id:string;code:string},initial:unknown){
+ if(channel)void releaseGameRealtimeChannel(channel);
+ showRival(initial);
+ let updates=0;
+ const current=()=>!disposed&&room===race;
+ const feed=supabase.channel('mrr:'+race.id).on('postgres_changes',{
+   event:'UPDATE',schema:'public',table:'game_rooms',filter:'id=eq.'+race.id
+ },message=>{
+   if(!current()||message.new.id!==race.id)return;
+   updates++;
+   showRival(message.new.game_state);
+ });
+ channel=trackGameRealtimeChannel(feed);
+ feed.subscribe(status=>{
+   if(!current())return;
+   $('#net').textContent=status==='SUBSCRIBED'?'REALTIME RACE':'RACE · '+status;
+   if(status!=='SUBSCRIBED')return;
+   // Cover the join-to-subscribe window and missed updates after reconnection.
+   const revision=updates;
+   void runGameRoomAction(SLUG,'snapshot',{room_id:race.id},inputSignal).then(result=>{
+     if(current()&&updates===revision&&result)showRival(result.room.game_state);
+   }).catch(()=>{if(current())$('#net').textContent='RACE · SNAPSHOT UNCONFIRMED';});
+ });
+}
+
+async function publishScore(value:number){
+ const race=room;
+ if(disposed||!race)return;
+ scoreWrites++;
+ try{
+   await runGameRoomAction(SLUG,'score',{room_id:race.id,score:value},inputSignal);
+   if(disposed||room!==race)return;
+   lastConfirmedScore=value;
+   if(!running&&Math.min(2147483647,Math.floor(score))===value)needsFinalScore=false;
+   $('#roomState').textContent='ROOM '+race.code+' · SCORE RACE';
+ }catch{
+   if(!disposed&&room===race)$('#roomState').textContent='Room score unconfirmed · retrying';
+ }finally{scoreWrites--;}
+}
+
+// One in-flight heartbeat. Start and finish enqueue their exact scores in RPC order.
+arcade.repeat(()=>{
+ if(!room||admitting||scoreWrites||(!needsFinalScore&&(!running||paused)))return;
+ const value=Math.min(2147483647,Math.floor(score));
+ if(needsFinalScore||lastConfirmedScore!==value)void publishScore(value);
+},1000);
+$('#start').onclick=()=>void startRun(false);$('#pause').onclick=togglePause;$('#local').onclick=()=>void startRun(true);$('#end').onclick=()=>void finish('ended');$('#createRoom').onclick=()=>void enterRace('create');$('#joinRoom').onclick=()=>void enterRace('join');
 // Native click provides one activation for pointer, touch and keyboard. Do not also act on pointerdown.
 root.querySelectorAll<HTMLButtonElement>('[data-a]').forEach(b=>{b.onclick=()=>act(String(b.dataset.a));});
 addEventListener('keydown',e=>{if(e.repeat||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,button,[contenteditable="true"]')))return;const action:Record<string,string>={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'jump',w:'jump',W:'jump',' ':'jump',ArrowDown:'slide',s:'slide',S:'slide'};const value=action[e.key];if(value&&running&&!paused){e.preventDefault();act(value);}},{signal:inputSignal});
@@ -57,7 +137,7 @@ canvas.addEventListener('pointerup',e=>{const start=swipe;if(!start||start.id!==
 canvas.addEventListener('pointercancel',()=>{swipe=null;},{signal:inputSignal});
 addEventListener('resize',size,{signal:inputSignal});document.addEventListener('visibilitychange',()=>{last=0;swipe=null;},{signal:inputSignal});
 root.dataset.gameplayActive='false';
-const cleanup=()=>{if(disposed)return;disposed=true;running=false;inputLifecycle.abort();arcade.dispose();delete root.dataset.gameplayActive;if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;disposed=true;running=false;inputLifecycle.abort();arcade.dispose();delete root.dataset.gameplayActive;room=null;if(channel)void releaseGameRealtimeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-size();hud();arcade.frame(loop);void(async()=>{const {data:{session}}=await supabase.auth.getSession();user=session?.user||null;const restored=await bestRecord.restore();if(disposed)return;hud();if(user&&!restored)$('#log').textContent='Cloud record unconfirmed • local runs only until reload.';await leaders();if(!disposed)draw()})();
+size();hud();arcade.frame(loop);void(async()=>{const restored=await bestRecord.restore();if(disposed)return;hud();if(user&&!restored)$('#log').textContent='Cloud record unconfirmed • local runs only until reload.';await leaders();if(!disposed)draw()})();

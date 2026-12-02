@@ -87,6 +87,17 @@ const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8'
    room.resolve({ok:true,room:{id:'late-B',room_code:'OLD',game_key:'rich-chess'}});await Promise.all([inFlightCheck,queuedCheck]);assert.equal(calls.length,before+2);assert.equal(runtime.getActiveGameRoom('rich-chess'),'C-room');
    await assert.rejects(runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'}),/Stale game room/);
    const cancelled=new AbortController();cancelled.abort();before=calls.length;await assert.rejects(runtime.runGameRoomAction('rich-chess','join',{},cancelled.signal),/cancelled/);assert.equal(calls.length,before);
+   const runnerSlug='money-road-runner';
+   response={ok:true,room:{id:'race',room_code:'RACE01',game_key:runnerSlug}};
+   await runtime.createGameRoom(runnerSlug);
+   before=calls.length;
+   await assert.rejects(runtime.runGameRoomAction(runnerSlug,'score',{room_id:'obsolete',score:90}),/Stale game room/);
+   assert.equal(calls.length,before);
+   response={ok:true,room:{id:'different',room_code:'RACE02',game_key:runnerSlug}};
+   await assert.rejects(runtime.runGameRoomAction(runnerSlug,'score',{room_id:'race',score:90}),/does not match/);
+   assert.equal(runtime.getActiveGameRoom(runnerSlug),'race');
+   const runnerSource=readFileSync('apps/web/src/pages/games/money-road-runner.page.ts','utf8');
+   assert.doesNotMatch(runnerSource,/\.from\(['"]game_rooms['"]\)/);
    const loadDeferred=deferred();held=loadDeferred.promise;before=calls.length;
    const delayedSave=runtime.loadGameCheckpoint('rich-chess');const delayedCheck=assert.rejects(delayedSave,/Stale game identity/);await waitForCalls(before+1);
    emit('fixture-A');loadDeferred.resolve({ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:999}}});await delayedCheck;assert.equal(store.get(key),saved);

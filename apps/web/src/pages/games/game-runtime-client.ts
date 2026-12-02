@@ -243,16 +243,22 @@ export async function getGameSaveHistory(gameSlug: string): Promise<SaveResult> 
 }
 
 // One room operation owner for both typed runtime callers and the legacy gateway.
-export async function runGameRoomAction(gameSlug:string,operation:'create'|'join'|'leave',payload:Json={},signal?:AbortSignal):Promise<RoomResult|null>{
+export async function runGameRoomAction(gameSlug:string,operation:'create'|'join'|'leave'|'score'|'snapshot',payload:Json={},signal?:AbortSignal):Promise<RoomResult|null>{
  const scope=captureGameIdentity();
  return serializeRoom(scope,gameSlug,async()=>{
    if(signal?.aborted)throw Error('Game request cancelled');
    const cached=activeRooms.get(gameSlug);
    if(operation==='leave'&&!cached)return null;
    if(operation==='leave'&&payload.room_id!==undefined&&payload.room_id!==cached)throw Error('Stale game room');
+   const usesActiveRoom=operation==='score'||operation==='snapshot';
+   if(usesActiveRoom&&(!cached||cached!==payload.room_id))throw Error('Stale game room');
    const result=await action<RoomResult>('rb_game_room_action',{p_action:operation,p_game_slug:gameSlug,p_payload:operation==='leave'?{...payload,room_id:cached}:payload},scope,signal);
    assertGameIdentity(scope);
    if(!result?.ok||typeof result.room?.id!=='string'||typeof result.room.room_code!=='string'||result.room.game_key!==gameSlug)throw Error('Canonical game room unavailable');
+   if(usesActiveRoom){
+     if(result.room.id!==cached)throw Error('Room response does not match the active room');
+     return result;
+   }
    if(operation==='leave'){
      if(result.room.id!==cached)throw Error('Room leave not confirmed');
      activeRooms.delete(gameSlug);

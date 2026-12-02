@@ -1,5 +1,6 @@
 // Actual built game surfaces, not just network reachability. No real accounts or network writes.
 import assert from 'node:assert/strict';
+import {testRunnerRoom} from './browser-runner-room.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -133,4 +134,5 @@ try{
   }catch(e){results.push({slug:game.slug,passed:false,error:String(e.message).slice(0,250),errors});}finally{await ctx.close();}
  }));
  console.log('Real Chromium game matrix: '+results.filter(x=>x.passed).length+'/28 mounted game surfaces');for(const result of results.sort((a,b)=>a.slug.localeCompare(b.slug)))console.log(JSON.stringify(result));assert.equal(results.filter(x=>x.passed).length,28,'game mount regression');
+ await testRunnerRoom(browser,origin);
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
