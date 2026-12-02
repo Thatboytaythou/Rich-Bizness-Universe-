@@ -1,6 +1,9 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { ROUTES } from '../../core/config/routes';
 import { supabase } from '../../core/supabase/client';
+import { GAMES } from '@rb/config/games';
+import { fetchJsonWithTimeout } from '../../core/lifecycle/browser-capabilities';
+import { inspectSectionRelease } from '../../core/section-update/release-evidence';
 import './admin.css';
 
 type Row = Record<string, any>;
@@ -81,6 +84,34 @@ export async function mount(): Promise<void> {
     });
   };
 
+  // Use the same release manifest as the shared section update runtime; no live writes.
+  const releaseAbort=new AbortController();
+  const expectedEntries=[...new Set([...Object.values(ROUTES).map(route=>route==='/'?'index.html':route.slice(1)),...GAMES.map(game=>game.slug+'.html'),'rb-secret-door.html','on-the-go-dash.html'])];
+  let releaseReport:ReturnType<typeof inspectSectionRelease>|undefined;
+  let releasePending:Promise<ReturnType<typeof inspectSectionRelease>>|undefined;
+  const renderReleaseDiagnostics=async(panel:HTMLElement,force=false)=>{
+    const current=()=>isCurrent()&&!accessDenied&&!!snapshot&&panel.isConnected&&getAuthSnapshot().user?.id===user.id;
+    if(!current())return;
+    panel.textContent='Checking release registration…';
+    try{
+      if(force)releaseReport=undefined;
+      if(!releaseReport){
+        if(!releasePending)releasePending=fetchJsonWithTimeout('/rb-section-release.json',{cache:'no-store',signal:releaseAbort.signal},8000).then(({response,payload})=>{if(!response.ok)throw Error('Release unavailable');return inspectSectionRelease(payload,expectedEntries);}).finally(()=>{releasePending=undefined;});
+        releaseReport=await releasePending;
+      }
+      if(!current())return;
+      const report=releaseReport;
+      const registered=report.entries.filter(row=>row.state==='registered').length;
+      const localHealth=document.body.dataset.rbSectionHealth??'not-observed';
+      panel.innerHTML='<section class="deep-section"><header><div><small>INTELLIGENT CORE · READ ONLY</small><h2>Release registration</h2><p>'+registered+' / '+expectedEntries.length+' entries registered · '+esc(report.release?.slice(0,12)??'unverified release')+' · this page: '+esc(localHealth)+'</p><p>Registration is not gameplay, live service or browser verification. Other pages have no observed runtime status here.</p></div></header><div class="deep-actions"><button class="deep-btn" type="button" data-release-refresh>RECHECK RELEASE</button></div><details><summary>Inspect all entries</summary><div class="deep-list">'+report.entries.map(row=>'<article><div><h3>'+esc(row.entry)+'</h3><p>'+esc(row.owner??'No valid owner')+' · '+esc(row.revision??'no revision')+'</p></div>'+badge(row.state)+'</article>').join('')+'</div></details><p>Invalid records: '+report.invalid+' · Unexpected entries: '+report.unexpected.length+' · '+(report.complete?'Registry complete':'Registry needs review')+'</p></section>';
+      panel.querySelector<HTMLButtonElement>('[data-release-refresh]')?.addEventListener('click',()=>void renderReleaseDiagnostics(panel,true),{once:true});
+    }catch{
+      if(!current())return;
+      panel.textContent='Release evidence unavailable. Server operations remain separate.';
+      const retry=document.createElement('button');retry.type='button';retry.className='deep-btn';retry.textContent='RETRY RELEASE CHECK';retry.onclick=()=>void renderReleaseDiagnostics(panel,true);panel.append(retry);
+    }
+  };
+
   const render = () => {
     if (!snapshot || !isCurrent() || accessDenied) return;
     const s = snapshot;
@@ -98,6 +129,7 @@ export async function mount(): Promise<void> {
     } else if (lane === 'systems') {
       const operations = [...s.jobs.map((row) => ({ title: row.job_type, subtitle: `${row.error_message || row.target_table || ''} · attempts ${row.attempts ?? 0}/${row.max_attempts ?? 0}`, state: row.status, time: row.created_at })), ...s.webhooks.map((row) => ({ title: `${row.provider}: ${row.event_type}`, subtitle: row.error_message || row.event_id, state: row.status, time: row.created_at }))];
       content.innerHTML = `<section class="deep-section"><header><div><small>SERVICE HEALTH</small><h2>System checks</h2></div></header><div class="deep-list">${s.health.map((row) => `<article><div><h3>${esc(row.service)}</h3><p>${esc(row.message || 'No message')} · ${row.latency_ms ?? 0}ms · ${when(row.checked_at)}</p></div>${badge(row.status)}</article>`).join('') || '<div class="deep-empty">No health data.</div>'}</div></section><section class="deep-section"><header><div><small>PROCESSING</small><h2>Jobs + webhooks</h2></div></header><div class="deep-list">${operations.map((row) => `<article><div><h3>${esc(row.title)}</h3><p>${esc(row.subtitle)} · ${when(row.time)}</p></div>${badge(row.state)}</article>`).join('') || '<div class="deep-empty">No jobs or webhook events.</div>'}</div></section>`;
+      const releasePanel=document.createElement('div');releasePanel.id='releaseDiagnostics';content.prepend(releasePanel);void renderReleaseDiagnostics(releasePanel);
     } else if (lane === 'platform') {
       content.innerHTML = `<section class="deep-section"><header><div><small>FEATURE CONTROL</small><h2>Flags</h2></div></header><div class="deep-list">${s.flags.map((row) => `<article><div><h3>${esc(row.title || row.flag_key)}</h3><p>${esc(row.description || row.section || 'global')} · rollout ${row.rollout_percent ?? 100}%</p></div>${s.permissions.platform ? `<button class="deep-btn ${row.is_enabled ? 'primary' : ''}" data-flag="${row.id}" data-enabled="${String(!row.is_enabled)}" type="button">${row.is_enabled ? 'ENABLED' : 'DISABLED'}</button>` : badge(row.is_enabled ? 'enabled' : 'disabled')}</article>`).join('') || '<div class="deep-empty">No feature flags.</div>'}</div></section><section class="deep-section"><header><div><small>ANNOUNCEMENTS</small><h2>Platform broadcasts</h2></div></header><div class="deep-list">${s.announcements.map((row) => `<article><div><h3>${esc(row.emoji || '')} ${esc(row.title)}</h3><p>${esc(row.body || '')} · ${esc(row.target_section || 'global')}</p></div>${badge(row.is_active ? 'active' : 'inactive')}</article>`).join('') || '<div class="deep-empty">No announcements.</div>'}</div></section>`;
     } else if (lane === 'analytics') {
@@ -195,6 +227,7 @@ export async function mount(): Promise<void> {
     document.removeEventListener('visibilitychange',refreshOnReturn);window.removeEventListener('online',refreshOnReturn);
     if (destroyed) return;
     destroyed = true;
+    releaseAbort.abort();
     if (statusTimer) clearTimeout(statusTimer);
     if (realtimeTimer) clearTimeout(realtimeTimer);
     refresh.onclick = null;

@@ -1,6 +1,8 @@
 import {readFile,writeFile,mkdir,access,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {inspectSectionRelease} from '../apps/web/src/core/section-update/release-evidence.ts';
 const root=process.cwd(),src=resolve(root,'apps/web/src'),registry=await readFile(resolve(src,'route-loader.ts'),'utf8');
 const sections={},owners=new Set();
 const rows=[...registry.matchAll(/^  (?:'([^']+)'|([\w-]+)): guardedRegistration\(\{([^\n]+)\}\),?$/gm)];
@@ -28,5 +30,15 @@ if(Object.keys(entries).length!==56)throw Error('Expected all 56 V1 HTML entries
 const sha=process.env.VERCEL_GIT_COMMIT_SHA;
 const release=sha&&/^[a-f0-9]{40}$/.test(sha)?sha:createHash('sha256').update(registry).update(JSON.stringify(sections)).update(JSON.stringify(entries)).digest('hex');
 const dir=resolve(root,'apps/web/public');await mkdir(dir,{recursive:true});
-await writeFile(resolve(dir,'rb-section-release.json'),JSON.stringify({schema:1,release,sections,entries}));
+const manifest={schema:1,release,sections,entries};
+const expected=Object.values(entries).map(row=>row.entry);
+const evidence=inspectSectionRelease(manifest,expected);
+assert.ok(evidence.complete&&evidence.entries.length===56,'Incomplete release diagnostics');
+assert.equal(inspectSectionRelease({...manifest,release:'wrong'},expected).complete,false);
+const [first]=Object.keys(entries);
+const missing={...entries};delete missing[first];
+assert.equal(inspectSectionRelease({...manifest,entries:missing},expected).entries.filter(row=>row.state==='missing').length,1);
+assert.equal(inspectSectionRelease({...manifest,entries:{...entries,duplicate:entries[first]}},expected).complete,false);
+assert.equal(inspectSectionRelease({...manifest,entries:{...entries,[first]:{...entries[first],revision:'broken'}}},expected).invalid,1);
+await writeFile(resolve(dir,'rb-section-release.json'),JSON.stringify(manifest));
 console.log('Section update contract verified: '+Object.keys(sections).length+' registered owners, '+Object.keys(entries).length+' HTML entries / '+release.slice(0,12));

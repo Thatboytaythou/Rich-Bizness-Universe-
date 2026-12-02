@@ -104,7 +104,8 @@ console.log('Deployment asset inventory: '+JSON.stringify({
  count:inventory.length,totalBytes:inventory.reduce((sum,item)=>sum+item.bytes,0),
  types:totals,duplicateGroupCount:duplicateGroups.length,duplicateGroups:duplicateGroups.slice(0,25),
  largest,mediaCount:media.length,mediaNotLiterallyReferencedCount:unreferenced.length,
- largestMediaNotLiterallyReferenced:describe(unreferenced.sort((a,b)=>b.bytes-a.bytes).slice(0,25))
+ largestMediaNotLiterallyReferenced:describe(unreferenced.sort((a,b)=>b.bytes-a.bytes).slice(0,25)),
+ allMediaNotLiterallyReferenced:describe(unreferenced)
 }));
 
  // Inspect actual raster bytes rather than trusting filenames or nonempty size.
@@ -133,7 +134,7 @@ console.log('Deployment asset inventory: '+JSON.stringify({
  assert.equal(rasterFailures.length,0,'Raster decode failures; inspect exact paths above before releasing');
 
  // All binary models: validate glTF 2.0 container structure and embedded buffer bounds.
- const modelFailures=[],modelInventory=[];
+ const modelFailures=[],modelInventory=[],embeddedImageHashes=new Map();
  for(const item of inventory.filter(x=>x.ext==='.glb')){
    try{
      const b=readFileSync(resolve(dist,item.path));
@@ -141,13 +142,13 @@ console.log('Deployment asset inventory: '+JSON.stringify({
      assert.equal(b.readUInt32LE(0),0x46546c67,'Invalid GLB magic');
      assert.equal(b.readUInt32LE(4),2,'Unsupported GLB version');
      assert.equal(b.readUInt32LE(8),b.length,'GLB declared length mismatch');
-     let offset=12,model,binLength=0,chunks=0,hasBin=false;
+     let offset=12,model,binLength=0,binOffset=0,chunks=0,hasBin=false;
      while(offset<b.length){
        assert.ok(offset+8<=b.length,'Truncated chunk header');
        const length=b.readUInt32LE(offset),type=b.readUInt32LE(offset+4);
        offset+=8;assert.ok(length%4===0&&offset+length<=b.length,'Invalid GLB chunk bounds');
        if(chunks===0){assert.equal(type,0x4e4f534a,'First chunk must be JSON');model=JSON.parse(b.toString('utf8',offset,offset+length));}
-       else if(type===0x004e4942){assert.ok(!hasBin,'Multiple BIN chunks');hasBin=true;binLength=length;}
+       else if(type===0x004e4942){assert.ok(!hasBin,'Multiple BIN chunks');hasBin=true;binLength=length;binOffset=offset;}
        offset+=length;chunks++;
      }
      assert.equal(offset,b.length);assert.equal(model?.asset?.version,'2.0','Invalid glTF asset version');
@@ -157,10 +158,27 @@ console.log('Deployment asset inventory: '+JSON.stringify({
        const buffer=buffers[view.buffer],start=view.byteOffset??0;
        assert.ok(buffer&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(view.byteLength)&&view.byteLength>=0&&start+view.byteLength<=buffer.byteLength,'Invalid bufferView bounds');
      }
-     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0});
+     let embeddedImageBytes=0;const imageViews=new Set();
+     for(const [imageIndex,image] of (model.images??[]).entries()){
+       const view=model.bufferViews?.[image.bufferView];
+       if(!view||view.buffer!==0||buffers[0]?.uri||!hasBin||imageViews.has(image.bufferView))continue;
+       imageViews.add(image.bufferView);const start=binOffset+(view.byteOffset??0),end=start+view.byteLength;
+       assert.ok(end<=binOffset+binLength,'Embedded image out of bounds');
+       const hash=createHash('sha256').update(b.subarray(start,end)).digest('hex');
+       const group=embeddedImageHashes.get(hash)??{bytes:view.byteLength,refs:[]};
+       group.refs.push({model:item.path,image:imageIndex});embeddedImageHashes.set(hash,group);embeddedImageBytes+=view.byteLength;
+     }
+     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0,embeddedImageBytes});
    }catch(error){modelFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
  }
  console.log('GLB container evidence: '+JSON.stringify({models:modelInventory.length,failures:modelFailures}));
  for(const model of modelInventory)console.log('GLB asset: '+JSON.stringify(model));
  for(const group of duplicateGroups)console.log('Duplicate asset group: '+JSON.stringify({bytes:byPath.get(group[0]),paths:group}));
  assert.equal(modelFailures.length,0,'Invalid GLB models; inspect exact paths above before releasing');
+ // Identical embedded images are evidence, not permission to externalize or delete textures.
+ const embeddedDuplicates=[...embeddedImageHashes.values()].filter(group=>group.refs.length>1);
+ console.log('Embedded GLB image evidence: '+JSON.stringify({uniqueImages:embeddedImageHashes.size,duplicateGroups:embeddedDuplicates.length,repeatedBytes:embeddedDuplicates.reduce((sum,g)=>sum+g.bytes*(g.refs.length-1),0)}));
+ for(const group of embeddedDuplicates)console.log('Embedded image duplicate group: '+JSON.stringify(group));
+ console.log('::group::Complete compiled asset inventory (paths, size, SHA-256)');
+ for(const item of inventory.sort((a,b)=>a.path.localeCompare(b.path)))console.log('Asset inventory row: '+JSON.stringify(item));
+ console.log('::endgroup::');

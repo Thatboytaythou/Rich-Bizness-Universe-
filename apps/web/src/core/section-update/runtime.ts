@@ -1,6 +1,7 @@
 // One shared, non-destructive section update bus. Broadcasts contain no credentials or identity data.
 import {getAuthSnapshot} from '../auth/auth-store';
 import {supabase} from '../supabase/client';
+import {readReleaseEntry,validRelease} from './release-evidence';
 const CHANNEL='rb-section-updates-v1',KEY='rb.section.update.v1';
 const consumers:Record<string,string[]>={'avatar-characters':['profile','avatar','meta','avatar-free-roam']};
 type Notice={section:string;at:number};
@@ -44,11 +45,11 @@ export function mountSectionUpdates(page:string,options:Readonly<{quiet?:boolean
       if(!response.ok){markHealth('release-unavailable');return;}
       const data=await response.json() as {schema?:number;release?:string;sections?:Record<string,{owner:string;revision:string}>;entries?:Record<string,{owner:string;revision:string}>};
       if(signal.aborted)return;
-      if(data.schema!==1||typeof data.release!=='string'){markHealth('invalid-release');return;}
-      const current=data.entries?.[page]??data.sections?.[page];if(!current){markHealth('missing-owner');return;}
-      document.body.dataset.rbSectionRevision=current.revision;
+      if(data.schema!==1||!validRelease(data.release)){markHealth('invalid-release');return;}
+      const current=readReleaseEntry(data.entries?.[page]);if(!current){markHealth('missing-owner');return;}
       if(!release){release=data.release;document.body.dataset.rbSectionRelease=release;}
       else if(data.release!==release){markHealth('update-available');show('A new Rich Bizness release is available. Refresh when ready.');return;}
+      document.body.dataset.rbSectionRevision=current.revision;
       markHealth('release-confirmed');
     }catch{markHealth(isOffline()?'offline':'release-unavailable');}finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel);checking=false;}
   };
