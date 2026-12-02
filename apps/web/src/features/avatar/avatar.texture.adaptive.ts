@@ -15,7 +15,7 @@ export function adaptCharacterColorMaps(root:THREE.Object3D,maxEdge:number){
  };
  const reduce=(map:THREE.Texture)=>{
   const cached=textures.get(map);if(cached)return cached;
-  if(!Number.isFinite(maxEdge)||maxEdge<256||map.isRenderTargetTexture||(map as THREE.DataTexture).isDataTexture||(map as THREE.CompressedTexture).isCompressedTexture||(map as THREE.VideoTexture).isVideoTexture||map.mipmaps.length)return null;
+  if(!Number.isFinite(maxEdge)||maxEdge<256||map.isRenderTargetTexture||(map as THREE.DataTexture).isDataTexture||(map as THREE.CompressedTexture).isCompressedTexture||(map as THREE.VideoTexture).isVideoTexture||(map.mipmaps?.length??0)>0)return null;
   const image=map.image as CanvasImageSource&{width:number;height:number};
   if(!image||!Number.isFinite(image.width)||!Number.isFinite(image.height)||Math.min(image.width,image.height)<=0||Math.max(image.width,image.height)<=maxEdge)return null;
   const scale=maxEdge/Math.max(image.width,image.height);
