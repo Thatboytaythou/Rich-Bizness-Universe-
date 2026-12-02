@@ -57,8 +57,8 @@ console.log('Bootstrap identity transitions: optional and required routes, unres
 
 // Actual standalone entry owner: verify identity before evaluating a controller.
 const standaloneSource=readFileSync('apps/web/src/pages/games/standalone-entry.ts','utf8');
-const standaloneJs=ts.transpileModule(standaloneSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/g,line=>line.includes('auth-store')?'const {initializeAuth,getAuthSnapshot,subscribeAuth}=globalThis.__rbStandaloneFixture;':'const {mountOmniMini}=globalThis.__rbStandaloneFixture;');
-for(const scenario of [{name:'account',initial:'A',ready:true,after:'B'},{name:'guest',initial:null,ready:true,after:'A'},{name:'same',initial:'A',ready:true,after:'A'},{name:'unconfirmed',initial:null,ready:false,after:null}]){
+const standaloneJs=ts.transpileModule(standaloneSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/g,line=>line.includes('auth-store')?'const {initializeAuth,getAuthSnapshot,subscribeAuth}=globalThis.__rbStandaloneFixture;':line.includes('supabase/client')?'const {supabase}=globalThis.__rbStandaloneFixture;':'const {mountOmniMini}=globalThis.__rbStandaloneFixture;');
+for(const scenario of [{name:'account',initial:'A',ready:true,after:'B'},{name:'guest',initial:null,ready:true,after:'A'},{name:'same',initial:'A',ready:true,after:'A'},{name:'unconfirmed',initial:null,ready:false,after:null},{name:'mismatched server owner',initial:'A',ready:true,after:'A',serverOwner:'B'},{name:'verification rejected',initial:'A',ready:true,after:'A',serverOwner:null}]){
  const subs=new Set(),handlers=new Map(),events=[];
  let state={ready:false,user:null},release;
  const authPending=new Promise(resolve=>release=resolve);
@@ -67,13 +67,19 @@ for(const scenario of [{name:'account',initial:'A',ready:true,after:'B'},{name:'
  globalThis.document={body:{dataset:{page:'money-road-runner'}},querySelector:()=>app,createElement:element};
  globalThis.location={pathname:'/money-road-runner.html',search:'',hash:'',reload(){events.push('reload')}};
  globalThis.window={addEventListener:(name,fn)=>handlers.set(name,fn),__rbPageCleanup(){events.push('cleanup')}};
- globalThis.__rbStandaloneFixture={initializeAuth:()=>authPending,getAuthSnapshot:()=>state,subscribeAuth(fn){subs.add(fn);fn(state);return()=>subs.delete(fn)},mountOmniMini(slug,failure,lifecycle){assert.equal(slug,'money-road-runner');assert.equal(lifecycle,true);events.push('mini')}};
+ let verifyCalls=0;
+ globalThis.__rbStandaloneFixture={supabase:{auth:{getUser:async token=>{
+   verifyCalls++;assert.equal(token,'fixture-token');assert.deepEqual(events,[]);
+   const id='serverOwner' in scenario?scenario.serverOwner:scenario.initial;
+   return {data:{user:id?{id}:null},error:id?null:Error('verification rejected')};
+ }}},initializeAuth:()=>authPending,getAuthSnapshot:()=>state,subscribeAuth(fn){subs.add(fn);fn(state);return()=>subs.delete(fn)},mountOmniMini(slug,failure,lifecycle){assert.equal(slug,'money-road-runner');assert.equal(lifecycle,true);events.push('mini')}};
  const {bootStandaloneGame}=await import('data:text/javascript;base64,'+Buffer.from(standaloneJs+'\n// '+scenario.name).toString('base64'));
  const start=bootStandaloneGame('money-road-runner',async()=>{assert.equal(state.ready,true);events.push('controller')});
  assert.deepEqual(events,[]);assert.equal(app.dataset.rbGameEntry,'initializing');
- state={ready:scenario.ready,user:scenario.initial?{id:scenario.initial}:null};release(state);
- assert.equal(await start,scenario.ready);
- if(scenario.ready){
+ state={ready:scenario.ready,user:scenario.initial?{id:scenario.initial}:null,session:scenario.initial?{access_token:'fixture-token',user:{id:scenario.initial}}:null};release(state);
+ const accepted=scenario.ready&&!('serverOwner' in scenario);
+ assert.equal(await start,accepted);assert.equal(verifyCalls,scenario.initial?1:0);
+ if(accepted){
    assert.deepEqual(events,['controller','mini']);assert.equal(app.dataset.rbGameAuth,scenario.initial?'account':'guest');
    assert.equal(await bootStandaloneGame('money-road-runner',async()=>assert.fail('duplicate controller')),false);
    state={ready:true,user:scenario.after?{id:scenario.after}:null};

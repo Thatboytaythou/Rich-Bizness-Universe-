@@ -1,4 +1,5 @@
 import {initializeAuth,getAuthSnapshot,subscribeAuth} from '../../core/auth/auth-store';
+import {supabase} from '../../core/supabase/client';
 import {mountOmniMini} from '../../core/navigation/omni-mini';
 
 // Only controllers with explicit, tested activity state receive this navigation.
@@ -37,6 +38,22 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
      location.reload();
    });
    if(closed||leaving){stop();return false;}
+   if(owner){
+     // Session recovery can emit SIGNED_IN from persisted storage before server verification.
+     const token=auth.session?.access_token;
+     if(!token||auth.session?.user.id!==owner){stop();reconnect('Reconnecting your Rich ID','Reload to verify your account.');return false;}
+     let timer:ReturnType<typeof setTimeout>|undefined;
+     try{
+       const verified=await Promise.race([
+         supabase.auth.getUser(token),
+         new Promise<null>(resolve=>{timer=setTimeout(()=>resolve(null),10000);})
+       ]);
+       if(closed||leaving)return false;
+       if(!verified||verified.error||verified.data.user?.id!==owner||getAuthSnapshot().user?.id!==owner){
+         stop();reconnect('Reconnecting your Rich ID','Reload to verify your account.');return false;
+       }
+     }finally{clearTimeout(timer);}
+   }
    root.dataset.rbGameAuth=owner?'account':'guest';
    await load();
    if(closed||leaving||(getAuthSnapshot().user?.id??null)!==owner)return false;
