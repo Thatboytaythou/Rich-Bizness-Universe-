@@ -20,6 +20,41 @@ const cli=[resolve(root,'node_modules/ara3d/dist/cli.js'),resolve(root,'apps/web
 assert.ok(cli,'Pinned Ara exporter is missing');
 const dest=resolve(root,'apps/web/public/character-assets'),temp=mkdtempSync(join(tmpdir(),'rb-hd-'));
 mkdirSync(dest,{recursive:true});const assetDir=join(dest,'ara-1.2.0');rmSync(assetDir,{recursive:true,force:true});cpSync(data,assetDir,{recursive:true});
+// Only replace index views proven exclusive; keep original GLB and all other bytes intact.
+function compactMobileIndexViews(original,copy,source,appended,replacements,meshIndex){
+ if(!replacements.length||original.buffers.length!==1||original.buffers[0].uri||(original.extensionsUsed??[]).some(e=>!/^KHR_materials_/.test(e)&&e!=='KHR_texture_transform'))return null;
+ const accessorRefs=new Map(),viewRefs=new Map();
+ const count=(m,i)=>{if(Number.isInteger(i))m.set(i,(m.get(i)??0)+1);};
+ for(const mesh of original.meshes??[])for(const p of mesh.primitives??[]){count(accessorRefs,p.indices);for(const id of Object.values(p.attributes??{}))count(accessorRefs,id);for(const t of p.targets??[])for(const id of Object.values(t))count(accessorRefs,id);}
+ for(const a of original.animations??[])for(const s of a.samplers??[]){count(accessorRefs,s.input);count(accessorRefs,s.output);}
+ for(const s of original.skins??[])count(accessorRefs,s.inverseBindMatrices);
+ for(const a of original.accessors){count(viewRefs,a.bufferView);count(viewRefs,a.sparse?.indices?.bufferView);count(viewRefs,a.sparse?.values?.bufferView);}
+ for(const i of original.images??[])count(viewRefs,i.bufferView);
+ const replaced=new Map();
+ for(const [pi,oldId,newId] of replacements){
+  const old=original.accessors[oldId],next=copy.accessors[newId],view=old?.bufferView,v=original.bufferViews[view],nv=copy.bufferViews[next.bufferView];
+  if(accessorRefs.get(oldId)!==1||viewRefs.get(view)!==1||!v||!nv||old.sparse||old.extensions||v.extensions||v.buffer!==0||v.byteStride||old.type!=='SCALAR'||replaced.has(view))return null;
+  const bytes=appended.subarray(nv.byteOffset,nv.byteOffset+nv.byteLength);if(bytes.length!==nv.byteLength||bytes.length>=v.byteLength)return null;
+  replaced.set(view,{bytes,pi,oldId,next});
+ }
+ const parts=[];let length=0;const offsets=[];
+ for(const [i,v] of original.bufferViews.entries()){
+   if(v.buffer!==0)return null;
+   const prior=source.subarray(v.byteOffset??0,(v.byteOffset??0)+v.byteLength);
+   if(prior.length!==v.byteLength)return null;
+   const bytes=replaced.get(i)?.bytes??prior,pad=(4-length%4)%4;
+   if(pad){parts.push(Buffer.alloc(pad));length+=pad;}offsets.push(length);parts.push(bytes);length+=bytes.length;
+ }
+ const binary=Buffer.concat(parts);if(binary.length>=appended.length)return null;
+ for(const [i,v] of original.bufferViews.entries()){
+   const replacement=replaced.get(i);copy.bufferViews[i]={...v,byteOffset:offsets[i],byteLength:replacement?.bytes.length??v.byteLength};
+   if(replacement){const {pi,oldId,next}=replacement;copy.accessors[oldId]={...next,bufferView:i};copy.meshes[meshIndex].primitives[pi].indices=oldId;}
+   else assert.deepEqual(binary.subarray(offsets[i],offsets[i]+v.byteLength),source.subarray(v.byteOffset??0,(v.byteOffset??0)+v.byteLength),'Non-index GLB bytes changed');
+ }
+ copy.accessors.length=original.accessors.length;copy.bufferViews.length=original.bufferViews.length;
+ return binary;
+}
+
 const reports=[];
 const catalog=JSON.parse(readFileSync(join(data,'catalog.json'),'utf8'));for(const entry of catalog.skins)assert.equal(surfaceRole(entry.material.name),'skin','Unmapped skin '+entry.id);for(const entry of catalog.hair)assert.equal(surfaceRole(entry.material.name),'hair','Unmapped hair '+entry.id);for(const entry of catalog.eyes)assert.equal(surfaceRole(entry.material.name),'eye','Unmapped eyes '+entry.id);assert.ok(catalog.hair.some(h=>h.id==='bob01'));const sliderIds=new Set(catalog.sliders.flatMap(group=>group.sliders.map(slider=>slider.id)));for(const [field,id] of Object.entries(morphs))assert.ok(sliderIds.has(id),'Anatomy control '+field+' points to absent asset target '+id);
 try{
@@ -66,7 +101,7 @@ try{
     // Export a separate index-only mobile groom and fitted garment LOD. Retain full source GLB.
     groomProbe={sourceTriangles:triangles,variants:[]};
     for(const quality of ['auto','detail']){
-      const copy=JSON.parse(JSON.stringify(j)),originalBin=Buffer.from(b.subarray(offset,offset+j.buffers[0].byteLength)),chunks=[originalBin];let length=originalBin.length,removed=0,clusters=0,cells=0,indexBytesSaved=0;const reductions=[];
+      const copy=JSON.parse(JSON.stringify(j)),originalBin=Buffer.from(b.subarray(offset,offset+j.buffers[0].byteLength)),chunks=[originalBin];let length=originalBin.length,removed=0,clusters=0,cells=0,indexBytesSaved=0;const reductions=[],indexReplacements=[];
       const copyMesh=copy.meshes[skinnedNode.mesh];
       for(const [pi,p] of mesh.primitives.entries()){
         const material=j.materials[p.material]?.name??'',beard=/^beard$/i.test(material);
@@ -78,10 +113,10 @@ try{
         else {const geo=new THREE.BufferGeometry();for(const [k,a] of Object.entries({position:'POSITION',normal:'NORMAL',uv:'TEXCOORD_0',skinIndex:'JOINTS_0',skinWeight:'WEIGHTS_0'}))if(p.attributes[a]!==undefined)geo.setAttribute(k,read(p.attributes[a],k==='skinIndex'));geo.setIndex(read(p.indices,true));geo.morphTargetsRelative=true;if(p.targets?.length)geo.morphAttributes.position=p.targets.map(t=>t.POSITION===undefined?new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*3),3):read(t.POSITION));const reduced=reducePhoneWardrobe(geo,[0],1,idx.length/3,protectedVertices);if(reduced){lod={indices:Array.from(reduced.geometry.index.array),removedTriangles:reduced.removedTriangles,clusters:0,cells:0};reduced.geometry.dispose();}geo.dispose();}
         if(!lod)continue;reductions.push({material,removed:lod.removedTriangles});
         const pad=(4-length%4)%4;if(pad){chunks.push(Buffer.alloc(pad));length+=pad;}const short=lod.indices.every(v=>Number.isInteger(v)&&v>=0&&v<=65535),width=short?2:4;const data=Buffer.alloc(lod.indices.length*width);for(const [i,v] of lod.indices.entries()){assert.ok(Number.isInteger(v)&&v>=0&&v<positions.count);if(short)data.writeUInt16LE(v,i*width);else data.writeUInt32LE(v,i*width);}indexBytesSaved+=lod.indices.length*(4-width);
-        const view=copy.bufferViews.length;copy.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target:34963});const accessor=copy.accessors.length;copy.accessors.push({bufferView:view,componentType:short?5123:5125,count:lod.indices.length,type:'SCALAR'});copyMesh.primitives[pi].indices=accessor;chunks.push(data);length+=data.length;removed+=lod.removedTriangles;clusters+=lod.clusters;cells+=lod.cells;
+        const view=copy.bufferViews.length;copy.bufferViews.push({buffer:0,byteOffset:length,byteLength:data.length,target:34963});const accessor=copy.accessors.length;copy.accessors.push({bufferView:view,componentType:short?5123:5125,count:lod.indices.length,type:'SCALAR'});copyMesh.primitives[pi].indices=accessor;indexReplacements.push([pi,p.indices,accessor]);chunks.push(data);length+=data.length;removed+=lod.removedTriangles;clusters+=lod.clusters;cells+=lod.cells;
       }
-      const measured=triangles-removed;let filename=null;
-      if(removed){copy.buffers[0].byteLength=length;const binary=Buffer.concat(chunks);let json=Buffer.from(JSON.stringify(copy));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const binPadded=Buffer.concat([binary,Buffer.alloc((4-binary.length%4)%4)]);const h=Buffer.alloc(20),bh=Buffer.alloc(8);h.writeUInt32LE(0x46546c67,0);h.writeUInt32LE(2,4);h.writeUInt32LE(20+json.length+8+binPadded.length,8);h.writeUInt32LE(json.length,12);h.writeUInt32LE(0x4e4f534a,16);bh.writeUInt32LE(binPadded.length,0);bh.writeUInt32LE(0x004e4942,4);filename='rb-elite-emerald-legacy-groom-'+(quality==='auto'?'adaptive':'enhanced')+'.glb';writeFileSync(join(dest,filename),Buffer.concat([h,json,bh,binPadded]));assert.equal(copy.skins.length,j.skins.length);assert.equal(copy.animations.length,j.animations.length);}
+      const measured=triangles-removed;let filename=null,compactedBytes=0;
+      if(removed){const appended=Buffer.concat(chunks),compacted=compactMobileIndexViews(j,copy,originalBin,appended,indexReplacements,skinnedNode.mesh),binary=compacted??appended;compactedBytes=appended.length-binary.length;copy.buffers[0].byteLength=binary.length;let json=Buffer.from(JSON.stringify(copy));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);const binPadded=Buffer.concat([binary,Buffer.alloc((4-binary.length%4)%4)]);const h=Buffer.alloc(20),bh=Buffer.alloc(8);h.writeUInt32LE(0x46546c67,0);h.writeUInt32LE(2,4);h.writeUInt32LE(20+json.length+8+binPadded.length,8);h.writeUInt32LE(json.length,12);h.writeUInt32LE(0x4e4f534a,16);bh.writeUInt32LE(binPadded.length,0);bh.writeUInt32LE(0x004e4942,4);filename='rb-elite-emerald-legacy-groom-'+(quality==='auto'?'adaptive':'enhanced')+'.glb';writeFileSync(join(dest,filename),Buffer.concat([h,json,bh,binPadded]));assert.equal(copy.skins.length,j.skins.length);assert.equal(copy.animations.length,j.animations.length);}
       // Fail the release if the actual written mobile GLB is missing, over budget or corrupt.
       assert.ok(filename && removed>0,'Emerald mobile variant not exported: '+quality);
       const written=readFileSync(join(dest,filename));
@@ -97,9 +132,9 @@ try{
       assert.ok(verified>0 && verified<phoneTriangleBudget(quality),'Emerald '+quality+' geometry budget exceeded: '+verified);
       console.log('V1 hard Emerald geometry gate: '+quality+' '+verified+' < '+phoneTriangleBudget(quality));
       const writtenBin=written.subarray(20+written.readUInt32LE(12)+8);
-      for(const [pi,p] of writtenJson.meshes[skinnedNode.mesh].primitives.entries()){if(p.indices===mesh.primitives[pi].indices)continue;const a=writtenJson.accessors[p.indices],v=writtenJson.bufferViews[a.bufferView],width=a.componentType===5123?2:4;assert.ok([5123,5125].includes(a.componentType));assert.equal(v.byteLength,a.count*width);for(let i=0;i<a.count;i++){const index=width===2?writtenBin.readUInt16LE(v.byteOffset+i*width):writtenBin.readUInt32LE(v.byteOffset+i*width);assert.ok(index<writtenJson.accessors[p.attributes.POSITION].count,'Mobile index out of range');}}
-      console.log('V1 Emerald index encoding '+quality+': '+indexBytesSaved+' bytes avoided versus uint32; GLB '+written.length+' bytes');
-      groomProbe.variants.push({quality,filename,triangles:measured,removedTriangles:removed,clusters,cells,reductions,indexBytesSaved,bytes:written.length,admitted:admitsPhoneMesh(quality,measured)});
+      for(const [pi,p] of writtenJson.meshes[skinnedNode.mesh].primitives.entries()){if(!indexReplacements.some(([index])=>index===pi))continue;const a=writtenJson.accessors[p.indices],v=writtenJson.bufferViews[a.bufferView],width=a.componentType===5123?2:4;assert.ok([5123,5125].includes(a.componentType));assert.equal(v.byteLength,a.count*width);for(let i=0;i<a.count;i++){const index=width===2?writtenBin.readUInt16LE(v.byteOffset+i*width):writtenBin.readUInt32LE(v.byteOffset+i*width);assert.ok(index<writtenJson.accessors[p.attributes.POSITION].count,'Mobile index out of range');}}
+      console.log('V1 Emerald index encoding '+quality+': '+indexBytesSaved+' bytes avoided versus uint32; compacted '+compactedBytes+' bytes; GLB '+written.length+' bytes');
+      groomProbe.variants.push({quality,filename,triangles:measured,removedTriangles:removed,clusters,cells,reductions,indexBytesSaved,compactedBytes,bytes:written.length,admitted:admitsPhoneMesh(quality,measured)});
     }console.log('V1 actual Emerald groom GLB: '+JSON.stringify(groomProbe));}
   }
   let originalSculpt=null;

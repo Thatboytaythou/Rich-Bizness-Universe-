@@ -38,6 +38,14 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-media-layout.mjs
+      - name: Exercise actual Sports recovery in Chromium and WebKit
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-sports-component.mjs
+      - name: Exercise actual private Messages controller in Chromium
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-messages-component.mjs
       - name: Render original meshes and game paint helpers in WebGL and Canvas
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
