@@ -16,6 +16,21 @@ export type Database = {
       feature_flags: Table; feed_comments: Table; feed_post_likes: Table; feed_post_views: Table; feed_posts: Table; followers: Table;
       game_alert_subscriptions: Table; game_categories: Table; game_challenges: Table; game_clips: Table; game_comments: Table; game_levels: Table; game_likes: Table; game_missions: Table; game_moves: Table; game_platform_accounts: Table; game_player_progress: Table; game_rewards: Table; game_room_members: Table; game_rooms: Table; game_runtime_manifests: Table; game_scores: Table; game_sessions: Table; game_stream_links: Table; game_tournaments: Table; gamer_profiles: Table; games: Table; gaming_uploads: Table;
       rb_learning_preferences: Table; rb_learning_classes: Table; rb_learning_projects: Table;
+      // Candidate Academy contracts: these declarations describe proposed schema,
+      // not proof that the tables or RPC have been deployed to production.
+      rb_learning_review_requests: {
+        Row: { id: string; user_id: string; class_id: string; revision: string; goal: string; work: string; next_step: string; created_at: string };
+        Insert: { user_id: string; class_id: string; revision: string; goal: string; work: string; next_step: string };
+        Update: Record<string, never>; Relationships: [];
+      };
+      rb_learning_review_assignments: {
+        Row: { request_id: string; instructor_id: string; active: boolean };
+        Insert: Record<string, never>; Update: Record<string, never>; Relationships: [];
+      };
+      rb_learning_certificates: {
+        Row: { id: string; request_id: string; user_id: string; class_id: string; instructor_id: string; issued_at: string };
+        Insert: Record<string, never>; Update: Record<string, never>; Relationships: [];
+      };
       layout_presets: Table;
       live_alert_subscriptions: Table; live_categories: Table; live_chat_messages: Table; live_reactions: Table; live_recordings: Table; live_stream_bans: Table; live_stream_cards: Table; live_stream_members: Table; live_stream_purchases: Table; live_streams: Table; live_tips: Table; live_view_sessions: Table; livekit_room_events: Table;
       meta_avatars: Table; meta_chat_messages: Table; meta_inventory: Table; meta_items: Table; meta_portals: Table; meta_room_members: Table; meta_rooms: Table; meta_stream_links: Table; meta_visits: Table; meta_world_likes: Table; meta_worlds: Table;
@@ -37,6 +52,7 @@ export type Database = {
     };
     Views: { active_brand_assets: Table; creator_products: Table };
     Functions: {
+      rb_learning_approve_review: { Args: { p_request: string }; Returns: string };
       rb_admin_action: { Args: { p_action: string; p_target_id: string; p_value?: Json }; Returns: Json };
       rb_admin_snapshot: { Args: { p_limit?: number }; Returns: Json };
       rb_creator_dimension_snapshot: { Args: Record<string, never>; Returns: Json };
