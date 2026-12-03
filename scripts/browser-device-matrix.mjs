@@ -16,17 +16,20 @@ const games=new Set(GAMES.map(g=>g.slug+'.html'));
 const privatePages=new Set(['portal','meta','creator','creator-dimensions','admin','edit-profile','settings','notifications','messages','upload','avatar','avatar-characters']);
 const sizes=[{width:320,height:568},{width:360,height:640},{width:390,height:844},{width:430,height:932},{width:844,height:390},{width:768,height:1024},{width:1024,height:768}];
 const results=[];
+const record=result=>{results.push(result);console.log('Device matrix route '+JSON.stringify(result));};
 try{
  for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await engine.launch(name==='chromium'?{headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{headless:true});
   try{
    for(let offset=0;offset<entries.length;offset+=4)await Promise.all(entries.slice(offset,offset+4).map(async file=>{
     const context=await browser.newContext({viewport:sizes[0],deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-    const errors=[];let p;try{
+    const errors=[];let p;let phase='setup',viewport=null,checked=0;try{
       await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
       p=await context.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
       const owner=readFileSync(resolve('apps/web',file),'utf8').match(/<body\b[^>]*\bdata-page=["']([^"']+)["']/i)?.[1];
+      phase='navigation';
       const response=await p.goto(origin+'/'+file,{waitUntil:'domcontentloaded',timeout:20000});assert.ok(response?.ok(),'entry unavailable');
+      phase='route readiness';
       if(owner==='profile'){
        // An anonymous visit to /profile.html without an ID intentionally enters Rich ID.
        await p.locator('#authForm').waitFor({state:'visible',timeout:18000});
@@ -47,26 +50,33 @@ try{
        }
        assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');
       }
+      phase='viewport layout';
       for(const size of sizes){
+       viewport=size;
        await p.setViewportSize(size);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
        const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
        assert.ok(bounds.children>0&&bounds.appWidth>0,'blank application');
        assert.ok(bounds.overflow<=2,'overflow at '+size.width+'x'+size.height+': '+JSON.stringify(bounds));
+       checked++;
       }
+      phase='public profile verification';
       if(owner==='profile'){
        // Test public identity-addressed Profile separately, with the isolated backend blocked.
        await p.goto(origin+'/profile.html?id=22222222-2222-4222-8222-222222222222',{waitUntil:'domcontentloaded',timeout:20000});
        await p.waitForFunction(()=>document.body.dataset.page==='profile'&&document.body.dataset.rbTransitionState==='skipped'&&document.querySelector('#app')?.childElementCount>0,{},{timeout:20000});
        assert.equal(new URL(p.url()).pathname,'/profile.html');assert.equal(await p.locator('.rb-section-reveal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));
       }
+      phase='uncaught exceptions';
       assert.deepEqual(errors,[],'uncaught page errors');
-      results.push({engine:name,file,passed:true,viewports:sizes.length});
-    }catch(e){results.push({engine:name,file,passed:false,error:String(e.message).slice(0,900),errors});}finally{await context.close();}
+      record({engine:name,file,passed:true,viewports:checked});
+    }catch(e){record({engine:name,file,passed:false,phase,viewport,viewports:checked,error:String(e.message).slice(0,900),errors});}finally{await context.close();}
    }));
    const normal=await browser.newContext({viewport:sizes[2],isMobile:true,hasTouch:true,reducedMotion:'no-preference'});try{await normal.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());const p=await normal.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{window.rbTransitionEvidence=[];document.addEventListener('animationstart',event=>{const el=event.target;if(!(el instanceof Element)||!el.classList.contains('rb-section-reveal'))return;const s=getComputedStyle(el);window.rbTransitionEvidence.push({pointer:s.pointerEvents,animation:event.animationName,appVisible:!!document.querySelector('#app')?.getBoundingClientRect().width});},true);});for(const [i,file] of ['feed.html','rich-chess.html','on-the-go-dash.html'].entries()){if(i===0)await p.goto(origin+'/'+file);else{await p.evaluate(target=>{const a=document.createElement('a');a.id='rbTransitionTestLink';a.href='/'+target;a.textContent='Transition fixture link';a.style.cssText='position:fixed;top:0;left:0;z-index:10000;background:white;color:black;padding:8px';document.body.append(a);},file);await Promise.all([p.waitForURL(origin+'/'+file),p.locator('#rbTransitionTestLink').click()]);}await p.waitForFunction(()=>['complete','skipped'].includes(document.body.dataset.rbTransitionState??''),{},{timeout:18000});assert.equal(await p.locator('body').getAttribute('data-rb-transition-rendered'),'true','transition animation never started: '+file);const evidence=await p.evaluate(()=>window.rbTransitionEvidence);assert.ok(evidence.some(e=>e.pointer==='none'&&e.animation==='rb-section-arrival'&&e.appVisible),'transition effect was not rendered: '+file);assert.equal(await p.locator('.rb-section-reveal').count(),0);assert.equal(await p.locator('#app').isVisible(),true);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'transition caused horizontal overflow');}assert.deepEqual(errors,[]);console.log('Actual '+name+' section transitions PASS: feed, standalone game and dashboard; nonblocking effect and cleanup.');}finally{await normal.close();}
   }finally{await browser.close();}
  }
- for(const result of results)console.log(JSON.stringify(result));
+ const checkedViewports=results.reduce((sum,result)=>sum+result.viewports,0);
+ console.log('Cross-engine viewport assertions completed: '+checkedViewports+'/'+(entries.length*2*sizes.length));
  console.log('Cross-engine mobile matrix: '+results.filter(r=>r.passed).length+'/'+(entries.length*2)+' entry-engine combinations, '+sizes.length+' viewport sizes each (guest/isolated only)');
  assert.equal(results.filter(r=>r.passed).length,entries.length*2,'device compatibility regression');
+ assert.equal(checkedViewports,entries.length*2*sizes.length,'viewport assertion coverage regression');
 }finally{await new Promise(r=>server.close(r));}

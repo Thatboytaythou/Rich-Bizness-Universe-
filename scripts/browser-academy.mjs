@@ -9,7 +9,7 @@ export async function testAcademy(browser, origin) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
   const token = [encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp}),encode('local-fixture')].join('.');
   const lesson = {id:'first-offer',category:'Business and money skills',title:'Price your first offer',lesson:'Fixture lesson',worked_example:'Fixture example',project:'Pricing plan',prompts:['Customer','Calculation','Next test']};
-  let gender = 'undisclosed', project;
+  let gender = 'undisclosed', project, holdSave;
   try {
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.addInitScript(({user,token,exp}) => {
@@ -37,9 +37,10 @@ export async function testAcademy(browser, origin) {
           assert.equal(request.postDataJSON().user_id,user.id);
           assert.equal(project,undefined);
         } else if (request.method() === 'PATCH') {
-          assert.equal(url.searchParams.get('revision'),'eq.'+project.revision);
           assert.equal(url.searchParams.get('user_id'),'eq.'+user.id);
+          if (url.searchParams.get('revision') !== 'eq.'+project.revision) return reply([]);
         } else return reply({},405);
+        if (holdSave) await holdSave.promise;
         project = {...project,...request.postDataJSON()}; return reply([project]);
       }
       return reply([]);
@@ -67,11 +68,27 @@ export async function testAcademy(browser, origin) {
     await card.getByRole('button',{name:'Finish project'}).click();
     await card.getByText('Answer all three project prompts to finish.').waitFor();
     await card.getByLabel('Customer').fill('Local print buyers');
-    await card.getByRole('button',{name:'Save draft'}).click();
+    let releaseSave;
+    holdSave = {promise:new Promise(resolve=>{releaseSave=resolve;})};
+    try {
+      await card.getByRole('button',{name:'Save draft'}).click();
+      assert.equal(await card.getByLabel('Customer').isDisabled(),true,'Pending save must freeze editable fields');
+      assert.equal(await card.getByRole('button',{name:'Finish project'}).isDisabled(),true,'Pending save must block a duplicate submit');
+    } finally { releaseSave(); holdSave=undefined; }
     await card.getByText('Draft saved to your Rich ID.').waitFor();
+    assert.equal(await card.getByLabel('Customer').isEnabled(),true);
     await page.reload();
     await card.locator('summary').click();
     assert.equal(await card.getByLabel('Customer').inputValue(),'Local print buyers');
+    project={...project,revision:'22222222-2222-4222-8222-222222222222',goal:'Saved in another tab'};
+    await card.getByLabel('Customer').fill('Unsaved local answer');
+    await card.getByRole('button',{name:'Save draft'}).click();
+    await card.getByText('Save could not be confirmed. Copy your answers, then reload the latest version.').waitFor();
+    assert.equal(project.goal,'Saved in another tab');
+    assert.equal(await card.getByLabel('Customer').inputValue(),'Unsaved local answer');
+    await page.reload(); await card.locator('summary').click();
+    assert.equal(await card.getByLabel('Customer').inputValue(),'Saved in another tab');
+    await card.getByLabel('Customer').fill('Local print buyers');
     await card.getByLabel('Calculation').fill('18 - 6 = 12');
     await card.getByLabel('Next test').fill('Ask three buyers');
     await card.getByRole('button',{name:'Finish project'}).click();

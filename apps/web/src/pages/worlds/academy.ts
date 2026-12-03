@@ -186,6 +186,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
         const changes = {goal,work,next_step,finished,revision:secureId()};
         const table = supabase.from('rb_learning_projects');
         draft.disabled = finish.disabled = true;
+        fields.forEach(input => { input.disabled = true; });
         try {
           const request = existing
             ? table.update(changes).eq('user_id',uid).eq('class_id',lesson.id).eq('revision',existing.revision)
@@ -198,7 +199,10 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
           existing = data as Project; setTitle(); nextSteps.hidden = !existing.finished;
           status.textContent = finished ? 'Project completed and saved to your Rich ID.' : 'Draft saved to your Rich ID.';
         } catch { if (active(root,uid)) status.textContent = 'Connection interrupted. Check your saved version before retrying.'; }
-        finally { if (active(root,uid)) draft.disabled = finish.disabled = false; }
+        finally { if (active(root,uid)) {
+          draft.disabled = finish.disabled = false;
+          fields.forEach(input => { input.disabled = false; });
+        } }
       };
     }
   } catch {
