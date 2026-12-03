@@ -1,0 +1,30 @@
+# V1 schema reconciliation checkpoint — December 2, 2026 (US Eastern)
+
+Baseline: 47a0fd9e0acf64032727bc7710b896dac6f19730. Read-only comparison of production migration version/name metadata to exact repository tree. No SQL replay, migration-ledger repair, credentials or user records were modified.
+
+| Comparison | Count |
+| --- | ---: |
+| Production ledger versions | 316 |
+| Repository migration SQL files | 99 |
+| Exact version and name matches | 25 |
+| Name match, different version | 62 |
+| Version match, different name (without name match) | 0 |
+| Neither name nor version matched | 12 |
+| Production ledger rows without repository name match | 229 |
+| Duplicate repository versions | 0 |
+
+Name matching is not SQL equivalence. Do not infer that a migration is missing merely from filename or version mismatch. Compare normalized SQL and current catalog definitions before proposing any reconciliation. Never replay the 229 unmatched ledger rows blindly.
+
+## Read-only capability checks
+
+Present: xp_event_queue, xp_events, user_xp_ledger, user_levels, dm_call_sessions, rb_xp_snapshot(uuid), rb_apply_xp_queue_row(uuid).
+
+Absent: rb_learning_preferences, rb_learning_classes, rb_learning_projects, rb_dm_authorize_call_v2(uuid). No Academy, classroom, learning or certificate event key was returned by the XP catalog query.
+
+Implications: the Academy schema is a candidate proposal only; existing public-stream transport is not proof of private classroom authorization. The verified DM token path fails closed without its v2 RPC. No Academy completion is eligible for canonical XP until a verified persisted source and event policy are approved and tested in isolation. No direct client writes to the XP ledger or balances.
+
+## Baseline verification
+
+Browser 47017062872: 56/56 routes, 28/28 mounted games, 112/112 entry-engine combinations, 784/784 viewport assertions; isolated Runner and LiveKit two-participant tests passed. Compiler 47017062895 and isolated DB 47017062949 passed. Vercel dpl_EJG44Lfg2E2NjdvozB9qieo7Vk4R ready. Hosted authenticated gate was not run: test identity not configured in this workflow.
+
+Release remains blocked by missing production contracts and hosted authentication verification. No production promotion authorized.

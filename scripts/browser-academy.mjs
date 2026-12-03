@@ -9,7 +9,8 @@ export async function testAcademy(browser, origin) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
   const token = [encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp}),encode('local-fixture')].join('.');
   const lesson = {id:'first-offer',category:'Business and money skills',title:'Price your first offer',lesson:'Fixture lesson',worked_example:'Fixture example',project:'Pricing plan',prompts:['Customer','Calculation','Next test']};
-  let gender = 'undisclosed', project, holdSave;
+  const cashLesson = {...lesson,id:'cash-calendar',title:'Map a week of cash'};
+  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false;
   try {
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.addInitScript(({user,token,exp}) => {
@@ -29,7 +30,7 @@ export async function testAcademy(browser, origin) {
         if (request.method() === 'POST') { assert.equal(request.postDataJSON().user_id,user.id); gender = request.postDataJSON().gender; }
         return reply([{gender}]);
       }
-      if (table === 'rb_learning_classes') return reply(gender === 'female' ? [lesson] : []);
+      if (table === 'rb_learning_classes') return reply(gender === 'female' ? [lesson,cashLesson] : []);
       if (table === 'rb_learning_projects') {
         if (gender !== 'female') return reply({},403);
         if (request.method() === 'GET') return reply(project ? [project] : []);
@@ -41,6 +42,7 @@ export async function testAcademy(browser, origin) {
           if (url.searchParams.get('revision') !== 'eq.'+project.revision) return reply([]);
         } else return reply({},405);
         if (holdSave) await holdSave.promise;
+        if (mismatchedReceipt) { mismatchedReceipt=false; return reply([{...project,...request.postDataJSON(),revision:'33333333-3333-4333-8333-333333333333'}]); }
         project = {...project,...request.postDataJSON()}; return reply([project]);
       }
       return reply([]);
@@ -54,6 +56,14 @@ export async function testAcademy(browser, origin) {
     await prefs.getByRole('combobox').selectOption('female');
     await prefs.getByRole('button',{name:'Save private preference'}).click();
     await prefs.getByRole('link',{name:'Enter Women’s Academy'}).click();
+    const cash=page.locator('.academy details').filter({hasText:'Map a week of cash'});
+    await cash.locator('summary').click();
+    await cash.getByText('Tuesday balance: $20.00. Friday closing balance: $70.00. No cash shortfall in this example.',{exact:true}).waitFor();
+    await cash.getByLabel('Tuesday supply bill').fill('80');
+    await cash.getByText('Tuesday balance: -$20.00. Friday closing balance: $30.00. Cash shortfall before Friday: $20.00.',{exact:true}).waitFor();
+    await cash.getByLabel('Friday customer receipt').fill('');
+    await cash.getByText('Enter three valid non-negative amounts.',{exact:true}).waitFor();
+    await cash.locator('summary').click();
     const card = page.locator('.academy details').first();
     await card.locator('summary').click();
     await card.getByText('Contribution per sale: $12.00. Break-even sales: 4.',{exact:true}).waitFor();
@@ -88,6 +98,11 @@ export async function testAcademy(browser, origin) {
     assert.equal(await card.getByLabel('Customer').inputValue(),'Unsaved local answer');
     await page.reload(); await card.locator('summary').click();
     assert.equal(await card.getByLabel('Customer').inputValue(),'Saved in another tab');
+    mismatchedReceipt=true;
+    await card.getByLabel('Customer').fill('Unconfirmed receipt');
+    await card.getByRole('button',{name:'Save draft'}).click();
+    await card.getByText('Save could not be confirmed. Copy your answers, then reload the latest version.').waitFor();
+    assert.equal(project.goal,'Saved in another tab');
     await card.getByLabel('Customer').fill('Local print buyers');
     await card.getByLabel('Calculation').fill('18 - 6 = 12');
     await card.getByLabel('Next test').fill('Ask three buyers');

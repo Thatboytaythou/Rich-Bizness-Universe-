@@ -115,6 +115,31 @@ function pricingPractice() {
   section.append(output); calculate(); return section;
 }
 
+function cashPractice() {
+  const section = element('section');
+  section.append(element('h3','Interactive cash calendar'),element('p','Practice with fictional cash amounts. A receipt that arrives after a bill cannot cover that bill on time.'));
+  const makeAmount = (labelText:string,value:string) => {
+    const label = element('label',labelText), input = element('input');
+    input.type='number'; input.min='0'; input.max='100000000'; input.step='0.01'; input.value=value;
+    label.append(input); section.append(label); return input;
+  };
+  const opening=makeAmount('Monday opening cash','60');
+  const bill=makeAmount('Tuesday supply bill','40');
+  const receipt=makeAmount('Friday customer receipt','50');
+  const output=element('p'); output.setAttribute('role','status');
+  const money=(cents:number)=>(cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const calculate=()=>{
+    if ([opening,bill,receipt].some(input=>!input.value||!input.validity.valid||!Number.isFinite(input.valueAsNumber))) {
+      output.textContent='Enter three valid non-negative amounts.'; return;
+    }
+    const start=Math.round(opening.valueAsNumber*100), afterBill=start-Math.round(bill.valueAsNumber*100);
+    const closing=afterBill+Math.round(receipt.valueAsNumber*100);
+    output.textContent='Tuesday balance: '+money(afterBill)+'. Friday closing balance: '+money(closing)+'. '+(afterBill<0?'Cash shortfall before Friday: '+money(-afterBill)+'.':'No cash shortfall in this example.');
+  };
+  [opening,bill,receipt].forEach(input=>input.addEventListener('input',calculate));
+  section.append(output); calculate(); return section;
+}
+
 function completionLinks(lesson: Lesson) {
   const section = element('section');
   section.append(element('h3','Your next steps'),element('p','Your project is saved privately to your Rich ID. This is self-completed coursework, not an independently verified certificate or an XP award.'));
@@ -166,6 +191,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
       card.append(title, element('p', lesson.lesson), element('h3','Worked example'), element('p',lesson.worked_example),
         element('h3','Your project'),element('p',lesson.project),form);
       if (lesson.id === 'first-offer') card.insertBefore(pricingPractice(),form);
+      if (lesson.id === 'cash-calendar') card.insertBefore(cashPractice(),form);
       const nextSteps = completionLinks(lesson); nextSteps.hidden = !existing?.finished;
       const fields = (['goal','work','next_step'] as const).map((key, index) => {
         const label = element('label',lesson.prompts[index]), input = element('textarea');
@@ -193,7 +219,8 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
             : table.insert({...changes,user_id:uid,class_id:lesson.id});
           const {data,error} = await request.select('class_id,goal,work,next_step,finished,revision').maybeSingle();
           if (!active(root,uid)) return;
-          if (error || !data) {
+          if (error || !data || data.class_id !== lesson.id || data.revision !== changes.revision ||
+            data.goal !== goal || data.work !== work || data.next_step !== next_step || data.finished !== finished) {
             status.textContent = 'Save could not be confirmed. Copy your answers, then reload the latest version.'; return;
           }
           existing = data as Project; setTitle(); nextSteps.hidden = !existing.finished;
