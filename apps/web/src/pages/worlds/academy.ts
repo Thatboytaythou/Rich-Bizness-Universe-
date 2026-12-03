@@ -161,13 +161,39 @@ function completionLinks(lesson: Lesson) {
 const reviewMode = () => new URLSearchParams(location.search).get('mode') === 'review';
 const reviewId = (value:unknown):value is string => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+function mentorPanel(uid:string,requestId:string,instructor:boolean){
+  const section=element('section'),status=element('p','Checking mentorship availability…'),change=element('button'),refresh=element('button','Refresh mentorship status'),contact=element('a','Open Rich Messages');
+  status.setAttribute('role','status');change.type=refresh.type='button';change.hidden=contact.hidden=true;
+  section.append(element('h4','Optional mentorship'),element('p','Both participants must agree. This does not share coursework, start a video call or override messaging privacy.'),status,change,refresh,contact);
+  let busy=false,accepted=false;
+  const update=async(accept?:boolean)=>{
+    if(busy||!active(section,uid))return;
+    busy=true;change.disabled=refresh.disabled=true;contact.hidden=true;
+    try{
+      const {data,error}=await supabase.rpc('rb_learning_mentor_consent',{p_request:requestId,...(accept===undefined?{}:{p_accept:accept})});
+      if(!active(section,uid))return;
+      if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error('Unconfirmed mentorship');
+      if(data.available!==true){change.hidden=true;status.textContent='Mentorship is not available for this assignment.';return;}
+      accepted=instructor?data.instructor_accepted===true:data.learner_accepted===true;
+      change.hidden=instructor&&data.learner_accepted!==true;
+      change.textContent=accepted?'Withdraw mentorship consent':instructor?'Accept mentorship request':'Request mentorship';
+      status.textContent=data.learner_accepted===true&&data.instructor_accepted===true?'Both participants agreed. Existing messaging and call protections still apply.':data.learner_accepted===true?'Waiting for instructor consent.':'No mentorship requested.';
+      if(data.learner_accepted===true&&data.instructor_accepted===true&&reviewId(data.peer)&&data.peer!==uid){contact.href='/messages.html?to='+encodeURIComponent(data.peer);contact.hidden=false;}
+    }catch{if(active(section,uid)){change.hidden=true;status.textContent='Mentorship status unavailable. Refresh before trying again.';}}
+    finally{busy=false;if(active(section,uid))change.disabled=refresh.disabled=false;}
+  };
+  change.onclick=()=>void update(!accepted);refresh.onclick=()=>void update();
+  return {section,load:()=>void update()};
+}
+
 function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project:()=>Project|undefined,unchanged:()=>boolean) {
   const panel=element('section'), status=element('p','Checking review and certificate status…');
   const submit=element('button','Submit saved project for instructor review'), refresh=element('button','Refresh review status');
   submit.type=refresh.type='button'; submit.disabled=true; status.setAttribute('role','status');
   panel.append(element('h3','Instructor review'),element('p','Optional: submitting shares only this saved project version with an assigned reviewer. No payment or XP award is made by submitting.'),status,submit,refresh);
   section.append(panel);
-  let busy=false;
+  let busy=false, mentor:HTMLElement|undefined;
+  const attachMentor=(id:string)=>{mentor?.remove();const view=mentorPanel(uid,id,false);mentor=view.section;panel.append(mentor);view.load();};
   const load=async()=>{
     if(busy||!active(panel,uid))return;
     busy=true;submit.disabled=refresh.disabled=true;
@@ -183,7 +209,7 @@ function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project
       const request=await supabase.from('rb_learning_review_requests').select('id,revision').eq('user_id',uid).eq('class_id',lesson.id).eq('revision',saved.revision).maybeSingle();
       if(!active(panel,uid)||project()?.revision!==saved.revision)return;
       if(request.error)throw request.error;
-      if(request.data){status.textContent='Saved version submitted for instructor review.';return;}
+      if(request.data&&reviewId(request.data.id)){status.textContent='Saved version submitted for instructor review.';attachMentor(request.data.id);return;}
       status.textContent='This saved version is ready to submit.';submit.disabled=false;
     } catch {if(active(panel,uid))status.textContent='Review service unavailable. Your saved project is unchanged.';}
     finally {busy=false;if(active(panel,uid))refresh.disabled=false;}
@@ -197,7 +223,7 @@ function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project
       const {data,error}=await supabase.from('rb_learning_review_requests').insert({user_id:uid,class_id:lesson.id,revision:saved.revision,goal:saved.goal,work:saved.work,next_step:saved.next_step}).select('id,revision').maybeSingle();
       if(!active(panel,uid))return;
       if(error||!data||!reviewId(data.id)||data.revision!==saved.revision)throw Error('Unconfirmed review');
-      status.textContent='Saved version submitted for instructor review.';
+      status.textContent='Saved version submitted for instructor review.';attachMentor(data.id);
     }catch{if(active(panel,uid))status.textContent='Submission not confirmed. Refresh status before retrying.';}
     finally{busy=false;if(active(panel,uid))refresh.disabled=false;}
   };
@@ -237,6 +263,7 @@ async function mountInstructorReview(container:HTMLElement,uid:string){
         }catch{if(active(card,uid))result.textContent='Approval not confirmed. Refresh assigned reviews before retrying.';}
       };
       root.append(card);
+      const mentor=mentorPanel(uid,row.id,true);card.append(mentor.section);mentor.load();
     }
   }catch{if(active(root,uid))status.textContent='Assigned reviews unavailable.';}
 }

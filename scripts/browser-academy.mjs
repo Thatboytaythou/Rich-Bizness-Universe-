@@ -10,7 +10,7 @@ export async function testAcademy(browser, origin) {
   const token = [encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp}),encode('local-fixture')].join('.');
   const lesson = {id:'first-offer',category:'Business and money skills',title:'Price your first offer',lesson:'Fixture lesson',worked_example:'Fixture example',project:'Pricing plan',prompts:['Customer','Calculation','Next test']};
   const cashLesson = {...lesson,id:'cash-calendar',title:'Map a week of cash'};
-  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false, review, certificate, instructorAssigned=false, approved=false;
+  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false, review, certificate, instructorAssigned=false, approved=false, learnerConsent=false, instructorConsent=false;
   const reviewKey='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', otherReview='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', certificateKey='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   try {
     await context.routeWebSocket('**/*', socket => socket.close());
@@ -42,6 +42,16 @@ export async function testAcademy(browser, origin) {
         }
         if(url.searchParams.has('id'))return reply(instructorAssigned?[{id:otherReview,user_id:'22222222-2222-4222-8222-222222222222',class_id:'cash-calendar',goal:'Fixture goal',work:'Fixture submitted calculation',next_step:'Fixture next step'}]:[]);
         return reply(review&&url.searchParams.get('revision')==='eq.'+review.revision?[review]:[]);
+      }
+      if(table==='rb_learning_mentor_consent'){
+        const body=request.postDataJSON(),isInstructor=body.p_request===otherReview;
+        assert.ok(body.p_request===reviewKey||isInstructor);
+        if(isInstructor&&!instructorAssigned)return reply({available:false});
+        if(typeof body.p_accept==='boolean'){
+          if(isInstructor){if(learnerConsent)instructorConsent=body.p_accept;}
+          else{learnerConsent=body.p_accept;if(!learnerConsent)instructorConsent=false;}
+        }
+        return reply({available:true,learner_accepted:learnerConsent,instructor_accepted:instructorConsent,peer:learnerConsent&&instructorConsent?'22222222-2222-4222-8222-222222222222':null});
       }
       if(table==='rb_learning_approve_review'){
         assert.equal(instructorAssigned,true);assert.equal(request.postDataJSON().p_request,otherReview);approved=true;return reply(certificateKey);
@@ -133,6 +143,9 @@ export async function testAcademy(browser, origin) {
     await card.getByRole('button',{name:'Submit saved project for instructor review'}).click();
     await card.getByText('Saved version submitted for instructor review.').waitFor();
     assert.equal(review.revision,project.revision);
+    await card.getByRole('button',{name:'Request mentorship'}).click();
+    await card.getByText('Waiting for instructor consent.').waitFor();
+    assert.equal(await card.getByRole('link',{name:'Open Rich Messages'}).count(),0);
     await page.reload();await card.locator('summary').click();
     await card.getByText('Saved version submitted for instructor review.').waitFor();
     certificate={id:certificateKey,class_id:'first-offer',issued_at:'2026-12-02T00:00:00Z'};
@@ -143,6 +156,12 @@ export async function testAcademy(browser, origin) {
     instructorAssigned=true;
     await page.getByRole('button',{name:'Refresh assigned reviews'}).click();
     await page.getByText('Fixture submitted calculation').waitFor();
+    await page.getByRole('button',{name:'Accept mentorship request'}).click();
+    await page.getByText('Both participants agreed. Existing messaging and call protections still apply.').waitFor();
+    assert.equal(await page.getByRole('link',{name:'Open Rich Messages'}).getAttribute('href'),'/messages.html?to=22222222-2222-4222-8222-222222222222');
+    await page.getByRole('button',{name:'Withdraw mentorship consent'}).click();
+    await page.getByText('Waiting for instructor consent.').waitFor();
+    assert.equal(await page.getByRole('link',{name:'Open Rich Messages'}).count(),0);
     await page.getByRole('button',{name:'Approve reviewed project'}).click();
     await page.getByText('Certificate issuance confirmed.').waitFor();
     assert.equal(approved,true);

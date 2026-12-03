@@ -96,4 +96,52 @@ revoke all on function public.rb_learning_approve_review(uuid) from public,anon,
 grant execute on function public.rb_learning_approve_review(uuid) to authenticated;
 -- No production XP event registration or direct ledger writes. The trusted event
 -- catalog must be configured and active before this contract can enqueue rewards.
+-- Mutual mentorship consent is independent of certificate approval. Neither
+-- consenting nor reading status creates a DM, grants a call, or sends coursework.
+create table rb_learning_internal.mentor_consents (
+ request_id uuid primary key references public.rb_learning_review_requests(id),
+ instructor_id uuid not null references auth.users(id),
+ learner_accepted boolean not null default false,
+ instructor_accepted boolean not null default false
+);
+revoke all on rb_learning_internal.mentor_consents from public,anon,authenticated;
+create function rb_learning_internal.mentor_consent(p_request uuid,p_accept boolean default null) returns jsonb
+language plpgsql security definer set search_path='' as $mentor$
+declare v_user uuid:=auth.uid(); v_learner uuid; v_instructor uuid; v_consent rb_learning_internal.mentor_consents%rowtype; v_is_learner boolean;
+begin
+ if v_user is null or coalesce(auth.jwt()->>'is_anonymous','false')<>'false' then
+  raise exception 'mentorship_not_authorized' using errcode='42501';
+ end if;
+ select r.user_id,a.instructor_id into v_learner,v_instructor
+ from public.rb_learning_review_requests r join public.rb_learning_review_assignments a on a.request_id=r.id
+ where r.id=p_request and a.active and r.user_id<>a.instructor_id and v_user in (r.user_id,a.instructor_id)
+ for update of r,a;
+ if not found then return jsonb_build_object('available',false); end if;
+ v_is_learner:=v_user=v_learner;
+ select * into v_consent from rb_learning_internal.mentor_consents where request_id=p_request and instructor_id=v_instructor;
+ if p_accept is not null then
+  if v_is_learner then
+   insert into rb_learning_internal.mentor_consents(request_id,instructor_id,learner_accepted,instructor_accepted)
+   values(p_request,v_instructor,p_accept,false)
+   on conflict(request_id) do update set instructor_id=excluded.instructor_id,learner_accepted=excluded.learner_accepted,
+    instructor_accepted=case when mentor_consents.instructor_id=excluded.instructor_id and excluded.learner_accepted then mentor_consents.instructor_accepted else false end;
+  else
+   update rb_learning_internal.mentor_consents set instructor_accepted=p_accept
+   where request_id=p_request and instructor_id=v_instructor and learner_accepted;
+  end if;
+  select * into v_consent from rb_learning_internal.mentor_consents where request_id=p_request and instructor_id=v_instructor;
+ end if;
+ return jsonb_build_object('available',true,'learner_accepted',coalesce(v_consent.learner_accepted,false),
+   'instructor_accepted',coalesce(v_consent.instructor_accepted,false),
+   'peer',case when v_consent.learner_accepted and v_consent.instructor_accepted then case when v_is_learner then v_instructor else v_learner end else null end);
+end
+$mentor$;
+revoke all on function rb_learning_internal.mentor_consent(uuid,boolean) from public,anon,authenticated;
+grant execute on function rb_learning_internal.mentor_consent(uuid,boolean) to authenticated;
+create function public.rb_learning_mentor_consent(p_request uuid,p_accept boolean default null) returns jsonb
+language sql security invoker set search_path='' as $mentor$
+ select rb_learning_internal.mentor_consent(p_request,p_accept)
+$mentor$;
+revoke all on function public.rb_learning_mentor_consent(uuid,boolean) from public,anon,authenticated;
+grant execute on function public.rb_learning_mentor_consent(uuid,boolean) to authenticated;
 commit;

@@ -166,3 +166,54 @@ do $projection$begin
  if (select count(*) from public.user_xp_ledger)<>2 then raise exception 'recursive or lost ledger reward'; end if;
 end$projection$;
 \echo Academy canonical Profile and Avatar projection fixture passed
+
+-- Mentorship requires two independent consents on the current active assignment.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $mentor$declare req uuid; result jsonb;begin
+ select id into req from public.rb_learning_review_requests;
+ result:=public.rb_learning_mentor_consent(req,true);
+ if (result->>'instructor_accepted')::boolean or result->>'peer' is not null then raise exception 'instructor initiated unrequested mentorship'; end if;
+end$mentor$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $mentor$declare req uuid; result jsonb;begin
+ select id into req from public.rb_learning_review_requests;
+ result:=public.rb_learning_mentor_consent(req,true);
+ if not (result->>'learner_accepted')::boolean or result->>'peer' is not null then raise exception 'unilateral learner request disclosed contact'; end if;
+end$mentor$;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $mentor$declare req uuid; result jsonb;begin
+ select id into req from public.rb_learning_review_requests;
+ result:=public.rb_learning_mentor_consent(req,true);
+ if result->>'peer' is distinct from '11111111-1111-4111-8111-111111111111' then raise exception 'mutual consent not recognized'; end if;
+end$mentor$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $mentor$declare req uuid; result jsonb;begin
+ select id into req from public.rb_learning_review_requests;
+ result:=public.rb_learning_mentor_consent(req);
+ if result->>'peer' is distinct from '22222222-2222-4222-8222-222222222222' then raise exception 'learner missing mutual contact'; end if;
+ result:=public.rb_learning_mentor_consent(req,false);
+ if result->>'peer' is not null or (result->>'instructor_accepted')::boolean then raise exception 'withdrawn consent retained'; end if;
+ result:=public.rb_learning_mentor_consent(req,true);
+ if result->>'peer' is not null then raise exception 'old acceptance reused after withdrawal'; end if;
+end$mentor$;
+reset role;
+do $mentor$declare req uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+ if (public.rb_learning_mentor_consent(req,true)->>'available')::boolean then raise exception 'unrelated account admitted'; end if;
+end$mentor$;
+update public.rb_learning_review_assignments set active=false;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $mentor$declare req uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ if (public.rb_learning_mentor_consent(req)->>'available')::boolean then raise exception 'revoked assignment retained mentorship access'; end if;
+end$mentor$;
+reset role;
+set role anon;
+do $mentor$begin
+ if has_function_privilege(current_user,'public.rb_learning_mentor_consent(uuid,boolean)','execute') then raise exception 'anonymous mentorship RPC'; end if;
+end$mentor$;
+reset role;
+\echo Academy mutual mentorship consent fixture passed
