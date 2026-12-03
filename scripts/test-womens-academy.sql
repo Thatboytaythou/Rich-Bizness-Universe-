@@ -146,3 +146,23 @@ do $xp$begin
  if (select count(*) from public.user_xp_ledger)<>1 or (select xp_total from public.user_levels where user_id='11111111-1111-4111-8111-111111111111')<>25 then raise exception 'canonical source replay doubled XP'; end if;
 end$xp$;
 \echo Academy certificate to canonical queue fixture passed
+
+-- Verify projection parity after the actual certificate award and duplicate queue replay.
+do $projection$begin
+ if not exists(select 1 from public.profiles p join public.user_levels l on l.user_id=p.id
+  where p.id='11111111-1111-4111-8111-111111111111' and p.rich_points=l.rich_points and p.rich_level=l.level and p.rank_title=l.rank_title
+   and (p.metadata->>'xp_total')::int=l.xp_total and p.metadata->>'fixture_preserve'='profile') then raise exception 'profile canonical projection mismatch'; end if;
+ if (select count(*) from public.meta_avatars a join public.user_levels l on l.user_id=a.user_id
+  where a.user_id='11111111-1111-4111-8111-111111111111' and a.xp=l.xp_total and a.level=l.level and a.rank=l.rank_title and a.metadata->>'fixture_preserve'='avatar')<>2 then raise exception 'avatar canonical projection mismatch'; end if;
+ if exists(select 1 from public.xp_event_queue where event_key='profile_updated') then raise exception 'XP projection recursively awarded Profile update'; end if;
+ if exists(select 1 from public.user_levels where user_id<>'11111111-1111-4111-8111-111111111111') then raise exception 'cross-account progression mutation'; end if;
+end$projection$;
+-- A genuine user-facing edit must still award exactly once.
+update public.profiles set display_name='Fixture learner' where id='11111111-1111-4111-8111-111111111111';
+do $projection$begin
+ if (select count(*) from public.xp_event_queue where event_key='profile_updated' and status='awarded')<>1 then raise exception 'genuine profile edit reward failed'; end if;
+ if (select xp_total from public.user_levels where user_id='11111111-1111-4111-8111-111111111111')<>30 then raise exception 'profile edit reward duplicated'; end if;
+ if exists(select 1 from public.meta_avatars a join public.user_levels l on l.user_id=a.user_id where a.xp<>l.xp_total or a.rank<>l.rank_title) then raise exception 'avatar projection drift after genuine edit'; end if;
+ if (select count(*) from public.user_xp_ledger)<>2 then raise exception 'recursive or lost ledger reward'; end if;
+end$projection$;
+\echo Academy canonical Profile and Avatar projection fixture passed

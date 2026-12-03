@@ -1,8 +1,12 @@
 -- DISPOSABLE DATABASE ONLY: minimal table shapes for the canonical XP processor.
 -- Canonical function bodies below are extracted from the repository and read-only
 -- production definitions; no mock award algorithm or direct balance writes.
-create table public.profiles(id uuid primary key references auth.users(id));
-insert into public.profiles select id from auth.users;
+create table public.profiles(id uuid primary key references auth.users(id),rich_points integer not null default 0,rich_level integer not null default 1,rank_title text,metadata jsonb not null default '{}',updated_at timestamptz,display_name text);
+insert into public.profiles(id,metadata) select id,'{"fixture_preserve":"profile"}'::jsonb from auth.users;
+create table public.meta_avatars(id uuid primary key default gen_random_uuid(),user_id uuid not null references auth.users(id),xp integer not null default 0,level integer not null default 1,rank text,metadata jsonb not null default '{}',updated_at timestamptz);
+insert into public.meta_avatars(user_id,metadata) select id,'{"fixture_preserve":"avatar"}'::jsonb from auth.users;
+-- Two avatars share the same canonical projection; this is not a second XP balance.
+insert into public.meta_avatars(user_id,metadata) values('11111111-1111-4111-8111-111111111111','{"fixture_preserve":"avatar"}');
 create table public.xp_events(event_key text primary key,section text not null,xp_amount integer,coins_amount integer,rich_points_amount integer,is_active boolean,cooldown_seconds integer,daily_limit integer);
 create table public.xp_event_queue(id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id),event_key text not null references public.xp_events(event_key),section text not null,source_table text,source_id uuid,status text not null default 'queued' check(status in ('queued','processing','awarded','rejected','failed')),idempotency_key text not null unique,payload jsonb not null default '{}',error_message text,processed_at timestamptz);
 create table public.user_xp_ledger(id uuid primary key default gen_random_uuid(),user_id uuid not null,event_key text not null,section text not null,xp_amount integer,coins_amount integer,rich_points_amount integer,source_table text,source_id uuid,metadata jsonb,created_at timestamptz default now());
@@ -209,3 +213,46 @@ $function$;
 revoke all on function public.rb_apply_xp_queue_row(uuid),public.rb_process_xp_queue_trigger() from public,anon,authenticated;
 create trigger trg_process_xp_event_queue after insert on public.xp_event_queue for each row execute function public.rb_process_xp_queue_trigger();
 revoke all on public.xp_events,public.xp_event_queue,public.user_xp_ledger,public.user_levels from public,anon,authenticated;
+
+-- Exact current production projection function plus candidate Profile update guard.
+CREATE OR REPLACE FUNCTION public.rb_sync_level_identity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+begin
+  update public.profiles set rich_level=new.level,rich_points=new.rich_points,rank_title=new.rank_title,metadata=coalesce(metadata,'{}')||jsonb_build_object('xp_total',new.xp_total,'xp_current',new.xp_current,'xp_next',new.xp_next,'coins',new.coins,'xp_synced_at',now()),updated_at=now() where id=new.user_id;
+  update public.meta_avatars set level=new.level,xp=new.xp_total,rank=new.rank_title,metadata=coalesce(metadata,'{}')||jsonb_build_object('rich_points',new.rich_points,'coins',new.coins,'xp_current',new.xp_current,'xp_next',new.xp_next),updated_at=now() where user_id=new.user_id;
+  return new;
+end $function$;
+CREATE OR REPLACE FUNCTION public.rb_queue_profile_update_xp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'auth', 'storage', 'pg_temp'
+AS $function$
+begin
+  -- Ignore internal XP metadata but keep user-facing profile metadata rewardable.
+  if (to_jsonb(new) - array['rich_points','rich_level','rank_title','online_status','last_seen_at','updated_at','preferred_avatar_loadout_id','has_avatar','metadata']) is not distinct from
+     (to_jsonb(old) - array['rich_points','rich_level','rank_title','online_status','last_seen_at','updated_at','preferred_avatar_loadout_id','has_avatar','metadata']) and
+     (coalesce(new.metadata,'{}'::jsonb) - array['xp_total','xp_current','xp_next','coins','xp_synced_at']) is not distinct from
+     (coalesce(old.metadata,'{}'::jsonb) - array['xp_total','xp_current','xp_next','coins','xp_synced_at']) then return new; end if;
+  insert into public.xp_event_queue(
+    user_id,event_key,section,source_table,source_id,status,idempotency_key,payload
+  ) values (
+    new.id,
+    'profile_updated',
+    'profile',
+    'profiles',
+    new.id,
+    'queued',
+    'profile_updated:' || new.id::text || ':' || floor(extract(epoch from clock_timestamp()) / 60)::bigint::text,
+    jsonb_build_object('source_action','UPDATE','contract','profile_update_v1')
+  ) on conflict (idempotency_key) do nothing;
+  return new;
+end;
+$function$;
+create trigger trg_user_levels_identity_sync after insert or update of level,xp_total,xp_current,xp_next,rank_title,rich_points,coins on public.user_levels for each row execute function public.rb_sync_level_identity();
+create trigger trg_profiles_xp_update_queue after update on public.profiles for each row when (old.* is distinct from new.*) execute function public.rb_queue_profile_update_xp();
+insert into public.xp_events values('profile_updated','profile',5,0,0,true,0,0);
