@@ -1,6 +1,6 @@
 // Server-only cleanup worker; consumes persisted retired classroom records.
-export async function processClassroomRevocations(admin,rooms){
- const {data,error}=await admin.rpc('rb_classroom_pending_revocations');
+export async function processClassroomRevocations(admin,rooms,scope){
+ const {data,error}=scope?await admin.rpc('rb_classroom_participant_revocations',{p_request:scope.requestId,p_user:scope.userId}):await admin.rpc('rb_classroom_pending_revocations');
  if(error||!Array.isArray(data))throw Error('classroom_cleanup_unavailable');
  let processed=0,failed=0;
  for(const row of data.slice(0,20)){

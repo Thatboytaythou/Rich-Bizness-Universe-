@@ -20,6 +20,10 @@ export async function testAcademy(browser, origin) {
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
       if (url.origin === origin && request.method() === 'GET') return route.continue();
+      if(url.origin===origin&&url.pathname==='/api/live/classroom-revocation-delivery'){
+        assert.equal(request.headers().authorization,'Bearer '+token);assert.ok([reviewKey,otherReview].includes(request.postDataJSON().requestId));assert.equal(learnerConsent&&instructorConsent,false);
+        return route.fulfill({status:200,json:{ok:true}});
+      }
       if(url.origin===origin&&url.pathname==='/api/live/token'){
         tokenRequests++;assert.equal(request.postDataJSON().kind,'dm_call');assert.equal(request.postDataJSON().callId,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
         return route.fulfill({status:403,json:{ok:false,error:'fixture_token_denied'}});

@@ -44,6 +44,8 @@ try{
  for(const p of pages)await p.waitForFunction(()=>window.room.state==='disconnected',undefined,{timeout:15000});
  assert.equal((await rooms.listRooms([classroom])).length,0);
  // auto_create=false is an explicit isolated server setting, not a production claim.
+ const claims=JSON.parse(Buffer.from(classroomTokens[0].split('.')[1],'base64url').toString());
+ assert.ok(claims.exp>Math.floor(Date.now()/1000),'Replay token must be unexpired at the attempt');
  const replay=await pages[0].evaluate(async({url,token})=>{
    const oldRoom=new window.LK.Room();
    let accepted=false;

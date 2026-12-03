@@ -312,7 +312,19 @@ do $cleanup$begin
  if has_function_privilege(current_user,'public.rb_classroom_pending_revocations()','execute') or has_function_privilege(current_user,'public.rb_classroom_ack_revocation(uuid,text)','execute') then raise exception 'browser cleanup privilege'; end if;
 end$cleanup$;
 reset role;
+-- The scoped service query uses the stored review and former call participants.
+select set_config('fixture.review_request',(select id::text from public.rb_learning_review_requests limit 1),false);
+set role authenticated;
+do $delivery$begin
+ if has_function_privilege(current_user,'public.rb_classroom_participant_revocations(uuid,uuid)','execute') then raise exception 'browser scoped cleanup privilege'; end if;
+end$delivery$;
+reset role;
 set role service_role;
+do $delivery$declare req uuid:=current_setting('fixture.review_request')::uuid;begin
+ if (select count(*) from public.rb_classroom_participant_revocations(req,'11111111-1111-4111-8111-111111111111'))<>1 then raise exception 'former participant cleanup unavailable'; end if;
+ if exists(select from public.rb_classroom_participant_revocations(req,'33333333-3333-4333-8333-333333333333')) then raise exception 'outsider cleanup scope'; end if;
+ if exists(select from public.rb_classroom_participant_revocations(gen_random_uuid(),'11111111-1111-4111-8111-111111111111')) then raise exception 'wrong review cleanup scope'; end if;
+end$delivery$;
 do $cleanup$begin
  if (select count(*) from public.rb_classroom_pending_revocations())<>1 then raise exception 'pending retired room not returned';end if;
  if public.rb_classroom_ack_revocation('dddddddd-dddd-4ddd-8ddd-dddddddddddd','wrong-room') then raise exception 'wrong room acknowledged';end if;

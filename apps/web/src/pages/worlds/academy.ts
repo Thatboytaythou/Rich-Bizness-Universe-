@@ -1,7 +1,7 @@
 import { getAuthSnapshot, subscribeAuth } from '../../core/auth/auth-store';
 import type { PrivateCallSession } from '../../core/livekit/private-call';
 import { supabase } from '../../core/supabase/client';
-import { secureId } from '../../core/lifecycle/browser-capabilities';
+import { secureId, fetchJsonWithTimeout } from '../../core/lifecycle/browser-capabilities';
 
 export const academyRoute = '/rb-secret-door.html?room=womens-academy';
 
@@ -238,11 +238,23 @@ function mentorPanel(uid:string,requestId:string,instructor:boolean){
       const {data,error}=await supabase.rpc('rb_learning_mentor_consent',{p_request:requestId,...(accept===undefined?{}:{p_accept:accept})});
       if(!active(section,uid))return;
       if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error('Unconfirmed mentorship');
+      if(accept===false){
+        // Consent is already durably withdrawn. Delivery failure must not undo it.
+        try{
+          const {data:{session}}=await supabase.auth.getSession();
+          if(session?.user.id===uid&&active(section,uid)){
+            const result=await fetchJsonWithTimeout('/api/live/classroom-revocation-delivery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({requestId})},8000);
+            if(!result.response.ok||result.payload.ok!==true)throw Error('cleanup pending');
+          }
+        }catch{if(active(section,uid))section.dataset.cleanupPending='true';}
+      }
+      if(!active(section,uid))return;
       if(data.available!==true){classroom.setAllowed(false);change.hidden=true;status.textContent='Mentorship is not available for this assignment.';return;}
       accepted=instructor?data.instructor_accepted===true:data.learner_accepted===true;
       classroom.setAllowed(data.learner_accepted===true&&data.instructor_accepted===true);
       change.hidden=instructor&&data.learner_accepted!==true;
       change.textContent=accepted?'Withdraw mentorship consent':instructor?'Accept mentorship request':'Request mentorship';
+      if(section.dataset.cleanupPending==='true'&&accept===false)status.setAttribute('aria-description','Server media cleanup is pending.');
       status.textContent=data.learner_accepted===true&&data.instructor_accepted===true?'Both participants agreed. Existing messaging and call protections still apply.':data.learner_accepted===true?'Waiting for instructor consent.':'No mentorship requested.';
       if(data.learner_accepted===true&&data.instructor_accepted===true&&reviewId(data.peer)&&data.peer!==uid){contact.href='/messages.html?to='+encodeURIComponent(data.peer);contact.hidden=false;}
     }catch{classroom.setAllowed(false);if(active(section,uid)){change.hidden=true;status.textContent='Mentorship status unavailable. Refresh before trying again.';}}

@@ -144,4 +144,19 @@ language sql security definer set search_path='' as $cleanup$
 $cleanup$;
 revoke all on function public.rb_classroom_ack_revocation(uuid,text) from public,anon,authenticated;
 grant execute on function public.rb_classroom_ack_revocation(uuid,text) to service_role;
+-- Participant-triggered delivery is scoped by the server-verified Rich ID.
+-- Only service_role may call this function; browser roles cannot list room names.
+create function public.rb_classroom_participant_revocations(p_request uuid,p_user uuid) returns table(call_id uuid,room_name text)
+language sql stable security definer set search_path='' as $delivery$
+ select q.call_id,q.room_name from rb_learning_internal.classroom_revocations q
+ join rb_learning_internal.classroom_calls x on x.call_id=q.call_id
+ join public.dm_call_sessions c on c.id=q.call_id
+ where x.request_id=p_request and q.processed_at is null and not x.active
+ and c.ended_at is not null and c.call_status='ended' and c.livekit_room_name=q.room_name
+ and q.room_name ~ '^rich-call-[A-Za-z0-9_-]{3,100}$'
+ and exists(select 1 from public.dm_call_participants p where p.call_id=q.call_id and p.user_id=p_user)
+ order by q.requested_at,q.call_id limit 20
+$delivery$;
+revoke all on function public.rb_classroom_participant_revocations(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.rb_classroom_participant_revocations(uuid,uuid) to service_role;
 commit;
