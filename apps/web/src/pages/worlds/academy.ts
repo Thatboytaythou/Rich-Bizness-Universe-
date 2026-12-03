@@ -205,11 +205,12 @@ function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project
   return load;
 }
 
-async function mountInstructorReview(root:HTMLElement,uid:string){
+async function mountInstructorReview(container:HTMLElement,uid:string){
+  const root=element('div');container.replaceChildren(root);
   const status=element('p','Checking assigned reviews…');status.setAttribute('role','status');
   const reload=element('button','Refresh assigned reviews');reload.type='button';
   root.replaceChildren(element('h2','Assigned instructor reviews'),status,reload);
-  reload.onclick=()=>void mountInstructorReview(root,uid);
+  reload.onclick=()=>void mountInstructorReview(container,uid);
   try{
     const {data:assignments,error}=await supabase.from('rb_learning_review_assignments').select('request_id').eq('instructor_id',uid).eq('active',true).limit(50);
     if(!active(root,uid))return;

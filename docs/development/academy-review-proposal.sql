@@ -50,6 +50,20 @@ create policy learning_certificate_owner on public.rb_learning_certificates for 
 create schema rb_learning_internal;
 revoke all on schema rb_learning_internal from public,anon;
 grant usage on schema rb_learning_internal to authenticated;
+-- Existing canonical processor owns all progression writes. The helper is internal
+-- and cannot be called by browser roles. Absence of an approved event is not a reward.
+create function rb_learning_internal.enqueue_certificate(p_certificate uuid) returns void
+language sql security invoker set search_path='' as $queue$
+ insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,status,idempotency_key,payload)
+ select c.user_id,e.event_key,e.section,'rb_learning_certificates',c.id,'queued',
+        'rb_learning_certificates:'||c.id::text||':academy_certificate_verified','{}'::jsonb
+ from public.rb_learning_certificates c
+ join public.xp_events e on e.event_key='academy_certificate_verified'
+ where c.id=p_certificate and e.is_active=true and e.section='academy'
+   and e.xp_amount>0 and e.coins_amount=0 and e.rich_points_amount=0
+ on conflict(idempotency_key) do nothing
+$queue$;
+revoke all on function rb_learning_internal.enqueue_certificate(uuid) from public,anon,authenticated;
 create function rb_learning_internal.approve_review(p_request uuid) returns uuid
 language plpgsql security definer set search_path='' as $review$
 declare v_review public.rb_learning_review_requests%rowtype; v_instructor uuid:=auth.uid(); v_cert uuid;
@@ -68,6 +82,7 @@ begin
  if v_cert is null then
   select id into v_cert from public.rb_learning_certificates where user_id=v_review.user_id and class_id=v_review.class_id;
  end if;
+ perform rb_learning_internal.enqueue_certificate(v_cert);
  return v_cert;
 end
 $review$;
@@ -79,6 +94,6 @@ language sql security invoker set search_path='' as $review$
 $review$;
 revoke all on function public.rb_learning_approve_review(uuid) from public,anon,authenticated;
 grant execute on function public.rb_learning_approve_review(uuid) to authenticated;
--- Deliberately no XP event registration or direct ledger write. A certificate is
--- a stable persisted source for the canonical queue once its award policy is verified.
+-- No production XP event registration or direct ledger writes. The trusted event
+-- catalog must be configured and active before this contract can enqueue rewards.
 commit;

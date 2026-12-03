@@ -65,6 +65,7 @@ end$$;
 reset role;
 
 -- Explicit learner submission and trusted operator assignment, all synthetic.
+\ir test-academy-xp-fixture.sql
 \ir ../docs/development/academy-review-proposal.sql
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
@@ -116,3 +117,32 @@ do $test$begin
 end$test$;
 reset role;
 \echo Academy review and certificate fixture passed
+
+-- The existing certificate was issued while the Academy event was absent.
+do $xp$begin
+ if exists(select from public.xp_event_queue) or exists(select from public.user_xp_ledger) then raise exception 'unconfigured Academy event awarded XP'; end if;
+end$xp$;
+-- Fixture-only award amounts. No production event is registered by this proposal.
+insert into public.xp_events values('academy_certificate_verified','academy',25,0,0,true,0,0);
+update public.rb_learning_review_assignments set active=true;
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select public.rb_learning_approve_review(id) from public.rb_learning_review_requests;
+select public.rb_learning_approve_review(id) from public.rb_learning_review_requests;
+do $xp$begin
+ if has_function_privilege(current_user,'rb_learning_internal.enqueue_certificate(uuid)','execute') or has_table_privilege(current_user,'public.xp_event_queue','insert') then raise exception 'browser can enqueue rewards'; end if;
+end$xp$;
+reset role;
+do $xp$begin
+ if (select count(*) from public.xp_event_queue where status='awarded' and source_table='rb_learning_certificates')<>1 then raise exception 'canonical queue award missing or duplicated'; end if;
+ if (select count(*) from public.user_xp_ledger)<>1 then raise exception 'duplicate ledger award'; end if;
+ if not exists(select 1 from public.user_levels where user_id='11111111-1111-4111-8111-111111111111' and xp_total=25 and rich_points=0 and coins=0) then raise exception 'canonical level or currency isolation failure'; end if;
+end$xp$;
+-- Even a privileged duplicate queue row with a different idempotency key
+-- must not duplicate the persisted-source award in the canonical processor.
+insert into public.xp_event_queue(user_id,event_key,section,source_table,source_id,idempotency_key)
+select user_id,event_key,section,source_table,source_id,'fixture-replay:'||source_id::text from public.xp_event_queue;
+do $xp$begin
+ if (select count(*) from public.user_xp_ledger)<>1 or (select xp_total from public.user_levels where user_id='11111111-1111-4111-8111-111111111111')<>25 then raise exception 'canonical source replay doubled XP'; end if;
+end$xp$;
+\echo Academy certificate to canonical queue fixture passed
