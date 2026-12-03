@@ -105,6 +105,18 @@ create table rb_learning_internal.mentor_consents (
  instructor_accepted boolean not null default false
 );
 revoke all on rb_learning_internal.mentor_consents from public,anon,authenticated;
+-- A revoked or reassigned review cannot inherit an earlier consent.
+create function rb_learning_internal.reset_mentor_consent() returns trigger
+language plpgsql security invoker set search_path='' as $reset$
+begin
+ if old.instructor_id is distinct from new.instructor_id or old.active is distinct from new.active then
+  update rb_learning_internal.mentor_consents set learner_accepted=false,instructor_accepted=false where request_id=old.request_id;
+ end if;
+ return new;
+end
+$reset$;
+revoke all on function rb_learning_internal.reset_mentor_consent() from public,anon,authenticated;
+create trigger rb_learning_reset_mentor_consent after update of instructor_id,active on public.rb_learning_review_assignments for each row execute function rb_learning_internal.reset_mentor_consent();
 create function rb_learning_internal.mentor_consent(p_request uuid,p_accept boolean default null) returns jsonb
 language plpgsql security definer set search_path='' as $mentor$
 declare v_user uuid:=auth.uid(); v_learner uuid; v_instructor uuid; v_consent rb_learning_internal.mentor_consents%rowtype; v_is_learner boolean;

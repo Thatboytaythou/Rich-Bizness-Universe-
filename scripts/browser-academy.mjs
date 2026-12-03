@@ -148,9 +148,14 @@ export async function testAcademy(browser, origin) {
     assert.equal(await card.getByRole('link',{name:'Open Rich Messages'}).count(),0);
     await page.reload();await card.locator('summary').click();
     await card.getByText('Saved version submitted for instructor review.').waitFor();
-    certificate={id:certificateKey,class_id:'first-offer',issued_at:'2026-12-02T00:00:00Z'};
+    certificate={id:certificateKey,request_id:reviewKey,class_id:'first-offer',issued_at:'2026-12-02T00:00:00Z'};
     await card.getByRole('button',{name:'Refresh review status'}).click();
     await card.getByText('Verified Rich Bizness certificate: '+certificateKey).waitFor();
+    await card.getByText('Waiting for instructor consent.').waitFor();
+    await card.getByRole('button',{name:'Withdraw mentorship consent'}).click();
+    await card.getByText('No mentorship requested.').waitFor();
+    await card.getByRole('button',{name:'Request mentorship'}).click();
+    await card.getByText('Waiting for instructor consent.').waitFor();
     await page.goto(room+'&mode=review');
     await page.getByText('No active instructor assignments.').waitFor();
     instructorAssigned=true;

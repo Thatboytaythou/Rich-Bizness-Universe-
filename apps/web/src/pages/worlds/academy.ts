@@ -183,6 +183,13 @@ function mentorPanel(uid:string,requestId:string,instructor:boolean){
     finally{busy=false;if(active(section,uid))change.disabled=refresh.disabled=false;}
   };
   change.onclick=()=>void update(!accepted);refresh.onclick=()=>void update();
+  // Never navigate using a stale previously disclosed peer. Recheck server consent.
+  contact.onclick=async event=>{
+    event.preventDefault();
+    if(busy||!active(section,uid)||contact.hidden)return;
+    await update();
+    if(active(section,uid)&&!contact.hidden)location.assign(contact.href);
+  };
   return {section,load:()=>void update()};
 }
 
@@ -197,12 +204,15 @@ function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project
   const load=async()=>{
     if(busy||!active(panel,uid))return;
     busy=true;submit.disabled=refresh.disabled=true;
+    mentor?.remove();mentor=undefined;
     try {
-      const certificate=await supabase.from('rb_learning_certificates').select('id,class_id,issued_at').eq('user_id',uid).eq('class_id',lesson.id).maybeSingle();
+      const certificate=await supabase.from('rb_learning_certificates').select('id,request_id,class_id,issued_at').eq('user_id',uid).eq('class_id',lesson.id).maybeSingle();
       if(!active(panel,uid))return;
       if(certificate.error)throw certificate.error;
       if(certificate.data && reviewId(certificate.data.id) && certificate.data.class_id===lesson.id){
-        status.textContent='Verified Rich Bizness certificate: '+certificate.data.id; return;
+        status.textContent='Verified Rich Bizness certificate: '+certificate.data.id;
+        if(reviewId(certificate.data.request_id))attachMentor(certificate.data.request_id);
+        return;
       }
       const saved=project();
       if(!saved?.finished){status.textContent='Finish and save this project before requesting review.';return;}

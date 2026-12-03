@@ -217,3 +217,15 @@ do $mentor$begin
 end$mentor$;
 reset role;
 \echo Academy mutual mentorship consent fixture passed
+
+-- Re-enabling a previously revoked assignment must not restore old consent.
+update public.rb_learning_review_assignments set active=true;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $mentor$declare req uuid; result jsonb;begin
+ select request_id into req from public.rb_learning_certificates;
+ result:=public.rb_learning_mentor_consent(req);
+ if result->>'learner_accepted' is distinct from 'false' or result->>'instructor_accepted' is distinct from 'false' or result->>'peer' is not null then raise exception 'revoked consent resurrected after reactivation';end if;
+end$mentor$;
+reset role;
+\echo Academy post-certificate consent reset fixture passed
