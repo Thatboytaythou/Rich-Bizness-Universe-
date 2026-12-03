@@ -91,19 +91,21 @@ type Project = { class_id:string; goal:string; work:string; next_step:string; fi
 function pricingPractice() {
   const section = element('section');
   section.append(element('h3','Interactive pricing practice'), element('p','Enter example amounts in dollars. This is a learning exercise, not a payment or financial record.'));
-  const inputs = ['Selling price','Cost per sale','Fixed costs'].map((name,i) => {
+  const inputFor = (name:string, initial:string) => {
     const label = element('label',name), input = element('input');
     input.type = 'number'; input.min = '0'; input.max = '100000000'; input.step = '0.01';
-    input.value = ['18','6','48'][i];
+    input.value = initial;
     label.append(input); section.append(label); return input;
-  });
+  };
+  const inputs = [inputFor('Selling price','18'),inputFor('Cost per sale','6'),inputFor('Fixed costs','48')] as const;
   const output = element('p'); output.setAttribute('role','status');
   const money = (cents:number) => (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
   const calculate = () => {
     if (inputs.some(input => !input.value || !input.validity.valid || !Number.isFinite(input.valueAsNumber))) {
       output.textContent = 'Enter three valid non-negative amounts.'; return;
     }
-    const [price,cost,fixed] = inputs.map(input => Math.round(input.valueAsNumber*100));
+    const cents = (input:HTMLInputElement) => Math.round(input.valueAsNumber*100);
+    const [price,cost,fixed] = [cents(inputs[0]),cents(inputs[1]),cents(inputs[2])];
     const contribution = price-cost;
     output.textContent = contribution > 0
       ? 'Contribution per sale: '+money(contribution)+'. Break-even sales: '+Math.ceil(fixed/contribution)+'.'
@@ -123,7 +125,7 @@ function completionLinks(lesson: Lesson) {
       ['/store.html','Explore the Store'],
       ['/creator.html','Explore Creator tools'],
       ['/on-the-go-dash.html','Explore On The Go Dash']
-    ];
+    ] as const;
     for (const [href,label] of destinations) {
       const link = element('a',label); link.href = href; section.append(link);
     }
