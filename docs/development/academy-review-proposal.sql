@@ -1,0 +1,84 @@
+-- Development proposal only. Apply after womens-academy.sql in a disposable database.
+-- Review submission is explicit consent to share this particular workbook snapshot
+-- with an assigned instructor. No public directory or automatic disclosure.
+begin;
+create table public.rb_learning_review_requests (
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null references auth.users(id),
+ class_id text not null references public.rb_learning_classes(id),
+ revision uuid not null,
+ goal text not null check(length(goal) between 1 and 2000),
+ work text not null check(length(work) between 1 and 2000),
+ next_step text not null check(length(next_step) between 1 and 2000),
+ created_at timestamptz not null default now(),
+ unique(user_id,class_id,revision)
+);
+create table public.rb_learning_review_assignments (
+ request_id uuid primary key references public.rb_learning_review_requests(id),
+ instructor_id uuid not null references auth.users(id),
+ active boolean not null default true
+);
+create table public.rb_learning_certificates (
+ id uuid primary key default gen_random_uuid(),
+ request_id uuid not null unique references public.rb_learning_review_requests(id),
+ user_id uuid not null references auth.users(id),
+ class_id text not null references public.rb_learning_classes(id),
+ instructor_id uuid not null references auth.users(id),
+ issued_at timestamptz not null default now(),
+ unique(user_id,class_id),
+ check(user_id<>instructor_id)
+);
+alter table public.rb_learning_review_requests enable row level security;
+alter table public.rb_learning_review_assignments enable row level security;
+alter table public.rb_learning_certificates enable row level security;
+revoke all on public.rb_learning_review_requests,public.rb_learning_review_assignments,public.rb_learning_certificates from public,anon,authenticated;
+grant select,insert(user_id,class_id,revision,goal,work,next_step) on public.rb_learning_review_requests to authenticated;
+grant select on public.rb_learning_review_assignments,public.rb_learning_certificates to authenticated;
+create policy learning_assignment_instructor on public.rb_learning_review_assignments for select to authenticated
+ using(active and instructor_id=(select auth.uid()));
+create policy learning_review_read on public.rb_learning_review_requests for select to authenticated
+ using(user_id=(select auth.uid()) or exists(select 1 from public.rb_learning_review_assignments a where a.request_id=id and a.active and a.instructor_id=(select auth.uid())));
+create policy learning_review_submit on public.rb_learning_review_requests for insert to authenticated
+ with check(user_id=(select auth.uid()) and exists(
+  select 1 from public.rb_learning_projects p where p.user_id=rb_learning_review_requests.user_id
+   and p.class_id=rb_learning_review_requests.class_id and p.revision=rb_learning_review_requests.revision
+   and p.finished and p.goal=rb_learning_review_requests.goal and p.work=rb_learning_review_requests.work and p.next_step=rb_learning_review_requests.next_step));
+create policy learning_certificate_owner on public.rb_learning_certificates for select to authenticated
+ using(user_id=(select auth.uid()));
+-- An assigned instructor can approve only the submitted snapshot, never their own.
+-- The internal function has an explicit identity check and is not exposed as a public API.
+create schema rb_learning_internal;
+revoke all on schema rb_learning_internal from public,anon;
+grant usage on schema rb_learning_internal to authenticated;
+create function rb_learning_internal.approve_review(p_request uuid) returns uuid
+language plpgsql security definer set search_path='' as $review$
+declare v_review public.rb_learning_review_requests%rowtype; v_instructor uuid:=auth.uid(); v_cert uuid;
+begin
+ if v_instructor is null or coalesce(auth.jwt()->>'is_anonymous','false')<>'false' then
+  raise exception 'review_not_authorized' using errcode='42501';
+ end if;
+ select r.* into v_review from public.rb_learning_review_requests r
+ join public.rb_learning_review_assignments a on a.request_id=r.id
+ where r.id=p_request and a.active and a.instructor_id=v_instructor and r.user_id<>v_instructor
+ for update of r,a;
+ if not found then raise exception 'review_not_authorized' using errcode='42501'; end if;
+ insert into public.rb_learning_certificates(request_id,user_id,class_id,instructor_id)
+ values(v_review.id,v_review.user_id,v_review.class_id,v_instructor)
+ on conflict(user_id,class_id) do nothing returning id into v_cert;
+ if v_cert is null then
+  select id into v_cert from public.rb_learning_certificates where user_id=v_review.user_id and class_id=v_review.class_id;
+ end if;
+ return v_cert;
+end
+$review$;
+revoke all on function rb_learning_internal.approve_review(uuid) from public,anon,authenticated;
+grant execute on function rb_learning_internal.approve_review(uuid) to authenticated;
+create function public.rb_learning_approve_review(p_request uuid) returns uuid
+language sql security invoker set search_path='' as $review$
+ select rb_learning_internal.approve_review(p_request)
+$review$;
+revoke all on function public.rb_learning_approve_review(uuid) from public,anon,authenticated;
+grant execute on function public.rb_learning_approve_review(uuid) to authenticated;
+-- Deliberately no XP event registration or direct ledger write. A certificate is
+-- a stable persisted source for the canonical queue once its award policy is verified.
+commit;
