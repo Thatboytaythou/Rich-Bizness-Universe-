@@ -5,7 +5,8 @@ import type { Database } from '../../core/supabase/database.types';
 export type SectionPageConfig = Readonly<{
   title: string;
   route: string;
-  table: keyof Database['public']['Tables'];
+  // Private Academy contracts have their own scoped renderer, not the generic section query.
+  table: Exclude<keyof Database['public']['Tables'], 'rb_learning_preferences' | 'rb_learning_classes' | 'rb_learning_projects' | 'rb_learning_review_requests' | 'rb_learning_review_assignments' | 'rb_learning_certificates'>;
   section?: string;
   emptyMessage: string;
   columns?: string;
