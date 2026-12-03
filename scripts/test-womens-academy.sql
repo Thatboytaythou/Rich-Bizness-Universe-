@@ -229,3 +229,46 @@ do $mentor$declare req uuid; result jsonb;begin
 end$mentor$;
 reset role;
 \echo Academy post-certificate consent reset fixture passed
+
+-- Restore the synthetic reviewed DM fixture. No real rooms or tokens are minted.
+\ir ../docs/development/academy-classroom-proposal.sql
+insert into rb_dm_private.trusted_threads(thread_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+update public.dm_call_sessions set call_type='video',call_status='active',ended_at=null;
+insert into rb_learning_internal.classroom_calls(call_id,request_id)
+select 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',id from public.rb_learning_review_requests;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $classroom$declare req uuid;begin
+ select request_id into req from public.rb_learning_certificates;
+ if public.rb_learning_classroom_access(req) is not null or public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'classroom admitted without renewed consent';end if;
+ perform public.rb_learning_mentor_consent(req,true);
+ if public.rb_learning_classroom_access(req) is not null then raise exception 'unilateral classroom admission';end if;
+end$classroom$;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $classroom$declare req uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ perform public.rb_learning_mentor_consent(req,true);
+ if public.rb_learning_classroom_access(req)->>'call_id' is distinct from 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' then raise exception 'verified instructor classroom denied';end if;
+end$classroom$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $classroom$declare req uuid;begin
+ select request_id into req from public.rb_learning_certificates;
+ if public.rb_learning_classroom_access(req)->>'call_id' is distinct from 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' then raise exception 'verified learner classroom denied';end if;
+end$classroom$;
+reset role;
+-- Extra active thread member must deny even the original pair.
+insert into public.dm_thread_members values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','active');
+set role authenticated;
+do $classroom$begin
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'extra member permitted in paired classroom';end if;
+end$classroom$;
+reset role;
+delete from public.dm_thread_members where user_id='33333333-3333-4333-8333-333333333333';
+set role authenticated;
+do $classroom$declare req uuid;begin
+ select request_id into req from public.rb_learning_certificates;
+ perform public.rb_learning_mentor_consent(req,false);
+ if public.rb_learning_classroom_access(req) is not null or public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'withdrawn consent still authorizes token';end if;
+end$classroom$;
+reset role;
+\echo Academy verified classroom authorization fixture passed
