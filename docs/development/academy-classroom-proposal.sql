@@ -58,4 +58,65 @@ language sql stable security invoker set search_path='' as $classroom$
 $classroom$;
 revoke all on function public.rb_learning_classroom_access(uuid) from public,anon,authenticated;
 grant execute on function public.rb_learning_classroom_access(uuid) to authenticated;
+-- Operator-only provisioning on a previously reviewed two-member DM thread.
+-- A fresh call and room identifier are created in the same transaction.
+create unique index rb_one_active_classroom on rb_learning_internal.classroom_calls(request_id) where active;
+create function rb_learning_internal.provision_classroom(p_request uuid,p_thread uuid) returns uuid
+language plpgsql security invoker set search_path='' as $provision$
+declare learner uuid; instructor uuid; new_call uuid; existing_call uuid;
+begin
+ select r.user_id,a.instructor_id into learner,instructor
+ from public.rb_learning_review_requests r join public.rb_learning_review_assignments a on a.request_id=r.id
+ join rb_learning_internal.mentor_consents m on m.request_id=r.id and m.instructor_id=a.instructor_id
+ where r.id=p_request and a.active and m.learner_accepted and m.instructor_accepted and r.user_id<>a.instructor_id
+ for update of r,a,m;
+ if not found then raise exception 'classroom_consent_required' using errcode='42501'; end if;
+ if not exists(select 1 from rb_dm_private.trusted_threads where thread_id=p_thread)
+ or (select count(*) from public.dm_thread_members where thread_id=p_thread and status='active')<>2
+ or (select count(*) from public.dm_thread_members where thread_id=p_thread and status='active' and user_id in (learner,instructor))<>2
+ then raise exception 'verified_pair_required' using errcode='42501'; end if;
+ select x.call_id into existing_call from rb_learning_internal.classroom_calls x join public.dm_call_sessions c on c.id=x.call_id
+ where x.request_id=p_request and x.active and c.thread_id=p_thread and c.ended_at is null and c.call_status in ('ringing','active');
+ if existing_call is not null then return existing_call; end if;
+ if exists(select 1 from rb_learning_internal.classroom_calls where request_id=p_request and active) then
+  raise exception 'existing_classroom_requires_review';
+ end if;
+ new_call:=gen_random_uuid();
+ insert into public.dm_call_sessions(id,thread_id,started_by,call_type,call_status,livekit_room_name)
+ values(new_call,p_thread,instructor,'video','ringing','rich-call-'||replace(new_call::text,'-',''));
+ insert into public.dm_call_participants(call_id,user_id,status) values(new_call,learner,'invited'),(new_call,instructor,'invited');
+ insert into rb_dm_private.trusted_calls(call_id) values(new_call);
+ insert into rb_learning_internal.classroom_calls(call_id,request_id) values(new_call,p_request);
+ return new_call;
+end
+$provision$;
+revoke all on function rb_learning_internal.provision_classroom(uuid,uuid) from public,anon,authenticated;
+-- Durable revocation record for a future server-side media cleanup consumer.
+-- No room name or administrative credential is supplied by a client.
+create table rb_learning_internal.classroom_revocations(
+ call_id uuid primary key references public.dm_call_sessions(id),
+ room_name text not null,
+ requested_at timestamptz not null default now(),
+ processed_at timestamptz
+);
+revoke all on rb_learning_internal.classroom_revocations from public,anon,authenticated;
+create function rb_learning_internal.close_revoked_classrooms() returns trigger
+language plpgsql security definer set search_path='' as $revoke$
+begin
+ if new.learner_accepted and new.instructor_accepted then return new; end if;
+ insert into rb_learning_internal.classroom_revocations(call_id,room_name)
+ select c.id,c.livekit_room_name from public.dm_call_sessions c
+ join rb_learning_internal.classroom_calls x on x.call_id=c.id
+ where x.request_id=new.request_id and x.active
+ on conflict(call_id) do nothing;
+ update public.dm_call_sessions c set call_status='ended',ended_at=coalesce(c.ended_at,now())
+ from rb_learning_internal.classroom_calls x where x.call_id=c.id and x.request_id=new.request_id and x.active;
+ update rb_learning_internal.classroom_calls set active=false where request_id=new.request_id and active;
+ return new;
+end
+$revoke$;
+revoke all on function rb_learning_internal.close_revoked_classrooms() from public,anon,authenticated;
+create trigger rb_learning_close_revoked_classrooms after update of learner_accepted,instructor_accepted on rb_learning_internal.mentor_consents for each row
+ when (old.learner_accepted and old.instructor_accepted and (not new.learner_accepted or not new.instructor_accepted))
+ execute function rb_learning_internal.close_revoked_classrooms();
 commit;

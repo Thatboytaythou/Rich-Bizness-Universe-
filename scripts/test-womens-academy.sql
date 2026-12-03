@@ -272,3 +272,36 @@ do $classroom$declare req uuid;begin
 end$classroom$;
 reset role;
 \echo Academy verified classroom authorization fixture passed
+
+-- Revocation permanently retires the old call and records server cleanup work.
+do $provision$declare req uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ if not exists(select 1 from rb_learning_internal.classroom_revocations where call_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd' and processed_at is null) then raise exception 'revocation work not persisted'; end if;
+ if exists(select 1 from rb_learning_internal.classroom_calls where request_id=req and active) then raise exception 'old classroom still active';end if;
+ begin perform rb_learning_internal.provision_classroom(req,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');raise exception 'provisioned without consent';exception when insufficient_privilege then null;end;
+end$provision$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $provision$declare req uuid;begin
+ select request_id into req from public.rb_learning_certificates;
+ perform public.rb_learning_mentor_consent(req,true);
+ if has_function_privilege(current_user,'rb_learning_internal.provision_classroom(uuid,uuid)','execute') then raise exception 'client can provision rooms'; end if;
+end$provision$;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select public.rb_learning_mentor_consent(id,true) from public.rb_learning_review_requests;
+reset role;
+do $provision$declare req uuid; first_call uuid; second_call uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ first_call:=rb_learning_internal.provision_classroom(req,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+ second_call:=rb_learning_internal.provision_classroom(req,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+ if first_call is null or first_call= 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' or first_call is distinct from second_call then raise exception 'fresh provisioning or replay failed';end if;
+ if (select count(*) from public.dm_call_participants where call_id=first_call)<>2 then raise exception 'wrong pair provisioned';end if;
+end$provision$;
+set role authenticated;
+do $provision$declare req uuid;begin
+ select id into req from public.rb_learning_review_requests;
+ if public.rb_learning_classroom_access(req) is null then raise exception 'new provisioned classroom unavailable';end if;
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'old room reauthorized';end if;
+end$provision$;
+reset role;
+\echo Academy verified provisioning and durable revocation fixture passed
