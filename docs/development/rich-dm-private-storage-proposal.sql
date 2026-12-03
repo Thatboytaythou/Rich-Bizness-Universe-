@@ -31,7 +31,7 @@ revoke all on schema rb_dm_private from public,anon;
 grant usage on schema rb_dm_private to authenticated;
 -- Membership and call lifecycle must be server-owned; existing direct-create/read
 -- SECURITY DEFINER RPCs remain available. Audit other clients before applying.
-revoke insert,update,delete on public.dm_thread_members,public.dm_call_sessions,public.dm_call_participants from public,anon,authenticated;
+revoke insert,update,delete,truncate on public.dm_thread_members,public.dm_call_sessions,public.dm_call_participants from public,anon,authenticated;
 -- Historical memberships may have been created under permissive policies. Do not
 -- trust or backfill them automatically. An operator must reconcile each thread.
 create table rb_dm_private.trusted_threads(thread_id uuid primary key references public.dm_threads(id), verified_at timestamptz not null default now());
@@ -115,6 +115,7 @@ language sql stable security definer set search_path='' as $$
  select jsonb_build_object('allowed',true,'room',c.livekit_room_name,'call_type',c.call_type,'role',case when c.started_by=auth.uid() then 'host' else 'participant' end)
  from public.dm_call_sessions c join rb_dm_private.trusted_calls t on t.call_id=c.id
  where c.id=p_call_id and c.ended_at is null and c.call_status in ('ringing','active') and c.call_type in ('audio','video')
+ and c.livekit_room_name ~ '^rich-call-[A-Za-z0-9_-]{3,100}$'
  and rb_dm_private.member(c.thread_id::text) and exists(select 1 from public.dm_call_participants p where p.call_id=c.id and p.user_id=auth.uid() and p.status in ('invited','joined'))
 $$;
 revoke all on function public.rb_dm_authorize_call_v2(uuid) from public,anon;

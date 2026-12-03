@@ -13,7 +13,7 @@ create table public.dm_threads(id uuid primary key,last_message text,last_messag
 create table public.dm_thread_members(thread_id uuid references public.dm_threads,user_id uuid references auth.users,status text,primary key(thread_id,user_id));
 create table public.dm_call_sessions(id uuid primary key,thread_id uuid references public.dm_threads,started_by uuid,call_type text,call_status text,livekit_room_name text,ended_at timestamptz);
 create table public.dm_call_participants(call_id uuid references public.dm_call_sessions,user_id uuid,status text,primary key(call_id,user_id));
-grant select,insert,update,delete on public.dm_thread_members,public.dm_call_sessions,public.dm_call_participants to authenticated;
+grant select,insert,update,delete,truncate on public.dm_thread_members,public.dm_call_sessions,public.dm_call_participants to authenticated,anon;
 create table public.dm_messages(id uuid primary key default gen_random_uuid(),thread_id uuid references public.dm_threads,sender_id uuid,body text,message_type text,metadata jsonb,is_deleted boolean default false);
 create function public.rb_dm_finalize_attachment(uuid,text,text,text,bigint,text) returns uuid language sql as $$select gen_random_uuid()$$;
 insert into public.dm_threads(id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -31,6 +31,27 @@ end$$;
 reset role;
 insert into rb_dm_private.trusted_threads(thread_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 insert into rb_dm_private.trusted_calls(call_id) values('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+-- A trusted call must still belong to a verified thread, have a valid
+-- room name, and require both active membership and participant consent.
+set role authenticated;
+do $test$begin
+ if exists(select 1 from (values ('dm_thread_members'),('dm_call_sessions'),('dm_call_participants')) t(name)
+  cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
+  where has_table_privilege(current_user,'public.'||t.name,p.priv))
+ then raise exception 'client retains direct write privilege'; end if;
+end$test$;
+reset role;
+set role anon;
+do $test$begin
+ if has_function_privilege(current_user,'public.rb_dm_authorize_call_v2(uuid)','execute') or
+    has_function_privilege(current_user,'public.rb_dm_list_verified_calls_v2(uuid)','execute')
+ then raise exception 'anonymous call RPC privilege'; end if;
+ if exists(select 1 from (values ('dm_thread_members'),('dm_call_sessions'),('dm_call_participants')) t(name)
+  cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
+  where has_table_privilege(current_user,'public.'||t.name,p.priv))
+ then raise exception 'anonymous retains direct write privilege'; end if;
+end$test$;
+reset role;
 set role authenticated;
 do $$begin if not public.rb_dm_private_storage_ready_v2('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then raise exception 'verified private storage unavailable';end if;if coalesce(public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd')->>'role','')<>'host' then raise exception 'verified call denied';end if;if jsonb_array_length(public.rb_dm_list_verified_calls_v2('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))<>1 then raise exception 'verified call list missing';end if;end$$;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
@@ -60,4 +81,34 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$begin if exists(select 1 from storage.objects where bucket_id='rich-dm-private') then raise exception 'removed member read';end if; if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'removed member call access';end if;end$$;
 reset role;
-\echo Rich-DM private attachment policy fixture passed
+-- Revocation and invalid media metadata must remain denied even when
+-- the call had previously been reviewed.
+update public.dm_thread_members set status='active' where user_id='22222222-2222-4222-8222-222222222222';
+update public.dm_call_participants set status='declined' where user_id='22222222-2222-4222-8222-222222222222';
+set role authenticated;
+do $test$begin
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'declined participant authorized'; end if;
+ if jsonb_array_length(public.rb_dm_list_verified_calls_v2('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))<>0 then raise exception 'declined call listed'; end if;
+end$test$;
+reset role;
+update public.dm_call_participants set status='invited' where user_id='22222222-2222-4222-8222-222222222222';
+update public.dm_call_sessions set livekit_room_name='invalid-room';
+set role authenticated;
+do $test$begin
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'invalid room authorized'; end if;
+end$test$;
+reset role;
+update public.dm_call_sessions set livekit_room_name='rich-call-fixture',ended_at=now();
+set role authenticated;
+do $test$begin
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'ended call authorized'; end if;
+end$test$;
+reset role;
+update public.dm_call_sessions set ended_at=null;
+delete from rb_dm_private.trusted_threads;
+set role authenticated;
+do $test$begin
+ if public.rb_dm_authorize_call_v2('dddddddd-dddd-4ddd-8ddd-dddddddddddd') is not null then raise exception 'untrusted thread authorized'; end if;
+end$test$;
+reset role;
+\echo Rich-DM private attachment and call authorization fixture passed

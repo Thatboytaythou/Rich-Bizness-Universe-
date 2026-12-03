@@ -19,4 +19,7 @@ const auth=(data,error=null)=>({rpc:async()=>({data,error})});
 assert.equal((await verifyDmAccess(auth(null,{message:'missing RPC'}),db(),'call','owner')).status,403);
 assert.equal((await verifyDmAccess(auth({allowed:true,room:'wrong',call_type:'audio',role:'host'}),db(),'call','owner')).status,403);
 assert.equal((await verifyDmAccess(auth({allowed:true,room:base.livekit_room_name,call_type:'audio',role:'host'}),db(),'call','owner')).status,200);
+assert.equal((await verifyDmAccess(auth({allowed:true,room:base.livekit_room_name,call_type:'video',role:'host'}),db(),'call','owner')).status,403);
+assert.equal((await verifyDmAccess(auth({allowed:true,room:base.livekit_room_name,call_type:'audio',role:'participant'}),db(),'call','owner')).status,403);
+assert.equal((await verifyDmAccess(auth({allowed:true,room:base.livekit_room_name,call_type:'audio',role:'host'}),db(base,null),'call','owner')).status,403);
 console.log('Rich-DM call authorization: active membership, explicit participant, call lifecycle and backend failures passed.');
