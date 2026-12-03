@@ -8,6 +8,7 @@ const webRoot = resolve(__dirname, 'apps/web');
 const brandImages = [
  ['0E886281-8F03-4288-B3CA-C45369B7B58E.png','0E886281-8F03-4288-B3CA-C45369B7B58E.png'],
  ['gta-style-elite.png.jpeg','gta-style-elite.png.jpeg'],
+ ['Avatar-hero-Banner.png.jpeg','brand/Avatar-hero-Banner.png.jpeg'],
  ['music-log.png.jpeg','music-logo.png.jpeg'],
  ['hero-banner.png','brand/IMG_5997.png'],
  ['hero-banner.png','brand/C54535CD-E2B2-481B-81C8-4CFA81CC2ACD.png']

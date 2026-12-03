@@ -132,7 +132,7 @@ try{
  assert.equal(await page.locator('#app h1').textContent(),'Rich Bizness Worlds','World index must be useful without a room query');
  assert.equal(await page.locator('#app article').count(),4,'Missing standalone world destinations');
  assert.ok(await page.locator('a[href="/creator-dimensions.html"]').count(),'World directory lost Creator Secret Door');
- for(const room of ['businesses','movie-room','on-the-go-dash','private-worlds']){
+ for(const room of ['businesses','movie-room','on-the-go-dash','private-worlds','womens-academy']){
   const path='/rb-secret-door.html?room='+room;
   await visit(path,'#app h1');
   const tap=page.locator('a[href^="/tap-in.html?next="]');
@@ -212,4 +212,8 @@ try{
  }else console.log('Authenticated gate NOT RUN: dedicated test identity not configured.');
  assert.deepEqual(errors,[],'Browser page exceptions');
  await context.close();
+ if (local) {
+   const {testAcademy} = await import('./browser-academy.mjs');
+   await testAcademy(browser,url.origin);
+ }
 }finally{await browser.close();}

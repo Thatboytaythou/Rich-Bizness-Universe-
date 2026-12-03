@@ -31,5 +31,10 @@
     "@types/node": "24.10.0",
     "@types/three": "0.179.0",
     "sharp": "0.34.5"
+  },
+  "overrides": {
+    "vite": {
+      "rollup": "4.69.2"
+    }
   }
 }

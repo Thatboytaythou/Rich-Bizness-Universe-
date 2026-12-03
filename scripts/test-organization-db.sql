@@ -85,3 +85,5 @@ reset role;
 \ir test-dm-private-storage.sql
 
 \ir test-live-entitlement.sql
+
+\ir test-womens-academy.sql

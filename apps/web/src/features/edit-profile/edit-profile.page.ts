@@ -170,7 +170,16 @@ export async function mount(): Promise<void> {
         <button id="saveButton" class="save-profile-button" type="submit">${onboarding?'COMPLETE RICH ID':'SAVE IDENTITY'}</button>
       </div>
     </form>
+    ${onboarding ? '' : '<details id="learningPreferences" class="edit-profile-form"><summary>Private learning preferences</summary><div></div></details>'}
   </main>`;
+  const preferences = root.querySelector<HTMLDetailsElement>('#learningPreferences');
+  if (preferences && location.hash === '#learningPreferences') preferences.open = true;
+  preferences?.addEventListener('toggle', async () => {
+    if (!preferences.open || preferences.dataset.loaded) return;
+    preferences.dataset.loaded = 'true';
+    const { mountLearningPreferences } = await import('../../pages/worlds/academy');
+    if (isCurrent()) void mountLearningPreferences(preferences.querySelector('div')!, user.id);
+  });
 
   const form = root.querySelector<HTMLFormElement>('#profileForm')!;
   const avatarFile = root.querySelector<HTMLInputElement>('#avatarFile')!;

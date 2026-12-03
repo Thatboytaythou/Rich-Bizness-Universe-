@@ -77,3 +77,15 @@ Release gates: exact SHA, compiler, browser, isolated database, Vercel preview, 
 Each page remains **unverified individually** until route/auth navigation, owner/guest permissions, correct storage and bucket routing, component/layout and typography, 390px and landscape mobile viewport, keyboard/touch accessibility, console/network errors, actual core action and persistence after reload, real-time notification, GPU/device budgets (if 3D), and cross-section identity reconciliation have recorded evidence.
 
 Meta's currently inspected implementation is a world list, CSS-powered portal stage, room/chat/inventory views and district links; it does not yet establish Ready Player One-scale immersive 3D rendering. That is a new original-world engineering milestone, not an existing verified feature.
+
+## December 2 · Section routing, asset delivery and Women’s Academy
+
+The first homepage on main, `7dd1152f`, advertised ten destinations with no HTML owners in its tree. Its source branch introduced that markup at `a6cf9bb2`. At `9704ccd7` the files existed. Replaying its package build with Vite 7.3.8 emitted only index.html from 12 source HTML files. Later, `ae9e2a1a` deleted all 109 tracked files, including the release guard. These are separate historical failures.
+
+| Area | Local evidence | Release dependency |
+|---|---|---|
+| Package installation | Clean npm install from a workspace lock with Vite’s Rollup dependency pinned to 4.69.2 | Exact candidate CI |
+| Static media | Compiled path checks include the original Avatar banner and shared profile image. The build inventories every output file and decodes the raster assets | Exact candidate build |
+| Creator Secret Door | Provider mode targets Dash, business operations target Organizations and Movies reaches the entertainment directory | Hosted entitled member journey |
+| Women’s Academy | Private profile preference, visible fifth door for eligible members, category navigation, drafts, completion and re-entry. Five classes cover four categories. Chromium exercises the member journey. PostgreSQL 17 exercises owner isolation, withdrawal, restoration and concurrent edit protection | Apply the candidate schema to a separately authorized environment before hosted member acceptance |
+| Gameplay and layout | All 28 compiled games mounted. Runner touch and two-account room, DJ lifecycle, 112 entry/engine combinations × 7 viewport sizes passed in the isolated browser matrix | Hosted authenticated acceptance and device review |

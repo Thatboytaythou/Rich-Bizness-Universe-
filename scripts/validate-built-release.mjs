@@ -93,6 +93,15 @@ function walkInventory(dir){
 }
 walkInventory(dist);
 const corpus=sources.join('\n');
+// Check literal media links in every compiled page, stylesheet and script against the deployed paths.
+const outputFiles = new Set(inventory.filter(item => item.bytes > 0).map(item => item.path));
+const mediaRefs = new Set();
+for (const match of corpus.matchAll(/(?:["'`(])(\/(?:brand|images|character-assets|world-assets|models|textures|game-assets)\/[\w./%-]+\.(?:png|jpe?g|webp|avif|gif|svg|glb|gltf|ktx2|mp4|webm))(?=["'`)#?])/gi)) {
+  mediaRefs.add(match[1].slice(1));
+}
+assert.ok(mediaRefs.has('brand/icons/profile-placeholder.svg') && mediaRefs.has('images/brand/Avatar-hero-Banner.png.jpeg'));
+assert.deepEqual([...mediaRefs].filter(path => !outputFiles.has(path)), [], 'Referenced static media missing from deployment');
+console.log('Verified ' + mediaRefs.size + ' distinct literal media paths against compiled output.');
 const totals={};
 for(const item of inventory){const group=totals[item.ext]??={count:0,bytes:0};group.count++;group.bytes+=item.bytes;}
 const duplicateGroups=[...hashes.values()].filter(paths=>paths.length>1).sort((a,b)=>b.length-a.length);

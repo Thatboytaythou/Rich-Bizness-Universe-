@@ -4,7 +4,7 @@ import {subscribeAuth,getAuthSnapshot} from '../../core/auth/auth-store';
 const db=supabase as unknown as SupabaseClient;
 const services=['rides','food','packages','groceries','local','business','roadside','moving','errands'];
 export function mountDashBookings(app:HTMLElement){
- const root=document.createElement('section');app.append(root);
+ const root=document.createElement('section');root.id='marketplace';app.append(root);
  root.innerHTML='<h2>Business marketplace</h2><p role="status">Development backend not yet activated.</p><label>City<input maxlength="100"></label><label>Service<select></select></label><label>Schedule (optional)<input type="datetime-local"></label><button disabled>Search available businesses</button><div class="results"></div><h2>My bookings</h2><div class="bookings"></div><h2>Provider workspace</h2><div class="providers"></div>';
  const status=root.querySelector('p')!,city=root.querySelector('input')!,category=root.querySelector('select')!,schedule=root.querySelector<HTMLInputElement>('input[type=datetime-local]')!,search=root.querySelector('button')!,results=root.querySelector('.results')!,bookings=root.querySelector('.bookings')!,providers=root.querySelector('.providers')!;
  for(const key of services){const o=document.createElement('option');o.value=key;o.textContent=key;category.append(o);}
