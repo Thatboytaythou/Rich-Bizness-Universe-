@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync,readdirSync } from 'node:fs';
+import { readFileSync,readdirSync,statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {safeInternalRoute,isOnboardingRoute,onboardingReturnRoute,onboardingEntry} from '../packages/config/src/routes.ts';
 import { access } from 'node:fs/promises';
@@ -57,6 +57,20 @@ for(const entry of implementedEntries){try{await access(resolve(root,entry));}ca
 if(missing.length){console.error(`Missing implemented route entries: ${missing.join(', ')}`);process.exit(1)}
 console.log(`Route contract valid for ${implementedEntries.length} implemented entry points.`);
 const read=p=>readFileSync(resolve(root,p),'utf8');const boot=read('apps/web/src/bootstrap.ts'),loader=read('apps/web/src/route-loader.ts'),main=read('apps/web/src/main.ts'),home=read('apps/web/src/pages/home/home.page.ts'),portal=read('apps/web/src/pages/portal/portal.universe.ts'),tap=read('apps/web/src/pages/tap-in/tap-in.page.ts');
+// Historical regression: 061f8eb4 introduced literal dynamic imports for
+// nonexistent portal-dash and bizness-party-room controllers. Check exact
+// module resolution, including CSS, before compiling or emitting a release.
+const routeModuleExists=specifier=>{
+ const path=resolve(root,'apps/web/src',specifier);
+ const candidates=[path,...['.ts','.tsx','.js','.mjs','/index.ts','/index.js'].map(suffix=>path+suffix)];
+ return candidates.some(candidate=>{try{return statSync(candidate).isFile();}catch{return false;}});
+};
+const literalRouteImports=[...loader.matchAll(/import\(\s*['"](\.\/[^'"]+)['"]\s*\)/g)].map(match=>match[1]);
+assert.ok(literalRouteImports.length>0,'Route loader import inventory missing');
+for(const specifier of literalRouteImports)assert.ok(routeModuleExists(specifier),'Missing route loader module: '+specifier);
+assert.equal(routeModuleExists('./__rb_nonexistent_route_fixture__.page'),false);
+for(const slug of ['portal-dash','bizness-party-room'])assert.ok(implementedEntries.includes('apps/web/'+slug+'.html'),'Historical game entry lost: '+slug);
+console.log('Historical route drift regression: all '+literalRouteImports.length+' literal loader imports resolve; both original game entries retained.');
 for(const [file,page] of [['index','home'],['tap-in','tap-in'],['portal','portal']])assert.ok(read('apps/web/'+file+'.html').includes('data-page="'+page+'"'));
 assert.match(loader,/home: guardedRegistration\(\{ auth: 'optional', owner: 'rich-bizness-home-v1'/);assert.match(loader,/portal: guardedRegistration\(\{ auth: 'required', owner: 'rich-bizness-portal-v3'/);assert.ok(loader.indexOf('if (alreadyMounted) return;')<loader.indexOf('app.dataset[EPOCH_KEY] = epoch;'));assert.match(loader,/mountTail=job\.then/);assert.match(main,/if\(!mounted\)return/);assert.match(main,/if\(page==='home'\|\|page==='tap-in'\)return/);assert.match(boot,/registration.auth==='required'&&!auth.ready/);assert.match(home,/subscribeAuth\(state=>/);assert.match(portal,/abortSignal\(abort.signal\)/);assert.match(tap,/pending \|\| navigating/);assert.equal(safeInternalRoute('/portal.html?x=1#home'),'/portal.html?x=1#home');assert.equal(safeInternalRoute('//evil.example'),'/portal.html');assert.equal(safeInternalRoute('/\\\\evil.example'),'/portal.html');assert.equal(safeInternalRoute('/\t/evil.example'),'/portal.html');console.log('V1: distinct Home/Tap In/Portal owners, serialized mount, auth-gated runtime, safe return paths and bounded portal snapshot');
 

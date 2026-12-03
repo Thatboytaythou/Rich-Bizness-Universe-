@@ -1,7 +1,7 @@
 name: Rich Bizness browser release smoke
 on:
   push:
-    branches: [release/v1-foundation]
+    branches: [release/v1-foundation, development/omni-domain-adaptive]
   workflow_dispatch:
     inputs:
       candidate:
@@ -77,8 +77,10 @@ jobs:
             sleep 1
           done
           node scripts/browser-release-smoke.mjs
+  # The trusted PR #89 push now reaches the same existing browser-test environment.
+  # Manual dispatch alone is unavailable while the default branch lacks this file.
   hosted-browser:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
     needs: [browser, portal-component]
     outputs:
       candidate: ${{ steps.resolve.outputs.candidate }}
@@ -97,7 +99,7 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          MANUAL_URL: ${{ inputs.candidate }}
+          MANUAL_URL: ${{ inputs.candidate || '' }}
         shell: bash
         run: |
           node --input-type=module <<'JS'
@@ -110,10 +112,10 @@ jobs:
           if(process.env.MANUAL_URL&&!url)throw Error('Invalid candidate origin; provide only the exact approved Vercel deployment URL.');
           for(let attempt=0;!url&&attempt<35;attempt++){
             const deployments=await read('/deployments?sha='+sha+'&per_page=20');
-            for(const d of deployments){if(d.sha!==sha)continue;const statuses=await read('/deployments/'+d.id+'/statuses?per_page=10');const success=statuses.find(s=>s.state==='success');url=allowed(success?.environment_url)||allowed(success?.target_url);if(url)break;}
+            for(const d of deployments){if(d.sha!==sha)continue;const statuses=await read('/deployments/'+d.id+'/statuses?per_page=10');for(const success of statuses.filter(s=>s.state==='success')){url=allowed(success.environment_url)||allowed(success.target_url);if(url)break;}if(url)break;}
             if(!url)await new Promise(r=>setTimeout(r,10000));
           }
-          if(!url)throw Error('Exact Vercel deployment URL unavailable; run with the candidate URL.');
+          if(!url)throw Error('Exact Vercel deployment URL unavailable from GitHub deployment metadata; hosted gate is blocked, not passed.');
           appendFileSync(process.env.GITHUB_ENV,'RB_BROWSER_URL='+url+'\nRB_EXPECTED_COMMIT='+sha+'\n');
           appendFileSync(process.env.GITHUB_OUTPUT,'candidate='+url+'\n');
           JS
@@ -123,7 +125,7 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
   authenticated-browser:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
     needs: hosted-browser
     environment: browser-test
     runs-on: ubuntu-24.04
