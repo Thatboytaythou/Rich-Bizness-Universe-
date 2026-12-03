@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {AccessToken} from 'livekit-server-sdk';
+import {AccessToken, RoomServiceClient} from 'livekit-server-sdk';
+import {processClassroomRevocations} from '../api/live/classroom-revocations.js';
 import {build} from 'esbuild';
 const require=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'));
 const {chromium}=require('playwright');
@@ -26,6 +27,20 @@ try{
   const pixel=await pages[i].evaluate(()=>{const v=document.querySelector('video[data-peer]'),c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d');ctx.drawImage(v,0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);});
   assert.ok(i===0?pixel[1]>pixel[0]+50:pixel[0]>pixel[1]+50,'Remote decoded color must match the other participant');
  }
+ // Exercise the actual production-candidate cleanup function against the
+ // disposable LiveKit server. The ordinary transport test above is unchanged.
+ const rooms=new RoomServiceClient('http://127.0.0.1:7880','devkey','secret');
+ const classroom='rich-call-classroom-fixture';
+ const classroomTokens=await Promise.all([0,1].map(async i=>{const t=new AccessToken('devkey','secret',{identity:'classroom-'+i,ttl:'30s'});t.addGrant({roomJoin:true,room:classroom,canPublish:true,canSubscribe:true,canPublishData:false});return t.toJwt();}));
  for(const p of pages)await p.evaluate(async()=>{clearInterval(window.drawTimer);window.localTrack.stop();await window.room.disconnect();});
+ for(let i=0;i<2;i++)await pages[i].evaluate(async({url,token})=>{window.room=new window.LK.Room();await window.room.connect(url,token,{rtcConfig:{iceServers:[]}});},{url,token:classroomTokens[i]});
+ assert.equal((await rooms.listParticipants(classroom)).length,2);
+ let acknowledged=false;
+ const call_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ const admin={rpc:async(name,args)=>{if(name==='rb_classroom_pending_revocations')return {data:[{call_id,room_name:classroom}]};assert.equal(name,'rb_classroom_ack_revocation');assert.deepEqual(args,{p_call:call_id,p_room:classroom});acknowledged=true;return {data:true};}};
+ assert.deepEqual(await processClassroomRevocations(admin,rooms),{processed:1,failed:0});assert.equal(acknowledged,true);
+ for(const p of pages)await p.waitForFunction(()=>window.room.state==='disconnected',undefined,{timeout:15000});
+ assert.equal((await rooms.listRooms([classroom])).length,0);
+ console.log('Real isolated classroom server deletion PASS: two participants forcibly disconnected, cleanup acknowledged. Cached token replay is not claimed blocked on self-hosted LiveKit.');
  console.log('Real isolated LiveKit transport PASS: two independent Chromium participants, bidirectional published/decoded video, explicit disconnect.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

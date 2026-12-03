@@ -231,6 +231,7 @@ reset role;
 \echo Academy post-certificate consent reset fixture passed
 
 -- Restore the synthetic reviewed DM fixture. No real rooms or tokens are minted.
+create role service_role nologin;
 \ir ../docs/development/academy-classroom-proposal.sql
 insert into rb_dm_private.trusted_threads(thread_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 update public.dm_call_sessions set call_type='video',call_status='active',ended_at=null;
@@ -305,3 +306,19 @@ do $provision$declare req uuid;begin
 end$provision$;
 reset role;
 \echo Academy verified provisioning and durable revocation fixture passed
+
+set role authenticated;
+do $cleanup$begin
+ if has_function_privilege(current_user,'public.rb_classroom_pending_revocations()','execute') or has_function_privilege(current_user,'public.rb_classroom_ack_revocation(uuid,text)','execute') then raise exception 'browser cleanup privilege'; end if;
+end$cleanup$;
+reset role;
+set role service_role;
+do $cleanup$begin
+ if (select count(*) from public.rb_classroom_pending_revocations())<>1 then raise exception 'pending retired room not returned';end if;
+ if public.rb_classroom_ack_revocation('dddddddd-dddd-4ddd-8ddd-dddddddddddd','wrong-room') then raise exception 'wrong room acknowledged';end if;
+ if not public.rb_classroom_ack_revocation('dddddddd-dddd-4ddd-8ddd-dddddddddddd','rich-call-fixture') then raise exception 'valid cleanup not acknowledged';end if;
+ if exists(select from public.rb_classroom_pending_revocations()) then raise exception 'acknowledged room still pending';end if;
+ if not public.rb_classroom_ack_revocation('dddddddd-dddd-4ddd-8ddd-dddddddddddd','rich-call-fixture') then raise exception 'ack replay failed';end if;
+end$cleanup$;
+reset role;
+\echo Academy restricted cleanup queue fixture passed

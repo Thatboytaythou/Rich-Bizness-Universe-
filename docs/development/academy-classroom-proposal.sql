@@ -119,4 +119,29 @@ revoke all on function rb_learning_internal.close_revoked_classrooms() from publ
 create trigger rb_learning_close_revoked_classrooms after update of learner_accepted,instructor_accepted on rb_learning_internal.mentor_consents for each row
  when (old.learner_accepted and old.instructor_accepted and (not new.learner_accepted or not new.instructor_accepted))
  execute function rb_learning_internal.close_revoked_classrooms();
+-- The server worker reads only retired classroom work. No client-supplied room names.
+create function public.rb_classroom_pending_revocations() returns table(call_id uuid,room_name text)
+language sql stable security definer set search_path='' as $cleanup$
+ select q.call_id,q.room_name from rb_learning_internal.classroom_revocations q
+ join rb_learning_internal.classroom_calls x on x.call_id=q.call_id
+ join public.dm_call_sessions c on c.id=q.call_id
+ where q.processed_at is null and not x.active and c.ended_at is not null
+ and c.call_status='ended' and c.livekit_room_name=q.room_name
+ and q.room_name ~ '^rich-call-[A-Za-z0-9_-]{3,100}$'
+ order by q.requested_at,q.call_id limit 20
+$cleanup$;
+revoke all on function public.rb_classroom_pending_revocations() from public,anon,authenticated;
+grant execute on function public.rb_classroom_pending_revocations() to service_role;
+create function public.rb_classroom_ack_revocation(p_call uuid,p_room text) returns boolean
+language sql security definer set search_path='' as $cleanup$
+ with done as (
+ update rb_learning_internal.classroom_revocations q set processed_at=coalesce(q.processed_at,now())
+ from rb_learning_internal.classroom_calls x,public.dm_call_sessions c
+ where q.call_id=p_call and q.room_name=p_room and x.call_id=q.call_id and not x.active
+ and c.id=q.call_id and c.ended_at is not null and c.call_status='ended' and c.livekit_room_name=q.room_name
+ returning q.call_id
+ ) select exists(select 1 from done)
+$cleanup$;
+revoke all on function public.rb_classroom_ack_revocation(uuid,text) from public,anon,authenticated;
+grant execute on function public.rb_classroom_ack_revocation(uuid,text) to service_role;
 commit;

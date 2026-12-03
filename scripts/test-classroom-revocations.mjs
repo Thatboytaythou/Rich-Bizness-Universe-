@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {processClassroomRevocations} from '../api/live/classroom-revocations.js';
+const row={call_id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',room_name:'rich-call-fixture'};
+let acks=0,deletes=0;
+const admin={rpc:async(name,args)=>name==='rb_classroom_pending_revocations'?{data:[row,{...row,room_name:'public-stream'}]}:(assert.deepEqual(args,{p_call:row.call_id,p_room:row.room_name}),acks++,{data:true})};
+assert.deepEqual(await processClassroomRevocations(admin,{deleteRoom:async name=>{assert.equal(name,row.room_name);deletes++;}}),{processed:1,failed:1});
+assert.equal(acks,1);assert.equal(deletes,1);
+assert.deepEqual(await processClassroomRevocations(admin,{deleteRoom:async()=>{throw Error('transport unavailable');}}),{processed:0,failed:2});
+assert.equal(acks,1);
+assert.deepEqual(await processClassroomRevocations(admin,{deleteRoom:async()=>{throw Object.assign(Error('not found'),{code:'not_found'});}}),{processed:1,failed:1});
+assert.equal(acks,2);
+await assert.rejects(processClassroomRevocations({rpc:async()=>({error:true})},{deleteRoom:async()=>assert.fail('unexpected delete')}));
+console.log('Classroom cleanup worker: retired room validation, confirmed deletion, retry and acknowledgement passed.');

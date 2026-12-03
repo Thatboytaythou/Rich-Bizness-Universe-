@@ -54,3 +54,7 @@ Candidate classroom mapping: a reviewed DM video call can be operator-mapped to 
 ## Classroom UI and room lifecycle candidate
 
 The new client calls the existing private-call runtime after a verified review-to-call lookup, denies missing or rejected grants, and closes local media on withdrawal, identity/page change, or failed periodic authorization. The operator-only SQL proposal creates an exact-pair mapped call atomically on a reviewed thread, returns the same active call on replay, and retires calls when mutual consent is withdrawn. It persists an internal pending room cleanup record. A privileged LiveKit cleanup consumer, actual room provisioning transport verification, and server-side disconnection enforcement remain outstanding. No live call, room, balance, migration or financial record changed.
+
+## Server classroom revocation candidate
+
+Added restricted cleanup read/ack RPCs, an isolated worker consuming only stored retired room identities, and a real local LiveKit room deletion test with two connected browsers. Only successful deletion or confirmed not-found can acknowledge a record; failure leaves it pending. Worker has not been exposed as a public endpoint or scheduled in production. LiveKit documents that self-hosted removal does not invalidate cached tokens; complete replay prevention requires verified deployment policy (e.g. auto_create false with explicit room creation and protected server configuration, or verified Cloud revocation). No production setting changed. Existing public Live/DM token path remains intact.
