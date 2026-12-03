@@ -158,7 +158,90 @@ function completionLinks(lesson: Lesson) {
   return section;
 }
 
+const reviewMode = () => new URLSearchParams(location.search).get('mode') === 'review';
+const reviewId = (value:unknown):value is string => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+function mountLearnerReview(section:HTMLElement,uid:string,lesson:Lesson,project:()=>Project|undefined,unchanged:()=>boolean) {
+  const panel=element('section'), status=element('p','Checking review and certificate status…');
+  const submit=element('button','Submit saved project for instructor review'), refresh=element('button','Refresh review status');
+  submit.type=refresh.type='button'; submit.disabled=true; status.setAttribute('role','status');
+  panel.append(element('h3','Instructor review'),element('p','Optional: submitting shares only this saved project version with an assigned reviewer. No payment or XP award is made by submitting.'),status,submit,refresh);
+  section.append(panel);
+  let busy=false;
+  const load=async()=>{
+    if(busy||!active(panel,uid))return;
+    busy=true;submit.disabled=refresh.disabled=true;
+    try {
+      const certificate=await supabase.from('rb_learning_certificates').select('id,class_id,issued_at').eq('user_id',uid).eq('class_id',lesson.id).maybeSingle();
+      if(!active(panel,uid))return;
+      if(certificate.error)throw certificate.error;
+      if(certificate.data && reviewId(certificate.data.id) && certificate.data.class_id===lesson.id){
+        status.textContent='Verified Rich Bizness certificate: '+certificate.data.id; return;
+      }
+      const saved=project();
+      if(!saved?.finished){status.textContent='Finish and save this project before requesting review.';return;}
+      const request=await supabase.from('rb_learning_review_requests').select('id,revision').eq('user_id',uid).eq('class_id',lesson.id).eq('revision',saved.revision).maybeSingle();
+      if(!active(panel,uid)||project()?.revision!==saved.revision)return;
+      if(request.error)throw request.error;
+      if(request.data){status.textContent='Saved version submitted for instructor review.';return;}
+      status.textContent='This saved version is ready to submit.';submit.disabled=false;
+    } catch {if(active(panel,uid))status.textContent='Review service unavailable. Your saved project is unchanged.';}
+    finally {busy=false;if(active(panel,uid))refresh.disabled=false;}
+  };
+  submit.onclick=async()=>{
+    const saved=project();
+    if(busy||submit.disabled||!saved?.finished||!active(panel,uid))return;
+    if(!unchanged()){status.textContent='Save your current answers before submitting for review.';return;}
+    busy=true;submit.disabled=refresh.disabled=true;
+    try {
+      const {data,error}=await supabase.from('rb_learning_review_requests').insert({user_id:uid,class_id:lesson.id,revision:saved.revision,goal:saved.goal,work:saved.work,next_step:saved.next_step}).select('id,revision').maybeSingle();
+      if(!active(panel,uid))return;
+      if(error||!data||!reviewId(data.id)||data.revision!==saved.revision)throw Error('Unconfirmed review');
+      status.textContent='Saved version submitted for instructor review.';
+    }catch{if(active(panel,uid))status.textContent='Submission not confirmed. Refresh status before retrying.';}
+    finally{busy=false;if(active(panel,uid))refresh.disabled=false;}
+  };
+  refresh.onclick=()=>void load();
+  return load;
+}
+
+async function mountInstructorReview(root:HTMLElement,uid:string){
+  const status=element('p','Checking assigned reviews…');status.setAttribute('role','status');
+  const reload=element('button','Refresh assigned reviews');reload.type='button';
+  root.replaceChildren(element('h2','Assigned instructor reviews'),status,reload);
+  reload.onclick=()=>void mountInstructorReview(root,uid);
+  try{
+    const {data:assignments,error}=await supabase.from('rb_learning_review_assignments').select('request_id').eq('instructor_id',uid).eq('active',true).limit(50);
+    if(!active(root,uid))return;
+    if(error)throw error;
+    const ids=(assignments??[]).map(row=>row.request_id).filter(reviewId);
+    if(!ids.length){status.textContent='No active instructor assignments.';return;}
+    const {data:requests,error:requestError}=await supabase.from('rb_learning_review_requests').select('id,user_id,class_id,goal,work,next_step').in('id',ids);
+    if(!active(root,uid))return;
+    if(requestError)throw requestError;
+    const rows=(requests??[]).filter(row=>ids.includes(row.id)&&row.user_id!==uid);
+    status.textContent=rows.length?'Review submitted snapshots. Approve only work you have assessed.':'No active instructor assignments.';
+    for(const row of rows){
+      const card=element('article'), approve=element('button','Approve reviewed project'), result=element('p');
+      approve.type='button';result.setAttribute('role','status');
+      card.append(element('h3',String(row.class_id)),element('h4','Goal'),element('p',String(row.goal)),element('h4','Work'),element('p',String(row.work)),element('h4','Next step'),element('p',String(row.next_step)),approve,result);
+      approve.onclick=async()=>{
+        if(approve.disabled||!active(card,uid))return;
+        approve.disabled=true;
+        try{
+          const {data,error}=await supabase.rpc('rb_learning_approve_review',{p_request:row.id});
+          if(!active(card,uid))return;
+          if(error||!reviewId(data))throw Error('Unconfirmed approval');
+          result.textContent='Certificate issuance confirmed.';
+        }catch{if(active(card,uid))result.textContent='Approval not confirmed. Refresh assigned reviews before retrying.';}
+      };
+      root.append(card);
+    }
+  }catch{if(active(root,uid))status.textContent='Assigned reviews unavailable.';}
+}
+
 export async function mountAcademy(root: HTMLElement, uid: string) {
+  if(reviewMode()){await mountInstructorReview(root,uid);return;}
   const message = element('p', 'Checking class access…');
   message.setAttribute('role', 'status');
   root.replaceChildren(message);
@@ -178,6 +261,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
     if (!active(root, uid)) return;
     const saved = new Map((projects as Project[]).map(project => [project.class_id, project]));
     root.replaceChildren();
+    const reviewLink=element('a','Assigned instructor reviews');reviewLink.href=academyRoute+'&mode=review';root.append(reviewLink);
     let category = '', group = root;
     for (const lesson of lessons as Lesson[]) {
       if (category !== lesson.category) {
@@ -201,6 +285,8 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
       const draft = element('button','Save draft'), finish = element('button','Finish project'), status = element('p');
       draft.type = finish.type = 'submit'; status.setAttribute('role','status');
       form.append(draft, finish, status); card.append(nextSteps); group.append(card);
+      const refreshReview=mountLearnerReview(nextSteps,uid,lesson,()=>existing,()=>!!existing&&fields.every(input=>input.value.trim()===existing?.[input.name as 'goal'|'work'|'next_step']));
+      if(existing?.finished)void refreshReview();
       form.onsubmit = async event => {
         event.preventDefault();
         if (draft.disabled || !active(root,uid)) return;
@@ -224,6 +310,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
             status.textContent = 'Save could not be confirmed. Copy your answers, then reload the latest version.'; return;
           }
           existing = data as Project; setTitle(); nextSteps.hidden = !existing.finished;
+          if(existing.finished)void refreshReview();
           status.textContent = finished ? 'Project completed and saved to your Rich ID.' : 'Draft saved to your Rich ID.';
         } catch { if (active(root,uid)) status.textContent = 'Connection interrupted. Check your saved version before retrying.'; }
         finally { if (active(root,uid)) {

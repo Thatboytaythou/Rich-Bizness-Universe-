@@ -10,7 +10,8 @@ export async function testAcademy(browser, origin) {
   const token = [encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp}),encode('local-fixture')].join('.');
   const lesson = {id:'first-offer',category:'Business and money skills',title:'Price your first offer',lesson:'Fixture lesson',worked_example:'Fixture example',project:'Pricing plan',prompts:['Customer','Calculation','Next test']};
   const cashLesson = {...lesson,id:'cash-calendar',title:'Map a week of cash'};
-  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false;
+  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false, review, certificate, instructorAssigned=false, approved=false;
+  const reviewKey='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', otherReview='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', certificateKey='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   try {
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.addInitScript(({user,token,exp}) => {
@@ -31,6 +32,20 @@ export async function testAcademy(browser, origin) {
         return reply([{gender}]);
       }
       if (table === 'rb_learning_classes') return reply(gender === 'female' ? [lesson,cashLesson] : []);
+      if(table==='rb_learning_certificates') return reply(certificate&&url.searchParams.get('class_id')==='eq.first-offer'?[certificate]:[]);
+      if(table==='rb_learning_review_assignments') return reply(instructorAssigned?[{request_id:otherReview}]:[]);
+      if(table==='rb_learning_review_requests'){
+        if(request.method()==='POST'){
+          const body=request.postDataJSON();
+          assert.equal(gender,'female');assert.equal(body.user_id,user.id);assert.equal(body.revision,project.revision);assert.equal(body.work,project.work);assert.equal(review,undefined);
+          review={id:reviewKey,...body};return reply([review]);
+        }
+        if(url.searchParams.has('id'))return reply(instructorAssigned?[{id:otherReview,user_id:'22222222-2222-4222-8222-222222222222',class_id:'cash-calendar',goal:'Fixture goal',work:'Fixture submitted calculation',next_step:'Fixture next step'}]:[]);
+        return reply(review&&url.searchParams.get('revision')==='eq.'+review.revision?[review]:[]);
+      }
+      if(table==='rb_learning_approve_review'){
+        assert.equal(instructorAssigned,true);assert.equal(request.postDataJSON().p_request,otherReview);approved=true;return reply(certificateKey);
+      }
       if (table === 'rb_learning_projects') {
         if (gender !== 'female') return reply({},403);
         if (request.method() === 'GET') return reply(project ? [project] : []);
@@ -114,6 +129,27 @@ export async function testAcademy(browser, origin) {
     }
     await page.reload(); await card.locator('summary').click();
     await card.getByRole('link',{name:'Explore the Store'}).waitFor();
+    assert.equal(review,undefined,'Workbook must not be submitted automatically');
+    await card.getByRole('button',{name:'Submit saved project for instructor review'}).click();
+    await card.getByText('Saved version submitted for instructor review.').waitFor();
+    assert.equal(review.revision,project.revision);
+    await page.reload();await card.locator('summary').click();
+    await card.getByText('Saved version submitted for instructor review.').waitFor();
+    certificate={id:certificateKey,class_id:'first-offer',issued_at:'2026-12-02T00:00:00Z'};
+    await card.getByRole('button',{name:'Refresh review status'}).click();
+    await card.getByText('Verified Rich Bizness certificate: '+certificateKey).waitFor();
+    await page.goto(room+'&mode=review');
+    await page.getByText('No active instructor assignments.').waitFor();
+    instructorAssigned=true;
+    await page.getByRole('button',{name:'Refresh assigned reviews'}).click();
+    await page.getByText('Fixture submitted calculation').waitFor();
+    await page.getByRole('button',{name:'Approve reviewed project'}).click();
+    await page.getByText('Certificate issuance confirmed.').waitFor();
+    assert.equal(approved,true);
+    instructorAssigned=false;
+    await page.getByRole('button',{name:'Refresh assigned reviews'}).click();
+    await page.getByText('No active instructor assignments.').waitFor();
+    assert.equal(await page.getByText('Fixture submitted calculation').count(),0);
     await page.goto(origin+'/rb-secret-door.html');
     await page.getByRole('link',{name:'Enter classes'}).waitFor();
     gender = 'undisclosed';
