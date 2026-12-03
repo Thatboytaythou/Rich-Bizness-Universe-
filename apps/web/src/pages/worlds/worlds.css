@@ -12,3 +12,7 @@ body[data-page="secret-world"] nav { display:flex; flex-wrap:wrap; gap:1rem; mar
 .academy label { margin:1rem 0; }
 .academy textarea { box-sizing:border-box; width:100%; font:inherit; margin-top:.5rem; padding:.7rem; color:inherit; background:#09170f; border:1px solid #637866; border-radius:.5rem; }
 .academy button { min-height:44px; padding:.55rem 1rem; margin:0 .5rem .5rem 0; border:1px solid #b6a86f; border-radius:.5rem; color:#142119; background:#e4cd91; font:inherit; cursor:pointer; }
+
+.academy [hidden] { display:none !important; }
+.academy details > section { margin:1rem 0; padding:.75rem; border:1px solid #48604c; border-radius:.75rem; }
+.academy details > section a { display:block; min-height:44px; padding:.65rem 0; box-sizing:border-box; overflow-wrap:anywhere; }
