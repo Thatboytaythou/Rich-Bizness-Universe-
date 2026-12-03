@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import {processClassroomRevocations} from '../api/live/classroom-revocations.js';
+import {processClassroomRevocations} from '../apps/api/_shared/classroom-revocations.js';
+import {workerAuthorized} from '../api/live/classroom-cleanup.js';
+const secret='synthetic-test-only-worker-key-123456789';
+assert.equal(workerAuthorized('Bearer '+secret,secret),true);
+assert.equal(workerAuthorized('Bearer wrong',secret),false);
+assert.equal(workerAuthorized('Bearer '+secret,undefined),false);
+assert.equal(workerAuthorized('Bearer short','short'),false);
 const row={call_id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',room_name:'rich-call-fixture'};
 let acks=0,deletes=0;
 const admin={rpc:async(name,args)=>name==='rb_classroom_pending_revocations'?{data:[row,{...row,room_name:'public-stream'}]}:(assert.deepEqual(args,{p_call:row.call_id,p_room:row.room_name}),acks++,{data:true})};

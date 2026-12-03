@@ -116,7 +116,8 @@ jobs:
           set -euo pipefail
           node_ip="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
           test -n "$node_ip"
-          docker run -d --name rb-fixture-livekit --network host livekit/livekit-server:v1.9.11 --dev --bind 127.0.0.1 --node-ip "$node_ip"
+          printf 'room:\n  auto_create: false\n' > "$RUNNER_TEMP/rb-livekit-fixture.yaml"
+          docker run -d --name rb-fixture-livekit --network host -v "$RUNNER_TEMP/rb-livekit-fixture.yaml:/etc/livekit-fixture.yaml:ro" livekit/livekit-server:v1.9.11 --dev --config /etc/livekit-fixture.yaml --bind 127.0.0.1 --node-ip "$node_ip"
           export RB_LIVEKIT_FIXTURE_IP="$node_ip"
           trap 'docker logs --tail 50 rb-fixture-livekit; docker rm -f rb-fixture-livekit >/dev/null' EXIT
           for i in {1..30}; do

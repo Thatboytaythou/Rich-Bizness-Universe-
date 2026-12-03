@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {AccessToken, RoomServiceClient} from 'livekit-server-sdk';
-import {processClassroomRevocations} from '../api/live/classroom-revocations.js';
+import {processClassroomRevocations} from '../apps/api/_shared/classroom-revocations.js';
 import {build} from 'esbuild';
 const require=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'));
 const {chromium}=require('playwright');
@@ -13,8 +13,10 @@ const bundle=(await build({stdin:{contents:"import * as LK from 'livekit-client'
 const server=createServer((req,res)=>{if(req.url==='/sdk.js'){res.writeHead(200,{'Content-Type':'application/javascript'});res.end(bundle);}else{res.writeHead(200,{'Content-Type':'text/html'});res.end('<html><body><script src="/sdk.js"></script></body></html>');}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;
+const rooms=new RoomServiceClient('http://127.0.0.1:7880','devkey','secret');
 async function token(identity){const t=new AccessToken('devkey','secret',{identity,ttl:'3m'});t.addGrant({roomJoin:true,room:'rb-local-media-test',canPublish:true,canSubscribe:true,canPublishData:false});return t.toJwt();}
 try{
+ await rooms.createRoom({name:'rb-local-media-test',emptyTimeout:60,maxParticipants:2});
  browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns']});
  const pages=await Promise.all([browser.newPage(),browser.newPage()]);
  for(let i=0;i<2;i++){
@@ -29,8 +31,8 @@ try{
  }
  // Exercise the actual production-candidate cleanup function against the
  // disposable LiveKit server. The ordinary transport test above is unchanged.
- const rooms=new RoomServiceClient('http://127.0.0.1:7880','devkey','secret');
  const classroom='rich-call-classroom-fixture';
+ await rooms.createRoom({name:classroom,emptyTimeout:60,maxParticipants:2});
  const classroomTokens=await Promise.all([0,1].map(async i=>{const t=new AccessToken('devkey','secret',{identity:'classroom-'+i,ttl:'30s'});t.addGrant({roomJoin:true,room:classroom,canPublish:true,canSubscribe:true,canPublishData:false});return t.toJwt();}));
  for(const p of pages)await p.evaluate(async()=>{clearInterval(window.drawTimer);window.localTrack.stop();await window.room.disconnect();});
  for(let i=0;i<2;i++)await pages[i].evaluate(async({url,token})=>{window.room=new window.LK.Room();await window.room.connect(url,token,{rtcConfig:{iceServers:[]}});},{url,token:classroomTokens[i]});
@@ -41,6 +43,16 @@ try{
  assert.deepEqual(await processClassroomRevocations(admin,rooms),{processed:1,failed:0});assert.equal(acknowledged,true);
  for(const p of pages)await p.waitForFunction(()=>window.room.state==='disconnected',undefined,{timeout:15000});
  assert.equal((await rooms.listRooms([classroom])).length,0);
- console.log('Real isolated classroom server deletion PASS: two participants forcibly disconnected, cleanup acknowledged. Cached token replay is not claimed blocked on self-hosted LiveKit.');
+ // auto_create=false is an explicit isolated server setting, not a production claim.
+ const replay=await pages[0].evaluate(async({url,token})=>{
+   const oldRoom=new window.LK.Room();
+   let accepted=false;
+   try{await oldRoom.connect(url,token,{rtcConfig:{iceServers:[]},maxRetries:0});accepted=true;}catch{}
+   finally{await oldRoom.disconnect().catch(()=>{});}
+   return accepted;
+ },{url,token:classroomTokens[0]});
+ assert.equal(replay,false,'Retired classroom must not be auto-created by an old token');
+ assert.equal((await rooms.listRooms([classroom])).length,0);
+ console.log('Real isolated classroom server deletion PASS: two participants forcibly disconnected, cleanup acknowledged, cached-token replay denied with auto_create=false.');
  console.log('Real isolated LiveKit transport PASS: two independent Chromium participants, bidirectional published/decoded video, explicit disconnect.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
