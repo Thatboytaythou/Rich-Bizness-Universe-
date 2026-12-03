@@ -10,7 +10,7 @@ export async function testAcademy(browser, origin) {
   const token = [encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp}),encode('local-fixture')].join('.');
   const lesson = {id:'first-offer',category:'Business and money skills',title:'Price your first offer',lesson:'Fixture lesson',worked_example:'Fixture example',project:'Pricing plan',prompts:['Customer','Calculation','Next test']};
   const cashLesson = {...lesson,id:'cash-calendar',title:'Map a week of cash'};
-  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false, review, certificate, instructorAssigned=false, approved=false, learnerConsent=false, instructorConsent=false;
+  let gender = 'undisclosed', project, holdSave, mismatchedReceipt=false, review, certificate, instructorAssigned=false, approved=false, learnerConsent=false, instructorConsent=false, classroomReady=false, tokenRequests=0;
   const reviewKey='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', otherReview='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', certificateKey='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   try {
     await context.routeWebSocket('**/*', socket => socket.close());
@@ -20,6 +20,10 @@ export async function testAcademy(browser, origin) {
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
       if (url.origin === origin && request.method() === 'GET') return route.continue();
+      if(url.origin===origin&&url.pathname==='/api/live/token'){
+        tokenRequests++;assert.equal(request.postDataJSON().kind,'dm_call');assert.equal(request.postDataJSON().callId,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+        return route.fulfill({status:403,json:{ok:false,error:'fixture_token_denied'}});
+      }
       if (url.origin !== 'https://rb-browser-fixture.invalid') return route.abort();
       const reply = (json,status=200) => route.fulfill({json,status,headers:{'access-control-allow-origin':origin,'access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'*'}});
       if (request.method() === 'OPTIONS') return reply({});
@@ -53,6 +57,7 @@ export async function testAcademy(browser, origin) {
         }
         return reply({available:true,learner_accepted:learnerConsent,instructor_accepted:instructorConsent,peer:learnerConsent&&instructorConsent?'22222222-2222-4222-8222-222222222222':null});
       }
+      if(table==='rb_learning_classroom_access')return reply(classroomReady&&learnerConsent&&instructorConsent?{call_id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',thread_id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'}:null);
       if(table==='rb_learning_approve_review'){
         assert.equal(instructorAssigned,true);assert.equal(request.postDataJSON().p_request,otherReview);approved=true;return reply(certificateKey);
       }
@@ -163,9 +168,17 @@ export async function testAcademy(browser, origin) {
     await page.getByText('Fixture submitted calculation').waitFor();
     await page.getByRole('button',{name:'Accept mentorship request'}).click();
     await page.getByText('Both participants agreed. Existing messaging and call protections still apply.').waitFor();
+    await page.getByRole('button',{name:'Join private classroom'}).click();
+    await page.getByText('No verified private classroom is available.').waitFor();
+    assert.equal(tokenRequests,0);
+    classroomReady=true;
+    await page.getByRole('button',{name:'Join private classroom'}).click();
+    await page.getByText('Private classroom connection could not be verified.').waitFor();
+    assert.equal(tokenRequests,1);
     assert.equal(await page.getByRole('link',{name:'Open Rich Messages'}).getAttribute('href'),'/messages.html?to=22222222-2222-4222-8222-222222222222');
     await page.getByRole('button',{name:'Withdraw mentorship consent'}).click();
     await page.getByText('Waiting for instructor consent.').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Join private classroom'}).isDisabled(),true);
     assert.equal(await page.getByRole('link',{name:'Open Rich Messages'}).count(),0);
     await page.getByRole('button',{name:'Approve reviewed project'}).click();
     await page.getByText('Certificate issuance confirmed.').waitFor();

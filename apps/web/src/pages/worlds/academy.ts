@@ -1,4 +1,5 @@
-import { getAuthSnapshot } from '../../core/auth/auth-store';
+import { getAuthSnapshot, subscribeAuth } from '../../core/auth/auth-store';
+import type { PrivateCallSession } from '../../core/livekit/private-call';
 import { supabase } from '../../core/supabase/client';
 import { secureId } from '../../core/lifecycle/browser-capabilities';
 
@@ -161,25 +162,90 @@ function completionLinks(lesson: Lesson) {
 const reviewMode = () => new URLSearchParams(location.search).get('mode') === 'review';
 const reviewId = (value:unknown):value is string => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+function classroomPanel(uid:string,requestId:string){
+  const root=element('section'),status=element('p','No verified classroom selected.'),join=element('button','Join private classroom'),surface=element('div');
+  status.setAttribute('role','status');join.type='button';join.disabled=true;
+  root.append(element('h4','Private video classroom'),element('p','Free verified instructor sessions. Camera and microphone remain off until you enable them.'),status,join,surface);
+  let allowed=false, epoch=0, pending=false, session:PrivateCallSession|undefined, callId:string|undefined, cleanup:(()=>void)|undefined;
+  const stop=(message:string)=>{
+    epoch++;pending=false;callId=undefined;
+    cleanup?.();cleanup=undefined;
+    const previous=session;session=undefined;
+    if(previous)void previous.close();
+    surface.replaceChildren();status.textContent=message;
+    join.disabled=!allowed;
+  };
+  const lookup=async()=>{
+    const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),4000);
+    try{
+      const {data,error}=await supabase.rpc('rb_learning_classroom_access',{p_request:requestId}).abortSignal(controller.signal);
+      if(error||!data||typeof data!=='object'||Array.isArray(data)||!reviewId(data.call_id)||!reviewId(data.thread_id))return undefined;
+      return data.call_id;
+    }catch{return undefined;}finally{window.clearTimeout(timer);}
+  };
+  const setAllowed=(value:boolean)=>{
+    allowed=value;
+    if(!value){stop('Classroom access is not available.');return;}
+    if(!session&&!pending){join.disabled=false;status.textContent='Check for an authorized classroom before joining.';}
+  };
+  join.onclick=async()=>{
+    if(!allowed||pending||session||!active(root,uid))return;
+    pending=true;join.disabled=true;
+    const attempt=++epoch,valid=()=>allowed&&attempt===epoch&&active(root,uid)&&!document.hidden;
+    const end=(message:string)=>{if(attempt===epoch)stop(message);};
+    const media=element('div');surface.replaceChildren(media);
+    try{
+      status.textContent='Verifying classroom access…';
+      const selected=await lookup();
+      if(!valid())return end('Classroom access check cancelled.');
+      if(!selected)return end('No verified private classroom is available.');
+      callId=selected;
+      let checking=false;
+      const check=async()=>{
+        if(!valid()){end('Classroom closed because the session changed.');return;}
+        if(checking)return;checking=true;
+        try{const current=await lookup();if(attempt===epoch&&(!valid()||current!==callId))end('Classroom access revoked or unavailable.');}
+        finally{checking=false;}
+      };
+      const watch=new AbortController();
+      const disconnect=()=>end('Classroom closed because the page or identity changed.');
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else void check();},{signal:watch.signal});
+      window.addEventListener('pagehide',disconnect,{signal:watch.signal});
+      const timer=window.setInterval(()=>void check(),5000);
+      const unsubscribe=subscribeAuth(()=>{if(!valid())disconnect();});
+      cleanup=()=>{watch.abort();window.clearInterval(timer);unsubscribe();};
+      const {connectPrivateCall}=await import('../../core/livekit/private-call');
+      if(!valid())return end('Classroom connection cancelled.');
+      const connected=await connectPrivateCall({callId:selected,kind:'video',surface:media,valid,onStatus:message=>{if(valid())status.textContent=message;},onClosed:()=>end('Classroom disconnected.')});
+      if(!valid()){await connected.close();return;}
+      session=connected;pending=false;
+    }catch{end('Private classroom connection could not be verified.');}
+  };
+  return {root,setAllowed};
+}
+
 function mentorPanel(uid:string,requestId:string,instructor:boolean){
   const section=element('section'),status=element('p','Checking mentorship availability…'),change=element('button'),refresh=element('button','Refresh mentorship status'),contact=element('a','Open Rich Messages');
   status.setAttribute('role','status');change.type=refresh.type='button';change.hidden=contact.hidden=true;
   section.append(element('h4','Optional mentorship'),element('p','Both participants must agree. This does not share coursework, start a video call or override messaging privacy.'),status,change,refresh,contact);
+  const classroom=classroomPanel(uid,requestId);section.append(classroom.root);
   let busy=false,accepted=false;
   const update=async(accept?:boolean)=>{
     if(busy||!active(section,uid))return;
     busy=true;change.disabled=refresh.disabled=true;contact.hidden=true;
+    if(accept===false)classroom.setAllowed(false);
     try{
       const {data,error}=await supabase.rpc('rb_learning_mentor_consent',{p_request:requestId,...(accept===undefined?{}:{p_accept:accept})});
       if(!active(section,uid))return;
       if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error('Unconfirmed mentorship');
-      if(data.available!==true){change.hidden=true;status.textContent='Mentorship is not available for this assignment.';return;}
+      if(data.available!==true){classroom.setAllowed(false);change.hidden=true;status.textContent='Mentorship is not available for this assignment.';return;}
       accepted=instructor?data.instructor_accepted===true:data.learner_accepted===true;
+      classroom.setAllowed(data.learner_accepted===true&&data.instructor_accepted===true);
       change.hidden=instructor&&data.learner_accepted!==true;
       change.textContent=accepted?'Withdraw mentorship consent':instructor?'Accept mentorship request':'Request mentorship';
       status.textContent=data.learner_accepted===true&&data.instructor_accepted===true?'Both participants agreed. Existing messaging and call protections still apply.':data.learner_accepted===true?'Waiting for instructor consent.':'No mentorship requested.';
       if(data.learner_accepted===true&&data.instructor_accepted===true&&reviewId(data.peer)&&data.peer!==uid){contact.href='/messages.html?to='+encodeURIComponent(data.peer);contact.hidden=false;}
-    }catch{if(active(section,uid)){change.hidden=true;status.textContent='Mentorship status unavailable. Refresh before trying again.';}}
+    }catch{classroom.setAllowed(false);if(active(section,uid)){change.hidden=true;status.textContent='Mentorship status unavailable. Refresh before trying again.';}}
     finally{busy=false;if(active(section,uid))change.disabled=refresh.disabled=false;}
   };
   change.onclick=()=>void update(!accepted);refresh.onclick=()=>void update();

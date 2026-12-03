@@ -54,6 +54,7 @@ export type Database = {
     Functions: {
       rb_learning_approve_review: { Args: { p_request: string }; Returns: string };
       rb_learning_mentor_consent: { Args: { p_request: string; p_accept?: boolean }; Returns: Json };
+      rb_learning_classroom_access: { Args: { p_request: string }; Returns: Json };
       rb_admin_action: { Args: { p_action: string; p_target_id: string; p_value?: Json }; Returns: Json };
       rb_admin_snapshot: { Args: { p_limit?: number }; Returns: Json };
       rb_creator_dimension_snapshot: { Args: Record<string, never>; Returns: Json };
