@@ -55,6 +55,15 @@ export async function testAcademy(browser, origin) {
     await prefs.getByRole('link',{name:'Enter Women’s Academy'}).click();
     const card = page.locator('.academy details').first();
     await card.locator('summary').click();
+    await card.getByText('Contribution per sale: $12.00. Break-even sales: 4.',{exact:true}).waitFor();
+    await card.getByLabel('Selling price').fill('6');
+    await card.getByText('Contribution per sale: $0.00. No positive contribution; revise the offer before estimating break-even.',{exact:true}).waitFor();
+    await card.getByLabel('Selling price').fill('19');
+    await card.getByText('Contribution per sale: $13.00. Break-even sales: 4.',{exact:true}).waitFor();
+    await card.getByLabel('Fixed costs').fill('');
+    await card.getByText('Enter three valid non-negative amounts.',{exact:true}).waitFor();
+    await card.getByLabel('Fixed costs').fill('48');
+    assert.equal(await card.getByRole('link',{name:'Explore the Store'}).count(),0);
     await card.getByRole('button',{name:'Finish project'}).click();
     await card.getByText('Answer all three project prompts to finish.').waitFor();
     await card.getByLabel('Customer').fill('Local print buyers');
@@ -68,6 +77,11 @@ export async function testAcademy(browser, origin) {
     await card.getByRole('button',{name:'Finish project'}).click();
     await card.getByText('Project completed and saved to your Rich ID.').waitFor();
     assert.equal(project.finished,true);
+    for (const [name,href] of [['Explore business organizations','/rb-secret-door.html?room=businesses'],['Explore the Store','/store.html'],['Explore Creator tools','/creator.html'],['Explore On The Go Dash','/on-the-go-dash.html']]) {
+      assert.equal(await card.getByRole('link',{name}).getAttribute('href'),href);
+    }
+    await page.reload(); await card.locator('summary').click();
+    await card.getByRole('link',{name:'Explore the Store'}).waitFor();
     await page.goto(origin+'/rb-secret-door.html');
     await page.getByRole('link',{name:'Enter classes'}).waitFor();
     gender = 'undisclosed';

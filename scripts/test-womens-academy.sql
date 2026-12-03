@@ -42,8 +42,17 @@ do $$begin
   raise exception 'unenrolled project accepted';
  exception when insufficient_privilege then null; end;
 end$$;
+update public.rb_learning_preferences set gender='male';
+do $begin
+ if exists(select from public.rb_learning_classes) or exists(select from public.rb_learning_projects) then raise exception 'male preference retained access'; end if;
+end$;
+update public.rb_learning_preferences set gender='nonbinary';
+do $begin
+ if exists(select from public.rb_learning_classes) or exists(select from public.rb_learning_projects) then raise exception 'nonbinary preference retained access'; end if;
+end$;
 update public.rb_learning_preferences set gender='female';
-do $$begin
+do $begin
+ if has_table_privilege(current_user,'public.rb_learning_classes','insert') or has_table_privilege(current_user,'public.rb_learning_classes','update') or has_table_privilege(current_user,'public.rb_learning_classes','delete') then raise exception 'learner can modify class catalog'; end if;
  if not exists(select 1 from public.rb_learning_projects where goal='Prints' and finished) then raise exception 'saved work lost on re-entry'; end if;
 end$$;
 reset role;

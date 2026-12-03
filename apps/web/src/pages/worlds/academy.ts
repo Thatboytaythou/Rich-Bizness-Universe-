@@ -87,6 +87,50 @@ export async function mountLearningPreferences(root: HTMLElement, uid: string) {
 type Lesson = { id:string; category:string; title:string; lesson:string; worked_example:string; project:string; prompts:string[] };
 type Project = { class_id:string; goal:string; work:string; next_step:string; finished:boolean; revision:string };
 
+// Local practice tools do not write financial or XP records.
+function pricingPractice() {
+  const section = element('section');
+  section.append(element('h3','Interactive pricing practice'), element('p','Enter example amounts in dollars. This is a learning exercise, not a payment or financial record.'));
+  const inputs = ['Selling price','Cost per sale','Fixed costs'].map((name,i) => {
+    const label = element('label',name), input = element('input');
+    input.type = 'number'; input.min = '0'; input.max = '100000000'; input.step = '0.01';
+    input.value = ['18','6','48'][i];
+    label.append(input); section.append(label); return input;
+  });
+  const output = element('p'); output.setAttribute('role','status');
+  const money = (cents:number) => (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const calculate = () => {
+    if (inputs.some(input => !input.value || !input.validity.valid || !Number.isFinite(input.valueAsNumber))) {
+      output.textContent = 'Enter three valid non-negative amounts.'; return;
+    }
+    const [price,cost,fixed] = inputs.map(input => Math.round(input.valueAsNumber*100));
+    const contribution = price-cost;
+    output.textContent = contribution > 0
+      ? 'Contribution per sale: '+money(contribution)+'. Break-even sales: '+Math.ceil(fixed/contribution)+'.'
+      : 'Contribution per sale: '+money(contribution)+'. No positive contribution; revise the offer before estimating break-even.';
+  };
+  inputs.forEach(input => input.addEventListener('input',calculate));
+  section.append(output); calculate(); return section;
+}
+
+function completionLinks(lesson: Lesson) {
+  const section = element('section');
+  section.append(element('h3','Your next steps'),element('p','Your project is saved privately to your Rich ID. This is self-completed coursework, not an independently verified certificate or an XP award.'));
+  if (lesson.category === 'Business and money skills') {
+    section.append(element('p','Explore these existing tools when you are ready. Your workbook is not automatically shared or published.'));
+    const destinations = [
+      ['/rb-secret-door.html?room=businesses','Explore business organizations'],
+      ['/store.html','Explore the Store'],
+      ['/creator.html','Explore Creator tools'],
+      ['/on-the-go-dash.html','Explore On The Go Dash']
+    ];
+    for (const [href,label] of destinations) {
+      const link = element('a',label); link.href = href; section.append(link);
+    }
+  }
+  return section;
+}
+
 export async function mountAcademy(root: HTMLElement, uid: string) {
   const message = element('p', 'Checking class access…');
   message.setAttribute('role', 'status');
@@ -119,6 +163,8 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
       setTitle();
       card.append(title, element('p', lesson.lesson), element('h3','Worked example'), element('p',lesson.worked_example),
         element('h3','Your project'),element('p',lesson.project),form);
+      if (lesson.id === 'first-offer') card.insertBefore(pricingPractice(),form);
+      const nextSteps = completionLinks(lesson); nextSteps.hidden = !existing?.finished;
       const fields = (['goal','work','next_step'] as const).map((key, index) => {
         const label = element('label',lesson.prompts[index]), input = element('textarea');
         input.name = key; input.maxLength = 2000; input.rows = 3; input.value = existing?.[key] ?? '';
@@ -126,7 +172,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
       });
       const draft = element('button','Save draft'), finish = element('button','Finish project'), status = element('p');
       draft.type = finish.type = 'submit'; status.setAttribute('role','status');
-      form.append(draft, finish, status); group.append(card);
+      form.append(draft, finish, status); card.append(nextSteps); group.append(card);
       form.onsubmit = async event => {
         event.preventDefault();
         if (draft.disabled || !active(root,uid)) return;
@@ -147,7 +193,7 @@ export async function mountAcademy(root: HTMLElement, uid: string) {
           if (error || !data) {
             status.textContent = 'Save could not be confirmed. Copy your answers, then reload the latest version.'; return;
           }
-          existing = data as Project; setTitle();
+          existing = data as Project; setTitle(); nextSteps.hidden = !existing.finished;
           status.textContent = finished ? 'Project completed and saved to your Rich ID.' : 'Draft saved to your Rich ID.';
         } catch { if (active(root,uid)) status.textContent = 'Connection interrupted. Check your saved version before retrying.'; }
         finally { if (active(root,uid)) draft.disabled = finish.disabled = false; }
