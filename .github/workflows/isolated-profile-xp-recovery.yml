@@ -19,17 +19,22 @@ jobs:
           git merge-base --is-ancestor efaa128c67354b3387795dedcf6578a31acc3206 HEAD || { echo 'Unexpected baseline'; exit 1; }
           git diff --name-only efaa128c67354b3387795dedcf6578a31acc3206 HEAD | grep -vE '^vercel\.json$|^\.github/workflows/isolated-profile-xp-recovery\.yml$|^verification/profile-xp/' > /tmp/rb-unexpected-files || true
           test ! -s /tmp/rb-unexpected-files
+          python3 verification/profile-xp/generate-rollback-rehearsal.py
           docker pull postgres:17
           cid=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_profile_fixture -v "$PWD:/candidate:ro" postgres:17)
           trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 60); do docker exec "$cid" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_profile_fixture' && break; sleep 1; done
-          docker exec "$cid" psql -X -U postgres -d rb_profile_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/setup.sql -f /candidate/verification/profile-xp/tests.sql
+          docker exec "$cid" psql -X -U postgres -d rb_profile_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/generated-profile-rollback.sql -f /candidate/verification/profile-xp/tests.sql
+          bash verification/profile-xp/compare-rollback.sh "$cid" profile
           bash verification/profile-xp/race.sh "$cid"
           docker exec "$cid" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_dm_admission_fixture'
-          docker exec "$cid" psql -X -U postgres -d rb_dm_admission_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/dm-setup.sql -f /candidate/verification/profile-xp/dm-tests.sql
+          docker exec "$cid" psql -X -U postgres -d rb_dm_admission_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/generated-dm-rollback.sql -f /candidate/verification/profile-xp/dm-tests.sql
+          bash verification/profile-xp/compare-rollback.sh "$cid" dm
           docker exec "$cid" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_store_integrated_fixture'
-          docker exec "$cid" psql -X -U postgres -d rb_store_integrated_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/store-integrated.sql
+          docker exec "$cid" psql -X -U postgres -d rb_store_integrated_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/generated-store-rollback.sql
+          bash verification/profile-xp/compare-rollback.sh "$cid" store
           academy=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_academy_combined_fixture -v "$PWD:/candidate:ro" postgres:17)
           trap 'docker rm -f "$cid" "$academy" >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 60); do docker exec "$academy" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_academy_combined_fixture' && break; sleep 1; done
-          docker exec "$academy" psql -X -U postgres -d rb_academy_combined_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/academy-integrated.sql
+          docker exec "$academy" psql -X -U postgres -d rb_academy_combined_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/generated-academy-rollback.sql
+          bash verification/profile-xp/compare-rollback.sh "$academy" academy

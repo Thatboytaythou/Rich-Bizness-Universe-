@@ -1,0 +1,3783 @@
+{
+  "baseline": "efaa128c67354b3387795dedcf6578a31acc3206",
+  "ledger_count": 316,
+  "repo_count": 99,
+  "counts": {
+    "no_exact_version_or_name": 229,
+    "name_only": 62,
+    "version_and_name": 25
+  },
+  "warning": "Identity inventory only, not SQL equivalence. Never replay or repair ledger using name or timestamp alone.",
+  "ledger": [
+    {
+      "version": "20260624042016",
+      "name": "enable_missing_realtime_tables",
+      "statement_digest": "af0aa1739604cd8af55621d336724523",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260624182117",
+      "name": "fix_auth_profile_trigger_locked_assets_unique_usernames",
+      "statement_digest": "20b2976e7cac2b3be01e3b5a35c5bc24",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260624182408",
+      "name": "fix_public_triggers_and_profile_defaults",
+      "statement_digest": "1229ffb3b51659adc43a159bce50c5d4",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260624183554",
+      "name": "add_missing_core_app_tables_and_realtime",
+      "statement_digest": "464d721e4a46211fe7596f6f030cb718",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260624183634",
+      "name": "add_legacy_storage_bucket_aliases",
+      "statement_digest": "8ce64392bbd399cc9d431c915f2285ed",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260625022824",
+      "name": "fix_avatar_save_rpc_and_profile_sync",
+      "statement_digest": "4b62225ababd1a3c5eb1bf699b711cce",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260625070059",
+      "name": "repair_rls_gaming_notifications_economy",
+      "statement_digest": "d7822ada155f749d50bb749189b26064",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260626060642",
+      "name": "repair_missing_profile_identity_rows",
+      "statement_digest": "e89cdca641f6f8fe329afabf6303af5e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260627054304",
+      "name": "restore_upload_payload_compatibility",
+      "statement_digest": "8a48c4cead2737cda1c398553a20eb3b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260702193043",
+      "name": "fix_recursive_rls_admin_dm",
+      "statement_digest": "cf8dea67bd159dfa594e6063fdbd6b36",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703023314",
+      "name": "add_xp_award_engine",
+      "statement_digest": "8b99d83951145aabd6c2b4fd84c8ef77",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703025924",
+      "name": "tune_xp_events_action_only",
+      "statement_digest": "3026663aa3307ad96ae0754c7236b56f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703040739",
+      "name": "add_rich_personality_layer",
+      "statement_digest": "242b7bc598831ecce2bb12933cf9c4d8",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703041358",
+      "name": "seed_rich_bizness_games_catalog_v2",
+      "statement_digest": "677c313a3bb12b7c96e5a0a7d77d4ecf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703043946",
+      "name": "upgrade_elite_action_strategy_games_v2",
+      "statement_digest": "afb0feb4ca060e068b08d76c8ce9bfc8",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703045633",
+      "name": "expand_personality_page_motion_settings",
+      "statement_digest": "158a3f0078a93718cf28bca66fc98d66",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703054136",
+      "name": "lock_approved_domains",
+      "statement_digest": "d803a78829a5014fae198fbd41364002",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703063555",
+      "name": "xp_money_conversion_rules",
+      "statement_digest": "50a6f0b7884915ffdaf1bab7f4532f52",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703065242",
+      "name": "xp_money_tune_setting_only",
+      "statement_digest": "df9b7ac9457bfd76dd54f001f27463ee",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703065736",
+      "name": "portal_phone_control_settings",
+      "statement_digest": "33737ff6a41bf948df4d975c60ad2192",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703074900",
+      "name": "rename_live_brand_we_lit",
+      "statement_digest": "067ec03963a1b63473d7936584a3914c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075231",
+      "name": "enable_personality_rls",
+      "statement_digest": "420a01590fe437162ef23f63d3622280",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075240",
+      "name": "personality_admin_policy",
+      "statement_digest": "9e20dd3f748f812b0fd67765e5240934",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075255",
+      "name": "followers_read_policy",
+      "statement_digest": "15d8e4e064e0cac064c4ba606e62a3a0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075840",
+      "name": "drop_active_brand_assets_view",
+      "statement_digest": "3b36157b6a67402a5a75974328f07baa",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075907",
+      "name": "create_active_brand_assets_view_simple",
+      "statement_digest": "3a17d19740bdd92d3fa88ca20dd5a615",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075917",
+      "name": "active_brand_assets_set_security_invoker",
+      "statement_digest": "7e8c9b8baf0d86078f0c291175165c4d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075935",
+      "name": "revoke_public_security_definer_rpcs_core",
+      "statement_digest": "b7d93acbdf432c4abf7dfbe81dd21bdf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703075942",
+      "name": "function_search_path_hardening",
+      "statement_digest": "f9495493967fbe8e095957926020a597",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703085839",
+      "name": "set_index_background_asset",
+      "statement_digest": "5d74acaf89ed7066fb1f2c5e86aae7c7",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203339",
+      "name": "enable_core_owner_rls",
+      "statement_digest": "bd627ed794cab132da14565c0f8132c7",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203349",
+      "name": "profiles_owner_policies",
+      "statement_digest": "fcd20b3995149c7a33eed0284c026e80",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203405",
+      "name": "meta_avatars_owner_policies",
+      "statement_digest": "1080b2eb81f8a417158e5126bb0d8c7b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203445",
+      "name": "live_streams_read_policy",
+      "statement_digest": "7898b0a7f76243b7c4249910bffd58d7",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203501",
+      "name": "live_streams_write_policies",
+      "statement_digest": "cee1c135cc4c30400e8d4ad054371ff3",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203551",
+      "name": "live_members_select_policy",
+      "statement_digest": "0bba645379f96a97fecb9719b955b237",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703203712",
+      "name": "live_view_sessions_owner_policy",
+      "statement_digest": "e50bc0fd68c16eea06dbe29d787ce3ee",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703205236",
+      "name": "attach_live_publication_safely",
+      "statement_digest": "36654964afdad8b26228dfccd7597a4d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260703222404",
+      "name": "add_profile_onboarding_state",
+      "statement_digest": "c7f5fe324ec071b1ec317b009ccb14fe",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260704052352",
+      "name": "universe_auth_realtime_storage_repair",
+      "statement_digest": "ce491eeb293f39604693ca27d6727384",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260704052703",
+      "name": "remove_live_view_anonymous_insert",
+      "statement_digest": "4eeaec523eb299067dc4ad50de45b193",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260704171552",
+      "name": "rich_universe_shell_storage_realtime_v2",
+      "statement_digest": "69ca34ee7fc9a697f2262e4ff66bea7b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260705193245",
+      "name": "comment_owner_update_policies",
+      "statement_digest": "aadab1e5ff9ba1f708314981a1d0a1aa",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260706002000",
+      "name": "enable_avatar_character_realtime",
+      "statement_digest": "2655082a0978af76ea1550bceea0d3b5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710053106",
+      "name": "finish_phase_1_messages",
+      "statement_digest": "0d574d3075139557aa87681d1f07ded1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710060431",
+      "name": "finish_phase_2_store",
+      "statement_digest": "059b0c019ec9da4070bd5e512d8b4888",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710085108",
+      "name": "rich_chess_realtime_room_engine",
+      "statement_digest": "349ba9c7c5ed55a783501637a166302b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710085256",
+      "name": "stabilize_core_rls_and_remove_duplicates",
+      "statement_digest": "c78c123efd812cc24478de19a5ce2b6f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710091456",
+      "name": "upgrade_studio_showdown_registry",
+      "statement_digest": "f08e8dd5311d97903e032c7d004df010",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710093011",
+      "name": "optimize_scalable_gaming_catalog",
+      "statement_digest": "d7d1063b81fc3d808a2f16a2c307bdc7",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710174715",
+      "name": "optimize_feed_upload_owner_queries",
+      "statement_digest": "1ed4e5098a3f13d9eb49828752c2cbe6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710215929",
+      "name": "build_profile_follow_notifications",
+      "statement_digest": "f3983a1b0ed373c1e91be424adf661d2",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710220616",
+      "name": "build_rich_alerts_realtime_owner",
+      "statement_digest": "3141697c60769a8eaf63e07a06f83756",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710220747",
+      "name": "build_universe_search_history_and_clicks",
+      "statement_digest": "02a8595811ccd5392306103c7c5a6f77",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710221158",
+      "name": "build_settings_owner_and_validation",
+      "statement_digest": "06dc5e0d408ceed7918ee9f5b2facce4",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710225425",
+      "name": "build_profile_editor_validation",
+      "statement_digest": "bdd82a8e011651aec4786d06ef8e05b1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710232202",
+      "name": "build_creator_hub_owner",
+      "statement_digest": "53f0049a9abb3aa52dc42fa5e260bb33",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710232415",
+      "name": "stop_failing_security_audits",
+      "statement_digest": "3e282ec995bdfd474c31c4ae140775cf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260710232514",
+      "name": "finish_security_definer_audit_cleanup",
+      "statement_digest": "e9c01b1f4af0d11f1e95eb1ec69d9e5b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260711003500",
+      "name": "repair_runtime_schema_mismatches",
+      "statement_digest": "a1d0e692411436376d0d3908de1857f0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260711004254",
+      "name": "repair_cached_profile_runtime_compatibility_v2",
+      "statement_digest": "b5e6d9a2a31bd4fcfdfef59eb8634cdd",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260712054902",
+      "name": "allow_profile_as_favorite_section",
+      "statement_digest": "2fa3dcd1383477510b92db5f7456b1db",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260712062408",
+      "name": "remove_proven_duplicate_policies_triggers_indexes",
+      "statement_digest": "a278b61b080786dcfb364fdfb39371d3",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713015126",
+      "name": "register_audio_upload_routes",
+      "statement_digest": "f1a1b14f96749f7f3aa9ccec4855ff3f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713020539",
+      "name": "add_audio_listening_history",
+      "statement_digest": "616faa24e32a1e1cf329b99323a7d15e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713021342",
+      "name": "lock_game_routes_and_like_ownership",
+      "statement_digest": "62b23eebfe8a0e5005d7be6fc034d61b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713022147",
+      "name": "optimize_sports_meta_owners",
+      "statement_digest": "9de5a938bb0112a9101947df85ec1e3f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713024123",
+      "name": "optimize_store_owner_and_upload_routes",
+      "statement_digest": "68641a85c8b80c1bdce24ac6a5b39bcf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713034736",
+      "name": "optimize_messages_notifications_search",
+      "statement_digest": "4dd309ab550ca9606e825ae00ed78686",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713035247",
+      "name": "optimize_global_shell_continuity",
+      "statement_digest": "69dec94d16b859d8caa0e7b3c933a766",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713040025",
+      "name": "step_11_creator_economy_indexes",
+      "statement_digest": "22ddbfc4b1f7cce9d8bb71a73535b82f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713040619",
+      "name": "step_12_admin_operations_owner",
+      "statement_digest": "3d2470149da0dee206570135c8b7dfb5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713041438",
+      "name": "step_13_auth_onboarding_owner",
+      "statement_digest": "6f34151dd94669008e4c01c1c7fbb031",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713043333",
+      "name": "step_14_profile_personality_conflict_fix",
+      "statement_digest": "89fe82b35fb6583fca0c5a078dab31eb",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713044333",
+      "name": "step_15_release_guard_database_hardening",
+      "statement_digest": "b3d0b6edc2f444cf2821d1a8b5dd0ddc",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713044726",
+      "name": "step_16_secure_privileged_rpc_inputs",
+      "statement_digest": "3417d55c4e4e74b4ae54ef3e7b268e74",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713050328",
+      "name": "step_17_rls_initplan_and_fk_indexes",
+      "statement_digest": "b01576801a024ebb533c1cad091c9f17",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713051202",
+      "name": "step_18_complete_foreign_key_coverage",
+      "statement_digest": "88c50b1c6139cd1324df230eafec4799",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713051650",
+      "name": "step_19_final_runtime_audit_hardening",
+      "statement_digest": "def5ab067d59f57261aacdc3d06287fc",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713053104",
+      "name": "step_20_mobile_route_continuity_guard",
+      "statement_digest": "99ce2f6a34ff644fd8fc92e8160cfeeb",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713055912",
+      "name": "step_21_home_feed_gallery_interaction_hardening",
+      "statement_digest": "762a4de60c72dafdb85889ba7fd958a1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713061518",
+      "name": "step_22_live_watch_interaction_hardening",
+      "statement_digest": "a8eb32312174396807ca0d95166c94f8",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713062428",
+      "name": "step_23_rich_sound_interaction_hardening",
+      "statement_digest": "fbeaa637955f0fa5c9df2b32ff8d374b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713063020",
+      "name": "step_24_gaming_interaction_hardening",
+      "statement_digest": "381ccc2460dc7807705c804401283f56",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713063559",
+      "name": "step_25_sports_interaction_hardening",
+      "statement_digest": "f2f441c35ab2ca5cfe63d5b04c7b5e71",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713064525",
+      "name": "step_26_meta_interaction_hardening",
+      "statement_digest": "eb51200d240917be1dba3b5daba5199a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713071328",
+      "name": "step_27_store_checkout_interaction_hardening",
+      "statement_digest": "182db489b13e470380053ac0195161eb",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713072334",
+      "name": "step_28_messages_notifications_search_hardening",
+      "statement_digest": "11b44f45f5559f600c186c7764db9073",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713165026",
+      "name": "runtime_registry_and_avatar_engine_schema",
+      "statement_digest": "c55f52471e7ae3fdc1ba3e697f782ea9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713165052",
+      "name": "individual_game_runtime_schema",
+      "statement_digest": "64e06268d17b14cd792d63b1620fffe5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713165124",
+      "name": "cross_section_xp_queue_and_progress",
+      "statement_digest": "8622e09dc7b8a8865216381bf2ba8efe",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713165144",
+      "name": "advanced_section_capabilities_and_env_contract",
+      "statement_digest": "706cbb11a9f5ffaa9662adab5f4bab20",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170332",
+      "name": "harden_sensitive_write_policies",
+      "statement_digest": "d40d8f26ffea0e251ffe80c01d277022",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170345",
+      "name": "harden_content_ownership_policies",
+      "statement_digest": "62659b8637f3634672de842bd910f989",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170358",
+      "name": "safe_public_profile_projection",
+      "statement_digest": "7271512436cf8d69e85b32e444f7017d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170450",
+      "name": "dedupe_xp_ledger_for_idempotency",
+      "statement_digest": "d33296944949cde2b5c960e0e5c0481e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170516",
+      "name": "install_protected_xp_processor",
+      "statement_digest": "c439a5728edfd7036c6b05ae088b83b1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170532",
+      "name": "harden_sensitive_read_policies",
+      "statement_digest": "b8177938bf21394f822e32239b827baf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170544",
+      "name": "remove_duplicate_creator_timestamp_triggers",
+      "statement_digest": "9636f94b7e9fb58742a1e3a43f0f7952",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170556",
+      "name": "process_existing_xp_queue_backlog",
+      "statement_digest": "23387ae6e8025fc401935579a4dfd035",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713170646",
+      "name": "replace_public_profile_view_with_synced_table",
+      "statement_digest": "3eed2c40ca3762e0c1719f5886ad0266",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713172001",
+      "name": "final_rpc_exposure_hardening",
+      "statement_digest": "8d1277d7c5d132e6707ad65ab0f9d677",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713172045",
+      "name": "final_performance_policy_index_cleanup",
+      "statement_digest": "3e38c14f35900689349b1e415bf5cbcf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713201603",
+      "name": "align_env_contract_with_vercel",
+      "statement_digest": "57fbfedf16c0f98b7f82d1d729fc0e8d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713210804",
+      "name": "register_avatar_free_roam_runtime_foundation",
+      "statement_digest": "2ab3adeeb57b381664035ce36531d7f6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713212309",
+      "name": "upgrade_avatar_free_roam_runtime_contract",
+      "statement_digest": "2f052724827a4cc614f250c7dc329fc6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713212631",
+      "name": "upgrade_avatar_free_roam_runtime_alpha",
+      "statement_digest": "7f8207be31673972dbb3e04668ee4b00",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713230422",
+      "name": "remove_duplicate_game_runtime_manifest_index",
+      "statement_digest": "3e0946e65726edaa7664e758fb2bb26e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713230850",
+      "name": "align_full_web_route_registry",
+      "statement_digest": "f959e7e75f5aa87f300e4c0f5212c829",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260713231551",
+      "name": "allow_portal_favorite_section",
+      "statement_digest": "fcb563fa8f6db529e66a0e5287211a1b",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260713234000_allow_portal_favorite_section.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260713233327",
+      "name": "livekit_room_authorization",
+      "statement_digest": "0afb2a3f7b27f7275905a94a6f6cb9d4",
+      "version_matches": [
+        "supabase/migrations/20260713233327_livekit_room_authorization.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260713233327_livekit_room_authorization.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260713234015",
+      "name": "communications_realtime_indexes",
+      "statement_digest": "9d2fb968a5e5f8b6268fe653043810ae",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260713234500_communications_realtime_indexes.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260713235517",
+      "name": "premium_communications_core",
+      "statement_digest": "bf7ae520ff2ecc33b056f112f1a076f7",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260713235500_premium_communications_core.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714000809",
+      "name": "advanced_upload_router_security",
+      "statement_digest": "dfe437aa214bf45d24783ad4b49a1ca2",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714000500_advanced_upload_router_security.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714000942",
+      "name": "lock_down_security_definer_functions",
+      "statement_digest": "bd1ff48756c0230ff808db3fe2b50099",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714001000_lock_down_security_definer_functions.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714001328",
+      "name": "global_search_discovery_core",
+      "statement_digest": "46869996ed2db8fd8487cf43c5e29aac",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714002000_global_search_discovery_core.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714002609",
+      "name": "premium_watch_universe",
+      "statement_digest": "739dd442aab900e8b8cf7c853daf05bd",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714003000_premium_watch_universe.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714003034",
+      "name": "premium_avatar_studio_core",
+      "statement_digest": "91656c33f311737bf08e042e9f9f5b9f",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714004000_premium_avatar_studio_core.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714003419",
+      "name": "elite_avatar_engine_runtime_v3",
+      "statement_digest": "79831c888b3785b021615ed67ddcad5b",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714003400_elite_avatar_engine_runtime_v3.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714003830",
+      "name": "elite_meta_world_hub",
+      "statement_digest": "65e70cd1d533925723c13823e3d82aaa",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714004500_elite_meta_world_hub.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714003953",
+      "name": "seed_meta_portal_rooms",
+      "statement_digest": "3aba44142efbb5b04dd2ffac139f68f6",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714004600_seed_meta_portal_rooms.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714004953",
+      "name": "elite_store_commerce_runtime",
+      "statement_digest": "533179737dc9845f98f9ac339dd10363",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714010000_elite_store_commerce_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714010127",
+      "name": "lock_auth_profile_level_foundation",
+      "statement_digest": "a4c3272333815460cc30f02d1241250d",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714010200_lock_auth_profile_level_foundation.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714011006",
+      "name": "deep_core_security_and_feed_runtime",
+      "statement_digest": "ab1e94208c5254e0b986bcf929750a33",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714011500_deep_core_security_and_feed_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714012816",
+      "name": "full_xp_runtime_and_schema_parity",
+      "statement_digest": "796dfd035a3d91ae3e7ea55750beb838",
+      "version_matches": [
+        "supabase/migrations/20260714012816_full_xp_runtime_and_schema_parity.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260714012816_full_xp_runtime_and_schema_parity.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260714012945",
+      "name": "enforce_xp_cooldowns_and_daily_limits",
+      "statement_digest": "c5adf2c12d28df854a929733e79ea6a5",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714013500_enforce_xp_cooldowns_and_daily_limits.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714013545",
+      "name": "complete_xp_identity_sync_and_rewards",
+      "statement_digest": "0c73629d2860a7bdf8b34de80053cc2a",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714014500_complete_xp_identity_sync_and_rewards.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714013618",
+      "name": "close_public_rpc_execution_gaps",
+      "statement_digest": "18dd5f8142158254ebd4850d363e5199",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714015000_close_public_rpc_execution_gaps.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714014305",
+      "name": "avatar_character_universe_runtime",
+      "statement_digest": "639391329b433878b6c5bf42eab7f96c",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714020500_avatar_character_universe_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714015538",
+      "name": "profile_universe_command_center",
+      "statement_digest": "4ae5bb264abf8cc5140479b0ebedbd18",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714023000_profile_universe_command_center.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714020454",
+      "name": "meta_universe_control_snapshot",
+      "statement_digest": "a790f3a599e8f23b1fc897d8554b6445",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714021500_meta_universe_control_snapshot.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714020853",
+      "name": "portal_motion_universe_snapshot",
+      "statement_digest": "4598782e219b34098f26fc874737b3fb",
+      "version_matches": [
+        "supabase/migrations/20260714020853_portal_motion_universe_snapshot.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260714020853_portal_motion_universe_snapshot.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260714022703",
+      "name": "upgrade_portal_universe_snapshot_v2",
+      "statement_digest": "c133fab8a5c0b950b2e3f52333bbfba4",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260714022956",
+      "name": "add_portal_elite_snapshot",
+      "statement_digest": "c5fc2a85c01eb81e833d6f3408734951",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714023500_add_portal_elite_snapshot.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714023614",
+      "name": "rebuild_media_live_gaming_universe",
+      "statement_digest": "d0ab6f7762b73ce7d2472d1e566175bd",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714024500_rebuild_media_live_gaming_universe.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714024634",
+      "name": "deep_live_watch_podcast_universe",
+      "statement_digest": "ed321fc65e08da4dd776075b4eb9a0a4",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714031500_deep_live_watch_podcast_universe.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714025651",
+      "name": "restore_go_live_categories_auth_and_brand_language",
+      "statement_digest": "7e004eadc9ca4ab39df03433fc95d90e",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714030500_restore_go_live_categories_auth_and_brand_language.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714031100",
+      "name": "fix_live_duplicates_auth_and_language_contract",
+      "statement_digest": "f9ca4bff2488a1533c404f670f3fa85f",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714033000_fix_live_duplicates_auth_and_language_contract.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714034052",
+      "name": "fix_live_auth_dedupe_and_category_assets",
+      "statement_digest": "26c9103a722502a47d1bc4daf18c2669",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714034500_fix_live_auth_dedupe_and_category_assets.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714035037",
+      "name": "fix_live_mobile_camera_and_stale_rooms",
+      "statement_digest": "aaa17eb864085754691583337d360cc7",
+      "version_matches": [
+        "supabase/migrations/20260714035037_fix_live_mobile_camera_and_stale_rooms.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260714035037_fix_live_mobile_camera_and_stale_rooms.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260714040523",
+      "name": "separate_live_active_and_archive_states",
+      "statement_digest": "c346e8298c782ace19666224fe16070a",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714042000_separate_live_active_and_archive_states.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714043356",
+      "name": "system_hardening_policy_and_index_cleanup",
+      "statement_digest": "04237296e4525bc91169f3dc7b763dcf",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714041000_system_hardening_policy_and_index_cleanup.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714043458",
+      "name": "lock_sensitive_rpc_execution_roles",
+      "statement_digest": "b1dfcc21ac0a0d65e80406a083316852",
+      "version_matches": [
+        "supabase/migrations/20260714043458_lock_sensitive_rpc_execution_roles.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260714043458_lock_sensitive_rpc_execution_roles.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260714043545",
+      "name": "harden_live_lifecycle_and_counts",
+      "statement_digest": "128d9f8a67adaf6280ba16f22f2007df",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260714044133",
+      "name": "lock_live_membership_rpcs_to_authenticated",
+      "statement_digest": "7a8e70fe7b3f3cd0b4aa884b37f43754",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714041500_lock_live_membership_rpcs_to_authenticated.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714161342",
+      "name": "register_podcast_and_radio_routes",
+      "statement_digest": "ca1623fa4ee70c16da11b55c964d74c4",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714163000_register_podcast_and_radio_routes.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714172102",
+      "name": "revoke_anonymous_tracking_rpc_execution",
+      "statement_digest": "05ba30d3daf57f55763d2aeb2cdb1c69",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714161200_revoke_anonymous_tracking_rpc_execution.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714172138",
+      "name": "remove_public_tracking_rpc_execute",
+      "statement_digest": "066bface610ee491700f81ae5d95bdda",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714162000_remove_public_tracking_rpc_execute.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714173321",
+      "name": "repair_portal_background_asset",
+      "statement_digest": "49a832033e560b6bf2ceb827228a5787",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714173500_repair_portal_background_asset.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714181955",
+      "name": "repair_avatar_studio_repeat_saves",
+      "statement_digest": "f83aab583a677dbdd92985e71af8f839",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714184500_repair_avatar_studio_repeat_saves.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714203253",
+      "name": "secure_rich_dm_profile_discovery",
+      "statement_digest": "89479dc0793e24baf71a672af20c8443",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714182500_secure_rich_dm_profile_discovery.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714205140",
+      "name": "repair_global_search_routes_and_privacy",
+      "statement_digest": "33d25bf0ec37dadd64e9bbb7e9077a51",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714195500_repair_global_search_routes_and_privacy.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714210353",
+      "name": "harden_upload_route_contract",
+      "statement_digest": "e6db39e5537e6a03a7699ee818ecafa7",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714192000_harden_upload_route_contract.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714232323",
+      "name": "canonicalize_portal_to_index",
+      "statement_digest": "0251da7f539eab74ef977e81259c2386",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714233000_canonicalize_portal_to_index.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260714234719",
+      "name": "activate_rich_chess_elite_runtime_v2",
+      "statement_digest": "f999e43511f14ed22fa561a8214b8371",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260714235506",
+      "name": "fix_rich_chess_canonical_route",
+      "statement_digest": "0968378fbd4ed0d45d76574a94144200",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260714235500_fix_rich_chess_canonical_route.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715000746",
+      "name": "activate_smoke_room_cards_runtime",
+      "statement_digest": "63abcd43f05626c21197a67854b3afdc",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715000500_activate_smoke_room_cards_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715002216",
+      "name": "activate_dj_radio_run_runtime",
+      "statement_digest": "815c62138d776609f3a95fb327ccd6f7",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715001500_activate_dj_radio_run_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715003953",
+      "name": "activate_money_road_runner_runtime",
+      "statement_digest": "a7b951d3c53f1797c1e85bea56314921",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715003500_activate_money_road_runner_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715013140",
+      "name": "replace_runner_and_tap_with_fighters_and_activate_samurai",
+      "statement_digest": "8d992b80635f3e75e98c4af914304747",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715012000_replace_runner_and_tap_with_fighters_and_activate_samurai.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715020924",
+      "name": "balance_game_genres_and_activate_aura_shinobi_clash_v2",
+      "statement_digest": "600a8aaaed36ef11a6ca3c5a00340f5c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715023712",
+      "name": "activate_boss_walk_battle_runtime_v2",
+      "statement_digest": "39835c38205a416fdef5373c94e413b7",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715023637_activate_boss_walk_battle_runtime_v2.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715024811",
+      "name": "activate_smoke_burst_arena_runtime",
+      "statement_digest": "43160ea63e3f4d7615fcee3f52462862",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715025000_activate_smoke_burst_arena_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715025553",
+      "name": "activate_hero_villain_showdown_runtime",
+      "statement_digest": "3b785ac99998798952f828df18056a42",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715030000_activate_hero_villain_showdown_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715032431",
+      "name": "activate_empire_builder_runtime",
+      "statement_digest": "eb5e919bbbba9de793cf18c8ad695019",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715031000_activate_empire_builder_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715034059",
+      "name": "register_market_flip_runtime",
+      "statement_digest": "b5f76b7a2cac4a57bb394b0f66ccac9f",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715034000_register_market_flip_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715034809",
+      "name": "activate_vault_unlock_runtime",
+      "statement_digest": "e4cb0df48e45b795960ce6ffb120b4b8",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715040200_activate_vault_unlock_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715043510",
+      "name": "activate_portal_room_rush_runtime",
+      "statement_digest": "bacece87f184e28caa98f98da84907e4",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715040500_activate_portal_room_rush_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715050121",
+      "name": "complete_smoke_city_hustle_runtime_v2",
+      "statement_digest": "4a967abc08e6617071d528e0e64189ea",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715051554",
+      "name": "activate_treehouse_ride_runtime",
+      "statement_digest": "d2508be59be893ef9433f866b1eaaa77",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715052000_activate_treehouse_ride_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715054148",
+      "name": "register_studio_showdown_runtime_corrected",
+      "statement_digest": "0bbf0fc4f961c2933b764f603581d7b9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715061511",
+      "name": "register_rich_court_king_runtime_corrected",
+      "statement_digest": "b4157131f09350e5b254a1b7df34fb9a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715070416",
+      "name": "register_diamond_bat_flip_runtime",
+      "statement_digest": "4bd6b90e09789bb366f42038e4506945",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715062000_register_diamond_bat_flip_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715071905",
+      "name": "register_golf_green_gold_runtime",
+      "statement_digest": "bbc470cf46398c8c0d1e6d3d36c20468",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715072000_register_golf_green_gold_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715072908",
+      "name": "register_gym_grind_reps_runtime_corrected",
+      "statement_digest": "f140213850cae584918f65419a0286c6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715074459",
+      "name": "activate_cash_rain_catcher_runtime",
+      "statement_digest": "c3a7e8a1994f263e1ae11f6bba729794",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715074000_activate_cash_rain_catcher_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715143133",
+      "name": "activate_portal_dash_runtime",
+      "statement_digest": "9026988266496586c646fbd267d8b236",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715080000_activate_portal_dash_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715144559",
+      "name": "activate_bizness_party_room_runtime",
+      "statement_digest": "758cac697f6900c5b5147fac500a192b",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715145500_activate_bizness_party_room_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715150023",
+      "name": "add_four_elite_table_games",
+      "statement_digest": "ba18056d29dc7d085776ed48f980ded1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715150703",
+      "name": "activate_rich_color_clash_runtime",
+      "statement_digest": "3803af05c3b84d1e1117bf65ce3c1222",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715151826",
+      "name": "activate_rich_spades_royale_runtime",
+      "statement_digest": "102e7c318ba7755be9cd34fa01da10e1",
+      "version_matches": [
+        "supabase/migrations/20260715151826_activate_rich_spades_royale_runtime.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260715151826_activate_rich_spades_royale_runtime.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260715152822",
+      "name": "activate_rich_checkers_elite_runtime",
+      "statement_digest": "d115e1e7b068c2b1fdc1bd7424b7d190",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715153000_activate_rich_checkers_elite_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715153906",
+      "name": "complete_crown_connect_four_runtime",
+      "statement_digest": "3e7757f6e0c059f5c0e4651a8de6ac85",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715154000_complete_crown_connect_four_runtime.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715165516",
+      "name": "remove_duplicate_store_seller_upload_route",
+      "statement_digest": "863b7e9aa040e1df623c94748a6e2d82",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715164500_remove_duplicate_store_seller_upload_route.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715170800",
+      "name": "remove_obsolete_avatar_free_roam_manifests",
+      "statement_digest": "a6c1b6dc539d80bc7fbb5c017160177a",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715170500_remove_obsolete_avatar_free_roam_manifests.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715173316",
+      "name": "normalize_route_registry_canonical_owners",
+      "statement_digest": "a176ffc54b09ea57610cbe1dc7e0b5ad",
+      "version_matches": [
+        "supabase/migrations/20260715173316_normalize_route_registry_canonical_owners.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260715173316_normalize_route_registry_canonical_owners.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260715175242",
+      "name": "expand_elite_avatar_character_options_v3",
+      "statement_digest": "f280c43ecf6377d9cbf88766d1b35b45",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260715182425",
+      "name": "normalize_edit_profile_route_key",
+      "statement_digest": "2e610a2d2837039fcc09606024408235",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715173500_normalize_edit_profile_route_key.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715200331",
+      "name": "align_profile_route_with_public_identity_access",
+      "statement_digest": "006e70fcf1dae2f5553be85a213725c3",
+      "version_matches": [],
+      "name_matches": [
+        "supabase/migrations/20260715173000_align_profile_route_with_public_identity_access.sql"
+      ],
+      "classification": "name_only"
+    },
+    {
+      "version": "20260715203528",
+      "name": "canonicalize_portal_and_tap_in_routes",
+      "statement_digest": "23b4a1e35d0fe5de99d75401b3cc0ab9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260716041742",
+      "name": "create_creator_dimension_access",
+      "statement_digest": "c0b1c0dbcd276a8a6af158ec6b62a90e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260716080358",
+      "name": "repair_xp_queue_award_state",
+      "statement_digest": "ec130b20008300c4b45111322b09daa4",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260716083630",
+      "name": "harden_rls_and_storage_policy_ownership",
+      "statement_digest": "9bf253885e22e3b58484c30917de3a83",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260717060100",
+      "name": "harden_profile_view_tracking",
+      "statement_digest": "ec697bf5045d64069fb821329bc8d2d9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260717193400",
+      "name": "harden_avatar_studio_preset_contract",
+      "statement_digest": "f67597342c7932c8e1956919f704729c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260717210850",
+      "name": "harden_meta_room_chat_and_world_visits",
+      "statement_digest": "19fffd01640588a37decff07c43d1a46",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260717225743",
+      "name": "harden_edit_profile_identity_and_storage",
+      "statement_digest": "5c6ba29aedb92a35467edb0814f86e4c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260717230252",
+      "name": "unify_settings_transaction_and_defaults",
+      "statement_digest": "6e629de195120fbdb867b77870ba38a6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718010805",
+      "name": "harden_notifications_inbox",
+      "statement_digest": "979b153d71977d3115364d0b13cb4b42",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718012433",
+      "name": "harden_rich_dm_atomic_operations",
+      "statement_digest": "c971f5edef478d9040fc99d25fd0541a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718012448",
+      "name": "add_dm_attachment_finalize_rpc",
+      "statement_digest": "6ec60fa4bd029c50629d9f8d2f85fa85",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718014406",
+      "name": "add_admin_snapshot_contract",
+      "statement_digest": "b8b0dc966918ea9bfd8ab4e88a619409",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718014423",
+      "name": "add_atomic_admin_actions",
+      "statement_digest": "6f5a605bb5105eb87ef82429864defba",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718024331",
+      "name": "harden_creator_command_and_dimension_gate",
+      "statement_digest": "bd403717f92dd96731dd7c4921535b06",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718030329",
+      "name": "unify_sports_arena_server_contract",
+      "statement_digest": "877eabd104cf9660ef41c26f31a7e588",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718041415",
+      "name": "unify_music_audio_server_contract",
+      "statement_digest": "4b6cf98afb3b4b186e574d7dc877d0bb",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718042320",
+      "name": "unify_radio_audio_server_contract",
+      "statement_digest": "7f29894ebb0506166f724092a5f3d90e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718043148",
+      "name": "unify_podcast_video_live_contract",
+      "statement_digest": "8b513530ba54d490b0475dfa86351515",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718060816",
+      "name": "unify_gallery_visual_server_contract",
+      "statement_digest": "3b529d73406fad6de37ebae305f0e093",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718074813",
+      "name": "unify_global_search_discovery_contract",
+      "statement_digest": "ecd45eafd7bcff8237411385d0623249",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718142940",
+      "name": "unify_feed_social_server_contract",
+      "statement_digest": "0afeaebf42eb216bdfbd7eb8d6eca9d3",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718150858",
+      "name": "unify_upload_media_ingestion_contract",
+      "statement_digest": "6b4e5b13c36094b0bbbd58622b0ec351",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718154654",
+      "name": "unify_live_broadcast_server_contract",
+      "statement_digest": "c1c5e30dff35c37a510d06649faeb6f9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718181128",
+      "name": "unify_watch_playback_server_contract",
+      "statement_digest": "cebfb2a55ca1c6a3277b67770a5f43b9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718183929",
+      "name": "unify_gaming_28_world_contract",
+      "statement_digest": "938bcecc4052cdb0e4e1e51ba109803e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260718195635",
+      "name": "lock_creator_products_compatibility_view",
+      "statement_digest": "a9dce4b8363ef0e7166360867308c94a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721164352",
+      "name": "harden_canonical_game_session_contract",
+      "statement_digest": "49b86fb34f4a2417f6ab29cf5bcb5a62",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721164607",
+      "name": "normalize_legacy_game_writes_and_harden_score_policies",
+      "statement_digest": "d803c8dfbbdf46e232fd846d24a5fadf",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721172212",
+      "name": "canonicalize_game_rooms_and_realtime_membership_v2",
+      "statement_digest": "614d76294803dcd8efb53cca28c862f5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721173202",
+      "name": "canonical_game_save_checkpoint_contract_v2",
+      "statement_digest": "9cf61501233111ba23c3f6ec916bc897",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721174208",
+      "name": "lock_down_gaming_rpc_permissions",
+      "statement_digest": "8a60ea56fbba5d2e5f1415d6f8158885",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721175452",
+      "name": "secure_admin_secret_door_rpcs",
+      "statement_digest": "5e8e750fa4ff75da4f4f7c1a509b0a30",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721180933",
+      "name": "lock_down_exposed_mutation_and_private_rpc_permissions",
+      "statement_digest": "117992f82db173e6664c7ea2518c35d0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260721182331",
+      "name": "remove_proven_duplicate_indexes_and_cover_missing_foreign_keys",
+      "statement_digest": "8fdb7d409e526e4af380553263307322",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260722001505",
+      "name": "consolidate_overlapping_rls_and_cache_auth_identity",
+      "statement_digest": "cd7e3571ae8aee62ed706437e8a8b110",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260722225749",
+      "name": "restore_public_profile_discovery",
+      "statement_digest": "6251a2ace84373b4d9b87ab428d34e44",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723000337",
+      "name": "connect_follow_actions_to_notifications",
+      "statement_digest": "27da3fe499a2d08ca759db9f98f7d57c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723000646",
+      "name": "boost_followed_creators_in_feed_ranking",
+      "statement_digest": "54d880fa23a7a7956d3ba47967f9c612",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723030555",
+      "name": "connect_feed_engagement_to_notifications",
+      "statement_digest": "84b99868d66e85578596d05909bc02d5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723041403",
+      "name": "connect_upload_routes_to_canonical_destinations",
+      "statement_digest": "0b456d78050e65d6c3bf888df3e2a668",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723042031",
+      "name": "harden_upload_processing_queue_lifecycle",
+      "statement_digest": "38532d818f185232ccc191806f29f7bc",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723042835",
+      "name": "restore_upload_queue_rpc_functions",
+      "statement_digest": "29b198997c5ff55a435f39599122e605",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723043226",
+      "name": "sync_processed_upload_metadata_to_destinations",
+      "statement_digest": "0d40f480290492f15bbc7e83bf7bdb6b",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723054604",
+      "name": "unify_live_action_membership_and_metrics",
+      "statement_digest": "3838c724dad97a2c3ff4b4ae692ccc61",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260723163754",
+      "name": "unify_live_access_revenue_and_cleanup",
+      "statement_digest": "45ef2b770759d838cef486affc00d8ec",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260724021531",
+      "name": "add_avatar_saved_xp_event",
+      "statement_digest": "a4bed562b428b033a76e5c3aca043021",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260724151302",
+      "name": "strengthen_route_registry_and_identity_xp",
+      "statement_digest": "83503eed3596140d84d5b856aa75930c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260724165842",
+      "name": "harden_schema_storage_and_rpc_access",
+      "statement_digest": "dcca2794c0233a7416a4cd5731137f61",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260724165913",
+      "name": "lock_default_function_execution",
+      "statement_digest": "987dcb813d2bee6b0f850a0417948819",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260724221101",
+      "name": "remove_duplicate_meta_uniqueness_indexes",
+      "statement_digest": "2216731e119d7e77eb8c4fe66a67e0d0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260725203805",
+      "name": "optimize_dm_read_state_lookup",
+      "statement_digest": "625e45dabbcde38a224eec057d78f745",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260725215218",
+      "name": "enable_creator_dimension_realtime_and_xp",
+      "statement_digest": "d8466acdc6c24a87a8f848438ae35e07",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260725222559",
+      "name": "enable_music_listening_history_realtime",
+      "statement_digest": "bccf8d88162a389606a92830ba4e60de",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260725223032",
+      "name": "enable_radio_comments_and_sessions_realtime",
+      "statement_digest": "074ce1775a2a2519de74fa058cec0e81",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260725223920",
+      "name": "enable_gallery_saves_realtime",
+      "statement_digest": "051fa0f7e6e7c09e5fe554114d5ca981",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260726032034",
+      "name": "harden_feed_saves_reposts_realtime",
+      "statement_digest": "1efd68ae3f274406b489923652c4e24e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260727133735",
+      "name": "upgrade_live_room_actions_and_realtime",
+      "statement_digest": "66343a9725cebd11b4378e442e3232e5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260727134136",
+      "name": "grant_live_categories_activity_reads",
+      "statement_digest": "aff8bf571836dcc784faff47b1bddfe5",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260727141613",
+      "name": "harden_watch_owner_realtime",
+      "statement_digest": "92aa569af709302308e0857632e91e54",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260727205708",
+      "name": "normalize_gaming_route_metadata",
+      "statement_digest": "f4609394350345cb1d7a2a7bc2af91ab",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260727205754",
+      "name": "harden_gaming_realtime_and_indexes",
+      "statement_digest": "812ddb35470e042560f75d2541e4bcf3",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260729232259",
+      "name": "add_tap_in_html_canonical_alias",
+      "statement_digest": "efb254879ff5f275636293262bd94577",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260729232447",
+      "name": "enable_avatar_catalog_realtime",
+      "statement_digest": "fb0b2b14c8234f4d1d8f1c8f9894f026",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731214058",
+      "name": "bind_front_half_xp_events",
+      "statement_digest": "eb82ab0fcc160e08d97b6639d75a0f19",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731221649",
+      "name": "lock_direct_xp_award_rpc",
+      "statement_digest": "4e04bbcc5a2d153891330ab065b2a1ff",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731221721",
+      "name": "consolidate_duplicate_feed_policies_and_indexes",
+      "statement_digest": "c446ce2732fd05cb810f41590a29be1e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731221845",
+      "name": "secure_podcast_video_storage",
+      "statement_digest": "8d79f5f5538f994fb8ecce9ca790779e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731222226",
+      "name": "restore_server_xp_function_chaining",
+      "statement_digest": "88eea358c4534cc016bf4fbce90c7702",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731222900",
+      "name": "add_store_checkout_contract",
+      "statement_digest": "56da669cc60a6797a451103c3ba5dde9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731224023",
+      "name": "add_store_payment_settlement_function",
+      "statement_digest": "fa6ee0f297fe03b13d3398c64287b901",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260731224037",
+      "name": "index_store_payment_settlement",
+      "statement_digest": "ec61ea807950f216f0cda544539ab2c1",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260801170406",
+      "name": "tighten_public_profile_and_podcast_video_access",
+      "statement_digest": "9df658eaf42f784587494cc096579de6",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260801174311",
+      "name": "queue_profile_and_settings_update_xp",
+      "statement_digest": "258a8828b19cfebc9eaf173ae53adaba",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260801174346",
+      "name": "lock_xp_queue_trigger_functions",
+      "statement_digest": "fbae7380d22fdad9682887c27f8d8357",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260804000055",
+      "name": "canonicalize_all_28_game_runtime_routes",
+      "statement_digest": "a0250fec0b23dfa211af9723e2184d77",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260804030859",
+      "name": "fix_tap_in_xp_queue_status",
+      "statement_digest": "8724d59336cfec29695c28dec981d2a0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260804033600",
+      "name": "fix_live_member_activity_purchase_type",
+      "statement_digest": "eff021c12d1c9baf6697ccf7b8761611",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260804191652",
+      "name": "restore_authenticated_xp_runtime_access",
+      "statement_digest": "71b7aae3d39e0418f0030e18dd22a35d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260804201424",
+      "name": "restore_gaming_snapshot_compatibility_signature",
+      "statement_digest": "6ef88150b97ada4a3a403266c8314582",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260807165406",
+      "name": "lock_live_snapshot_to_public_or_owner_safe_rows",
+      "statement_digest": "4289448eb9c2644c5b5420736f5108ef",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260807170121",
+      "name": "lock_watch_feed_to_replay_video_ownership",
+      "statement_digest": "0cd40d103616669e9cdc1bc3505a252d",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260807173202",
+      "name": "fix_search_route_targets_and_live_privacy",
+      "statement_digest": "af9ddfdebe9ca30354d638a49895a209",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260807194605",
+      "name": "hydrate_search_discovery_from_existing_universe_v3",
+      "statement_digest": "809866eeeaeb7ade9225f929e37e78e0",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260809162341",
+      "name": "reconnect_search_snapshot_inventory_v4",
+      "statement_digest": "e733a5436c6ae4b20eda2dbadb6ce00e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260810060507",
+      "name": "make_feed_view_recording_conflict_safe",
+      "statement_digest": "b30b4d43e45c81d9eaaf69562e456708",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260810063431",
+      "name": "seed_live_replay_handoff_rows_v5",
+      "statement_digest": "972c6d60849fb7d88944ce905fbcaf8c",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260810071708",
+      "name": "fix_live_stream_display_slug_owner_v6",
+      "statement_digest": "ba6e7d9967e721fca191b000dc1367e8",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260810144201",
+      "name": "lock_gaming_snapshot_identity_v7",
+      "statement_digest": "1a282e30cb2dd6ea33b6f0184c6bc004",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260810144439",
+      "name": "lock_public_media_snapshot_access_v8",
+      "statement_digest": "dee69597def270fd69aa5206c8a15e98",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260819213456",
+      "name": "wire_avatar_loadouts_to_skinned_models_v1",
+      "statement_digest": "34b07ab8e01a9adeb5d933cec1d0f630",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260819213731",
+      "name": "normalize_legacy_avatar_gender_model_mapping_v1",
+      "statement_digest": "6bd479ddc20195d8130bfe03a5215d77",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260820170214",
+      "name": "retire_procedural_avatar_clip_catalog_v1",
+      "statement_digest": "2983853f7b753996dad16a1b8a6333e9",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901011909",
+      "name": "phase1_harden_live_snapshot_access",
+      "statement_digest": "19a37b655157bda7436abe63ad7241da",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901011925",
+      "name": "phase1_move_pg_trgm_extension",
+      "statement_digest": "ef93bad1893556c67cfce5823479e47a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901012308",
+      "name": "phase1_harden_public_watch_feed",
+      "statement_digest": "a54ac95f8904a02edb99f9de12c95042",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901012608",
+      "name": "phase1_reduce_helper_rpc_surface",
+      "statement_digest": "3e714102ce5f69e078cebb4a1813d9dc",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901050630",
+      "name": "profile_follow_rpc_compatibility",
+      "statement_digest": "1e2bf5fd0fcdf66bed16117dde4394fa",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901050715",
+      "name": "fix_feed_follow_target_action",
+      "statement_digest": "445ffa2feb807b75003ef1a9dbda8598",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901051305",
+      "name": "harden_generic_upload_routes_and_podcast_metrics",
+      "statement_digest": "5ad5c81b026459573441f73986b27112",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901051317",
+      "name": "deactivate_targetless_generic_upload_routes",
+      "statement_digest": "835be583a303bf2db2f6dc7dab8518d7",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901051501",
+      "name": "secure_live_payment_intents",
+      "statement_digest": "1af11f840282454765d93765ef6ccaf3",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901051546",
+      "name": "align_live_join_and_private_access",
+      "statement_digest": "955c14822570382c764849d7261050af",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20260901055651",
+      "name": "fix_live_member_activity_end_type",
+      "statement_digest": "3f2c813cfa217b55b8d0ff6c06265239",
+      "version_matches": [
+        "supabase/migrations/20260901055651_fix_live_member_activity_end_type.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260901055651_fix_live_member_activity_end_type.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260902010556",
+      "name": "refresh_search_rpc_schema",
+      "statement_digest": "510d416b2f85a6ab6f3e6c744c51da5f",
+      "version_matches": [
+        "supabase/migrations/20260902010556_refresh_search_rpc_schema.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260902010556_refresh_search_rpc_schema.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260902010640",
+      "name": "fix_search_rpc_extension_path",
+      "statement_digest": "84426fbb56868b24fc0d7fd63e0f82ba",
+      "version_matches": [
+        "supabase/migrations/20260902010640_fix_search_rpc_extension_path.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260902010640_fix_search_rpc_extension_path.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20260903095015",
+      "name": "remove_redundant_watch_likes_index",
+      "statement_digest": "9c86e8d2652438fd16250bcc49d64e9b",
+      "version_matches": [
+        "supabase/migrations/20260903095015_remove_redundant_watch_likes_index.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20260903095015_remove_redundant_watch_likes_index.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261126220450",
+      "name": "rb_world_life_v15",
+      "statement_digest": "a4d3f2ad048dd8e9bc5968c45a9b629e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261126230455",
+      "name": "elite_paid_boundary_v24",
+      "statement_digest": "c5b6315982053c428b7357fced4dec6e",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261126231143",
+      "name": "elite_creator_designs_v25",
+      "statement_digest": "bc451d7da48aabd07afdbe6c6a7cae8f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261126233310",
+      "name": "elite_listing_requests_v26",
+      "statement_digest": "e977005bed8142d3e8bca14f7cc6254f",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261126233327",
+      "name": "elite_regalia_recipe_v26",
+      "statement_digest": "7722354c46e099f0ca9340ae2f1b2e1a",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261126234219",
+      "name": "elite_mantle_paid_products_v27",
+      "statement_digest": "bf2bdb91dce57233ef5a91665d9b2642",
+      "version_matches": [],
+      "name_matches": [],
+      "classification": "no_exact_version_or_name"
+    },
+    {
+      "version": "20261127114909",
+      "name": "v1_elite_career_capability_layer",
+      "statement_digest": "57b3ae4f7e1ee6a48ed77506da8a6f59",
+      "version_matches": [
+        "supabase/migrations/20261127114909_v1_elite_career_capability_layer.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261127114909_v1_elite_career_capability_layer.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261127121151",
+      "name": "v1_atomic_stripe_and_xp_integrity",
+      "statement_digest": "155331bdf23885197efbcd62c9932c72",
+      "version_matches": [
+        "supabase/migrations/20261127121151_v1_atomic_stripe_and_xp_integrity.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261127121151_v1_atomic_stripe_and_xp_integrity.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261127124051",
+      "name": "v1_verified_xp_paid_inventory_and_refund_review",
+      "statement_digest": "092b94f4642149d9f2af3a70e571b1b1",
+      "version_matches": [
+        "supabase/migrations/20261127124051_v1_verified_xp_paid_inventory_and_refund_review.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261127124051_v1_verified_xp_paid_inventory_and_refund_review.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128011207",
+      "name": "v1_profile_authority_full_store_refund",
+      "statement_digest": "209d07d5d1472c3b6e180733bc02fdce",
+      "version_matches": [
+        "supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128013608",
+      "name": "v1_live_watch_read_boundaries",
+      "statement_digest": "55cef989959b544323eee5d1637f9914",
+      "version_matches": [
+        "supabase/migrations/20261128013608_v1_live_watch_read_boundaries.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128013608_v1_live_watch_read_boundaries.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128013720",
+      "name": "v1_media_policy_role_isolation",
+      "statement_digest": "91594434fb2feee14b335d1cebb666e3",
+      "version_matches": [
+        "supabase/migrations/20261128013720_v1_media_policy_role_isolation.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128013720_v1_media_policy_role_isolation.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128013740",
+      "name": "v1_media_policy_private_access_helper",
+      "statement_digest": "737d18c76af0f9676dc2fc6eb8c80918",
+      "version_matches": [
+        "supabase/migrations/20261128013740_v1_media_policy_private_access_helper.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128013740_v1_media_policy_private_access_helper.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128014456",
+      "name": "v1_search_visibility_and_trending_privacy",
+      "statement_digest": "416a394ba2a145ef1e4415c1821df443",
+      "version_matches": [
+        "supabase/migrations/20261128014456_v1_search_visibility_and_trending_privacy.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128014456_v1_search_visibility_and_trending_privacy.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128015123",
+      "name": "v1_game_session_and_score_constraint_integrity",
+      "statement_digest": "b17f8be2416db57635ef3f40284b6626",
+      "version_matches": [
+        "supabase/migrations/20261128015123_v1_game_session_and_score_constraint_integrity.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128015123_v1_game_session_and_score_constraint_integrity.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128020506",
+      "name": "v1_canonical_game_xp_and_stale_session_reconciliation",
+      "statement_digest": "14a15261566ee7e2d06578e4bb1529cd",
+      "version_matches": [
+        "supabase/migrations/20261128020506_v1_canonical_game_xp_and_stale_session_reconciliation.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128020506_v1_canonical_game_xp_and_stale_session_reconciliation.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128020559",
+      "name": "v1_correct_activity_predicate_precedence",
+      "statement_digest": "f4dec1e36b0e6dc7ff8caecf49bc11ef",
+      "version_matches": [
+        "supabase/migrations/20261128020559_v1_correct_activity_predicate_precedence.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128020559_v1_correct_activity_predicate_precedence.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128021152",
+      "name": "v1_store_catalog_integrity_and_retired_xp_queue",
+      "statement_digest": "d9d2fb88eb0d93714653cb3a34b02593",
+      "version_matches": [
+        "supabase/migrations/20261128021152_v1_store_catalog_integrity_and_retired_xp_queue.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128021152_v1_store_catalog_integrity_and_retired_xp_queue.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128021246",
+      "name": "v1_store_order_schema_alignment",
+      "statement_digest": "a6ad316cb0ecfa226549616eedfcdada",
+      "version_matches": [
+        "supabase/migrations/20261128021246_v1_store_order_schema_alignment.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128021246_v1_store_order_schema_alignment.sql"
+      ],
+      "classification": "version_and_name"
+    },
+    {
+      "version": "20261128031745",
+      "name": "v1_evolution_room_membership_guard",
+      "statement_digest": "c4e9501fc5a56790acfc11f0df2eac8d",
+      "version_matches": [
+        "supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql"
+      ],
+      "name_matches": [
+        "supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql"
+      ],
+      "classification": "version_and_name"
+    }
+  ],
+  "repository": [
+    {
+      "version": "20260713233327",
+      "name": "livekit_room_authorization",
+      "path": "supabase/migrations/20260713233327_livekit_room_authorization.sql",
+      "blob": "c2b56c9bf7bbf226e4ddce48a71f87173204abf5",
+      "ledger_versions": [
+        "20260713233327"
+      ],
+      "ledger_name_matches": [
+        "20260713233327"
+      ]
+    },
+    {
+      "version": "20260713234000",
+      "name": "allow_portal_favorite_section",
+      "path": "supabase/migrations/20260713234000_allow_portal_favorite_section.sql",
+      "blob": "3f5c3a65517a9ad1691a84f0b6d5341a80e7d3e1",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260713231551"
+      ]
+    },
+    {
+      "version": "20260713234500",
+      "name": "communications_realtime_indexes",
+      "path": "supabase/migrations/20260713234500_communications_realtime_indexes.sql",
+      "blob": "800b232adc2a72595a2f5bed4980744093a818fe",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260713234015"
+      ]
+    },
+    {
+      "version": "20260713235500",
+      "name": "premium_communications_core",
+      "path": "supabase/migrations/20260713235500_premium_communications_core.sql",
+      "blob": "2476b3cca405a5a917952de3446f9ccb28a5afaa",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260713235517"
+      ]
+    },
+    {
+      "version": "20260714000500",
+      "name": "advanced_upload_router_security",
+      "path": "supabase/migrations/20260714000500_advanced_upload_router_security.sql",
+      "blob": "c3cc80f91d2ef8c908bf221cb1701f1370b1cdce",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714000809"
+      ]
+    },
+    {
+      "version": "20260714001000",
+      "name": "lock_down_security_definer_functions",
+      "path": "supabase/migrations/20260714001000_lock_down_security_definer_functions.sql",
+      "blob": "b13eb1dcd62fbe72691217608c4a37d6123d256d",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714000942"
+      ]
+    },
+    {
+      "version": "20260714002000",
+      "name": "global_search_discovery_core",
+      "path": "supabase/migrations/20260714002000_global_search_discovery_core.sql",
+      "blob": "813c7f2626afdc64a0f975c641c21d4db2cef899",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714001328"
+      ]
+    },
+    {
+      "version": "20260714003000",
+      "name": "premium_watch_universe",
+      "path": "supabase/migrations/20260714003000_premium_watch_universe.sql",
+      "blob": "1f167c5398b280ee90f18ed93b6dd28a812edd98",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714002609"
+      ]
+    },
+    {
+      "version": "20260714003400",
+      "name": "elite_avatar_engine_runtime_v3",
+      "path": "supabase/migrations/20260714003400_elite_avatar_engine_runtime_v3.sql",
+      "blob": "4c62de67634a10f0f08cc83bfe7ee5f064187ff2",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714003419"
+      ]
+    },
+    {
+      "version": "20260714004000",
+      "name": "premium_avatar_studio_core",
+      "path": "supabase/migrations/20260714004000_premium_avatar_studio_core.sql",
+      "blob": "b37b0ceceb715541eec50cf18a483a1f4c8792c1",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714003034"
+      ]
+    },
+    {
+      "version": "20260714004500",
+      "name": "elite_meta_world_hub",
+      "path": "supabase/migrations/20260714004500_elite_meta_world_hub.sql",
+      "blob": "59b30980212cf8c752b3621b71f4488d172e9b39",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714003830"
+      ]
+    },
+    {
+      "version": "20260714004600",
+      "name": "seed_meta_portal_rooms",
+      "path": "supabase/migrations/20260714004600_seed_meta_portal_rooms.sql",
+      "blob": "0a7c557e48ab4065b195f1d5120d2e6c085a7264",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714003953"
+      ]
+    },
+    {
+      "version": "20260714010000",
+      "name": "elite_store_commerce_runtime",
+      "path": "supabase/migrations/20260714010000_elite_store_commerce_runtime.sql",
+      "blob": "53e1d7b8b881adf6ba430e10379d0afde3fbda69",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714004953"
+      ]
+    },
+    {
+      "version": "20260714010200",
+      "name": "lock_auth_profile_level_foundation",
+      "path": "supabase/migrations/20260714010200_lock_auth_profile_level_foundation.sql",
+      "blob": "7c576992da71b8fc6e26ae6da3c47683f77d242a",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714010127"
+      ]
+    },
+    {
+      "version": "20260714011500",
+      "name": "deep_core_security_and_feed_runtime",
+      "path": "supabase/migrations/20260714011500_deep_core_security_and_feed_runtime.sql",
+      "blob": "f88036d6ff8a095deeadfc213cec3e153fd0b7ab",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714011006"
+      ]
+    },
+    {
+      "version": "20260714012816",
+      "name": "full_xp_runtime_and_schema_parity",
+      "path": "supabase/migrations/20260714012816_full_xp_runtime_and_schema_parity.sql",
+      "blob": "74c92bc85af2912f882bc1c71c47c2f80456a724",
+      "ledger_versions": [
+        "20260714012816"
+      ],
+      "ledger_name_matches": [
+        "20260714012816"
+      ]
+    },
+    {
+      "version": "20260714013500",
+      "name": "enforce_xp_cooldowns_and_daily_limits",
+      "path": "supabase/migrations/20260714013500_enforce_xp_cooldowns_and_daily_limits.sql",
+      "blob": "0f9ea7d0a0d93cba7b43859e0f6b00a0d87ee0a5",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714012945"
+      ]
+    },
+    {
+      "version": "20260714014500",
+      "name": "complete_xp_identity_sync_and_rewards",
+      "path": "supabase/migrations/20260714014500_complete_xp_identity_sync_and_rewards.sql",
+      "blob": "9990d088cd0da136539aa4166d12b620f7cf984c",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714013545"
+      ]
+    },
+    {
+      "version": "20260714015000",
+      "name": "close_public_rpc_execution_gaps",
+      "path": "supabase/migrations/20260714015000_close_public_rpc_execution_gaps.sql",
+      "blob": "585e2d1ef57feaffb0b9fd2f02d45c97777b185c",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714013618"
+      ]
+    },
+    {
+      "version": "20260714020500",
+      "name": "avatar_character_universe_runtime",
+      "path": "supabase/migrations/20260714020500_avatar_character_universe_runtime.sql",
+      "blob": "3038526d5de43fa272ae6e6df0698e6ffabed329",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714014305"
+      ]
+    },
+    {
+      "version": "20260714020853",
+      "name": "portal_motion_universe_snapshot",
+      "path": "supabase/migrations/20260714020853_portal_motion_universe_snapshot.sql",
+      "blob": "b757a8c41ccd78748bf86e86834db6c3912ccafd",
+      "ledger_versions": [
+        "20260714020853"
+      ],
+      "ledger_name_matches": [
+        "20260714020853"
+      ]
+    },
+    {
+      "version": "20260714021500",
+      "name": "meta_universe_control_snapshot",
+      "path": "supabase/migrations/20260714021500_meta_universe_control_snapshot.sql",
+      "blob": "25af9592d5d840ca7c76acef0bfcd3568aa11d4f",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714020454"
+      ]
+    },
+    {
+      "version": "20260714023000",
+      "name": "profile_universe_command_center",
+      "path": "supabase/migrations/20260714023000_profile_universe_command_center.sql",
+      "blob": "a9879037d5c0a9764d5294fc638db40872c324c9",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714015538"
+      ]
+    },
+    {
+      "version": "20260714023500",
+      "name": "add_portal_elite_snapshot",
+      "path": "supabase/migrations/20260714023500_add_portal_elite_snapshot.sql",
+      "blob": "113a1dcb5a9154810c8d1de3eb7519eebdd3494b",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714022956"
+      ]
+    },
+    {
+      "version": "20260714024500",
+      "name": "rebuild_media_live_gaming_universe",
+      "path": "supabase/migrations/20260714024500_rebuild_media_live_gaming_universe.sql",
+      "blob": "46b3e72faf0d4b59eb4413b0e2641e1b3212e785",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714023614"
+      ]
+    },
+    {
+      "version": "20260714030500",
+      "name": "restore_go_live_categories_auth_and_brand_language",
+      "path": "supabase/migrations/20260714030500_restore_go_live_categories_auth_and_brand_language.sql",
+      "blob": "ef62985b97051b3d8748f2c11696899996d62ba3",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714025651"
+      ]
+    },
+    {
+      "version": "20260714031500",
+      "name": "deep_live_watch_podcast_universe",
+      "path": "supabase/migrations/20260714031500_deep_live_watch_podcast_universe.sql",
+      "blob": "9d5d24a1fbf5f5a8d396caa24f14c50ddb33829e",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714024634"
+      ]
+    },
+    {
+      "version": "20260714033000",
+      "name": "fix_live_duplicates_auth_and_language_contract",
+      "path": "supabase/migrations/20260714033000_fix_live_duplicates_auth_and_language_contract.sql",
+      "blob": "a2963a6d77690bf4cdb80910357348aabbbeaf0b",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714031100"
+      ]
+    },
+    {
+      "version": "20260714034500",
+      "name": "fix_live_auth_dedupe_and_category_assets",
+      "path": "supabase/migrations/20260714034500_fix_live_auth_dedupe_and_category_assets.sql",
+      "blob": "790ad0f4216adbf87fcd164dfca28d4218164bd9",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714034052"
+      ]
+    },
+    {
+      "version": "20260714035037",
+      "name": "fix_live_mobile_camera_and_stale_rooms",
+      "path": "supabase/migrations/20260714035037_fix_live_mobile_camera_and_stale_rooms.sql",
+      "blob": "a2942b2f490084612a489d74dc0b22d4f985633c",
+      "ledger_versions": [
+        "20260714035037"
+      ],
+      "ledger_name_matches": [
+        "20260714035037"
+      ]
+    },
+    {
+      "version": "20260714041000",
+      "name": "system_hardening_policy_and_index_cleanup",
+      "path": "supabase/migrations/20260714041000_system_hardening_policy_and_index_cleanup.sql",
+      "blob": "2b7f1ac611a6a4299fbdb8b675664d7b3c5be554",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714043356"
+      ]
+    },
+    {
+      "version": "20260714041500",
+      "name": "lock_live_membership_rpcs_to_authenticated",
+      "path": "supabase/migrations/20260714041500_lock_live_membership_rpcs_to_authenticated.sql",
+      "blob": "2edf7317eff4d8eaee2e58f5b343d733b9ecd2dd",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714044133"
+      ]
+    },
+    {
+      "version": "20260714042000",
+      "name": "separate_live_active_and_archive_states",
+      "path": "supabase/migrations/20260714042000_separate_live_active_and_archive_states.sql",
+      "blob": "73b6ce47598547b6ab929398eeaaa811cc1e40ca",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714040523"
+      ]
+    },
+    {
+      "version": "20260714043458",
+      "name": "lock_sensitive_rpc_execution_roles",
+      "path": "supabase/migrations/20260714043458_lock_sensitive_rpc_execution_roles.sql",
+      "blob": "9f435da5cd4cad0e160bb2231ce5f2e9a79b3a1b",
+      "ledger_versions": [
+        "20260714043458"
+      ],
+      "ledger_name_matches": [
+        "20260714043458"
+      ]
+    },
+    {
+      "version": "20260714161200",
+      "name": "revoke_anonymous_tracking_rpc_execution",
+      "path": "supabase/migrations/20260714161200_revoke_anonymous_tracking_rpc_execution.sql",
+      "blob": "ba63e5afd63f71152eea0de94675bcd7f7527e88",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714172102"
+      ]
+    },
+    {
+      "version": "20260714162000",
+      "name": "remove_public_tracking_rpc_execute",
+      "path": "supabase/migrations/20260714162000_remove_public_tracking_rpc_execute.sql",
+      "blob": "6ff2b0b7ad350a1ef076e07474914085718b7d40",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714172138"
+      ]
+    },
+    {
+      "version": "20260714163000",
+      "name": "register_podcast_and_radio_routes",
+      "path": "supabase/migrations/20260714163000_register_podcast_and_radio_routes.sql",
+      "blob": "84e8073a165a707c85fe823b3bc7d1085ce4f7f7",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714161342"
+      ]
+    },
+    {
+      "version": "20260714173500",
+      "name": "repair_portal_background_asset",
+      "path": "supabase/migrations/20260714173500_repair_portal_background_asset.sql",
+      "blob": "d7a96eee95769c57b83fad2645074df019913e9a",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714173321"
+      ]
+    },
+    {
+      "version": "20260714182500",
+      "name": "secure_rich_dm_profile_discovery",
+      "path": "supabase/migrations/20260714182500_secure_rich_dm_profile_discovery.sql",
+      "blob": "8b5edee0f0debe9699201a353146ba51edb65d29",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714203253"
+      ]
+    },
+    {
+      "version": "20260714184500",
+      "name": "repair_avatar_studio_repeat_saves",
+      "path": "supabase/migrations/20260714184500_repair_avatar_studio_repeat_saves.sql",
+      "blob": "2627ab1828e806db6ad7fa9ecf37d5ba9ca42b46",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714181955"
+      ]
+    },
+    {
+      "version": "20260714192000",
+      "name": "harden_upload_route_contract",
+      "path": "supabase/migrations/20260714192000_harden_upload_route_contract.sql",
+      "blob": "a192c0e0f5fb82153c8eb94d7a5122255f641f16",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714210353"
+      ]
+    },
+    {
+      "version": "20260714195500",
+      "name": "repair_global_search_routes_and_privacy",
+      "path": "supabase/migrations/20260714195500_repair_global_search_routes_and_privacy.sql",
+      "blob": "1e23e1c9cfabb69c8bc47b397cbc156f5f0c67ee",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714205140"
+      ]
+    },
+    {
+      "version": "20260714233000",
+      "name": "canonicalize_portal_to_index",
+      "path": "supabase/migrations/20260714233000_canonicalize_portal_to_index.sql",
+      "blob": "b81d9dfbc3a3b7bf8e98cf5aa6e87ab88c7d2a42",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714232323"
+      ]
+    },
+    {
+      "version": "20260714235500",
+      "name": "fix_rich_chess_canonical_route",
+      "path": "supabase/migrations/20260714235500_fix_rich_chess_canonical_route.sql",
+      "blob": "6ae6970e6cf8564cfe743f4762ad44249a427de8",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260714235506"
+      ]
+    },
+    {
+      "version": "20260715000500",
+      "name": "activate_smoke_room_cards_runtime",
+      "path": "supabase/migrations/20260715000500_activate_smoke_room_cards_runtime.sql",
+      "blob": "9a71c3c309b5389ff64b84d1bdc6bd713c4db178",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715000746"
+      ]
+    },
+    {
+      "version": "20260715001500",
+      "name": "activate_dj_radio_run_runtime",
+      "path": "supabase/migrations/20260715001500_activate_dj_radio_run_runtime.sql",
+      "blob": "eeb872affacba68141a4b0ef83655a129ebe159a",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715002216"
+      ]
+    },
+    {
+      "version": "20260715003500",
+      "name": "activate_money_road_runner_runtime",
+      "path": "supabase/migrations/20260715003500_activate_money_road_runner_runtime.sql",
+      "blob": "4e22883d256d0f56cb36794523aa645278450ace",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715003953"
+      ]
+    },
+    {
+      "version": "20260715012000",
+      "name": "replace_runner_and_tap_with_fighters_and_activate_samurai",
+      "path": "supabase/migrations/20260715012000_replace_runner_and_tap_with_fighters_and_activate_samurai.sql",
+      "blob": "e44a9fe762590fbb56ace7d397b6ec2f22266abb",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715013140"
+      ]
+    },
+    {
+      "version": "20260715020852",
+      "name": "balance_game_genres_and_activate_aura_shinobi_clash",
+      "path": "supabase/migrations/20260715020852_balance_game_genres_and_activate_aura_shinobi_clash.sql",
+      "blob": "fd97bd7184f11f293ea7ba43ae2846736ddc8862",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715023637",
+      "name": "activate_boss_walk_battle_runtime_v2",
+      "path": "supabase/migrations/20260715023637_activate_boss_walk_battle_runtime_v2.sql",
+      "blob": "999d9021ee126a118bf6510d094fb06755d34cb6",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715023712"
+      ]
+    },
+    {
+      "version": "20260715025000",
+      "name": "activate_smoke_burst_arena_runtime",
+      "path": "supabase/migrations/20260715025000_activate_smoke_burst_arena_runtime.sql",
+      "blob": "c2c063c30dca0476cafe01d494426d6fd4f0bc1e",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715024811"
+      ]
+    },
+    {
+      "version": "20260715030000",
+      "name": "activate_hero_villain_showdown_runtime",
+      "path": "supabase/migrations/20260715030000_activate_hero_villain_showdown_runtime.sql",
+      "blob": "8d6bec5abbc2042d90ea6a80a9c9f5232a6ded61",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715025553"
+      ]
+    },
+    {
+      "version": "20260715031000",
+      "name": "activate_empire_builder_runtime",
+      "path": "supabase/migrations/20260715031000_activate_empire_builder_runtime.sql",
+      "blob": "339caf1ef000da63c2c00aeac088ed1652793fa7",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715032431"
+      ]
+    },
+    {
+      "version": "20260715034000",
+      "name": "register_market_flip_runtime",
+      "path": "supabase/migrations/20260715034000_register_market_flip_runtime.sql",
+      "blob": "d0381604fd67ec790afccc911f2cf7cdca75c976",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715034059"
+      ]
+    },
+    {
+      "version": "20260715040200",
+      "name": "activate_vault_unlock_runtime",
+      "path": "supabase/migrations/20260715040200_activate_vault_unlock_runtime.sql",
+      "blob": "3eac447b9d6ae002539ad32c6b6729784608c281",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715034809"
+      ]
+    },
+    {
+      "version": "20260715040500",
+      "name": "activate_portal_room_rush_runtime",
+      "path": "supabase/migrations/20260715040500_activate_portal_room_rush_runtime.sql",
+      "blob": "32c364e97239bded103d795ac6cf23c77e2292c7",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715043510"
+      ]
+    },
+    {
+      "version": "20260715050000",
+      "name": "activate_avatar_free_roam_runtime",
+      "path": "supabase/migrations/20260715050000_activate_avatar_free_roam_runtime.sql",
+      "blob": "6f0b4b2b17ac949e0708ad6bd02a3353b7ad710b",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715050035",
+      "name": "complete_smoke_city_hustle_runtime",
+      "path": "supabase/migrations/20260715050035_complete_smoke_city_hustle_runtime.sql",
+      "blob": "620665f42ec85f4b2675e9d7aed8914b169d38bd",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715052000",
+      "name": "activate_treehouse_ride_runtime",
+      "path": "supabase/migrations/20260715052000_activate_treehouse_ride_runtime.sql",
+      "blob": "3f4a31681d5a86d46d6df8d6c55e3162e3ebd5aa",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715051554"
+      ]
+    },
+    {
+      "version": "20260715053000",
+      "name": "register_studio_showdown_runtime",
+      "path": "supabase/migrations/20260715053000_register_studio_showdown_runtime.sql",
+      "blob": "a31f0d04b4033df7740ae5bcc468abf00f969906",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715060000",
+      "name": "register_rich_court_king_runtime",
+      "path": "supabase/migrations/20260715060000_register_rich_court_king_runtime.sql",
+      "blob": "12e7826770402736d3f293a41ac83ac08dbfcceb",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715062000",
+      "name": "register_diamond_bat_flip_runtime",
+      "path": "supabase/migrations/20260715062000_register_diamond_bat_flip_runtime.sql",
+      "blob": "87947659c22f13e121537ae1052540c007f636fa",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715070416"
+      ]
+    },
+    {
+      "version": "20260715072000",
+      "name": "register_golf_green_gold_runtime",
+      "path": "supabase/migrations/20260715072000_register_golf_green_gold_runtime.sql",
+      "blob": "740ae9b28d26bf4993368f872b5b1953a864d3ba",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715071905"
+      ]
+    },
+    {
+      "version": "20260715072900",
+      "name": "register_gym_grind_reps_runtime",
+      "path": "supabase/migrations/20260715072900_register_gym_grind_reps_runtime.sql",
+      "blob": "e7c8c97f3c58ec3e772bb9a9a415393ed44dfaaf",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715074000",
+      "name": "activate_cash_rain_catcher_runtime",
+      "path": "supabase/migrations/20260715074000_activate_cash_rain_catcher_runtime.sql",
+      "blob": "58584cb5b8c197ce0c67aef323d80f81995d31e0",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715074459"
+      ]
+    },
+    {
+      "version": "20260715080000",
+      "name": "activate_portal_dash_runtime",
+      "path": "supabase/migrations/20260715080000_activate_portal_dash_runtime.sql",
+      "blob": "6b57e48c456b2028bc3cc6526168d4f196f0dd3c",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715143133"
+      ]
+    },
+    {
+      "version": "20260715145500",
+      "name": "activate_bizness_party_room_runtime",
+      "path": "supabase/migrations/20260715145500_activate_bizness_party_room_runtime.sql",
+      "blob": "a3031752c72b8fc429db034d80ebd85676015c62",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715144559"
+      ]
+    },
+    {
+      "version": "20260715151826",
+      "name": "activate_rich_spades_royale_runtime",
+      "path": "supabase/migrations/20260715151826_activate_rich_spades_royale_runtime.sql",
+      "blob": "14519a37a0c274cf4f41408e72e24a9573dd941c",
+      "ledger_versions": [
+        "20260715151826"
+      ],
+      "ledger_name_matches": [
+        "20260715151826"
+      ]
+    },
+    {
+      "version": "20260715152000",
+      "name": "add_four_elite_table_games_and_color_clash",
+      "path": "supabase/migrations/20260715152000_add_four_elite_table_games_and_color_clash.sql",
+      "blob": "4c217306e22777637adf102d524d1b0a5d5ffc4c",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260715153000",
+      "name": "activate_rich_checkers_elite_runtime",
+      "path": "supabase/migrations/20260715153000_activate_rich_checkers_elite_runtime.sql",
+      "blob": "2c75e838b2ffd29e7360b34707171d939c2f5fc8",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715152822"
+      ]
+    },
+    {
+      "version": "20260715154000",
+      "name": "complete_crown_connect_four_runtime",
+      "path": "supabase/migrations/20260715154000_complete_crown_connect_four_runtime.sql",
+      "blob": "5af86fd39cfaa0d4c88f7fbfa676303ec5be8060",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715153906"
+      ]
+    },
+    {
+      "version": "20260715164500",
+      "name": "remove_duplicate_store_seller_upload_route",
+      "path": "supabase/migrations/20260715164500_remove_duplicate_store_seller_upload_route.sql",
+      "blob": "7dd70f6e4e693ad1551dca9bb54bf60290bfc96f",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715165516"
+      ]
+    },
+    {
+      "version": "20260715170500",
+      "name": "remove_obsolete_avatar_free_roam_manifests",
+      "path": "supabase/migrations/20260715170500_remove_obsolete_avatar_free_roam_manifests.sql",
+      "blob": "363513130922d23c430255baa0f14042a52b2426",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715170800"
+      ]
+    },
+    {
+      "version": "20260715173000",
+      "name": "align_profile_route_with_public_identity_access",
+      "path": "supabase/migrations/20260715173000_align_profile_route_with_public_identity_access.sql",
+      "blob": "821628c5932070902e87c67eb24cdc6aa4da4418",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715200331"
+      ]
+    },
+    {
+      "version": "20260715173316",
+      "name": "normalize_route_registry_canonical_owners",
+      "path": "supabase/migrations/20260715173316_normalize_route_registry_canonical_owners.sql",
+      "blob": "850f599add127196f1d3fcacdff82b229316d71e",
+      "ledger_versions": [
+        "20260715173316"
+      ],
+      "ledger_name_matches": [
+        "20260715173316"
+      ]
+    },
+    {
+      "version": "20260715173500",
+      "name": "normalize_edit_profile_route_key",
+      "path": "supabase/migrations/20260715173500_normalize_edit_profile_route_key.sql",
+      "blob": "4ef43871d87ee10a154f027edb7d04c86622b9a3",
+      "ledger_versions": [],
+      "ledger_name_matches": [
+        "20260715182425"
+      ]
+    },
+    {
+      "version": "20260715175200",
+      "name": "expand_elite_avatar_character_options",
+      "path": "supabase/migrations/20260715175200_expand_elite_avatar_character_options.sql",
+      "blob": "b883f9463c7e2dbf4100cb7552eda1db8a5aef11",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20260901055651",
+      "name": "fix_live_member_activity_end_type",
+      "path": "supabase/migrations/20260901055651_fix_live_member_activity_end_type.sql",
+      "blob": "91cd242c7b20488138ca62c9b4f9f1f805a600cc",
+      "ledger_versions": [
+        "20260901055651"
+      ],
+      "ledger_name_matches": [
+        "20260901055651"
+      ]
+    },
+    {
+      "version": "20260902010556",
+      "name": "refresh_search_rpc_schema",
+      "path": "supabase/migrations/20260902010556_refresh_search_rpc_schema.sql",
+      "blob": "812dd5549bfe40d8c12e2762de44204d80c03148",
+      "ledger_versions": [
+        "20260902010556"
+      ],
+      "ledger_name_matches": [
+        "20260902010556"
+      ]
+    },
+    {
+      "version": "20260902010640",
+      "name": "fix_search_rpc_extension_path",
+      "path": "supabase/migrations/20260902010640_fix_search_rpc_extension_path.sql",
+      "blob": "097e83842dc45c2b52898f178be35aee23def70f",
+      "ledger_versions": [
+        "20260902010640"
+      ],
+      "ledger_name_matches": [
+        "20260902010640"
+      ]
+    },
+    {
+      "version": "20260903095015",
+      "name": "remove_redundant_watch_likes_index",
+      "path": "supabase/migrations/20260903095015_remove_redundant_watch_likes_index.sql",
+      "blob": "7a5ff3703cfa21ea820b02d48ac7fba6d4b96eeb",
+      "ledger_versions": [
+        "20260903095015"
+      ],
+      "ledger_name_matches": [
+        "20260903095015"
+      ]
+    },
+    {
+      "version": "20261127114909",
+      "name": "v1_elite_career_capability_layer",
+      "path": "supabase/migrations/20261127114909_v1_elite_career_capability_layer.sql",
+      "blob": "5e02212dee33f1379a2662f80f48df7b8f5fe350",
+      "ledger_versions": [
+        "20261127114909"
+      ],
+      "ledger_name_matches": [
+        "20261127114909"
+      ]
+    },
+    {
+      "version": "20261127121151",
+      "name": "v1_atomic_stripe_and_xp_integrity",
+      "path": "supabase/migrations/20261127121151_v1_atomic_stripe_and_xp_integrity.sql",
+      "blob": "55538f80005c17a3ff30a4b54c6ef00c97c015ea",
+      "ledger_versions": [
+        "20261127121151"
+      ],
+      "ledger_name_matches": [
+        "20261127121151"
+      ]
+    },
+    {
+      "version": "20261127124051",
+      "name": "v1_verified_xp_paid_inventory_and_refund_review",
+      "path": "supabase/migrations/20261127124051_v1_verified_xp_paid_inventory_and_refund_review.sql",
+      "blob": "b6347e41b81363ab52a3beaf6edeee76ac5ed253",
+      "ledger_versions": [
+        "20261127124051"
+      ],
+      "ledger_name_matches": [
+        "20261127124051"
+      ]
+    },
+    {
+      "version": "20261128011207",
+      "name": "v1_profile_authority_full_store_refund",
+      "path": "supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql",
+      "blob": "b4ff240eeec5116ef884ecafcca76862d2ff400c",
+      "ledger_versions": [
+        "20261128011207"
+      ],
+      "ledger_name_matches": [
+        "20261128011207"
+      ]
+    },
+    {
+      "version": "20261128013608",
+      "name": "v1_live_watch_read_boundaries",
+      "path": "supabase/migrations/20261128013608_v1_live_watch_read_boundaries.sql",
+      "blob": "a8f66406f3f8ae11efc086c499db7b3b44ff8ea6",
+      "ledger_versions": [
+        "20261128013608"
+      ],
+      "ledger_name_matches": [
+        "20261128013608"
+      ]
+    },
+    {
+      "version": "20261128013720",
+      "name": "v1_media_policy_role_isolation",
+      "path": "supabase/migrations/20261128013720_v1_media_policy_role_isolation.sql",
+      "blob": "ab5ffbe6080541faf3878a31d65c86ee4e6d917a",
+      "ledger_versions": [
+        "20261128013720"
+      ],
+      "ledger_name_matches": [
+        "20261128013720"
+      ]
+    },
+    {
+      "version": "20261128013740",
+      "name": "v1_media_policy_private_access_helper",
+      "path": "supabase/migrations/20261128013740_v1_media_policy_private_access_helper.sql",
+      "blob": "a1ddd278b22a65bc1158d54ff7b9aaecba6d2bfd",
+      "ledger_versions": [
+        "20261128013740"
+      ],
+      "ledger_name_matches": [
+        "20261128013740"
+      ]
+    },
+    {
+      "version": "20261128014456",
+      "name": "v1_search_visibility_and_trending_privacy",
+      "path": "supabase/migrations/20261128014456_v1_search_visibility_and_trending_privacy.sql",
+      "blob": "879c6a7c487b27f1e3f6c5d08d7d91840f7adfc4",
+      "ledger_versions": [
+        "20261128014456"
+      ],
+      "ledger_name_matches": [
+        "20261128014456"
+      ]
+    },
+    {
+      "version": "20261128015123",
+      "name": "v1_game_session_and_score_constraint_integrity",
+      "path": "supabase/migrations/20261128015123_v1_game_session_and_score_constraint_integrity.sql",
+      "blob": "69fa8ae8b57d5aaa4d9ea559d3efe247b21a1677",
+      "ledger_versions": [
+        "20261128015123"
+      ],
+      "ledger_name_matches": [
+        "20261128015123"
+      ]
+    },
+    {
+      "version": "20261128020506",
+      "name": "v1_canonical_game_xp_and_stale_session_reconciliation",
+      "path": "supabase/migrations/20261128020506_v1_canonical_game_xp_and_stale_session_reconciliation.sql",
+      "blob": "6d4b42be0dad8ee4ff3d1d22cb2947c109390640",
+      "ledger_versions": [
+        "20261128020506"
+      ],
+      "ledger_name_matches": [
+        "20261128020506"
+      ]
+    },
+    {
+      "version": "20261128020559",
+      "name": "v1_correct_activity_predicate_precedence",
+      "path": "supabase/migrations/20261128020559_v1_correct_activity_predicate_precedence.sql",
+      "blob": "d08ee9205083677f75ea67d46c33dcc7d52deb0e",
+      "ledger_versions": [
+        "20261128020559"
+      ],
+      "ledger_name_matches": [
+        "20261128020559"
+      ]
+    },
+    {
+      "version": "20261128021152",
+      "name": "v1_store_catalog_integrity_and_retired_xp_queue",
+      "path": "supabase/migrations/20261128021152_v1_store_catalog_integrity_and_retired_xp_queue.sql",
+      "blob": "066865376b8ba0ecbba8cee9edf1010fe632f420",
+      "ledger_versions": [
+        "20261128021152"
+      ],
+      "ledger_name_matches": [
+        "20261128021152"
+      ]
+    },
+    {
+      "version": "20261128021246",
+      "name": "v1_store_order_schema_alignment",
+      "path": "supabase/migrations/20261128021246_v1_store_order_schema_alignment.sql",
+      "blob": "1eb622f469b7534b5fa01f509e5b4d12d72331db",
+      "ledger_versions": [
+        "20261128021246"
+      ],
+      "ledger_name_matches": [
+        "20261128021246"
+      ]
+    },
+    {
+      "version": "20261128031745",
+      "name": "v1_evolution_room_membership_guard",
+      "path": "supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql",
+      "blob": "06a970e11b354d6eb5771c19c5a4cc2ba6492239",
+      "ledger_versions": [
+        "20261128031745"
+      ],
+      "ledger_name_matches": [
+        "20261128031745"
+      ]
+    },
+    {
+      "version": "20261129125800",
+      "name": "v1_canonical_xp_projection_fix",
+      "path": "supabase/migrations/20261129125800_v1_canonical_xp_projection_fix.sql",
+      "blob": "8df0b6712f85a5e9b33289ea273453968fea566f",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20261130105700",
+      "name": "v1_live_room_access_and_settled_metrics",
+      "path": "supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql",
+      "blob": "a180ab6329adc4b30f0fe6a9bb04b24779919f3b",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20261130110900",
+      "name": "v1_live_authoritative_rpc_write_boundary",
+      "path": "supabase/migrations/20261130110900_v1_live_authoritative_rpc_write_boundary.sql",
+      "blob": "f90f3b2c66f6812474ccdd0643941c25fdb587ff",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    },
+    {
+      "version": "20261202000100",
+      "name": "v1_runner_room_scores",
+      "path": "supabase/migrations/20261202000100_v1_runner_room_scores.sql",
+      "blob": "a88d61b0d706ba3c069928e59ccf6dd89e82f9b3",
+      "ledger_versions": [],
+      "ledger_name_matches": []
+    }
+  ]
+}
