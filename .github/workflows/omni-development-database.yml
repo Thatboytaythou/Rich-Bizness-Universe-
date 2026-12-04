@@ -47,3 +47,9 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_runner_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_runner_fixture -v ON_ERROR_STOP=1 -f scripts/test-runner-rooms-db.sql
+      - name: Verify production-observed ACL matrix in separate disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_recovery_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_recovery_fixture -v ON_ERROR_STOP=1 -f scripts/test-recovery-acl-db.sql
