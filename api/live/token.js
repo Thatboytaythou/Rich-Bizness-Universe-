@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
-import { AccessToken } from 'livekit-server-sdk';
+import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
 const TOKEN_TTL = '10m';
-const PAID_STATUSES = ['paid', 'completed', 'succeeded', 'active'];
-const ACTIVE_MEMBER_STATUSES = ['active', 'joined', 'invited'];
+const PAID_ACCESS='paid';
+const VIP_ACCESS=new Set(['vip','subscriber','private']);
 
 function json(res, status, body) {
   res.statusCode = status;
@@ -32,7 +32,7 @@ async function parseBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
 
-function clients() {
+function clients(sessionToken) {
   const url = env('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'VITE_SUPABASE_URL');
   const publicKey = env(
     'SUPABASE_PUBLISHABLE_KEY',
@@ -45,32 +45,76 @@ function clients() {
   if (!url || !publicKey || !serviceKey) throw new Error('supabase_livekit_not_configured');
 
   return {
-    auth: createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false } }),
+    auth: createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false }, ...(sessionToken?{global:{headers:{Authorization:'Bearer '+sessionToken}}}:{}) }),
     admin: createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   };
 }
 
-async function viewerAllowed(admin, stream, userId) {
-  if (stream.creator_id === userId || String(stream.access_type || 'free') === 'free') return true;
-
-  const [{ data: membership }, { data: purchase }] = await Promise.all([
-    admin
-      .from('live_stream_members')
-      .select('id')
-      .eq('stream_id', stream.id)
-      .eq('user_id', userId)
-      .in('status', ACTIVE_MEMBER_STATUSES)
-      .maybeSingle(),
-    admin
-      .from('live_stream_purchases')
-      .select('id')
-      .eq('stream_id', stream.id)
-      .eq('user_id', userId)
-      .in('status', PAID_STATUSES)
-      .maybeSingle()
+// DM grant is based on the stored call and two independently verified relationships.
+// Exported for isolated tests; never grant a room using caller-supplied room names.
+export async function authorizeDmCall(admin, callId, userId) {
+  const {data:call,error:callError}=await admin.from('dm_call_sessions').select('id,thread_id,started_by,call_type,call_status,livekit_room_name,ended_at').eq('id',callId).maybeSingle();
+  if(callError)return {status:503,error:'call_access_check_unavailable'};
+  if(!call||call.ended_at||!['ringing','active'].includes(call.call_status)||!['audio','video'].includes(call.call_type)||!/^rich-call-[A-Za-z0-9_-]{3,100}$/.test(call.livekit_room_name||''))return {status:403,error:'call_access_denied'};
+  const [member,participant]=await Promise.all([
+    admin.from('dm_thread_members').select('status').eq('thread_id',call.thread_id).eq('user_id',userId).eq('status','active').maybeSingle(),
+    admin.from('dm_call_participants').select('status').eq('call_id',call.id).eq('user_id',userId).in('status',['invited','joined']).maybeSingle()
   ]);
+  if(member.error||participant.error)return {status:503,error:'call_access_check_unavailable'};
+  if(!member.data||!participant.data)return {status:403,error:'call_access_denied'};
+  return {status:200,call,role:call.started_by===userId?'host':'participant'};
+}
 
-  return Boolean(membership || purchase);
+export async function verifyDmAccess(auth,admin,callId,userId){
+  // The current production schema has legacy client-writable membership rows.
+  // Never mint DM tokens until the reviewed v2 authorization contract exists.
+  const {data,error}=await auth.rpc('rb_dm_authorize_call_v2',{p_call_id:callId});
+  if(error||!data||data.allowed!==true)return {status:403,error:'verified_call_access_required'};
+  const grant=await authorizeDmCall(admin,callId,userId);
+  if(grant.status!==200)return grant;
+  if(data.room!==grant.call.livekit_room_name||data.call_type!==grant.call.call_type||data.role!==grant.role)return {status:403,error:'call_access_mismatch'};
+  return grant;
+}
+
+async function dmToken(req,res,body,config,sessionToken){
+  const callId=String(body.callId||'');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(callId))return json(res,400,{ok:false,error:'invalid_call'});
+  try{
+    const {auth,admin}=clients(sessionToken);
+    const {data,error}=await auth.auth.getUser(sessionToken);const user=data?.user;
+    if(error||!user||user.is_anonymous)return json(res,401,{ok:false,error:'invalid_or_expired_session'});
+    const grant=await verifyDmAccess(auth,admin,callId,user.id);
+    if(grant.status!==200)return json(res,grant.status,{ok:false,error:grant.error});
+    const {call,role}=grant;
+    const token=new AccessToken(config.key,config.secret,{identity:user.id,name:'Rich Member',ttl:'2m',metadata:JSON.stringify({room_type:'dm_call',call_id:call.id,role})});
+    token.addGrant({roomJoin:true,room:call.livekit_room_name,canSubscribe:true,canPublish:true,canPublishData:false,canPublishSources:call.call_type==='audio'?[TrackSource.MICROPHONE]:[TrackSource.MICROPHONE,TrackSource.CAMERA]});
+    return json(res,200,{ok:true,url:config.url,token:await token.toJwt(),roomName:call.livekit_room_name,role,callType:call.call_type,expiresIn:120});
+  }catch{return json(res,503,{ok:false,error:'call_access_check_unavailable'});}
+}
+
+// Attendance is client-writable in the legacy schema; it is NOT an entitlement.
+// Fail closed on missing reconciliation, expired access and unknown access types.
+export async function viewerAllowed(admin, stream, userId, now=Date.now()) {
+  if (stream.creator_id === userId) return true;
+  const type=String(stream.access_type||'free').toLowerCase();
+  if (type==='free'||type==='public') return true;
+  if(type===PAID_ACCESS){
+    const {data,error}=await admin.from('live_stream_purchases').select('status,stripe_payment_intent_id,purchased_at,refunded_amount_cents').eq('stream_id',stream.id).eq('user_id',userId).eq('status','paid').limit(50);
+    if(error)throw Error('live_payment_access_unavailable');
+    const valid=(data??[]).filter(row=>row.status==='paid'&&/^pi_[A-Za-z0-9]+$/.test(row.stripe_payment_intent_id||'')&&typeof row.purchased_at==='string'&&Number.isFinite(Date.parse(row.purchased_at))&&Number(row.refunded_amount_cents??0)===0);
+    if(!valid.length)return false;
+    const ids=[...new Set(valid.map(row=>row.stripe_payment_intent_id))];
+    const review=await admin.from('rb_stripe_refund_review').select('payment_intent_id,refunded_cents').in('payment_intent_id',ids);
+    if(review.error)throw Error('live_payment_reconciliation_unavailable');
+    const blocked=new Set((review.data??[]).filter(row=>Number(row.refunded_cents)>0).map(row=>row.payment_intent_id));
+    return ids.some(id=>!blocked.has(id));
+  }
+  if(VIP_ACCESS.has(type)){
+    const {data,error}=await admin.from('vip_live_access').select('access_status,expires_at').eq('stream_id',stream.id).eq('user_id',userId).eq('access_status','active').limit(50);
+    if(error)throw Error('live_vip_access_unavailable');
+    return (data??[]).some(row=>row.access_status==='active'&&(row.expires_at==null||Date.parse(row.expires_at)>now));
+  }
+  return false;
 }
 
 export default async function handler(req, res) {
@@ -80,7 +124,8 @@ export default async function handler(req, res) {
       service: 'rich-bizness-livekit-token',
       route: '/api/live/token',
       ttl: TOKEN_TTL,
-      roles: ['host', 'viewer']
+      roles: ['host', 'viewer'],
+      dmCallAuthorization: 'requires_verified_v2_access'
     });
   }
 
@@ -106,6 +151,7 @@ export default async function handler(req, res) {
     return json(res, 400, { ok: false, error: 'invalid_json' });
   }
 
+  if(body?.kind==='dm_call')return dmToken(req,res,body,{url:livekitUrl,key:livekitKey,secret:livekitSecret},sessionToken);
   const roomName = String(body?.roomName || '').trim();
   const streamId = String(body?.streamId || '').trim();
   const role = body?.role === 'host' ? 'host' : body?.role === 'viewer' ? 'viewer' : '';
@@ -123,7 +169,7 @@ export default async function handler(req, res) {
 
   const { data: userData, error: userError } = await auth.auth.getUser(sessionToken);
   const user = userData?.user;
-  if (userError || !user) return json(res, 401, { ok: false, error: 'invalid_or_expired_session' });
+  if (userError || !user || user.is_anonymous) return json(res, 401, { ok: false, error: 'invalid_or_expired_session' });
 
   const { data: stream, error: streamError } = await admin
     .from('live_streams')
@@ -148,13 +194,12 @@ export default async function handler(req, res) {
     return json(res, 403, { ok: false, error: 'host_permission_denied' });
   }
 
+  if(role==='host'&&!['live','scheduled','ready','starting'].includes(String(stream.status).toLowerCase()))return json(res,409,{ok:false,error:'live_room_not_active'});
   if (role === 'viewer') {
     if (String(stream.status).toLowerCase() !== 'live') {
       return json(res, 409, { ok: false, error: 'live_room_not_active' });
     }
-    if (!(await viewerAllowed(admin, stream, user.id))) {
-      return json(res, 402, { ok: false, error: 'live_room_payment_or_invite_required' });
-    }
+    try{if (!(await viewerAllowed(admin, stream, user.id))) return json(res, 402, { ok: false, error: 'live_room_payment_or_invite_required' });}catch{return json(res,503,{ok:false,error:'live_room_access_check_unavailable'});}
   }
 
   const { data: profile } = await admin
@@ -184,8 +229,8 @@ export default async function handler(req, res) {
     room: roomName,
     canSubscribe: true,
     canPublish: role === 'host',
-    canPublishData: true,
-    roomAdmin: role === 'host'
+    canPublishData: role === 'host',
+    roomAdmin: false
   });
 
   const jwt = await token.toJwt();

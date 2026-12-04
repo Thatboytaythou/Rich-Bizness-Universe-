@@ -1,0 +1,138 @@
+// Actual built game surfaces, not just network reachability. No real accounts or network writes.
+import assert from 'node:assert/strict';
+import {testRunnerRoom} from './browser-runner-room.mjs';
+import {createServer} from 'node:http';
+import {createReadStream,statSync} from 'node:fs';
+import {resolve,extname,sep} from 'node:path';
+import {createRequire} from 'node:module';
+import {GAMES} from '../packages/config/src/games.ts';
+const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
+const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
+const server=createServer((req,res)=>{try{const path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+let browser;const results=[];
+try{
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ assert.equal(GAMES.length,28);
+ for(let start=0;start<GAMES.length;start+=3)await Promise.all(GAMES.slice(start,start+3).map(async game=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const errors=[];try{
+   await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+   const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+   const historicalRaw=JSON.stringify({version:1,position:{x:0,y:0,z:-6},completedMissionIds:['enter-emerald-portal','treehouse-return'],bestScore:900,totalDistance:24,totalPlaySeconds:100,updatedAt:'2026-07-15T00:00:00Z'});
+   const currentRaw=JSON.stringify({score:88,best:99,xp:100,level:1,mission:2,missionsDone:1,coins:20,portalShards:7,upgrades:[],x:0,y:0});
+   if(game.slug==='avatar-free-roam')await p.addInitScript(({historicalRaw,currentRaw})=>{if(!localStorage.getItem('rb.avatar-free-roam.save.v1'))localStorage.setItem('rb.avatar-free-roam.save.v1',historicalRaw);if(!localStorage.getItem('rb-afr-v1'))localStorage.setItem('rb-afr-v1',currentRaw);},{historicalRaw,currentRaw});
+   const response=await p.goto(origin+'/'+game.slug+'.html',{waitUntil:'domcontentloaded',timeout:15000});assert.ok(response?.ok(),'HTML unavailable');
+   await p.locator('#app h1').first().waitFor({state:'visible',timeout:15000});
+   if(game.slug!=='avatar-free-roam'){
+     await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+     assert.equal(await p.locator('#app').getAttribute('data-rb-game-auth'),'guest','offline fixture must boot with confirmed guest identity');
+   }
+   await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
+   if(game.slug==='money-road-runner'||game.slug==='crown-connect-four'){
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     if(game.slug==='money-road-runner'){
+       await p.locator('#start').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+       const canvas=p.locator('#game');
+       // A hidden countdown must not paint or intercept the actual touch controls.
+       const countdown=p.locator('#countdown');
+       assert.equal(await countdown.getAttribute('hidden'),'');
+       assert.equal(await countdown.evaluate(el=>getComputedStyle(el).display),'none','hidden countdown must not cover the runner stage');
+       assert.equal(await countdown.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative countdown must never capture controls');
+       assert.equal(await canvas.getAttribute('data-lane'),'1');
+       await p.locator('[data-a="left"]').tap();
+       assert.equal(await canvas.getAttribute('data-lane'),'0');
+       await p.locator('[data-a="right"]').tap();
+       assert.equal(await canvas.getAttribute('data-lane'),'1','one touch must move exactly one lane');
+       await p.locator('#roomCode').fill('ABCD');await p.locator('#roomCode').press('ArrowRight');
+       assert.equal(await canvas.getAttribute('data-lane'),'1','editing room input must not steer');
+       await canvas.tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
+       await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       const pausedScore=await p.locator('#score').textContent();
+       await p.locator('[data-a="right"]').tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
+       assert.equal(await p.locator('#score').textContent(),pausedScore);
+       await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+       await p.locator('#end').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       console.log('Money Road Runner actual touch, room-input isolation, pause, resume and end PASS');
+     }else{
+       assert.equal(await p.locator('#xp').isVisible(),false);
+       await p.locator('[data-mode="local"]').click();
+       await p.locator('[data-col="0"]').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+       await p.locator('#board .ccf-disc').first().waitFor({state:'visible'});
+       await p.waitForFunction(()=>document.querySelector('#turn')?.textContent==='GREEN EMPIRE TURN');
+       await p.locator('#resign').click();
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     }
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+   }
+   if(game.slug==='dj-radio-run'){
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     await p.locator('#start').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     const before=await p.locator('#score').textContent();await p.locator('[data-lane="0"]').tap();assert.equal(await p.locator('#score').textContent(),before);
+     await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     await p.locator('#reset').click();assert.equal(await p.locator('#lives').textContent(),'3');assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     await p.locator('#end').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+     console.log('DJ Radio Run actual start, pause, resume, reset and end navigation PASS');
+   }
+   if(game.slug==='avatar-free-roam'){
+     await p.locator('#historicalSave summary').click();
+     assert.match(await p.locator('#historicalMissions').innerText(),/Enter the Emerald Portal — COMPLETE/);
+     assert.match(await p.locator('#historicalMissions').innerText(),/Boss Walk Route — NOT COMPLETED/);
+     assert.match(await p.locator('#historicalMissions').innerText(),/Treehouse Return — COMPLETE/);
+     assert.match(await p.locator('#historicalStats').innerText(),/Best score: 900/);
+     assert.equal(await p.locator('#xp').textContent(),'100');
+     assert.equal(await p.locator('#missions').textContent(),'1');
+     assert.equal(await p.locator('#best').textContent(),'99');
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 7/);
+     // Read the actual objective and counter independently of CSS whitespace.
+     const shardObjective=p.locator('#quests .afr-quest').filter({has:p.locator('b',{hasText:/^Collect Portal Shards$/})});
+     const assertFreshShardObjective=async()=>{
+       assert.equal(await shardObjective.count(),1,'Unique shard objective required');
+       assert.equal(await shardObjective.locator('b').innerText(),'Collect Portal Shards');
+       assert.equal(await shardObjective.locator('small').innerText(),'0 / 4','Historical inventory must not count toward expedition progress');
+       assert.equal(await shardObjective.locator('span').innerText(),'ACTIVE','Historical inventory must not complete the new objective');
+     };
+     await assertFreshShardObjective();
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb-afr-v1')),currentRaw);
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
+     await p.locator('[data-up="armor"]').click();
+     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-afr-v1')));
+     assert.equal(saved.x,0);assert.equal(saved.y,0);assert.equal(saved.portalShards,3);assert.deepEqual(saved.upgrades,['armor']);assert.equal(saved.xp,100);
+     await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 3/);
+     assert.equal(await p.locator('[data-up="armor"]').isDisabled(),true);
+     for(const width of [390,1440]){
+       await p.setViewportSize({width,height:844});
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       assert.equal(await p.locator('#xp').isVisible(),false);
+       assert.equal(await p.locator('#level').isVisible(),false);
+     }
+     await p.setViewportSize({width:390,height:844});
+     await p.locator('#start').click();
+     await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     assert.match(await p.locator('#inventory').innerText(),/Shards: 3/);
+     await assertFreshShardObjective();
+     assert.equal(await p.locator('#xp').textContent(),'100');
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
+     console.log('Avatar Free Roam real controller PASS: historical recovery read-only, current zero coordinates, upgrade persistence and expedition shards reset without inventory loss.');
+   }
+   if(game.slug==='market-flip'){
+     for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
+     await p.setViewportSize({width:390,height:844});await p.locator('#start').click();await p.locator('#buy1').click();assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);await p.locator('#sell1').click();assert.match(await p.locator('#portfolio').innerText(),/No positions/);await p.locator('#next').click();assert.equal(await p.locator('#day').innerText(),'2');
+   }
+   const evidence=await p.evaluate(()=>({page:document.body.dataset.page,heading:document.querySelector('#app h1')?.textContent,controls:[...document.querySelectorAll('#app button,#app select,#app [role=button]')].filter(x=>x.getBoundingClientRect().width>0).length,canvas:[...document.querySelectorAll('#app canvas')].filter(c=>c.width>0&&c.height>0).length,overflow:document.documentElement.scrollWidth-innerWidth}));
+   assert.equal(evidence.page,game.slug,'wrong game owner');assert.ok(evidence.heading?.trim(),'heading missing');assert.ok(evidence.controls>0||evidence.canvas>0,'game surface has no controls or canvas');assert.ok(evidence.overflow<=2,'mobile overflow '+evidence.overflow);assert.deepEqual(errors,[],'uncaught JavaScript error');
+   results.push({slug:game.slug,passed:true,...evidence});
+  }catch(e){results.push({slug:game.slug,passed:false,error:String(e.message).slice(0,250),errors});}finally{await ctx.close();}
+ }));
+ console.log('Real Chromium game matrix: '+results.filter(x=>x.passed).length+'/28 mounted game surfaces');for(const result of results.sort((a,b)=>a.slug.localeCompare(b.slug)))console.log(JSON.stringify(result));assert.equal(results.filter(x=>x.passed).length,28,'game mount regression');
+ await testRunnerRoom(browser,origin);
+}finally{await browser?.close();await new Promise(r=>server.close(r));}

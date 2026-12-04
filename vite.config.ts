@@ -8,6 +8,7 @@ const webRoot = resolve(__dirname, 'apps/web');
 const brandImages = [
  ['0E886281-8F03-4288-B3CA-C45369B7B58E.png','0E886281-8F03-4288-B3CA-C45369B7B58E.png'],
  ['gta-style-elite.png.jpeg','gta-style-elite.png.jpeg'],
+ ['Avatar-hero-Banner.png.jpeg','brand/Avatar-hero-Banner.png.jpeg'],
  ['music-log.png.jpeg','music-logo.png.jpeg'],
  ['hero-banner.png','brand/IMG_5997.png'],
  ['hero-banner.png','brand/C54535CD-E2B2-481B-81C8-4CFA81CC2ACD.png']
@@ -66,7 +67,20 @@ export default defineConfig(({ mode }) => {
           if (!page || page === 'tap-in') return html; // Access owns its presentation; never inject the global cinematic layer.
           const games = new Set(["rich-chess","crown-connect-four","treehouse-ride","rich-checkers-elite","smoke-room-cards","dj-radio-run","money-road-runner","rich-samurais-son-ninja","aura-shinobi-clash","boss-walk-battle","smoke-burst-arena","hero-villain-showdown","empire-builder","market-flip","vault-unlock","portal-room-rush","avatar-free-roam","smoke-city-hustle","studio-showdown","rich-court-king","diamond-bat-flip","golf-green-gold","gym-grind-reps","cash-rain-catcher","portal-dash","bizness-party-room","rich-color-clash","rich-spades-royale"]);
           const surface = games.has(page) ? 'game' : 'universe';
-          return html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"').replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n</head>');
+          const compatibility=page==='home'||page==='portal'?'':'<link rel="stylesheet" href="/src/styles/device-compatibility.css">\n';
+          const unlocked=page!=='home'&&page!=='portal';
+          const transition=unlocked?' data-rb-section-transition="v1"':'';
+          let result=html.replace(/<body\b/, '<body data-rb-visual="' + surface + '"'+transition).replace('</head>', '<link rel="stylesheet" href="/src/styles/beyond-cinematic.css">\n'+compatibility+'</head>');
+          // Standalone game controllers execute at import time. Run the existing
+          // Rich ID verification first, instead of racing it in a second script.
+          // Avatar Free Roam already uses main.ts; never wrap that bootstrap.
+          if(games.has(page)&&page!=='avatar-free-roam'){
+            const entry=/<script\s+type="module"\s+src="(\/src\/[^"]+\.ts)"\s*><\/script>/;
+            const match=result.match(entry);
+            if(!match||match[1]==='/src/main.ts')throw Error('Unexpected standalone game entry: '+page);
+            result=result.replace(entry,()=>'<script type="module">import {bootStandaloneGame} from "/src/pages/games/standalone-entry.ts"; void bootStandaloneGame('+JSON.stringify(page)+',()=>import('+JSON.stringify(match[1])+'));</script>');
+          }
+          return unlocked?result.replace('</body>','<script type="module" src="/src/core/navigation/section-transition.ts"></script></body>'):result;
         }
       }
     }],

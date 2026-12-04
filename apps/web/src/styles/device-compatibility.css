@@ -1,0 +1,27 @@
+/* Scoped compatibility layer. Home, Portal and Tap In intentionally excluded by build. */
+body[data-rb-visual]{--rb-device-height:100vh;--rb-device-safe-left:0px;--rb-device-safe-right:0px}
+@supports(height:100svh){body[data-rb-visual]{--rb-device-height:100svh}}
+@supports(padding:max(0px,env(safe-area-inset-left))){body[data-rb-visual]{--rb-device-safe-left:env(safe-area-inset-left,0px);--rb-device-safe-right:env(safe-area-inset-right,0px)}}
+body[data-rb-visual] #app{min-height:var(--rb-device-height);min-width:0}
+body[data-rb-visual] #app>main{min-width:0;max-width:100%}
+body[data-rb-visual] #app :is(input,select,textarea){min-width:0;max-width:100%}
+body[data-rb-visual] #app :is(video,img,canvas,iframe){max-width:100%}
+@supports not (height:100svh){
+ body[data-rb-visual] #app>main{min-height:100vh}
+ body[data-rb-visual] .media-ultimate__hero{min-height:420px!important;max-height:none!important}
+}
+@supports not (backdrop-filter:blur(1px)){
+ body[data-rb-visual] #app :is([class$="-card"],[class$="__card"],[class$="-panel"]){background-color:#0b1912}
+}
+@media (any-pointer:coarse){
+ body[data-rb-visual] #app :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:16px}
+ body[data-rb-visual] #app :is(button,a,input,select,textarea){-webkit-tap-highlight-color:rgba(121,233,171,.22)}
+ body[data-rb-visual] #app :is(button,[role=button]){touch-action:manipulation}
+}
+@media(max-width:360px){
+ body[data-rb-visual] #app :is(h1,h2,h3,p,small,strong,label){overflow-wrap:break-word}
+}
+@media(orientation:landscape) and (max-height:500px){
+ body[data-rb-visual] #app>main{padding-left:max(10px,var(--rb-device-safe-left));padding-right:max(10px,var(--rb-device-safe-right))}
+ body[data-rb-visual] .media-ultimate__hero{min-height:280px!important;max-height:none!important}
+}

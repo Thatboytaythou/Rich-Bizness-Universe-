@@ -1,5 +1,5 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
-import { ROUTES } from '../../core/config/routes';
+import { ROUTES, isOnboardingRoute, onboardingReturnRoute } from '@rb/config/routes';
 import { supabase } from '../../core/supabase/client';
 import './edit-profile.css';
 
@@ -18,6 +18,8 @@ type ProfileDraft = {
   favorite_section: string | null;
   rich_level: number | null;
   rank_title: string | null;
+  has_profile_identity?: boolean | null;
+  onboarding_state?: string | null;
 };
 
 type SaveResult = {
@@ -33,6 +35,7 @@ type SaveResult = {
 type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | null };
 
 const PROFILE_COLUMNS = 'username,display_name,bio,avatar_url,banner_url,website_url,instagram_url,youtube_url,tiktok_url,facebook_url,snapchat_url,favorite_section,rich_level,rank_title';
+const ONBOARDING_PROFILE_COLUMNS = `${PROFILE_COLUMNS},has_profile_identity,onboarding_state` as const;
 const FAVORITE_SECTIONS = ['portal', 'feed', 'gallery', 'live', 'watch', 'music', 'podcast', 'radio', 'sports', 'store', 'gaming', 'meta', 'profile'];
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const OWNER = 'rich-bizness-edit-profile-v2';
@@ -78,15 +81,25 @@ export async function mount(): Promise<void> {
   const isCurrent = () => !destroyed && root.dataset.pageOwner === OWNER && root.dataset.pageEpoch === mountEpoch;
 
   const user = getAuthSnapshot().user;
+  const onboarding=isOnboardingRoute(location.pathname,location.search);
+  const destination=onboardingReturnRoute(new URLSearchParams(location.search).get('next'));
   if (!user) {
-    location.replace(`/tap-in.html?next=${encodeURIComponent(ROUTES.editProfile)}`);
+    const requested=onboarding?location.pathname+location.search+location.hash:ROUTES.editProfile;
+    location.replace(`/tap-in.html?next=${encodeURIComponent(requested)}`);
     return;
   }
 
-  const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', user.id).single();
+  // Keep both projections literal so PostgREST's type parser can infer each row.
+  const { data, error } = onboarding
+    ? await supabase.from('profiles').select(ONBOARDING_PROFILE_COLUMNS).eq('id', user.id).single()
+    : await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', user.id).single();
   if (!isCurrent()) return;
-  if (error) throw error;
+  if (error) { root.innerHTML='<main class="edit-profile-shell"><h1>Identity unavailable</h1><p role="status">Your saved profile could not be loaded. No changes have been made.</p><button type="button" id="retryIdentity">Retry connection</button><a href="/profile.html">Return to Profile</a></main>';root.querySelector<HTMLButtonElement>('#retryIdentity')!.onclick=()=>location.reload();return; }
   const profile = data as ProfileDraft;
+  if (onboarding && profile.has_profile_identity === true && profile.onboarding_state === 'complete') {
+    location.replace(destination);
+    return;
+  }
   const avatarFallback = '/brand/icons/profile-placeholder.svg';
   const avatarInitial = profile.avatar_url || avatarFallback;
   const bannerInitial = profile.banner_url || '/images/brand/Avatar-hero-Banner.png.jpeg';
@@ -95,7 +108,7 @@ export async function mount(): Promise<void> {
     <div class="edit-profile-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="edit-profile-header">
       <a href="${ROUTES.profile}" aria-label="Back to profile">←</a>
-      <div><p>RICH BIZNESS IDENTITY ENGINE</p><h1>Edit Profile</h1></div>
+      <div><p>RICH BIZNESS IDENTITY ENGINE</p><h1>${onboarding?'Complete Rich ID':'Edit Profile'}</h1></div>
       <span id="saveState">READY</span>
     </header>
 
@@ -154,10 +167,19 @@ export async function mount(): Promise<void> {
 
       <div class="edit-profile-save-zone">
         <p id="formMessage" class="form-message" role="status" aria-live="polite">Profile, Meta avatar and Rich ID will sync together.</p>
-        <button id="saveButton" class="save-profile-button" type="submit">SAVE IDENTITY</button>
+        <button id="saveButton" class="save-profile-button" type="submit">${onboarding?'COMPLETE RICH ID':'SAVE IDENTITY'}</button>
       </div>
     </form>
+    ${onboarding ? '' : '<details id="learningPreferences" class="edit-profile-form"><summary>Private learning preferences</summary><div></div></details>'}
   </main>`;
+  const preferences = root.querySelector<HTMLDetailsElement>('#learningPreferences');
+  if (preferences && location.hash === '#learningPreferences') preferences.open = true;
+  preferences?.addEventListener('toggle', async () => {
+    if (!preferences.open || preferences.dataset.loaded) return;
+    preferences.dataset.loaded = 'true';
+    const { mountLearningPreferences } = await import('../../pages/worlds/academy');
+    if (isCurrent()) void mountLearningPreferences(preferences.querySelector('div')!, user.id);
+  });
 
   const form = root.querySelector<HTMLFormElement>('#profileForm')!;
   const avatarFile = root.querySelector<HTMLInputElement>('#avatarFile')!;
@@ -239,6 +261,7 @@ export async function mount(): Promise<void> {
     if (saveButton.disabled || !isCurrent()) return;
     saveButton.disabled = true;
     saveState.textContent = 'SAVING';
+    form.inert=true;
     message.textContent = 'Synchronizing your Rich Bizness identity…';
 
     try {
@@ -249,11 +272,6 @@ export async function mount(): Promise<void> {
 
       const avatar = avatarFile.files?.[0];
       const banner = bannerFile.files?.[0];
-      if (avatar) avatarUrl = await uploadProfileAsset(user.id, 'avatars', avatar);
-      if (!isCurrent()) return;
-      if (banner) bannerUrl = await uploadProfileAsset(user.id, 'profile-banners', banner);
-      if (!isCurrent()) return;
-
       const payload = {
         p_username: username,
         p_display_name: displayName,
@@ -269,6 +287,11 @@ export async function mount(): Promise<void> {
         p_snapchat_url: optionalUrl(field(form, 'snapchat_url'), 'Snapchat')
       };
 
+      if (avatar) avatarUrl = await uploadProfileAsset(user.id, 'avatars', avatar);
+      if (!isCurrent()) return;
+      if (banner) bannerUrl = await uploadProfileAsset(user.id, 'profile-banners', banner);
+      if (!isCurrent()) return;
+      payload.p_avatar_url=avatarUrl;payload.p_banner_url=bannerUrl;
       const { data: saved, error: saveError } = await supabase.rpc('rb_save_profile_identity', payload);
       if (!isCurrent()) return;
       if (saveError) throw saveError;
@@ -298,12 +321,13 @@ export async function mount(): Promise<void> {
       message.textContent = 'Profile, Rich ID and Meta avatar are synchronized.';
       saveState.textContent = 'SAVED';
       updateCompletion();
+      if (onboarding && getAuthSnapshot().user?.id===user.id) location.replace(destination);
     } catch (caught) {
       if (!isCurrent()) return;
       message.textContent = caught instanceof Error ? caught.message : 'Unable to save profile.';
       saveState.textContent = 'ERROR';
     } finally {
-      if (isCurrent()) saveButton.disabled = false;
+      if (isCurrent()) {form.inert=false;saveButton.disabled=false;}
     }
   };
 

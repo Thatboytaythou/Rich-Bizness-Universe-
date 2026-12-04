@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {regaliaTextile} from './avatar.original.wearables.ts';
+import {sweepWorld} from './world.collision';
 import {DISTRICTS,type District,type WorldAction,type Bounds} from './world.catalog';
 
 export type DistrictScene={group:THREE.Group;obstacles:Bounds[];markers:Map<string,THREE.Group>;setFurnishing:(value:string)=>void;tick:(time:number,active?:string,cameraRotation?:THREE.Quaternion)=>void};
@@ -85,10 +86,7 @@ export function createDistrictScene(district:District):DistrictScene{
   return {group,obstacles,markers,setFurnishing:value=>{mat(palette.leather).color.setHex(value==='onyx'?0x26292e:value==='cognac'?0x92592f:0x275d48);},tick:(time,active,cameraRotation)=>{lightBeacons.forEach((lamp,i)=>lamp.material.color.setHex(Math.floor(time/8+i/2)%2===0?0x6fcd8a:0xdba85c));for(const [id,marker] of markers){const beacon=marker.children[2],title=marker.children[3];if(beacon){beacon.rotation.y=time*.7;beacon.position.y=.8+Math.sin(time*1.8)*.06;}if(title){title.visible=id===active;if(cameraRotation)title.quaternion.copy(cameraRotation);}}}};
 }
 export function moveWithinWorld(x:number,z:number,dx:number,dz:number,b:Bounds,obstacles:Bounds[]):[number,number]{
-  const clamp=(v:number,a:number,c:number)=>Math.max(a,Math.min(c,v));
-  const blocked=(px:number,pz:number)=>obstacles.some(o=>px>o.minX-.28&&px<o.maxX+.28&&pz>o.minZ-.28&&pz<o.maxZ+.28);
-  const nx=clamp(x+dx,b.minX,b.maxX),nz=clamp(z+dz,b.minZ,b.maxZ);
-  const ax=blocked(nx,z)?x:nx;return [ax,blocked(ax,nz)?z:nz];
+  return sweepWorld(x,z,dx,dz,b,obstacles);
 }
 export function nearbyAction(actions:WorldAction[],x:number,z:number):WorldAction|undefined{
   let best:WorldAction|undefined,distance=1.85;

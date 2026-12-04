@@ -1,4 +1,4 @@
-import { safeInternalRoute } from '@rb/config/routes';
+import { safeInternalRoute, onboardingEntry } from '@rb/config/routes';
 import { getAuthSnapshot, subscribeAuth, initializeAuth } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './tap-in.elite.css';
@@ -152,13 +152,13 @@ export async function mountTapInPage(): Promise<void> {
   const recoverButton = app.querySelector<HTMLButtonElement>('#recoverButton');
   if (!form || !email || !password || !displayName || !displayNameLabel || !submitButton || !recoverButton) throw new Error('Tap In form failed to mount');
 
-  const enter=()=>{
+  const enter=(destination=next)=>{
     if(!isCurrent()||navigating)return;
     navigating=true;setStatus('RICH ID VERIFIED — ENTERING YOUR UNIVERSE');
     submitButton.disabled=true;recoverButton.disabled=true;
     // Keep an actual link available even if Safari defers automatic navigation.
-    const link=document.createElement('a');link.href=next;link.textContent='ENTER YOUR UNIVERSE';link.className='auth-primary';link.style.cssText='display:grid;place-items:center;margin-top:12px';status.after(link);
-    redirectTimer=window.setTimeout(()=>{if(isCurrent())location.replace(next);},150);
+    const link=document.createElement('a');link.href=destination;link.textContent='ENTER YOUR UNIVERSE';link.className='auth-primary';link.style.cssText='display:grid;place-items:center;margin-top:12px';status.after(link);
+    redirectTimer=window.setTimeout(()=>{if(isCurrent())location.replace(destination);},150);
   };
   const resume=app.querySelector<HTMLButtonElement>('#rbResumeSession');
   resume?.addEventListener('click',async()=>{
@@ -209,16 +209,17 @@ export async function mountTapInPage(): Promise<void> {
     const credentials = { email: email.value.trim().toLowerCase(), password: password.value };
     const chosenName = displayName.value.trim();
     const username = usernameFrom(chosenName || (credentials.email.split('@')[0]??'member'));
+    const destination=mode==='signup'?onboardingEntry(next):next;
     try {
       const result=await authDeadline(mode==='signup'
-        ? supabase.auth.signUp({...credentials,options:{emailRedirectTo:`${location.origin}/tap-in.html?next=${encodeURIComponent(next)}`,data:{display_name:chosenName,username}}})
+        ? supabase.auth.signUp({...credentials,options:{emailRedirectTo:`${location.origin}/tap-in.html?next=${encodeURIComponent(destination)}`,data:{display_name:chosenName,username}}})
         : supabase.auth.signInWithPassword(credentials));
       if(!isCurrent())return;
       if(result.error)return setStatus(result.error.message,true);
       if(!result.data.session)return setStatus(mode==='signup'?'CHECK YOUR EMAIL — THEN TAP BACK IN':'No verified session returned. Please try again.',mode!=='signup');
       // No database, XP or profile request belongs in the login critical path.
       setStatus('RICH ID ACCEPTED — OPENING DESTINATION');
-      enter();
+      enter(destination);
     }catch(error){
       if(!isCurrent())return;
       setStatus('Sign-in did not complete. '+(document.body.dataset.rbAccessNetwork??'No auth request reached the browser network layer.')+' — retry or continue an existing session.',true);

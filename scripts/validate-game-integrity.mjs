@@ -21,4 +21,122 @@ for(const game of GAMES){const html=readFileSync('apps/web/'+game.slug+'.html','
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
 
-const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/rb_game_room_action/);assert.match(roomGateway,/game_key!==slug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
+const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/runGameRoomAction/);const canonicalRoomRuntime=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');assert.match(canonicalRoomRuntime,/rb_game_room_action/);assert.match(canonicalRoomRuntime,/game_key!==gameSlug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
+
+ // Execute the actual runtime with an isolated RPC fixture; no real account or network.
+ const {default:runtimeTs}=await import('typescript');
+ const runtimeSource=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');
+ const runtimeJs=runtimeTs.transpileModule(runtimeSource,{compilerOptions:{target:runtimeTs.ScriptTarget.ES2022,module:runtimeTs.ModuleKind.ESNext}}).outputText.replace(/import .*?from ['"][^'"]+['"];?/g,line=>line.includes('auth-store')?'const {getAuthSnapshot,subscribeAuth}=globalThis.__rbGameFixture;':'const {supabase}=globalThis.__rbGameFixture;');
+ const descriptors=new Map(),install=(key,value)=>{descriptors.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});};
+ const store=new Map();let response={ok:true,session_key:'fixture-session',game_id:'fixture',contract:'fixture'},rpcCount=0;
+ try{
+   install('window',{addEventListener(){}});install('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});
+   install('navigator',{onLine:true,maxTouchPoints:0,language:'en'});install('matchMedia',()=>({matches:false}));install('innerWidth',390);install('innerHeight',844);install('devicePixelRatio',1);
+   let snapshot={ready:true,user:{id:'fixture-A'}},held=null;
+   const listeners=new Set(),calls=[],aborted=[];
+   const emit=id=>{snapshot={ready:true,user:id?{id}:null};for(const fn of listeners)fn(snapshot);};
+   install('__rbGameFixture',{getAuthSnapshot:()=>snapshot,subscribeAuth(fn){listeners.add(fn);fn(snapshot);return()=>listeners.delete(fn);},supabase:{auth:{getSession:async()=>({data:{session:snapshot.user?{user:snapshot.user}:null},error:null})},rpc(fn,args){rpcCount++;calls.push({fn,args,owner:snapshot.user?.id});const deferred=held;held=null;const ownResponse=response;return {abortSignal:async signal=>{signal.addEventListener('abort',()=>aborted.push(args.p_action),{once:true});return {data:deferred?await deferred:ownResponse,error:null};}};},removeChannel:async()=>{}}});
+   const runtime=await import('data:text/javascript;base64,'+Buffer.from(runtimeJs).toString('base64'));
+   const key=runtime.RichBiznessGameRuntime.saves.key('rich-chess'),saved=JSON.stringify({owner_id:'fixture-A',game_slug:'rich-chess',contract:'rb-game-save-v2',checkpoint:{wins:9}});
+   store.set(key,saved);store.set('legacy-fixture',JSON.stringify({wins:1}));
+   const loaded=await runtime.loadGameCheckpoint('rich-chess',{legacyKeys:['legacy-fixture'],preferLocal:true});
+   assert.equal(loaded.save.checkpoint.wins,9);assert.equal(store.get(key),saved);assert.equal(rpcCount,0);
+   const oldKey='rb:game:rich-chess:save:v2',oldRaw=JSON.stringify({checkpoint:{wins:123}});
+   store.set(oldKey,oldRaw);
+   emit('fixture-B');assert.notEqual(runtime.RichBiznessGameRuntime.saves.key('rich-chess'),key);
+   response={ok:true,game_slug:'rich-chess',exists:false};
+   const unowned=await runtime.loadGameCheckpoint('rich-chess',{legacyKeys:['legacy-fixture'],preferLocal:true});assert.equal(unowned.exists,false);assert.equal(store.get(oldKey),oldRaw);
+   const bKey=runtime.RichBiznessGameRuntime.saves.key('rich-chess');
+   response={ok:true,game_slug:'rich-chess',save_version:2};await runtime.saveGameCheckpoint('rich-chess',{wins:3});assert.equal(JSON.parse(store.get(bKey)).owner_id,'fixture-B');assert.equal(store.get(key),saved);
+   response={ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:5}}};
+   const remote=await runtime.loadGameCheckpoint('rich-chess');assert.equal(remote.save.checkpoint.wins,5);assert.equal(JSON.parse(store.get(bKey)).checkpoint.wins,3);
+   response={...response,save:{...response.save,game_slug:'wrong-game'}};await assert.rejects(runtime.loadGameCheckpoint('rich-chess'),/Invalid cloud checkpoint/);
+   emit('fixture-A');response={ok:true,session_key:'fixture-session',game_id:'fixture',contract:'fixture'};
+   await runtime.startGameSession('rich-chess');
+   response={ok:false};await assert.rejects(runtime.finishGameSession('rich-chess'),/not confirmed/);
+   assert.equal(runtime.getActiveGameSession('rich-chess'),'fixture-session');
+   response={ok:true,session_key:'fixture-session',score:100,xp:0};await runtime.finishGameSession('rich-chess');
+   assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+   response={ok:false,session_key:'rejected-session'};await assert.rejects(runtime.startGameSession('rich-chess'),/not confirmed/);
+   assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+
+   const waitForCalls=async count=>{for(let attempt=0;attempt<100&&calls.length<count;attempt++)await Promise.resolve();assert.equal(calls.length,count);};
+   const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+   response={ok:true,session_key:'A-session',game_id:'fixture',contract:'fixture'};
+   let before=calls.length;
+   await Promise.all([runtime.startGameSession('rich-chess'),runtime.startGameSession('rich-chess')]);assert.equal(calls.length,before+1);
+   emit('fixture-A');assert.equal(runtime.getActiveGameSession('rich-chess'),'A-session');
+   const finish=deferred();held=finish.promise;before=calls.length;
+   const f1=runtime.finishGameSession('rich-chess'),f2=runtime.finishGameSession('rich-chess');await waitForCalls(before+1);
+   await assert.rejects(runtime.startGameSession('rich-chess'),/completion pending/);
+   finish.resolve({ok:true,session_key:'A-session',score:100,xp:10});await Promise.all([f1,f2]);assert.equal(calls.length,before+1);
+   await assert.rejects(runtime.finishGameSession('rich-chess'),/No active canonical session/);
+
+   const startA=deferred();held=startA.promise;before=calls.length;const stale=runtime.startGameSession('rich-chess');const staleCheck=assert.rejects(stale,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-B');response={ok:true,session_key:'B-session',game_id:'fixture',contract:'fixture'};
+   await runtime.startGameSession('rich-chess');assert.equal(runtime.getActiveGameSession('rich-chess'),'B-session');
+   startA.resolve({ok:true,session_key:'A-late',game_id:'fixture',contract:'fixture'});await staleCheck;assert.equal(runtime.getActiveGameSession('rich-chess'),'B-session');assert.ok(aborted.includes('start_session'));
+
+   response={ok:true,room:{id:'B-room',room_code:'RB123',game_key:'rich-chess'}};
+   await runtime.createGameRoom('rich-chess');assert.equal(runtime.getActiveGameRoom('rich-chess'),'B-room');
+   const room=deferred();held=room.promise;before=calls.length;
+   const inFlight=runtime.joinGameRoom('rich-chess','OLD');const inFlightCheck=assert.rejects(inFlight,/Stale game identity/);
+   const queued=runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'});const queuedCheck=assert.rejects(queued,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-C');assert.equal(runtime.getActiveGameRoom('rich-chess'),null);assert.equal(runtime.getActiveGameSession('rich-chess'),null);
+   response={ok:true,room:{id:'C-room',room_code:'RB456',game_key:'rich-chess'}};await runtime.createGameRoom('rich-chess');
+   room.resolve({ok:true,room:{id:'late-B',room_code:'OLD',game_key:'rich-chess'}});await Promise.all([inFlightCheck,queuedCheck]);assert.equal(calls.length,before+2);assert.equal(runtime.getActiveGameRoom('rich-chess'),'C-room');
+   await assert.rejects(runtime.runGameRoomAction('rich-chess','leave',{room_id:'B-room'}),/Stale game room/);
+   const cancelled=new AbortController();cancelled.abort();before=calls.length;await assert.rejects(runtime.runGameRoomAction('rich-chess','join',{},cancelled.signal),/cancelled/);assert.equal(calls.length,before);
+   const runnerSlug='money-road-runner';
+   response={ok:true,room:{id:'race',room_code:'RACE01',game_key:runnerSlug}};
+   await runtime.createGameRoom(runnerSlug);
+   before=calls.length;
+   await assert.rejects(runtime.runGameRoomAction(runnerSlug,'score',{room_id:'obsolete',score:90}),/Stale game room/);
+   assert.equal(calls.length,before);
+   response={ok:true,room:{id:'different',room_code:'RACE02',game_key:runnerSlug}};
+   await assert.rejects(runtime.runGameRoomAction(runnerSlug,'score',{room_id:'race',score:90}),/does not match/);
+   assert.equal(runtime.getActiveGameRoom(runnerSlug),'race');
+   const runnerSource=readFileSync('apps/web/src/pages/games/money-road-runner.page.ts','utf8');
+   assert.doesNotMatch(runnerSource,/\.from\(['"]game_rooms['"]\)/);
+   const loadDeferred=deferred();held=loadDeferred.promise;before=calls.length;
+   const delayedSave=runtime.loadGameCheckpoint('rich-chess');const delayedCheck=assert.rejects(delayedSave,/Stale game identity/);await waitForCalls(before+1);
+   emit('fixture-A');loadDeferred.resolve({ok:true,game_slug:'rich-chess',exists:true,save:{contract:'rb-game-save-v2',game_slug:'rich-chess',checkpoint:{wins:999}}});await delayedCheck;assert.equal(store.get(key),saved);
+   // Historical score compatibility: restore only display state, never issue reward or save RPC.
+   const legacyRunner='rb-mrr-best',legacyDJ='rb-dj-radio-run-best';
+   store.set(legacyRunner,'9000');store.set(legacyDJ,'8000');
+   const runnerA=runtime.createGameBestRecord('money-road-runner',legacyRunner);
+   assert.equal(runnerA.best(),0);assert.equal(runnerA.ready(),false);
+   response={ok:true,game_slug:'money-road-runner',exists:true,save:{contract:'rb-game-save-v2',game_slug:'money-road-runner',checkpoint:{score:750}}};
+   before=calls.length;assert.equal(await runnerA.restore(),true);assert.equal(runnerA.best(),750);assert.equal(runnerA.cloudOwner(),'fixture-A');
+   assert.equal(calls.length,before+1);assert.equal(calls.at(-1).args.p_action,'load');assert.equal(store.get(legacyRunner),'9000');
+   assert.equal(store.has(runtime.accountGameSaveKey(legacyRunner,'fixture-A')),false);
+   assert.equal(runnerA.record(700),750);assert.equal(runnerA.record(900),900);
+   emit('fixture-B');assert.equal(runnerA.record(1000),900);assert.equal(runnerA.cloudOwner(),undefined);
+   const runnerB=runtime.createGameBestRecord('money-road-runner',legacyRunner);assert.equal(runnerB.best(),0);
+   response={ok:true,game_slug:'money-road-runner',exists:false};assert.equal(await runnerB.restore(),true);assert.equal(runnerB.best(),0);
+   const djB=runtime.createGameBestRecord('dj-radio-run',legacyDJ);
+   response={ok:true,game_slug:'dj-radio-run',exists:true,save:{contract:'rb-game-save-v2',game_slug:'dj-radio-run',checkpoint:{score:120,best:650,combo:3,difficulty:2}}};
+   assert.equal(await djB.restore(),true);assert.equal(djB.best(),650);assert.equal(djB.record(50),650);
+   const badDJ=runtime.createGameBestRecord('dj-radio-run',legacyDJ);response={...response,save:{...response.save,checkpoint:{best:'bad'}}};
+   assert.equal(await badDJ.restore(),false);assert.equal(badDJ.cloudOwner(),undefined);assert.equal(badDJ.best(),650);
+   assert.equal(store.get(runtime.accountGameSaveKey(legacyRunner,'fixture-A')),'900');
+   emit(null);
+   const guest=runtime.createGameBestRecord('money-road-runner',legacyRunner);before=calls.length;assert.equal(await guest.restore(),true);assert.equal(calls.length,before);assert.equal(guest.best(),9000);guest.record(9100);assert.equal(store.get(legacyRunner),'9000');assert.equal(store.get(legacyRunner+':guest'),'9100');
+   await assert.rejects(runtime.startGameSession('rich-chess'),/session unavailable/);assert.equal(runtime.getActiveGameRoom('rich-chess'),null);
+   assert.equal(store.get(key),saved);assert.equal(store.get('legacy-fixture'),JSON.stringify({wins:1}));
+   await runtime.disposeGameRuntime();assert.equal(listeners.size,0);
+ }finally{for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}
+ console.log('Canonical game save retention and confirmed session lifecycle fixture passed');
+
+ console.log('Shared game identity fixture PASS: concurrent starts, duplicate completion, account switch, delayed response rejection, queued room isolation, cancellation, save retention and cleanup.');
+
+
+const {decodeCloudFreeRoam}=await import('../games/avatar-free-roam/save-schema.ts');
+const historicalCloud={mission:3,level:4,best:88,missionsDone:2,coins:40,portalShards:7,upgrades:['armor'],position:{x:0,y:0}};
+const restored=decodeCloudFreeRoam(historicalCloud);
+assert.equal(restored.x,0);assert.equal(restored.y,0);assert.equal(restored.portalShards,7);assert.equal(restored.level,4);assert.equal(restored.xp,0);
+assert.equal(decodeCloudFreeRoam({...historicalCloud,xp:5400,score:20}).xp,5400);
+for(const invalid of [{},{...historicalCloud,portalShards:-1},{...historicalCloud,position:{x:0,y:'0'}},{...historicalCloud,upgrades:['unknown']},{...historicalCloud,xp:'100'}])assert.equal(decodeCloudFreeRoam(invalid),null);
+console.log('Account checkpoint fixture PASS: separate owner keys, unowned legacy retention, read-only cloud restore, malformed envelope rejection, stale load cancellation and validated historical Free Roam fields without invented XP.');
+
+console.log('Historical score recovery fixture PASS: Runner and DJ best records, owner isolation, no reward RPC, malformed cloud rejection, preserved original guest bytes.');

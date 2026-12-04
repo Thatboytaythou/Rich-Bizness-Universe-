@@ -34,3 +34,25 @@ assert.match(creator,/Alert members are free notification followers, not paid su
 
 import {creatorReceipts} from '../api/live/checkout.js';
 const calls=[];const fakeRows={live_streams:[{id:stream}],live_tips:[{...paid,id:ref,created_at:paid.paid_at}],live_stream_purchases:[],rb_stripe_refund_review:[{payment_intent_id:'pi_test123',refunded_cents:100}]};const fakeAdmin={from(table){const q={select(){return q},eq(k,v){calls.push([table,k,v]);return q},in(k,v){calls.push([table,k,v]);return q},order(){return q},limit(){return q},then(resolve){resolve({data:fakeRows[table],error:null});}};return q;}};const history=await creatorReceipts(fakeAdmin,'creator-owner');assert.deepEqual(calls[0],['live_streams','creator_id','creator-owner']);assert.ok(calls.some(c=>c[0]==='live_tips'&&c[1]==='to_user_id'&&c[2]==='creator-owner'));assert.equal(history.receipts[0].state,'refund_review');assert.equal(history.receipts[0].creator_amount_cents,null);assert.ok(!('stripe_payment_intent_id' in history.receipts[0]));console.log('Creator receipts: owner-only, bounded, refund-aware and processor identifiers omitted');
+
+import {createCartGate} from '../apps/web/src/pages/store/store.cart-gate.ts';
+{const gate=createCartGate();assert.equal(gate.beginCart(),true);assert.equal(gate.beginCart(),false);assert.equal(gate.beginCheckout(()=> 'first'),null);gate.finishCart();assert.equal(gate.beginCheckout(()=> 'first'),'first');assert.equal(gate.beginCart(),false);gate.finishCheckout(false);assert.equal(gate.uncertain,true);assert.equal(gate.beginCart(),false);assert.equal(gate.beginCheckout(()=> 'second'),'first');gate.finishCheckout(true);assert.equal(gate.uncertain,false);assert.equal(gate.beginCart(),true);gate.finishCart();console.log('Store operation gate: serialized cart/checkout, stable retry key, uncertain-outcome cart freeze.');}
+
+await import('./test-store-checkout-v2.mjs');
+{const resumed=createCartGate('existing-nonce');assert.equal(resumed.uncertain,true);assert.equal(resumed.beginCart(),false);assert.equal(resumed.beginCheckout(()=> 'new-nonce'),'existing-nonce');resumed.finishCheckout(true);assert.equal(resumed.uncertain,false);console.log('Store cart restoration preserves a pending checkout across a page reload.');}
+
+const canonicalXp=readFileSync('supabase/migrations/20261129125800_v1_canonical_xp_projection_fix.sql','utf8');
+assert.equal((canonicalXp.match(/CREATE OR REPLACE FUNCTION public\./g)??[]).length,7,'V1 XP projection, rule conditions and Live privacy reuse seven functions');
+assert.match(canonicalXp,/if tg_op='UPDATE' and new\.display_name is not distinct from old\.display_name/);
+assert.doesNotMatch(canonicalXp,/rich_points = coalesce\(new\.xp/,'Avatar XP must not override Rich Points');
+assert.doesNotMatch(canonicalXp,/xp\s*=\s*coalesce\(xp,0\)\s*\+\s*vx/,'XP cannot be incremented twice');
+assert.match(canonicalXp,/user_levels trigger projects reconciled values/);
+assert.match(canonicalXp,/coalesce\(new\.metadata,'\{\}'::jsonb\) - array\['xp_total','xp_current','xp_next','coins','xp_synced_at'\]/,'Internal XP metadata must not award profile-edit XP');
+assert.match(canonicalXp,/set online_status='online',last_seen_at=now\(\)/,'Presence must remain functional');
+assert.match(canonicalXp,/else to_jsonb\(s\) - array\['total_revenue_cents','platform_fee_cents','creator_amount_cents','moderation_config','metadata'\]/,'Anonymous Live responses cannot expose creator financial fields');
+assert.match(canonicalXp,/jsonb_build_object\('id',p\.id,'stream_id',p\.stream_id,'status',p\.status,'purchased_at',p\.purchased_at\)/,'Viewer Live receipts must expose only safe fields');
+assert.doesNotMatch(canonicalXp,/select \* from public\.live_stream_purchases where stream_id=p_stream_id and user_id=v_user/,'Live viewer receipts must not expose Stripe secrets');
+assert.match(canonicalXp,/preferred\.metadata->>'owner'='front-half'/,'Duplicate bindings must prefer canonical XP rules');
+assert.match(canonicalXp,/jsonb_object_keys\(coalesce\(binding_record\.conditions/,'XP bindings must enforce supported conditions');
+assert.match(canonicalXp,/begin;[\s\S]*commit;/,'Existing-function changes must be transactional');
+console.log('V1 canonical XP projection: Profile/Avatar sync, award, queue and reconciliation use single authority');

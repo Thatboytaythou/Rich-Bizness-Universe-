@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync,statSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {resolve,relative,extname} from 'node:path';
+import {createHash} from 'node:crypto';
 import {ROUTES} from '../packages/config/src/routes.ts';
 import {GAMES} from '../packages/config/src/games.ts';
 const dist=resolve('apps/web/dist');
@@ -16,7 +17,7 @@ assert.deepEqual(readdirSync(dist).filter(f=>f.endsWith('.html')).sort(),names.m
 const manifest=JSON.parse(read('rb-section-release.json'));
 assert.equal(manifest.schema,1);
 if(/^[a-f0-9]{40}$/.test(process.env.VERCEL_GIT_COMMIT_SHA??''))assert.equal(manifest.release,process.env.VERCEL_GIT_COMMIT_SHA,'Stale release manifest');
-const assets=new Set();let visualPages=0,isolatedAccessPages=0;
+const assets=new Set();let visualPages=0,isolatedAccessPages=0,transitionPages=0;
 for(const name of names){
  const html=read(name+'.html');
  const scripts=[...html.matchAll(/<script\b[^>]*\bsrc=["'](\/assets\/[^"']+\.js)["'][^>]*>/gi)].map(m=>m[1]);
@@ -27,6 +28,8 @@ for(const name of names){
  assert.ok(page,'Missing page identity: '+name);
  const sourceOwner=readFileSync(resolve(source,name+'.html'),'utf8').match(/\bdata-page=["']([^"']+)["']/)?.[1];
  assert.equal(page,sourceOwner,'Compiled page owner differs from source: '+name);
+ const expectedTransition=!['home','portal','tap-in'].includes(page);assert.equal(html.includes('data-rb-section-transition="v1"'),expectedTransition,'Incorrect section transition admission: '+name);
+ if(expectedTransition){assert.ok(refs.filter(r=>r.endsWith('.css')).some(r=>read(r.slice(1)).includes('rb-section-arrival')),'Missing compiled transition CSS: '+name);transitionPages++;}
  // Rich ID intentionally has an isolated, lightweight access surface.
  // Do not reintroduce the global cinematic overlay to make this gate green.
  if(name==='tap-in'){
@@ -43,6 +46,7 @@ for(const name of names){
  if(standalone.has(name))assert.equal(page,standalone.get(name),'Incorrect standalone world owner: '+name);
  else if(!GAMES.some(g=>g.slug===name))assert.ok(manifest.sections[page],'No registered section owner for '+name+': '+page);
 }
+assert.equal(transitionPages,53,'Section transition release coverage');console.log('Cinematic section transition gate: '+transitionPages+' unlocked entries, 3 protected entries unchanged.');
 for(const variant of ['adaptive','enhanced'])assert.ok(statSync(resolve(dist,'character-assets/rb-elite-emerald-legacy-groom-'+variant+'.glb')).size>0);
 console.log('V1 built release gate: '+names.length+' HTML entries, '+assets.size+' nonempty linked assets, '+Object.keys(manifest.sections).length+' owners, '+visualPages+ ' cinematic surfaces, '+isolatedAccessPages+' isolated access surfaces, exact release '+manifest.release.slice(0,12));
 
@@ -68,3 +72,138 @@ console.log('Maximum Evolution cold module gate: Live '+total(liveCold)+' bytes;
 assert.ok([...fitCold].every(p=>!p.includes('vendor-three')),'Character configuration dispatcher still imports Three.js');assert.ok(total(fitCold)<350000,'Character dispatcher exceeds 350 KB cold dependency budget');console.log('Maximum Evolution actual dispatcher reduction: '+(1017221-total(fitCold))+' bytes versus c2a925db baseline');
 
 const art=JSON.parse(read('images/brand/rb-universe-art.json'));assert.equal(art.variants.length,3);for(const [i,w] of [1080,1920,3840].entries()){const v=art.variants[i];assert.equal(v.width,w);assert.ok(v.height>0&&Math.abs(v.width/v.height-art.original.width/art.original.height)<.005);assert.equal(statSync(resolve(dist,'images/brand',v.file)).size,v.bytes);assert.ok(v.bytes<=v.budget);}console.log('Responsive cinematic artwork budgets verified: '+art.variants.map(v=>v.width+'px / '+v.bytes+' bytes').join(', '));
+
+// Inventory the actual deployment output. Limit log volume so CI stays useful.
+// Literal references alone cannot establish whether a resource is used at runtime.
+const inventory=[];const hashes=new Map();const sources=[];
+function walkInventory(dir){
+ for(const entry of readdirSync(dir,{withFileTypes:true})){
+  const full=resolve(dir,entry.name);
+  if(entry.isDirectory()){walkInventory(full);continue;}
+  if(!entry.isFile())continue;
+  const path=relative(dist,full).replaceAll('\\','/');
+  const bytes=readFileSync(full);
+  const hash=createHash('sha256').update(bytes).digest('hex');
+  const ext=extname(path).toLowerCase()||'(none)';
+  inventory.push({path,bytes:bytes.length,ext,hash});
+  if(!hashes.has(hash))hashes.set(hash,[]);
+  hashes.get(hash).push(path);
+  if(['.html','.css','.js','.json'].includes(ext))sources.push(bytes.toString('utf8'));
+ }
+}
+walkInventory(dist);
+const corpus=sources.join('\n');
+// Check literal media links in every compiled page, stylesheet and script against the deployed paths.
+const outputFiles = new Set(inventory.filter(item => item.bytes > 0).map(item => item.path));
+const mediaRefs = new Set();
+for (const match of corpus.matchAll(/(?:["'`(])(\/(?:brand|images|character-assets|world-assets|models|textures|game-assets)\/[\w./%-]+\.(?:png|jpe?g|webp|avif|gif|svg|glb|gltf|ktx2|mp4|webm))(?=["'`)#?])/gi)) {
+  mediaRefs.add(match[1].slice(1));
+}
+assert.ok(mediaRefs.has('brand/icons/profile-placeholder.svg') && mediaRefs.has('images/brand/Avatar-hero-Banner.png.jpeg'));
+assert.deepEqual([...mediaRefs].filter(path => !outputFiles.has(path)), [], 'Referenced static media missing from deployment');
+console.log('Verified ' + mediaRefs.size + ' distinct literal media paths against compiled output.');
+const totals={};
+for(const item of inventory){const group=totals[item.ext]??={count:0,bytes:0};group.count++;group.bytes+=item.bytes;}
+const duplicateGroups=[...hashes.values()].filter(paths=>paths.length>1).sort((a,b)=>b.length-a.length);
+const media=inventory.filter(item=>/\.(?:png|jpe?g|webp|avif|svg|mp4|webm|glb|gltf|ktx2)$/i.test(item.path));
+const unreferenced=media.filter(item=>!corpus.includes(item.path)&&!corpus.includes(item.path.split('/').pop()));
+const largest=[...inventory].sort((a,b)=>b.bytes-a.bytes).slice(0,25).map(({path,bytes})=>({path,bytes}));
+const describe=items=>items.map(({path,bytes})=>({path,bytes}));
+console.log('Deployment asset inventory: '+JSON.stringify({
+ count:inventory.length,totalBytes:inventory.reduce((sum,item)=>sum+item.bytes,0),
+ types:totals,duplicateGroupCount:duplicateGroups.length,duplicateGroups:duplicateGroups.slice(0,25),
+ largest,mediaCount:media.length,mediaNotLiterallyReferencedCount:unreferenced.length,
+ largestMediaNotLiterallyReferenced:describe(unreferenced.sort((a,b)=>b.bytes-a.bytes).slice(0,25)),
+ allMediaNotLiterallyReferenced:describe(unreferenced)
+}));
+
+ // Inspect actual raster bytes rather than trusting filenames or nonempty size.
+ // Preserve originals; report duplicates and oversized textures without deleting assets.
+ const {default:sharp}=await import('sharp');
+ const rasterFormats={'.png':['png'],'.jpg':['jpeg'],'.jpeg':['jpeg'],'.webp':['webp'],'.avif':['heif','.avif','avif'],'.gif':['gif'],'.tiff':['tiff'],'.tif':['tiff']};
+ const rasterFailures=[],rasterMismatches=[],largeRasters=[];
+ let rasterCount=0,decoded=0;
+ for(const item of inventory){
+   if(!Object.hasOwn(rasterFormats,item.ext))continue;
+   rasterCount++;
+   try{
+     const full=resolve(dist,item.path);
+     const info=await sharp(full,{failOn:'error'}).metadata();
+     if(!info.width||!info.height)throw Error('Missing dimensions');
+     if(!rasterFormats[item.ext].includes(info.format))rasterMismatches.push({path:item.path,expected:item.ext,actual:info.format});
+     // Small decoded sample verifies the decoder can read pixels, not merely headers.
+     await sharp(full,{failOn:'error'}).resize(1,1,{fit:'fill'}).raw().toBuffer();
+     decoded++;
+     if(info.width>4096||info.height>4096)largeRasters.push({path:item.path,width:info.width,height:info.height,bytes:item.bytes});
+   }catch(error){rasterFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
+ }
+ const byPath=new Map(inventory.map(item=>[item.path,item.bytes]));
+ const duplicateBytes=duplicateGroups.reduce((sum,group)=>sum+group.slice(1).reduce((n,path)=>n+(byPath.get(path)??0),0),0);
+ console.log('Raster decode evidence: '+JSON.stringify({rasterCount,decoded,failures:rasterFailures,extensionMismatchCount:rasterMismatches.length,extensionMismatches:rasterMismatches.slice(0,30),oversizedCount:largeRasters.length,oversized:largeRasters.slice(0,30),duplicateBytes}));
+ assert.equal(rasterFailures.length,0,'Raster decode failures; inspect exact paths above before releasing');
+
+ // All binary models: validate glTF 2.0 container structure and embedded buffer bounds.
+ const modelFailures=[],modelInventory=[],embeddedImageHashes=new Map();
+ for(const item of inventory.filter(x=>x.ext==='.glb')){
+   try{
+     const b=readFileSync(resolve(dist,item.path));
+     assert.ok(b.length>=20,'Truncated GLB header');
+     assert.equal(b.readUInt32LE(0),0x46546c67,'Invalid GLB magic');
+     assert.equal(b.readUInt32LE(4),2,'Unsupported GLB version');
+     assert.equal(b.readUInt32LE(8),b.length,'GLB declared length mismatch');
+     let offset=12,model,binLength=0,binOffset=0,chunks=0,hasBin=false;
+     while(offset<b.length){
+       assert.ok(offset+8<=b.length,'Truncated chunk header');
+       const length=b.readUInt32LE(offset),type=b.readUInt32LE(offset+4);
+       offset+=8;assert.ok(length%4===0&&offset+length<=b.length,'Invalid GLB chunk bounds');
+       if(chunks===0){assert.equal(type,0x4e4f534a,'First chunk must be JSON');model=JSON.parse(b.toString('utf8',offset,offset+length));}
+       else if(type===0x004e4942){assert.ok(!hasBin,'Multiple BIN chunks');hasBin=true;binLength=length;binOffset=offset;}
+       offset+=length;chunks++;
+     }
+     assert.equal(offset,b.length);assert.equal(model?.asset?.version,'2.0','Invalid glTF asset version');
+     const buffers=model.buffers??[];
+     if(buffers[0]&&!buffers[0].uri){assert.ok(hasBin&&Number.isSafeInteger(buffers[0].byteLength)&&buffers[0].byteLength>=0&&buffers[0].byteLength<=binLength&&binLength-buffers[0].byteLength<=3,'Invalid embedded buffer length');}
+     for(const view of model.bufferViews??[]){
+       const buffer=buffers[view.buffer],start=view.byteOffset??0;
+       assert.ok(buffer&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(view.byteLength)&&view.byteLength>=0&&start+view.byteLength<=buffer.byteLength,'Invalid bufferView bounds');
+     }
+     let embeddedImageBytes=0;const imageViews=new Set();
+     for(const [imageIndex,image] of (model.images??[]).entries()){
+       const view=model.bufferViews?.[image.bufferView];
+       if(!view||view.buffer!==0||buffers[0]?.uri||!hasBin||imageViews.has(image.bufferView))continue;
+       imageViews.add(image.bufferView);const start=binOffset+(view.byteOffset??0),end=start+view.byteLength;
+       assert.ok(end<=binOffset+binLength,'Embedded image out of bounds');
+       const hash=createHash('sha256').update(b.subarray(start,end)).digest('hex');
+       const group=embeddedImageHashes.get(hash)??{bytes:view.byteLength,refs:[]};
+       group.refs.push({model:item.path,image:imageIndex});embeddedImageHashes.set(hash,group);embeddedImageBytes+=view.byteLength;
+     }
+     // Count bufferView ownership by actual accessor references; overlapping roles are reported separately.
+     const roles=new Map();
+     const mark=(view,role)=>{if(!Number.isInteger(view)||!model.bufferViews?.[view])return;const set=roles.get(view)??new Set();set.add(role);roles.set(view,set);};
+     const accessor=(id,role)=>{const a=model.accessors?.[id];if(!a)return;mark(a.bufferView,role);mark(a.sparse?.indices?.bufferView,role);mark(a.sparse?.values?.bufferView,role);};
+     for(const mesh of model.meshes??[])for(const primitive of mesh.primitives??[]){
+       accessor(primitive.indices,'geometry');for(const id of Object.values(primitive.attributes??{}))accessor(id,'geometry');
+       for(const target of primitive.targets??[])for(const id of Object.values(target))accessor(id,'morph');
+     }
+     for(const animation of model.animations??[])for(const sampler of animation.samplers??[]){accessor(sampler.input,'animation');accessor(sampler.output,'animation');}
+     for(const skin of model.skins??[])accessor(skin.inverseBindMatrices,'rig');
+     for(const image of model.images??[])mark(image.bufferView,'image');
+     const bufferRoleBytes={};
+     for(const [i,view] of (model.bufferViews??[]).entries()){
+       const role=[...(roles.get(i)??[])].sort().join('+')||'other';
+       bufferRoleBytes[role]=(bufferRoleBytes[role]??0)+view.byteLength;
+     }
+     modelInventory.push({path:item.path,bytes:item.bytes,meshes:model.meshes?.length??0,animations:model.animations?.length??0,images:model.images?.length??0,embeddedImageBytes,bufferRoleBytes});
+   }catch(error){modelFailures.push({path:item.path,error:String(error instanceof Error?error.message:error)});}
+ }
+ console.log('GLB container evidence: '+JSON.stringify({models:modelInventory.length,failures:modelFailures}));
+ for(const model of modelInventory)console.log('GLB asset: '+JSON.stringify(model));
+ for(const group of duplicateGroups)console.log('Duplicate asset group: '+JSON.stringify({bytes:byPath.get(group[0]),paths:group}));
+ assert.equal(modelFailures.length,0,'Invalid GLB models; inspect exact paths above before releasing');
+ // Identical embedded images are evidence, not permission to externalize or delete textures.
+ const embeddedDuplicates=[...embeddedImageHashes.values()].filter(group=>group.refs.length>1);
+ console.log('Embedded GLB image evidence: '+JSON.stringify({uniqueImages:embeddedImageHashes.size,duplicateGroups:embeddedDuplicates.length,repeatedBytes:embeddedDuplicates.reduce((sum,g)=>sum+g.bytes*(g.refs.length-1),0)}));
+ for(const group of embeddedDuplicates)console.log('Embedded image duplicate group: '+JSON.stringify(group));
+ console.log('::group::Complete compiled asset inventory (paths, size, SHA-256)');
+ for(const item of inventory.sort((a,b)=>a.path.localeCompare(b.path)))console.log('Asset inventory row: '+JSON.stringify(item));
+ console.log('::endgroup::');

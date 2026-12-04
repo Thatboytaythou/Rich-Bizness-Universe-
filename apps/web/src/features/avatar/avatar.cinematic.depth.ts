@@ -20,3 +20,17 @@ export function glassGradient(){
  for(let y=0;y<64;y++)for(let x=0;x<16;x++){const t=y/63,k=(y*16+x)*4;const band=Math.exp(-Math.pow((t-.72)/.13,2));data[k]=Math.round(48+66*t+30*band);data[k+1]=Math.round(72+84*t+32*band);data[k+2]=Math.round(92+91*t+28*band);data[k+3]=255;}
  const map=new THREE.DataTexture(data,16,64,THREE.RGBAFormat);map.colorSpace=THREE.SRGBColorSpace;map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;map.needsUpdate=true;return map;
 }
+
+// Match the living city's sky, horizon and fog to its existing daylight clock.
+// Uniform changes only: the original sky mesh and draw call remain unchanged.
+export function updateSkyDaylight(mesh:THREE.Object3D,daylight:number){
+ if(!(mesh instanceof THREE.Mesh)||!(mesh.material instanceof THREE.ShaderMaterial)||!Number.isFinite(daylight))return null;
+ const u=mesh.material.uniforms;if(!u.zenith||!u.horizon||!u.sunTint||!u.sunDir)return null;
+ const t=THREE.MathUtils.clamp((daylight-.18)/.82,0,1);
+ const smooth=t*t*(3-2*t);
+ u.zenith.value.copy(new THREE.Color(0x111c38).lerp(new THREE.Color(0x477cae),smooth));
+ u.horizon.value.copy(new THREE.Color(0x9a5c53).lerp(new THREE.Color(0xd8e2e1),smooth));
+ u.sunTint.value.copy(new THREE.Color(0xffa26b).lerp(new THREE.Color(0xffe3bd),smooth)).multiplyScalar(.45+.55*smooth);
+ u.sunDir.value.set(-.74,.08+.65*smooth,.48).normalize();
+ return (u.horizon.value as THREE.Color).clone();
+}

@@ -12,6 +12,7 @@ function stop(message='Offline • GPS off'){revision++;if(watch!==null)navigato
 function render(){const q=el<HTMLInputElement>('search').value.trim().toLowerCase();el('services').replaceChildren(...services.filter(s=>s.toLowerCase().includes(q)).map(s=>{const b=document.createElement('button');b.textContent=s;b.setAttribute('aria-pressed',String(selected===s));b.onclick=()=>{selected=s;render();};return b;}));}
 el('search').addEventListener('input',render);render();
 for(const id of ['customer','provider'])el(id).onclick=()=>{stop();el('customer').setAttribute('aria-pressed',String(id==='customer'));el('provider').setAttribute('aria-pressed',String(id==='provider'));el('mode').textContent=id==='customer'?'Find a service':'Find clientele';};
+if (new URLSearchParams(location.search).get('mode') === 'provider') el<HTMLButtonElement>('provider').click();
 el('offline').onclick=()=>stop();
 el('online').onclick=()=>{if(!member)return;stop();if(!navigator.geolocation||!window.isSecureContext){stop('GPS requires a secure supported browser');return;}const current=revision;el<HTMLButtonElement>('online').disabled=true;el('status').textContent='Requesting GPS permission…';watch=navigator.geolocation.watchPosition(p=>{if(current!==revision)return;el('status').textContent='Online locally • GPS accuracy '+Math.round(p.coords.accuracy)+' m • not visible to others';},e=>{if(current===revision)stop(e.code===1?'GPS permission denied • offline':'GPS unavailable • offline');},{enableHighAccuracy:false,maximumAge:15000,timeout:15000});};
 let xpIdentity:string|undefined;

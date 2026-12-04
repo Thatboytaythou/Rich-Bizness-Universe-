@@ -11,10 +11,26 @@ export type Database = {
       avatar_animation_clips: Table; avatar_character_presets: Table; avatar_controller_profiles: Table; avatar_inventory: Table; avatar_items: Table; avatar_models: Table; avatar_motion_state: Table;
       background_presets: Table; badges: Table; brand_assets: Table;
       content_review_queue: Table; creator_alert_subscriptions: Table; creator_available_balances: Table; creator_page_settings: Table;
-      dm_call_participants: Table; dm_call_sessions: Table; dm_message_attachments: Table; dm_message_reactions: Table; dm_message_reads: Table; dm_messages: Table; dm_thread_members: Table; dm_threads: Table; dm_typing_status: Table;
+      rb_dm_private_assets: Table; dm_call_participants: Table; dm_call_sessions: Table; dm_message_attachments: Table; dm_message_reactions: Table; dm_message_reads: Table; dm_messages: Table; dm_thread_members: Table; dm_threads: Table; dm_typing_status: Table;
       elite_creator_designs: Table; elite_listing_requests: Table;
       feature_flags: Table; feed_comments: Table; feed_post_likes: Table; feed_post_views: Table; feed_posts: Table; followers: Table;
       game_alert_subscriptions: Table; game_categories: Table; game_challenges: Table; game_clips: Table; game_comments: Table; game_levels: Table; game_likes: Table; game_missions: Table; game_moves: Table; game_platform_accounts: Table; game_player_progress: Table; game_rewards: Table; game_room_members: Table; game_rooms: Table; game_runtime_manifests: Table; game_scores: Table; game_sessions: Table; game_stream_links: Table; game_tournaments: Table; gamer_profiles: Table; games: Table; gaming_uploads: Table;
+      rb_learning_preferences: Table; rb_learning_classes: Table; rb_learning_projects: Table;
+      // Candidate Academy contracts: these declarations describe proposed schema,
+      // not proof that the tables or RPC have been deployed to production.
+      rb_learning_review_requests: {
+        Row: { id: string; user_id: string; class_id: string; revision: string; goal: string; work: string; next_step: string; created_at: string };
+        Insert: { user_id: string; class_id: string; revision: string; goal: string; work: string; next_step: string };
+        Update: Record<string, never>; Relationships: [];
+      };
+      rb_learning_review_assignments: {
+        Row: { request_id: string; instructor_id: string; active: boolean };
+        Insert: Record<string, never>; Update: Record<string, never>; Relationships: [];
+      };
+      rb_learning_certificates: {
+        Row: { id: string; request_id: string; user_id: string; class_id: string; instructor_id: string; issued_at: string };
+        Insert: Record<string, never>; Update: Record<string, never>; Relationships: [];
+      };
       layout_presets: Table;
       live_alert_subscriptions: Table; live_categories: Table; live_chat_messages: Table; live_reactions: Table; live_recordings: Table; live_stream_bans: Table; live_stream_cards: Table; live_stream_members: Table; live_stream_purchases: Table; live_streams: Table; live_tips: Table; live_view_sessions: Table; livekit_room_events: Table;
       meta_avatars: Table; meta_chat_messages: Table; meta_inventory: Table; meta_items: Table; meta_portals: Table; meta_room_members: Table; meta_rooms: Table; meta_stream_links: Table; meta_visits: Table; meta_world_likes: Table; meta_worlds: Table;
@@ -36,16 +52,22 @@ export type Database = {
     };
     Views: { active_brand_assets: Table; creator_products: Table };
     Functions: {
+      rb_learning_approve_review: { Args: { p_request: string }; Returns: string };
+      rb_learning_mentor_consent: { Args: { p_request: string; p_accept?: boolean }; Returns: Json };
+      rb_learning_classroom_access: { Args: { p_request: string }; Returns: Json };
       rb_admin_action: { Args: { p_action: string; p_target_id: string; p_value?: Json }; Returns: Json };
       rb_admin_snapshot: { Args: { p_limit?: number }; Returns: Json };
       rb_creator_dimension_snapshot: { Args: Record<string, never>; Returns: Json };
       rb_creator_request_dimension: { Args: { p_dimension_key: string }; Returns: Json };
       rb_creator_save_page: { Args: { p_payload: Json }; Returns: Json };
+      rb_dm_private_storage_ready_v2: { Args: { p_thread_id: string }; Returns: boolean };
+      rb_dm_finalize_private_asset: { Args: { p_thread_id: string; p_object_path: string; p_file_name: string }; Returns: string };
       rb_dm_finalize_attachment: { Args: { p_thread_id: string; p_file_url: string; p_file_name: string; p_mime_type: string; p_file_size: number; p_storage_path: string }; Returns: string };
       rb_dm_mark_thread_read: { Args: { p_thread_id: string }; Returns: Json };
       rb_dm_search_profiles: { Args: { p_query: string; p_limit?: number }; Returns: { id: string | null; username: string | null; display_name: string | null; avatar_url: string | null; online_status: string | null }[] };
       rb_dm_send_message: { Args: { p_thread_id: string; p_body: string; p_reply_to?: string | null }; Returns: string };
       rb_dm_set_typing: { Args: { p_thread_id: string; p_is_typing: boolean }; Returns: undefined };
+      rb_dm_list_verified_calls_v2: { Args: { p_thread_id: string }; Returns: Json };
       rb_dm_start_call: { Args: { p_thread_id: string; p_call_type: string }; Returns: Json };
       rb_dm_thread_snapshot: { Args: { p_thread_id: string; p_limit?: number }; Returns: Json };
       rb_dm_threads_snapshot: { Args: { p_limit?: number }; Returns: Json };

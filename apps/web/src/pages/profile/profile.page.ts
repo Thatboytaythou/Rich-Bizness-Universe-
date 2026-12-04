@@ -117,8 +117,8 @@ export async function mountProfilePage(): Promise<void> {
   if (!root) throw new Error('Missing #app mount');
   const mountEpoch = root.dataset.pageEpoch ?? '';
   let disposed = false;
-  const isCurrent = () => !disposed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-profile-v2';
   const session = getAuthSnapshot().session;
+  const isCurrent = () => !disposed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-profile-v2' && (getAuthSnapshot().session?.user.id??null)===(session?.user.id??null);
   const params = new URLSearchParams(location.search);
   const requested = params.get('id') || params.get('user') || params.get('u');
 
@@ -130,6 +130,9 @@ export async function mountProfilePage(): Promise<void> {
   const profileId = requested || session!.user.id;
   if(!uuid.test(profileId)){root.innerHTML='<main class="pu-fail"><a href="/portal.html">← Portal</a><h1>Profile unavailable</h1><p>This Rich ID link is invalid.</p></main>';return;}
   const life=new AbortController();const cleanup=()=>{disposed=true;life.abort();};
+  root.addEventListener('error',event=>{const img=event.target;if(!isCurrent()||!(img instanceof HTMLImageElement)||!img.closest('.pu-card'))return;const fallback=document.createElement('div');fallback.className='pu-card__empty';fallback.textContent='RB';fallback.setAttribute('aria-label','Media unavailable');img.replaceWith(fallback);},{capture:true,signal:life.signal});
+  // Recover a failed identity snapshot when connectivity returns; do not replace a healthy editing session.
+  window.addEventListener('online',()=>{if(isCurrent()&&root.querySelector('#puRetry'))location.reload();},{signal:life.signal});
   (window as Window & {__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
   window.addEventListener('pagehide',cleanup,{once:true});
   root.innerHTML='<main class="pu-fail" role="status"><span class="pu-loading-mark">RB</span><h1>Connecting Rich ID</h1><p>Loading your universe…</p></main>';
@@ -255,6 +258,8 @@ export async function mountProfilePage(): Promise<void> {
     const [{createTexturedAvatar},{disposeSkinnedAvatar,setAvatarMotion},THREE]=await Promise.all([import('../../features/avatar/avatar.textured.runtime'),import('../../features/avatar/avatar.skinned.runtime'),import('three')]);
     if(!isCurrent())return;
     const portrait=root.querySelector<HTMLImageElement>('#rbOriginalPortrait');if(!portrait)return;
+    // Reuse the already-rendered still for this mounted identity instead of allocating another GPU context.
+    if(portrait.dataset.rbRendered==='true'&&portrait.src.startsWith('data:image/png')){portrait.hidden=false;return;}
     let renderer:InstanceType<typeof THREE.WebGLRenderer>|undefined;
     let runtime:Awaited<ReturnType<typeof createTexturedAvatar>>|undefined;
     try{
@@ -264,10 +269,10 @@ export async function mountProfilePage(): Promise<void> {
       const scene=new THREE.Scene();scene.background=new THREE.Color(0x10251a);scene.add(runtime.root);
       scene.add(new THREE.HemisphereLight(0xffffff,0x384b3b,2.3));const key=new THREE.DirectionalLight(0xffe4b5,2.6);key.position.set(3,4,5);scene.add(key);
       const camera=new THREE.PerspectiveCamera(32,240/288,.1,15);camera.position.set(0,runtime.height*.75,3.6);camera.lookAt(0,runtime.height*.53,0);
-      renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setSize(240,288);renderer.render(scene,camera);
-      if(isCurrent()){portrait.src=renderer.domElement.toDataURL('image/png');portrait.hidden=false;}
+      renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;const rim=new THREE.DirectionalLight(0xe9cb81,1.4);rim.position.set(-2,3,-3);scene.add(rim);const fill=new THREE.DirectionalLight(0xb0ddff,.9);fill.position.set(-3,1.8,3);scene.add(fill);renderer.setPixelRatio(1);renderer.setSize(480,576);renderer.render(scene,camera);
+      if(isCurrent()){portrait.src=renderer.domElement.toDataURL('image/png');portrait.dataset.rbRendered='true';portrait.hidden=false;}
     }finally{if(runtime)disposeSkinnedAvatar(runtime);renderer?.dispose();renderer?.forceContextLoss();}
-  })().then(()=>{if(isCurrent())portraitButton.textContent='RENDER AGAIN';}).catch(()=>{if(isCurrent())portraitButton.textContent='RETRY CHARACTER';}).finally(()=>{if(isCurrent())portraitButton.disabled=false;});},{signal:life.signal});
+  })().then(()=>{if(isCurrent())portraitButton.textContent='CHARACTER READY';}).catch(()=>{if(isCurrent())portraitButton.textContent='RETRY CHARACTER';}).finally(()=>{if(isCurrent())portraitButton.disabled=false;});},{signal:life.signal});
   const buttons=[...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
   const search=root.querySelector<HTMLInputElement>('#puContentSearch');
   let activeTab='feed';

@@ -136,20 +136,13 @@ export async function loadSkinnedAvatar(options: {
     return loader.parseAsync(bytes,new URL('.',response.url).href);
   })() : await loader.loadAsync(options.modelUrl);
   if(options.signal?.aborted){
-    gltf.scene.traverse(object=>{
-      const mesh=object as THREE.Mesh;
-      if(!mesh.isMesh)return;
-      mesh.geometry?.dispose();
-      for(const material of (Array.isArray(mesh.material)?mesh.material:[mesh.material])){
-        for(const value of Object.values(material))if((value as THREE.Texture|undefined)?.isTexture)(value as THREE.Texture).dispose();
-        material.dispose();
-      }
-    });
+    releaseLoadedScene(gltf.scene);
     throw new DOMException('Aborted','AbortError');
   }
 
   const root = gltf.scene;
   root.name = 'rb-skinned-avatar';
+  try{
   assertProductionHumanoid(root, gltf.animations);
   const { bounds, height } = prepareModel(root, options.targetHeight ?? 1.82);
   const mixer = new THREE.AnimationMixer(root);
@@ -174,6 +167,7 @@ export async function loadSkinnedAvatar(options: {
   };
   setAvatarMotion(runtime, 'idle', 0);
   return runtime;
+  }catch(error){releaseLoadedScene(root);throw error;}
 }
 
 export function setAvatarMotion(runtime: SkinnedAvatarRuntime, motion: AvatarMotion, fadeSeconds = 0.18): void {
@@ -198,7 +192,8 @@ export function setAvatarMotion(runtime: SkinnedAvatarRuntime, motion: AvatarMot
     next.clampWhenFinished = false;
   }
   next.play();
-  beginMotionBlend(runtime,next,entries,naturalMotionFade(runtime.currentMotion,motion,fadeSeconds));
+  const gait=new Set<THREE.AnimationAction>();for(const key of ['walk','run']){const action=runtime.actions.get(key);if(action)gait.add(action);}
+  beginMotionBlend(runtime,next,entries,naturalMotionFade(runtime.currentMotion,motion,fadeSeconds),gait.has(next)?gait:undefined);
   runtime.currentAction = next;
   runtime.currentMotion = motion;
 }
@@ -219,12 +214,10 @@ export function refreshAvatarBounds(runtime: SkinnedAvatarRuntime): THREE.Box3 {
   return runtime.bounds;
 }
 
-export function disposeSkinnedAvatar(runtime: SkinnedAvatarRuntime): void {
-  clearMotionBlend(runtime);
-  if(runtime.dispose){runtime.dispose();return;}
-  runtime.mixer.stopAllAction();runtime.mixer.uncacheRoot(runtime.root);
+// Dispose resources owned by one loaded GLTF scene exactly once.
+function releaseLoadedScene(root:THREE.Object3D):void{
   const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>(),skeletons=new Set<THREE.Skeleton>();
-  runtime.root.traverse(object=>{
+  root.traverse(object=>{
     const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;
     if(mesh.geometry)geometries.add(mesh.geometry);
     for(const material of(Array.isArray(mesh.material)?mesh.material:[mesh.material])){
@@ -237,6 +230,15 @@ export function disposeSkinnedAvatar(runtime: SkinnedAvatarRuntime): void {
   for(const texture of textures)texture.dispose();
   for(const material of materials)material.dispose();
   for(const geometry of geometries)geometry.dispose();
+}
+
+const disposedRuntimes=new WeakSet<SkinnedAvatarRuntime>();
+export function disposeSkinnedAvatar(runtime: SkinnedAvatarRuntime): void {
+  if(disposedRuntimes.has(runtime))return;disposedRuntimes.add(runtime);
+  clearMotionBlend(runtime);
+  if(runtime.dispose){runtime.dispose();return;}
+  runtime.mixer.stopAllAction();runtime.mixer.uncacheRoot(runtime.root);
+  releaseLoadedScene(runtime.root);
 }
 
 export function qualityProfile() {

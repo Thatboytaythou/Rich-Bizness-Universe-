@@ -14,6 +14,7 @@ export const BUCKETS = Object.freeze({
   musicCovers: 'music-covers',
   podcastAudio: 'podcast-audio',
   podcastCovers: 'podcast-covers',
+  podcastVideo: 'podcast-video',
   radioCovers: 'radio-covers',
   sportsMedia: 'sports-media',
   sportsClips: 'sports-clips',
@@ -24,3 +25,10 @@ export const BUCKETS = Object.freeze({
 } as const);
 
 export type BucketName = (typeof BUCKETS)[keyof typeof BUCKETS];
+
+// Canonical upload access: unknown and legacy bucket names are not admitted.
+const publicBuckets:ReadonlySet<string>=new Set(Object.values(BUCKETS).filter(bucket=>bucket!==BUCKETS.storeDigital));
+export function uploadBucketMode(bucket:unknown,isPublic:unknown):'public'|'private'|null{
+ if(bucket===BUCKETS.storeDigital&&isPublic===false)return 'private';
+ return typeof bucket==='string'&&publicBuckets.has(bucket)&&isPublic===true?'public':null;
+}

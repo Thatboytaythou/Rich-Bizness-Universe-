@@ -9,7 +9,7 @@ permissions:
 jobs:
   portal-component:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -17,7 +17,7 @@ jobs:
       - name: Install isolated browser runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rb-component" --ignore-scripts --no-audit --no-fund playwright@1.55.1 typescript@5.9.2 three@0.179.1 sharp@0.34.5
-          "$RUNNER_TEMP/rb-component/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/rb-component/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Generate original responsive scene
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
@@ -30,13 +30,29 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-profile-component.mjs
+      - name: Exercise actual Feed media and request lifecycle in Chromium and WebKit
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-feed-component.mjs
+      - name: Verify actual Gallery reconciliation and Watch playback CSS across both engines
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-media-layout.mjs
+      - name: Exercise actual Sports recovery in Chromium and WebKit
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-sports-component.mjs
+      - name: Exercise actual private Messages controller in Chromium
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-messages-component.mjs
       - name: Render original meshes and game paint helpers in WebGL and Canvas
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-original-assets.mjs
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,10 +62,11 @@ jobs:
           node-version: '24'
       - name: Install application and isolated browser runner
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build exact checked-out commit using nonfunctional public fixture configuration
+        id: compiled
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://rb-browser-fixture.invalid
           NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_fixture_not_a_real_key
@@ -72,3 +89,39 @@ jobs:
             sleep 1
           done
           node scripts/browser-release-smoke.mjs
+
+      - name: Render all 28 actual compiled game entries in offline Chromium
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+        run: node scripts/browser-game-matrix.mjs
+      - name: Render actual exported male and female fitted character rigs
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+        run: node scripts/browser-character-geometry.mjs
+      - name: Install WebKit for mobile Safari engine coverage
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        run: '"$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps webkit'
+      - name: Cross-engine mobile route and orientation matrix
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+        run: node scripts/browser-device-matrix.mjs
+      - name: Test actual isolated two-participant LiveKit WebRTC transport
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+        run: |
+          set -euo pipefail
+          node_ip="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
+          test -n "$node_ip"
+          printf 'room:\n  auto_create: false\n' > "$RUNNER_TEMP/rb-livekit-fixture.yaml"
+          docker run -d --name rb-fixture-livekit --network host -v "$RUNNER_TEMP/rb-livekit-fixture.yaml:/etc/livekit-fixture.yaml:ro" livekit/livekit-server:v1.9.11 --dev --config /etc/livekit-fixture.yaml --bind 127.0.0.1 --node-ip "$node_ip"
+          export RB_LIVEKIT_FIXTURE_IP="$node_ip"
+          trap 'docker logs --tail 50 rb-fixture-livekit; docker rm -f rb-fixture-livekit >/dev/null' EXIT
+          for i in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:7880/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/browser-livekit-transport.mjs

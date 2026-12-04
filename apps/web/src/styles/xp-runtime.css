@@ -17,3 +17,6 @@
 .rb-xp-actions a:focus-visible,.rb-xp-dock button:focus-visible{outline:2px solid #f4cf69;outline-offset:2px}
 .rb-xp-disclaimer{margin:11px 0 0;font-size:.58rem;line-height:1.45;color:rgba(255,255,255,.57)}
 @media(prefers-reduced-motion:reduce){.rb-xp-dock b{transition:none!important}}
+
+/* Section layouts must leave the closed progression panel out of hit testing. */
+.rb-xp-dock > section[hidden] { display:none !important; }

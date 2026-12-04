@@ -1,4 +1,5 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
+import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
 import '../../styles/broadcast-cinema-podcast.css';
 
@@ -18,7 +19,8 @@ export async function mount(): Promise<void> {
   const host = window as CleanupHost;
   const mountEpoch = root.dataset.pageEpoch ?? '';
   let destroyed = false;
-  const isCurrent = () => !destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-podcast-v4';
+  const identity=bindSectionIdentity(root);
+  const isCurrent = () =>identity.current()&&!destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-podcast-v4';
 
   const user = getAuthSnapshot().user;
   const userId = user?.id ?? null;
@@ -42,7 +44,7 @@ export async function mount(): Promise<void> {
   let networkChannel: Channel | null = null;
   let commentChannel: Channel | null = null;
   let listenerChannel: Channel | null = null;
-  let loading = false;
+  let loading = false;let commentBusy=false;
   let queued = false;
   let refreshTimer: number | undefined;
   let statusTimer: number | undefined;
@@ -62,7 +64,7 @@ export async function mount(): Promise<void> {
   };
 
   const requireUser = () => { if (userId) return true; location.assign(`/tap-in.html?next=${encodeURIComponent(location.pathname + location.search)}`); return false; };
-  const action = async (name: string, payload: Row) => { const { data, error } = await supabase.rpc('rb_podcast_action', { p_action: name, p_payload: payload }); if (error) throw error; return (data ?? {}) as Row; };
+  const action = async (name: string, payload: Row) => {if(!isCurrent())throw Error('Section no longer active'); const { data, error } = await supabase.rpc('rb_podcast_action', { p_action: name, p_payload: payload }); if (error) throw error; return (data ?? {}) as Row; };
   const visible = () => showId === 'all' ? snapshot.episodes ?? [] : (snapshot.episodes ?? []).filter((episode) => String(episode.show_id) === showId);
   const activeIndex = () => visible().findIndex((episode) => String(episode.id) === String(active?.id ?? ''));
 
@@ -174,15 +176,16 @@ export async function mount(): Promise<void> {
 
   const scheduleLoad = (episodeId?: string) => { if (!isCurrent()) return; window.clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()&&(!episodeId||String(active?.id)===episodeId)) void load(active?.id ? String(active.id) : undefined, false); }, 180); };
 
-  form.onsubmit = async (event) => { event.preventDefault(); if (!active || !requireUser() || !isCurrent()) return; const body = input.value.trim(); if (!body) return; const button = form.querySelector<HTMLButtonElement>('button')!; button.disabled = true; try { await action('comment', { episode_id: active.id, body }); if (!isCurrent()) return; input.value = ''; await load(String(active.id), false); } catch (error) { setStatus(error instanceof Error ? error.message : 'Comment failed', true); } finally { if (isCurrent()) button.disabled = false; } };
+  form.onsubmit = async (event) => { event.preventDefault(); if (!active || !requireUser() || !isCurrent()||commentBusy) return; const body = input.value.trim(); if (!body) return; const button = form.querySelector<HTMLButtonElement>('button')!; button.disabled = true;commentBusy=true;const episodeId=String(active.id); try { await action('comment', { episode_id: episodeId, body }); if (!isCurrent()||String(active?.id)!==episodeId) return; input.value = ''; await load(episodeId, false); } catch (error) { setStatus(error instanceof Error ? error.message : 'Comment failed', true); } finally {commentBusy=false; if (isCurrent()) button.disabled = false; } };
 
   root.querySelector<HTMLButtonElement>('#podcastPrev')!.onclick = () => void moveQueue(-1);
   root.querySelector<HTMLButtonElement>('#podcastNext')!.onclick = () => void moveQueue(1);
   root.querySelector<HTMLButtonElement>('#podcastToggle')!.onclick = () => { const media = getMedia(); if (!media) return setStatus('This episode has no playable media source.', true); if (media.paused) void playActive(); else media.pause(); };
 
+  const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup = async () => {
     if (destroyed) return;
-    destroyed = true;
+    destroyed = true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
     requestEpoch++;selectionEpoch++;commentEpoch++;
     window.clearTimeout(refreshTimer);
     window.clearTimeout(statusTimer);

@@ -29,3 +29,27 @@ jobs:
         env:
           PGPASSWORD: fixture_only
         run: psql -h 127.0.0.1 -U postgres -d rb_fixture -v ON_ERROR_STOP=1 -f scripts/test-organization-db.sql
+      - name: Test Live room access, refund reconciliation, and role grants in isolated PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_live_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_live_fixture -v ON_ERROR_STOP=1 -f scripts/test-live-room-security-db.sql
+      - name: Test Store V2 owner guard in a separate disposable database
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_store_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_store_fixture -v ON_ERROR_STOP=1 -f scripts/test-store-checkout-db.sql
+      - name: Race two Runner players against the canonical room RPC in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_runner_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_runner_fixture -v ON_ERROR_STOP=1 -f scripts/test-runner-rooms-db.sql
+      - name: Verify production-observed ACL matrix in separate disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_recovery_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_recovery_fixture -v ON_ERROR_STOP=1 -f scripts/test-recovery-acl-db.sql

@@ -1,4 +1,6 @@
+import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
+import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
 import '../../styles/rich-sound.css';
 
@@ -19,8 +21,7 @@ export async function mount(): Promise<void> {
 
   const user = getAuthSnapshot().user;
   const userId = user?.id ?? null;
-  const anonymousId = sessionStorage.getItem('rb_radio_anon') || crypto.randomUUID();
-  sessionStorage.setItem('rb_radio_anon', anonymousId);
+  const anonymousId = browserSessionId('rb_radio_anon','session');
 
   root.innerHTML = `<main class="sound-universe radio-universe"><div class="sound-wrap">
     <header class="sound-head"><a href="/portal.html">←</a><div class="sound-brand"><small>RICH BIZNESS LIVE AUDIO</small><h1>RADIO UNIVERSE</h1></div><nav class="sound-nav"><a href="/music.html">MUSIC</a><a href="/podcast.html">PODCAST</a><a class="active" href="/radio.html">RADIO</a></nav></header>
@@ -65,7 +66,8 @@ export async function mount(): Promise<void> {
   let messageTimer: number | undefined;
   let autoplayAfterSelect = false;
 
-  const isCurrent = () => !destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-radio-v4';
+  const identity=bindSectionIdentity(root);
+  const isCurrent = () =>identity.current()&&!destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-radio-v4';
   const setMessage = (text: string, error = false) => {
     if (!isCurrent()) return;
     message.textContent = text;
@@ -74,7 +76,7 @@ export async function mount(): Promise<void> {
     messageTimer = window.setTimeout(() => { if (isCurrent() && message.textContent === text) message.textContent = ''; }, 3200);
   };
   const requireUser = () => { if (userId) return true; location.assign(`/tap-in.html?next=${encodeURIComponent(location.pathname + location.search)}`); return false; };
-  const action = async (name: string, payload: Row) => { const { data, error } = await supabase.rpc('rb_radio_action', { p_action: name, p_payload: payload }); if (error) throw error; return (data ?? {}) as Row; };
+  const action = async (name: string, payload: Row) => {if((getAuthSnapshot().user?.id??null)!==userId)throw Error('Identity changed'); const { data, error } = await supabase.rpc('rb_radio_action', { p_action: name, p_payload: payload }); if (error) throw error; return (data ?? {}) as Row; };
   const activeIndex = () => stations.findIndex((station) => String(station.id) === String(active?.id ?? ''));
 
   const renderMetrics = () => {
@@ -177,7 +179,7 @@ export async function mount(): Promise<void> {
       stations = snapshot.stations ?? [];
       active = stations.find((station) => String(station.id) === String(snapshot.active_id)) ?? stations[0] ?? null;
       renderMetrics(); renderList(); renderComments();
-      if (active) bindActive(); else { hero.innerHTML = '<div class="sound-empty">No radio stations are public yet.</div>'; player.hidden = true; }
+      if (active) bindActive(); else {audio.pause();audio.removeAttribute('src');audio.load();hero.innerHTML = '<div class="sound-empty">No radio stations are public yet.</div>'; player.hidden = true; }
     } catch (error) {
       if (!isCurrent()||selection!==selectionEpoch) return;
       snapshot = {};
@@ -215,9 +217,10 @@ export async function mount(): Promise<void> {
   audio.onplay = () => { if (isCurrent()){q<HTMLButtonElement>('#radioToggle').textContent = 'Ⅱ';void startSession().catch(()=>undefined);} };
   audio.onpause = () => { if (isCurrent()){q<HTMLButtonElement>('#radioToggle').textContent = '▶';void closeSession();} };
 
+  const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup = async () => {
     if (destroyed) return;
-    destroyed = true;selectionEpoch++;commentEpoch++;
+    destroyed = true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);selectionEpoch++;commentEpoch++;
     window.clearTimeout(refreshTimer); window.clearTimeout(messageTimer);
     audio.pause(); audio.removeAttribute('src'); audio.load();
     await closeSession();

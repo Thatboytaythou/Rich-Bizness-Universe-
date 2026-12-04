@@ -1,18 +1,13 @@
 name: Rich Bizness browser release smoke
 on:
   push:
-    branches: [release/v1-foundation]
+    branches: [release/v1-foundation, development/omni-domain-adaptive]
   workflow_dispatch:
     inputs:
       candidate:
-        description: Exact Rich Bizness Vercel preview URL
+        description: Exact Rich Bizness candidate deployment URL (must match checked-out commit)
         required: true
         type: string
-      authenticated:
-        description: Run read-only authenticated checks with a dedicated test identity
-        required: false
-        default: false
-        type: boolean
 permissions:
   contents: read
   deployments: read
@@ -56,7 +51,7 @@ jobs:
           node-version: '24'
       - name: Install application and isolated browser runner
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build exact checked-out commit using nonfunctional public fixture configuration
@@ -82,9 +77,13 @@ jobs:
             sleep 1
           done
           node scripts/browser-release-smoke.mjs
+  # The trusted PR #89 push now reaches the same existing browser-test environment.
+  # Manual dispatch alone is unavailable while the default branch lacks this file.
   hosted-browser:
-    if: github.event_name == 'workflow_dispatch'
-    needs: browser
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
+    needs: [browser, portal-component]
+    outputs:
+      candidate: ${{ steps.resolve.outputs.candidate }}
     environment: browser-test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -97,9 +96,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Resolve matching Vercel deployment
+        id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          MANUAL_URL: ${{ inputs.candidate }}
+          MANUAL_URL: ${{ inputs.candidate || '' }}
         shell: bash
         run: |
           node --input-type=module <<'JS'
@@ -107,15 +107,17 @@ jobs:
           const repo=process.env.GITHUB_REPOSITORY,sha=process.env.GITHUB_SHA;
           const headers={Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'};
           async function read(path){const r=await fetch('https://api.github.com/repos/'+repo+path,{headers});if(!r.ok)throw Error('GitHub deployment API '+r.status);return r.json();}
-          const allowed=value=>{try{const u=new URL(value);return u.protocol==='https:'&&/^rich-bizness-[a-z0-9]+-rich-bizness-llc\.vercel\.app$/.test(u.hostname)?u.origin:null;}catch{return null;}};
+          const allowed=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash&&/^rich-bizness-[a-z0-9]+-rich-bizness-llc\.vercel\.app$/.test(u.hostname)?u.origin:null;}catch{return null;}};
           let url=allowed(process.env.MANUAL_URL);
+          if(process.env.MANUAL_URL&&!url)throw Error('Invalid candidate origin; provide only the exact approved Vercel deployment URL.');
           for(let attempt=0;!url&&attempt<35;attempt++){
             const deployments=await read('/deployments?sha='+sha+'&per_page=20');
-            for(const d of deployments){if(d.sha!==sha)continue;const statuses=await read('/deployments/'+d.id+'/statuses?per_page=10');const success=statuses.find(s=>s.state==='success');url=allowed(success?.environment_url)||allowed(success?.target_url);if(url)break;}
+            for(const d of deployments){if(d.sha!==sha)continue;const statuses=await read('/deployments/'+d.id+'/statuses?per_page=10');for(const success of statuses.filter(s=>s.state==='success')){url=allowed(success.environment_url)||allowed(success.target_url);if(url)break;}if(url)break;}
             if(!url)await new Promise(r=>setTimeout(r,10000));
           }
-          if(!url)throw Error('Exact Vercel deployment URL unavailable; run with the candidate URL.');
+          if(!url)throw Error('Exact Vercel deployment URL unavailable from GitHub deployment metadata; hosted gate is blocked, not passed.');
           appendFileSync(process.env.GITHUB_ENV,'RB_BROWSER_URL='+url+'\nRB_EXPECTED_COMMIT='+sha+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'candidate='+url+'\n');
           JS
       - name: Execute actual mobile Chromium smoke
         env:
@@ -123,7 +125,7 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
   authenticated-browser:
-    if: github.event_name == 'workflow_dispatch' && inputs.authenticated
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
     needs: hosted-browser
     environment: browser-test
     runs-on: ubuntu-24.04
@@ -139,7 +141,7 @@ jobs:
       - name: Read-only authenticated browser verification
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
-          RB_BROWSER_URL: ${{ inputs.candidate }}
+          RB_BROWSER_URL: ${{ needs.hosted-browser.outputs.candidate }}
           RB_EXPECTED_COMMIT: ${{ github.sha }}
           RB_REQUIRE_AUTH: '1'
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

@@ -1,0 +1,42 @@
+reset role;
+create table public.live_streams(id uuid primary key,creator_id uuid,status text,access_type text);
+create table public.live_stream_members(stream_id uuid,user_id uuid,status text);
+create table public.live_stream_purchases(stream_id uuid,user_id uuid,status text,stripe_payment_intent_id text,purchased_at timestamptz,refunded_amount_cents integer);
+create table public.vip_live_access(stream_id uuid,user_id uuid,access_status text,expires_at timestamptz);
+create table public.live_stream_bans(stream_id uuid,banned_user_id uuid,expires_at timestamptz);
+create table public.rb_stripe_refund_review(payment_intent_id text,refunded_cents integer);
+create function public.rb_is_admin(integer) returns boolean language sql stable as $$select false$$;
+create function public.rb_authorize_livekit_room(text) returns jsonb language sql stable as $$select '{}'::jsonb$$;
+insert into public.live_streams values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111','live','paid');
+insert into public.live_stream_members values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','active');
+\ir ../docs/development/live-entitlement-proposal.sql
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $$begin
+ if public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'attendance authorized payment';end if;
+ if public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111') then raise exception 'identity impersonation';end if;
+ if has_function_privilege(current_user,'public.rb_authorize_livekit_room(text)','execute') then raise exception 'legacy RPC callable';end if;
+end$$;
+reset role;
+insert into public.live_stream_purchases values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','paid','pi_fixture123',now(),0);
+set role authenticated;
+do $$begin if not public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'verified payment denied';end if;end$$;
+reset role;
+insert into public.rb_stripe_refund_review values('pi_fixture123',1);
+set role authenticated;
+do $$begin if public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'refund access retained';end if;end$$;
+reset role;
+update public.live_streams set access_type='vip';
+insert into public.vip_live_access values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','active',now()-interval '1 second');
+set role authenticated;
+do $$begin if public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'expired VIP access';end if;end$$;
+reset role;
+update public.vip_live_access set expires_at=now()+interval '1 hour';
+set role authenticated;
+do $$begin if not public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'verified VIP denied';end if;end$$;
+reset role;
+insert into public.live_stream_bans values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222',null);
+set role authenticated;
+do $$begin if public.rb_live_can_access('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then raise exception 'banned viewer authorized';end if;end$$;
+reset role;
+\echo Live entitlement SQL fixture passed

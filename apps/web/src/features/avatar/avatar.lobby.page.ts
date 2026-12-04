@@ -1,10 +1,17 @@
 import {renderScheduler} from '../../core/experience/render-scheduler';
 import * as THREE from 'three';
 import {automotiveShell,foliageGeometry,streetVehicleBody,streetLampLens} from './avatar.visual.assets';
-import {createCinematicSky,createGroundShade,glassGradient} from './avatar.cinematic.depth';
+import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} from './avatar.cinematic.depth';
 import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
 import {studioFrameInterval} from './avatar.energy.motion';
 import {nextRenderScale} from './avatar.render.budget';
+import {parkedVehicleBounds,vehicleLampLevels} from './world.vehicle.contact';
+import {smoothWorldHeading,clearWorldView} from './world.camera';
+import {createTransitionFx} from './avatar.transition.fx';
+import {createFootContact} from './avatar.foot.contact';
+import {boundedMotion,dampedTravel,advanceJump,radialInput,chooseWorldMotion} from './avatar.locomotion';
+import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
+import {studioRenderExtent} from './avatar.render.budget';
 import {createCharacterLightMap} from './avatar.light-map';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
@@ -176,6 +183,7 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const carPositions = [
     [-4.9, -17, 0], [4.9, -31, Math.PI], [-4.9, -50, 0], [4.9, -67, Math.PI]
   ] as const;
+  world.userData.parkedVehicleObstacles=carPositions.map(([x,z,yaw])=>parkedVehicleBounds(x,z,yaw));
   // Shared original automotive shell: curved longitudinal sections, no stock cube cabin.
   const bodyShells=[0,1,2].map(i=>streetVehicleBody(i,mobile));
   const roofShell=automotiveShell([[-1.02,.58,.59,.71],[-.78,.63,.65,.91],[-.44,.67,.67,1.15],[.28,.67,.67,1.18],[.58,.64,.65,1.06],[.99,.59,.59,.72]],mobile?16:28);
@@ -187,6 +195,7 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const wheelGeo=new THREE.CylinderGeometry(.29,.29,.20,22),rimGeo=new THREE.CylinderGeometry(.18,.18,.212,16);
   const hubGeo=new THREE.CylinderGeometry(.07,.07,.23,12),spokeGeo=new THREE.BoxGeometry(.023,.28,.022);
   const rimMat=new THREE.MeshStandardMaterial({color:0x8b9a9e,metalness:.82,roughness:.25}),headMat=new THREE.MeshBasicMaterial({color:0xffebc9}),tailMat=new THREE.MeshBasicMaterial({color:0xbe273b});
+  world.userData.setVehicleDaylight=(daylight:number)=>{const levels=vehicleLampLevels(daylight);headMat.color.setHex(0xffebc9).multiplyScalar(levels.head);tailMat.color.setHex(0xbe273b).multiplyScalar(levels.tail);};
   const lampLenses=[-1,1].map(side=>({front:streetLampLens(false,side,mobile),rear:streetLampLens(true,side,mobile)}));
   const spokeMatrices:THREE.Matrix4[]=[];const spokeDummy=new THREE.Object3D();let showcase:THREE.Group|undefined;
   carPositions.forEach(([x, z, rotation], index) => {
@@ -230,7 +239,7 @@ export async function mount(): Promise<void> {
   let renderer: THREE.WebGLRenderer | null = null;let lightMap:THREE.WebGLRenderTarget|undefined;
   let avatarRuntime: SkinnedAvatarRuntime | null = null;
   let world: THREE.Group | null = null;
-  let graphicsFailed=false;let stopFrames=()=>{};let syncFrames=()=>{};
+  let transition:ReturnType<typeof createTransitionFx>|undefined;let graphicsFailed=false;let stopFrames=()=>{};let syncFrames=()=>{};
   let phoneLimit=640,playbackRate=1;let renderScale=1,averageFrame=32,frameSamples=0,lastAdapt=0,lastTelemetry=0;let resize = () => {};let observer:ResizeObserver|undefined;let worldVisibility:IntersectionObserver|undefined;let worldVisible=true;let stopExperience=()=>{};let stopLife=()=>{};
   const abort = new AbortController();
   const isCurrent = () => !disposed && root.dataset.pageEpoch === epoch && root.dataset.pageOwner === OWNER;
@@ -242,7 +251,7 @@ export async function mount(): Promise<void> {
     stopFrames();
     window.removeEventListener('resize', resize);observer?.disconnect();worldVisibility?.disconnect();
     if (avatarRuntime) disposeSkinnedAvatar(avatarRuntime);
-    if (world) disposeObject(world);
+    transition?.dispose();if (world) disposeObject(world);
     lightMap?.dispose();renderer?.dispose();renderer?.forceContextLoss();
     const host = window as CleanupHost;
     if (host.__rbPageCleanup === cleanup) host.__rbPageCleanup = null;
@@ -268,13 +277,13 @@ export async function mount(): Promise<void> {
   }
   if(!isCurrent())return;
   const cameraConfig = controller.camera_config ?? {};
-  const moveSpeed = Math.min(2.2,Math.max(1,Number(controller.move_speed ?? 2.2)));
-  const sprintSpeed = Math.min(4.2,Math.max(2.5,Number(controller.sprint_speed ?? 4.2)));
-  const jumpForce = Number(controller.jump_force ?? 6.8);
-  const gravity = Number(controller.gravity ?? 18);
-  const acceleration = Number(controller.acceleration ?? 20);
-  const deceleration = Number(controller.deceleration ?? 16);
-  const turnSpeed = Number(controller.turn_speed ?? 8);
+  const moveSpeed=boundedMotion(controller.move_speed,2.2,1,2.2);
+  const sprintSpeed=boundedMotion(controller.sprint_speed,4.2,2.5,4.2);
+  const jumpForce=boundedMotion(controller.jump_force,6.8,3,8);
+  const gravity=boundedMotion(controller.gravity,18,12,30);
+  const acceleration=boundedMotion(controller.acceleration,20,3,30);
+  const deceleration=boundedMotion(controller.deceleration,16,3,30);
+  const turnSpeed=boundedMotion(controller.turn_speed,8,2,16);
 
   root.innerHTML = `<main class="al-shell"><header><h1>${definition.title}</h1><nav><a href="/avatar-characters.html">CUSTOMIZE</a><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></nav></header><div class="al-experience"><span id="alExperienceMode"></span><span id="alGuide" role="status" hidden></span><a href="/meta.html">World Exchange ↗</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><section class="al-play"><div class="al-hud"><span class="al-mode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em>${esc(build.toUpperCase())} · ${esc(character.look.collection==='none'?character.look.outfit.toUpperCase()+' OUTFIT':ELITE_COLLECTIONS[character.look.collection as Collection]?.title??'ELITE')}</em></div></div><div class="al-stage"><canvas id="lobbyCanvas"></canvas><div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div><div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">CHARACTER</button><button type="button" data-camera="wide" aria-pressed="false">EXPLORE</button><button type="button" data-camera="turn">TURN VIEW</button></div><div class="al-controls"><div class="joystick" id="joystick"><div id="stick"></div></div><div class="actions"><button data-action="jump">JUMP</button><button data-action="run">SPRINT</button><button data-action="power">POWER</button><button data-action="idle">RESET</button></div></div></section><section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">MOVE TO A MARKER</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p><p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
 
@@ -291,10 +300,11 @@ export async function mount(): Promise<void> {
   scene.fog = new THREE.Fog(0xa9c9d8, 32, 130);
   const camera = new THREE.PerspectiveCamera(THREE.MathUtils.clamp(Number(cameraConfig.fov ?? 48)||48,38,58), 1, .08, 180);
   const baseDistance = Math.min(5.8,Math.max(4.5, Number(cameraConfig.distance ?? 5.4)||5.4));
-  let cameraMode:'close'|'wide'='close',cameraYaw=0;const cameraTools=root.querySelectorAll<HTMLButtonElement>('[data-camera]');
+  let cameraMode:'close'|'wide'='close',cameraYaw=0,requestedYaw=0;const cameraTools=root.querySelectorAll<HTMLButtonElement>('[data-camera]');
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
+  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');phoneLimit=device.initialEdge;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
   const failure=(message:string)=>{if(graphicsFailed||disposed)return;graphicsFailed=true;stopFrames();stopLife();root.querySelector<HTMLElement>('#avatarLoading')?.remove();const panel=document.createElement('div');panel.className='al-loading';panel.setAttribute('role','status');panel.textContent=message+' ';const link=document.createElement('a');link.href='/avatar-characters.html';link.textContent='Return to Avatar Studio';const retry=document.createElement('a');retry.href=location.pathname+location.search;retry.textContent='Retry 3D';retry.style.marginInlineStart='12px';panel.append(link,retry);canvas.parentElement?.append(panel);canvas.dataset.rbRenderState='failed';root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=true);};
   try{renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: mobile?'low-power':'high-performance' });}catch{failure('3D graphics unavailable. Your saved Rich ID is unchanged.');return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failure('3D graphics paused. Your saved Rich ID is unchanged.');},{signal:abort.signal,once:true});
@@ -321,7 +331,7 @@ export async function mount(): Promise<void> {
   rim.position.set(4, 4, -6);
   scene.add(rim);
   world=district==='city'?addStreetWorld(scene,abort.signal,mobile):new THREE.Group();if(district!=='city')scene.add(world);
-  const districtScene=createDistrictScene(district);world.add(districtScene.group);
+  const districtScene=createDistrictScene(district);world.add(districtScene.group);if(district==='city'&&Array.isArray(world.userData.parkedVehicleObstacles))districtScene.obstacles.push(...world.userData.parkedVehicleObstacles);
   let experience=getExperience();
   const cityLight=(now:Date)=>{const hour=now.getHours()+now.getMinutes()/60;return Math.max(.18,Math.sin((hour-6)/12*Math.PI));};
   let lastCityLight=0;const applyExperience=(value:Experience)=>{experience=value;const mode=resolveVisual(value.visual,'avatar');canvas.dataset.rbVisualMode=mode;canvas.dataset.rbBehaviorMode=value.behavior;
@@ -332,9 +342,9 @@ export async function mount(): Promise<void> {
     if(district==='personal'&&evening){sun.intensity=1.1;hemi.intensity=.95;fill.intensity=.85;rim.color.setHex(0xffbd72);rim.intensity=1.7;}
     if(district==='creative'){sun.intensity=1.8;hemi.intensity=1.6;rim.color.setHex(0x57c8a5);rim.intensity=2.7;}
     if(district==='personal'&&!evening){sun.intensity=2.25;hemi.intensity=1.55;fill.intensity=1.2;rim.intensity=1.4;}
-    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
+    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());world?.userData.setVehicleDaylight?.(daylight);const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.45+1.1*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
     root.querySelector<HTMLElement>('#alExperienceMode')!.textContent=mode+' · '+value.behavior;
-    const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick to move. Sprint, jump or pose, then explore a world.';
+    const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick or WASD to move, Space to jump, Shift to sprint and E to interact.';
     if(value.behavior==='manual')avatarRuntime?.expression?.('neutral');
   };
   applyExperience(experience);stopExperience=subscribeExperience(applyExperience);
@@ -353,7 +363,7 @@ export async function mount(): Promise<void> {
   canvas.dataset.rbModelState=original?'textured-human':'unsaved-textured-human';
   if (!isCurrent()) { disposeSkinnedAvatar(avatarRuntime); return; }
   avatarRuntime.root.position.set(definition.spawn[0],0,definition.spawn[1]);
-  scene.add(avatarRuntime.root);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
+  scene.add(avatarRuntime.root);transition=createTransitionFx(mobile,device.constrained);scene.add(transition.group);canvas.dataset.rbFxBudget=String(transition.count);const fxTint=aura==='Neon Phantom'?0x897aff:aura==='Diamond Mist'?0x91dfff:0x65dba6;const fireFx=(kind:'arrival'|'power'|'landing')=>{if(!transition||!avatarRuntime)return;transition.group.position.set(avatarRuntime.root.position.x,0,avatarRuntime.root.position.z);transition.start(kind,fxTint,avatarRuntime.height,reducedFx.matches);};fireFx('arrival');const feet=createFootContact(avatarRuntime.root);canvas.dataset.rbFootChains=String(feet.chains);avatarRuntime.root.traverse(o=>{if((o as THREE.Mesh).isMesh){o.castShadow=!mobile;o.receiveShadow=!mobile;}});
   root.querySelector<HTMLElement>('#avatarLoading')?.remove();
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d')!;const grad=ctx.createRadialGradient(64,64,3,64,64,62);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const shadowTexture=new THREE.CanvasTexture(shadowCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.9),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;world.add(contact);
 
@@ -361,19 +371,20 @@ export async function mount(): Promise<void> {
   const stick = root.querySelector<HTMLElement>('#stick')!;
   let joyX = 0;
   let joyY = 0;
-  let sprint = false;
+  let sprint = false,keyboardSprint=false;
   let verticalVelocity = 0;
   let grounded = true;
   let powerTimer = 0;
-  let dragging = false;
+  let activePointer:number|null=null;
   const velocity = new THREE.Vector3();
-  const verticalAxis=new THREE.Vector3(0,1,0),stationary=new THREE.Vector3();
+  const verticalAxis=new THREE.Vector3(0,1,0);
   const desiredVelocity = new THREE.Vector3();
 
   const setJoy = (clientX: number, clientY: number) => {
     const rect = joystick.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
+    if(rect.width<1||rect.height<1)return;
     let x = (clientX - cx) / (rect.width * .34);
     let y = (clientY - cy) / (rect.height * .34);
     const length = Math.hypot(x, y);
@@ -383,40 +394,38 @@ export async function mount(): Promise<void> {
     stick.style.transform = `translate(${x * 24}px,${y * 24}px)`;
   };
   joystick.onpointerdown = (event) => {
-    dragging = true;
-    joystick.setPointerCapture(event.pointerId);
-    setJoy(event.clientX, event.clientY);
+    if(activePointer!==null||event.button!==0)return;
+    activePointer=event.pointerId;try{joystick.setPointerCapture(event.pointerId);}catch{/* window release handles older browsers */}
+    setJoy(event.clientX,event.clientY);
   };
-  joystick.onpointermove = (event) => { if (dragging) setJoy(event.clientX, event.clientY); };
+  joystick.onpointermove = (event) => { if (activePointer===event.pointerId) setJoy(event.clientX,event.clientY); };
   const release = () => {
-    dragging = false;
+    const pointer=activePointer;activePointer=null;if(pointer!==null){try{if(joystick.hasPointerCapture(pointer))joystick.releasePointerCapture(pointer);}catch{}}
     joyX = 0;
     joyY = 0;
     stick.style.transform = 'translate(0,0)';
   };
-  joystick.onpointerup = release;
-  joystick.onpointercancel = release;joystick.onlostpointercapture=release;
-  const keys=new Set<string>();const updateKeys=()=>{joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
-  window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='e'&&activeAction){e.preventDefault();interaction.click();}},{signal:abort.signal});
-  window.addEventListener('keyup',e=>{if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});window.addEventListener('blur',()=>{keys.clear();release();},{signal:abort.signal});
+  const releasePointer=(event:PointerEvent)=>{if(activePointer===event.pointerId){release();updateKeys();}};
+  joystick.onpointerup=releasePointer;joystick.onpointercancel=releasePointer;joystick.onlostpointercapture=releasePointer;window.addEventListener('pointerup',releasePointer,{signal:abort.signal});window.addEventListener('pointercancel',releasePointer,{signal:abort.signal});
+  const triggerJump=()=>{if(!grounded||graphicsFailed||disposed)return;powerTimer=0;grounded=false;verticalVelocity=jumpForce;};
+  const keys=new Set<string>();const updateKeys=()=>{if(activePointer!==null)return;joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
+  window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='shift')keyboardSprint=true;if((k===' '||k==='spacebar')&&!e.repeat){e.preventDefault();triggerJump();}if(k==='e'&&activeAction&&!e.repeat){e.preventDefault();interaction.click();}},{signal:abort.signal});
+  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);powerTimer=0;transition?.stop();};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
   interaction.onclick=()=>{if(!activeAction||!avatarRuntime)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
 
   root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
     button.onclick = () => {
       const action = button.dataset.action;
-      if (action === 'jump' && grounded) {
-        grounded = false;
-        verticalVelocity = jumpForce;
-      }
+      if(action==='jump')triggerJump();
       if (action === 'run') {
         sprint = !sprint;
         button.classList.toggle('active', sprint);button.setAttribute('aria-pressed',String(sprint));
       }
-      if (action === 'power' && grounded) powerTimer = 2.4;
+      if(action==='power'&&grounded){powerTimer=2.4;}
       if (action === 'idle') {
         joyX = 0;
         joyY = 0;
-        sprint = false;
+        sprint = false;keyboardSprint=false;
         powerTimer = 0;
         velocity.set(0, 0, 0);
         const sprintButton=root.querySelector<HTMLButtonElement>('[data-action="run"]');sprintButton?.classList.remove('active');sprintButton?.setAttribute('aria-pressed','false');release();keys.clear();
@@ -427,18 +436,18 @@ export async function mount(): Promise<void> {
   resize = () => {
     if (!renderer) return;
     const rect = canvas.getBoundingClientRect();
-    const limit=mobile?phoneLimit:1440;const scale=Math.min(mobile?1.6:quality.dpr,limit/Math.max(1,rect.width,rect.height))*renderScale;const w=Math.max(1,Math.round(rect.width*scale)),h=Math.max(1,Math.round(rect.height*scale));if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    const limit=mobile?phoneLimit:1440;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?1.6:quality.dpr),limit,renderScale,mobile?device.adaptivePixels:1500000);if(!extent)return;const w=extent.width,h=extent.height;canvas.dataset.rbRenderPixels=String(w*h);if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.aspect = rect.width / Math.max(1, rect.height);
     camera.updateProjectionMatrix();
   };
-  window.addEventListener('resize', resize);observer=new ResizeObserver(resize);observer.observe(canvas);worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;syncFrames();},{threshold:.02});worldVisibility.observe(canvas);
+  window.addEventListener('resize', resize);if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(canvas);}if(typeof IntersectionObserver==='function'){worldVisibility=new IntersectionObserver(entries=>{worldVisible=entries[0]?.isIntersecting??true;if(!worldVisible)clearInput();syncFrames();},{threshold:.02});worldVisibility.observe(canvas);}
   resize();
-  cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){cameraYaw=(cameraYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
+  cameraTools.forEach(b=>b.onclick=()=>{if(b.dataset.camera==='turn'){requestedYaw=(requestedYaw+Math.PI/2)%(Math.PI*2);return;}cameraMode=b.dataset.camera==='wide'?'wide':'close';cameraTools.forEach(t=>{if(t.dataset.camera!=='turn')t.setAttribute('aria-pressed',String(t===b));});});
 
   const targetCamera = new THREE.Vector3();
   const cameraLook = new THREE.Vector3();
   camera.position.set(definition.spawn[0],1.65,definition.spawn[1]+3.1);camera.lookAt(definition.spawn[0],avatarRuntime.height*.52,definition.spawn[1]);
-  let activeMotion: AvatarMotion = 'idle';
+  let activeMotion: ReturnType<typeof chooseWorldMotion> = 'idle';
   const presence=createWorldPresence(scene,district,user.id,()=>avatarRuntime?{x:avatarRuntime.root.position.x,y:Math.min(4,Math.max(0,avatarRuntime.root.position.y)),z:avatarRuntime.root.position.z,yaw:Math.atan2(Math.sin(avatarRuntime.root.rotation.y),Math.cos(avatarRuntime.root.rotation.y)),motion:activeMotion}:null,s=>{const el=root.querySelector<HTMLElement>('#rbPresenceStatus');if(el)el.textContent=s;});
   const toggle=root.querySelector<HTMLInputElement>('#rbPresence');if(toggle){toggle.disabled=!original;toggle.onchange=()=>{if(toggle.checked)presence.start();else presence.stop();};document.addEventListener('visibilitychange',()=>{if(document.hidden&&toggle.checked){toggle.checked=false;presence.stop();}},{signal:abort.signal});}
   const recording=root.querySelector<HTMLElement>('#rbRecording');const stopRecording=recording?mountRecordingConsole(recording):()=>{};let lifeStopped=false;stopLife=()=>{if(lifeStopped)return;lifeStopped=true;presence.dispose();stopRecording();if(toggle){toggle.checked=false;toggle.disabled=true;}};
@@ -449,28 +458,22 @@ export async function mount(): Promise<void> {
   const loop = (now=0) => {
     if (disposed || graphicsFailed || !avatarRuntime || !renderer || document.hidden || !worldVisible) return;if(lastFrame&&now-lastFrame<studioFrameInterval(mobile,drawCost,'auto'))return;
     const interval=lastFrame?now-lastFrame:0;lastFrame=now;if(interval>0&&interval<250){averageFrame+=(interval-averageFrame)*.08;frameSamples++;}
-    if(frameSamples>30&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(640,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
+    if(frameSamples>30&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(device.constrained?640:800,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
     if(now-lastTelemetry>1000){lastTelemetry=now;const status=root.querySelector<HTMLElement>('#alPerformance');if(status)status.textContent='~'+Math.round(1000/averageFrame)+' fps · '+Math.round(renderScale*100)+'% render scale';}
-    const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);
+    const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);cameraYaw=smoothWorldHeading(cameraYaw,requestedYaw,dt,reducedFx.matches);
     try{
     world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
-    if(frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
-    const inputMagnitude = Math.min(1, Math.hypot(joyX, joyY));
-    const moving = inputMagnitude > .10;
+    if(!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){void world?.userData.tryDetailedVehicle?.();}
+    const input=radialInput(joyX,joyY),inputMagnitude=input.magnitude;
+    const moving=inputMagnitude>0;
     if(moving)powerTimer=0;
-    const nominal=avatarRuntime.locomotionSpeed?.[sprint?'run':'walk']??(sprint?3.8:1.9);
-    const topSpeed = Math.min(sprint?sprintSpeed:moveSpeed,nominal*1.28);
+    const sprinting=sprint||keyboardSprint;const nominal=avatarRuntime.locomotionSpeed?.[sprinting?'run':'walk']??(sprinting?3.8:1.9);
+    const topSpeed=Math.min(sprinting?sprintSpeed:moveSpeed,nominal*1.28);
 
-    if (moving) {
-      desiredVelocity.set(joyX, 0, joyY).applyAxisAngle(verticalAxis,cameraYaw).normalize().multiplyScalar(topSpeed * inputMagnitude);
-      const blend = Math.min(1, acceleration * dt);
-      velocity.lerp(desiredVelocity, blend);
-    } else {
-      const blend = Math.min(1, deceleration * dt);
-      velocity.lerp(stationary, blend);
-    }
-
-    const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,velocity.x*dt,velocity.z*dt,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
+    desiredVelocity.set(input.x,0,input.y).applyAxisAngle(verticalAxis,cameraYaw).multiplyScalar(topSpeed);
+    const rate=moving?acceleration:deceleration,stepX=dampedTravel(velocity.x,desiredVelocity.x,rate,dt),stepZ=dampedTravel(velocity.z,desiredVelocity.z,rate,dt);velocity.set(stepX.velocity,0,stepZ.velocity);
+    const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,stepX.travel,stepZ.travel,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
+    if(Math.abs(nx-ox-stepX.travel)>1e-5)velocity.x=0;if(Math.abs(nz-oz-stepZ.travel)>1e-5)velocity.z=0;
     const actualSpeed=Math.hypot(nx-ox,nz-oz)/Math.max(dt,.001);
     const nearby=nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):'MOVE TO A MARKER';}
     if (actualSpeed > .11) {
@@ -480,19 +483,13 @@ export async function mount(): Promise<void> {
     }
 
     if (!grounded) {
-      verticalVelocity -= gravity * dt;
-      avatarRuntime.root.position.y += verticalVelocity * dt;
-      if (avatarRuntime.root.position.y <= 0) {
-        avatarRuntime.root.position.y = 0;
-        verticalVelocity = 0;
-        grounded = true;
-      }
+      const flight=advanceJump(avatarRuntime.root.position.y,verticalVelocity,gravity,dt);avatarRuntime.root.position.y=flight.height;verticalVelocity=flight.velocity;grounded=flight.grounded;if(grounded)fireFx('landing');
     }
 
     powerTimer = Math.max(0, powerTimer - dt);
-    const nextMotion: AvatarMotion = powerTimer > 0 ? 'power' : !grounded ? 'jump' : actualSpeed>(activeMotion==='idle'?.19:.09) ? (sprint&&actualSpeed>(avatarRuntime.locomotionSpeed?.walk??1.1)*(activeMotion==='run'?1.12:1.34)?'run':'walk') : 'idle';
+    const nextMotion=chooseWorldMotion(grounded,powerTimer,actualSpeed,sprinting,avatarRuntime.locomotionSpeed?.walk??1.1,activeMotion);
     if (nextMotion !== activeMotion) {
-      activeMotion = nextMotion;
+      activeMotion = nextMotion;if(nextMotion==='power')fireFx('power');
       setAvatarMotion(avatarRuntime, nextMotion,nextMotion==='idle'?.26:nextMotion==='jump'?.12:.24);
       if(experience.behavior!=='manual')avatarRuntime.expression?.(nextMotion==='power'?'confident':nextMotion==='jump'?'surprised':nextMotion==='run'?'focused':'neutral');
       if(experience.behavior==='guided')root.querySelector<HTMLElement>('#alGuide')!.textContent=nextMotion==='run'?'Sprint active. Release sprint to walk.':nextMotion==='jump'?'Landing returns you to movement.':nextMotion==='power'?'Pose active. You remain in control.':nextMotion==='walk'?'Explore the district or enter Worlds.':'Choose a direction or open Worlds.';
@@ -500,14 +497,15 @@ export async function mount(): Promise<void> {
     if(nextMotion==='walk'||nextMotion==='run'){const strideSpeed=avatarRuntime.locomotionSpeed?.[nextMotion]??(nextMotion==='run'?3.8:1.9);playbackRate=smoothPlayback(playbackRate,THREE.MathUtils.clamp(actualSpeed/strideSpeed,.12,1.45),dt);avatarRuntime.currentAction?.setEffectiveTimeScale(playbackRate);}else if(nextMotion==='jump'&&avatarRuntime.currentAction){avatarRuntime.currentAction.setEffectiveTimeScale(THREE.MathUtils.clamp(avatarRuntime.currentAction.getClip().duration/Math.max(.3,2*jumpForce/gravity),.6,2));}
     if(nextMotion==='idle')playbackRate=1;
     avatarRuntime.lookAt?.(experience.behavior!=='manual'&&activeMotion==='idle'?camera.position:null);
-    updateSkinnedAvatar(avatarRuntime, dt);
+    feet.restore();updateSkinnedAvatar(avatarRuntime, dt);feet.apply(grounded&&(nextMotion==='walk'||nextMotion==='run'||nextMotion==='idle'));
 
     const distance=cameraMode==='close'?Math.max(2.3,avatarRuntime.height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*.76)):baseDistance;
     targetCamera.set(position.x+Math.sin(cameraYaw)*distance,position.y+(cameraMode==='close'?avatarRuntime.height*.91:baseHeight),position.z+Math.cos(cameraYaw)*distance);
     if(district!=='city'){targetCamera.z=THREE.MathUtils.clamp(targetCamera.z,definition.bounds.minZ+.15,8.5);targetCamera.x=THREE.MathUtils.clamp(targetCamera.x,-5.65,5.65);}
     const clearance=cameraClearance(position.x,position.z,targetCamera.x,targetCamera.z,districtScene.obstacles);targetCamera.x=position.x+(targetCamera.x-position.x)*clearance;targetCamera.z=position.z+(targetCamera.z-position.z)*clearance;
     // Collision moves inward immediately; outward motion eases back to the preferred view.
-    if(clearance<.99)camera.position.copy(targetCamera);else camera.position.lerp(targetCamera,1-Math.exp(-6.5*dt));
+    if(clearance<.99||reducedFx.matches)camera.position.copy(targetCamera);else camera.position.lerp(targetCamera,1-Math.exp(-6.5*dt));
+    const [safeX,safeZ]=clearWorldView(position.x,position.z,camera.position.x,camera.position.z,districtScene.obstacles);camera.position.x=safeX;camera.position.z=safeZ;
     cameraLook.set(position.x,position.y+avatarRuntime.height*.58,position.z);
     contact.position.set(position.x,.025,position.z);contact.material.opacity=Math.max(.13,1-position.y*.8);
     camera.lookAt(cameraLook);
@@ -516,6 +514,7 @@ export async function mount(): Promise<void> {
     if(now-lastGuide>500){lastGuide=now;const guide=root.querySelector<HTMLElement>('#rbWayfinder'),selection=root.querySelector<HTMLSelectElement>('#rbTarget');if(guide){const p=avatarRuntime.root.position;const target=definition.actions.find(a=>a.id===selection?.value)??[...definition.actions].sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(target){const distance=Math.hypot(target.x-p.x,target.z-p.z);const direction=target.z<p.z?'ahead (north)':'behind (south)';guide.textContent=target.label+' · '+distance.toFixed(1)+' m · '+(distance<1.85?'within interaction range':direction+' / '+(target.x<p.x?'west':'east'));}}}
     const sky=world.getObjectByName('rb-cinematic-sky');if(sky)sky.position.copy(camera.position);
     if(!mobile){sun.position.set(position.x-9,9,position.z+6);sun.target.position.set(position.x,0,position.z);sun.target.updateMatrixWorld();}
+    transition?.tick(dt,reducedFx.matches);canvas.dataset.rbTransitionFx=transition?.active?'active':'idle';
     renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=world.userData.vehicleStatus??'fallback';}
     }catch(error){failure('Graphics stopped. Saved appearance is unchanged.');console.warn('[Avatar Lobby]',error);}
   };
