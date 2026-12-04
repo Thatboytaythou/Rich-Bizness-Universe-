@@ -9,7 +9,7 @@ export function showPageRecovery(root:HTMLElement|null,page:string):boolean{
  const message=document.createElement('p');message.textContent='Retry the connection or return to a working section. Check any pending upload, purchase or saved progress before retrying an action.';
  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry section';retry.style.cssText='min-height:48px;border:1px solid #dfc27b;border-radius:12px;background:#dfc27b;color:#07140d;font-weight:800';retry.onclick=()=>location.reload();
  const links=document.createElement('nav');links.setAttribute('aria-label','Recovery navigation');links.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px';
- for(const [label,href] of [['Home','/'],['Tap In','/tap-in.html'],['Portal','/portal.html']]){
+ for(const [label,href] of [['Home','/'],['Tap In','/tap-in.html'],['Portal','/portal.html']] as const){
    if(page==='home'&&href==='/'||page==='tap-in'&&href==='/tap-in.html'||page==='portal'&&href==='/portal.html')continue;
    const a=document.createElement('a');a.href=href;a.textContent=label;a.style.cssText='display:grid;place-items:center;min-height:48px;border:1px solid #557b62;border-radius:12px;color:#eff9ef;text-decoration:none';links.append(a);
  }

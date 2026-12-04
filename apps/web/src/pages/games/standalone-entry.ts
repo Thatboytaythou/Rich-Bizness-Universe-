@@ -65,7 +65,7 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
    if(!closed&&!leaving){
      stop();
      // Dispose a partly mounted game before presenting recovery. Never retry gameplay writes.
-     const host=window as CleanupWindow;const cleanup=host.__rbPageCleanup;host.__rbPageCleanup=undefined;
+     const host=window as CleanupWindow;const cleanup=host.__rbPageCleanup;delete host.__rbPageCleanup;
      try{await cleanup?.();}catch(error){console.warn('[Rich Bizness game cleanup]',error);}
      if(!closed&&!leaving)reconnect('Game connection interrupted','Retry loading this game or return to Gaming. Check your saved progress before continuing.');
    }
