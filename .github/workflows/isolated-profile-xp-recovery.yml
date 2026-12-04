@@ -24,3 +24,4 @@ jobs:
           trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 60); do docker exec "$cid" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_profile_fixture' && break; sleep 1; done
           docker exec "$cid" psql -X -U postgres -d rb_profile_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/setup.sql -f /candidate/verification/profile-xp/tests.sql
+          bash verification/profile-xp/race.sh "$cid"
