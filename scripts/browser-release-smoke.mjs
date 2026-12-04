@@ -200,7 +200,17 @@ try{
   assert.ok(await page.evaluate(()=>{const c=document.querySelector('#portalMotionCanvas');return c instanceof HTMLCanvasElement&&c.width>0&&c.height>0&&c.width*c.height<=900000;}),'Portal canvas budget or mount failed');
   assert.ok(await page.locator('.pc-actions a[href="/avatar-characters.html"]').count(),'Missing Avatar Studio access');
   await visit('/avatar-characters.html','#app[data-page-mounted="true"]');
-  await page.waitForFunction(()=>[...document.querySelectorAll('canvas')].some(c=>c.dataset.rbRenderState==='frame-rendered'),{},{timeout:90000});
+  assert.ok(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),'Reduced-motion browser contract lost');
+  await page.locator('#app[data-rb-studio-identity="loaded"]').waitFor({state:'visible',timeout:30000});
+  const enable3d=page.locator('#acStartGraphics');
+  await enable3d.waitFor({state:'visible',timeout:20000});
+  await enable3d.click();
+  await page.locator('#characterCanvas').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>{const c=document.querySelector('#characterCanvas');return c instanceof HTMLCanvasElement&&c.dataset.rbAssetState==='ready'&&c.dataset.rbRenderState==='frame-rendered';},{},{timeout:90000});
+  const frame=await page.locator('#characterCanvas').evaluate(c=>{const n=navigator;const constrained=n.connection?.saveData===true||(typeof n.deviceMemory==='number'&&n.deviceMemory>0&&n.deviceMemory<=2)||(n.hardwareConcurrency>0&&n.hardwareConcurrency<=4);return {pixels:c.width*c.height,reported:Number(c.dataset.rbRenderPixels),tier:c.dataset.rbDeviceTier,constrained,width:c.width,height:c.height};});
+  assert.equal(frame.tier,frame.constrained?'constrained':'mobile-adaptive','Studio device tier mismatch');
+  assert.ok(frame.pixels>0&&frame.pixels===frame.reported&&frame.pixels<=(frame.constrained?300000:560000)&&Math.max(frame.width,frame.height)<=(frame.constrained?640:1080),'Avatar Studio adaptive mobile canvas budget failed');
+  console.log('AUTH_STUDIO_PASS: Rich ID loaded, manual 3D enabled, fitted assets ready, actual character frame and adaptive mobile budget verified');
   for(const route of ['/profile.html','/edit-profile.html','/settings.html','/search.html','/feed.html']){
     await visit(route,'#app[data-page-mounted="true"]');
     assert.ok(sameRoute(new URL(page.url()).pathname,route),'Authenticated route redirected');

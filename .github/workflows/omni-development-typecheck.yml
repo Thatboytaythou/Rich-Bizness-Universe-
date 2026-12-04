@@ -1,7 +1,7 @@
 name: Omni development strict compiler
 on:
   push:
-    branches: [development/omni-domain-adaptive]
+    branches: [development/omni-domain-adaptive, release/v1-foundation]
 permissions:
   contents: read
 jobs:
