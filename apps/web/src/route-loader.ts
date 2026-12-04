@@ -64,7 +64,10 @@ export function guardedRegistration({ auth, owner, loadModule, exportName = 'mou
             if (app.dataset[EPOCH_KEY] !== epoch) return;
             app.dataset[MOUNTED_KEY] = 'true';
           } catch (error) {
-            if (app.dataset[EPOCH_KEY] === epoch) {await runPreviousCleanup();resetMountState(app);}
+            if (app.dataset[EPOCH_KEY] === epoch) {
+              try { await runPreviousCleanup(); } catch(cleanupError) { console.warn('[Rich Bizness route cleanup]',cleanupError); }
+              finally { resetMountState(app); }
+            }
             throw error;
           }
           });mountTail=job.then(()=>{},()=>{});return job;

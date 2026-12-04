@@ -5,6 +5,7 @@ import './styles/identity.css';
 import './styles/xp-runtime.css';
 import './styles/media-containment.css';
 import { bootstrap } from './bootstrap';
+import { showPageRecovery, settleSectionServices } from './core/lifecycle/page-recovery';
 import { mountXpRuntime } from './core/xp/xp-runtime';
 
 const ADMIN_SECRET_DOOR_PAGES = new Set([
@@ -68,16 +69,14 @@ async function mountGlobalRuntime(page:string):Promise<void>{
     if(typeof cleanup==='function')cleanups.push(cleanup);
   }));
 
-  const results=await Promise.allSettled(tasks);
+  const failed=await settleSectionServices(tasks);
   if(body.dataset[GLOBAL_RUNTIME_EPOCH_KEY]!==epoch){
     await Promise.allSettled(cleanups.map((cleanup)=>Promise.resolve(cleanup())));
     return;
   }
-  const rejected=results.find((result):result is PromiseRejectedResult=>result.status==='rejected');
-  if(rejected){
-    await Promise.allSettled(cleanups.map((cleanup)=>Promise.resolve(cleanup())));
-    throw rejected.reason;
-  }
+  // An optional XP/admin/update failure must not take healthy navigation or
+  // another successfully mounted service away from the user.
+  body.dataset.rbSharedServices=failed?'partial':'ready';
 
   globalRuntimeRoute=route;
   globalRuntimeCleanup=async()=>{
@@ -102,4 +101,7 @@ void bootstrap().then(async(mounted)=>{
     await import('./core/navigation/omni-mini').then(({mountOmniMini})=>mountOmniMini(page)).catch(error=>console.warn('[Rich Bizness Mini Omni]',error));
   }
   await mountGlobalRuntime(page);
-}).catch(error=>console.error('[Rich Bizness bootstrap]',error));
+}).catch(error=>{
+  console.error('[Rich Bizness bootstrap]',error);
+  showPageRecovery(document.querySelector<HTMLElement>('#app'),document.body.dataset.page??'');
+});
