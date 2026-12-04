@@ -1,0 +1,23 @@
+name: Isolated Profile XP recovery (no deployment)
+on:
+  push:
+    branches: [verification/v1-profile-xp-isolated]
+permissions:
+  contents: read
+jobs:
+  profile-xp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run PostgreSQL 17 in disposable networkless container
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "efaa128c67354b3387795dedcf6578a31acc3206" || { echo 'Unexpected parent'; exit 1; }
+          docker pull postgres:17
+          cid=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_profile_fixture -v "$PWD:/candidate:ro" postgres:17)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do docker exec "$cid" pg_isready -U postgres -d rb_profile_fixture && break; sleep 1; done
+          docker exec "$cid" psql -X -U postgres -d rb_profile_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/setup.sql -f /candidate/verification/profile-xp/tests.sql
