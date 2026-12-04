@@ -1,8 +1,8 @@
 -- REVIEW ONLY: disposable recovery database; never run on production.
 -- This removes only TRUNCATE from the two browser roles and PUBLIC.
 DO $guard$ BEGIN
- IF current_database() <> 'rb_recovery_fixture' OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet THEN
-  RAISE EXCEPTION 'Disposable loopback recovery fixture required';
+ IF current_database() <> 'rb_recovery_fixture' OR current_user <> 'postgres' OR to_regclass('pg_temp.grant_inventory') IS NULL THEN
+  RAISE EXCEPTION 'Disposable recovery fixture with temporary inventory required';
  END IF;
 END $guard$;
 DO $repair$ DECLARE t record; r text; BEGIN

@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 DO $guard$ BEGIN
- IF current_database() <> 'rb_recovery_fixture' OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet OR EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public') THEN RAISE EXCEPTION 'Fresh loopback fixture required'; END IF;
+ IF current_database() <> 'rb_recovery_fixture' OR current_user <> 'postgres' OR EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public') THEN RAISE EXCEPTION 'Fresh disposable fixture required'; END IF;
 END $guard$;
 -- anon, authenticated and service_role already exist in the isolated CI cluster.
 CREATE ROLE rb_fixture_schema_owner NOLOGIN;
