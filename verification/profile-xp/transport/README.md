@@ -1,0 +1,2 @@
+# Disposable managed-transport SQL rehearsal
+No external connections or real credentials. Exact policy-body SHA-256 from the private review package, enrollment and revoke statements; synthetic catalog/rows, intentionally broad legacy permissive policies, no historical digests. PostgreSQL 17.6 socket-only container. Existing five integration markers and four rollback markers remain required. SQL rehearsal does not establish managed Auth/Storage HTTP behavior, real catalog equivalence, or external application isolation. Do not apply this public fixture to any hosted database.

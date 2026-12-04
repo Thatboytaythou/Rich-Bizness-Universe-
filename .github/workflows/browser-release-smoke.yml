@@ -77,10 +77,9 @@ jobs:
             sleep 1
           done
           node scripts/browser-release-smoke.mjs
-  # The trusted PR #89 push now reaches the same existing browser-test environment.
-  # Manual dispatch alone is unavailable while the default branch lacks this file.
+  # Both trusted development and release pushes require exact hosted verification.
   hosted-browser:
-    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
     needs: [browser, portal-component]
     outputs:
       candidate: ${{ steps.resolve.outputs.candidate }}
@@ -125,7 +124,7 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
   authenticated-browser:
-    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/v1-foundation')
+    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
     needs: hosted-browser
     environment: browser-test
     runs-on: ubuntu-24.04
@@ -148,3 +147,20 @@ jobs:
           RB_BROWSER_EMAIL: ${{ secrets.RB_BROWSER_EMAIL }}
           RB_BROWSER_PASSWORD: ${{ secrets.RB_BROWSER_PASSWORD }}
         run: node scripts/browser-release-smoke.mjs
+
+  release-gate:
+    if: always()
+    needs: [portal-component, browser, hosted-browser, authenticated-browser]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reject skipped or failed mandatory browser checks
+        env:
+          COMPONENT: ${{ needs.portal-component.result }}
+          LOCAL: ${{ needs.browser.result }}
+          HOSTED: ${{ needs.hosted-browser.result }}
+          AUTHENTICATED: ${{ needs.authenticated-browser.result }}
+        run: |
+          set -euo pipefail
+          for result in "$COMPONENT" "$LOCAL" "$HOSTED" "$AUTHENTICATED"; do
+            test "$result" = success || { echo "Mandatory release browser gate incomplete: $result"; exit 1; }
+          done

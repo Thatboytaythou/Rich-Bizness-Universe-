@@ -29,3 +29,27 @@ console.log('Store V2 isolated checkout: disabled/unsupported cart, owner bindin
 const {canReleaseCheckoutKey}=await import('../apps/web/src/pages/store/store.cart-gate.ts');
 assert.equal(canReleaseCheckoutKey('not_started',false),true);assert.equal(canReleaseCheckoutKey('not_started',true),false);assert.equal(canReleaseCheckoutKey('paid',true),true);assert.equal(canReleaseCheckoutKey('pending',false),false);
 console.log('Previously submitted checkout keys survive service disablement and ambiguous responses.');
+
+// Shared database targeting and non-mutating readiness.
+const {serverConnection,paymentConfigured}=await import('../packages/config/src/server-connection.js');
+const config={NEXT_PUBLIC_SUPABASE_URL:'https://fixture.supabase.co/',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture_public',SUPABASE_SERVICE_ROLE_KEY:'fixture_service',STRIPE_SECRET_KEY:'sk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture'};
+assert.equal(serverConnection(config).url,'https://fixture.supabase.co');
+assert.equal(serverConnection(config).pub,'fixture_public');
+assert.equal(paymentConfigured(serverConnection(config)),true);
+assert.equal(paymentConfigured(serverConnection({...config,STRIPE_WEBHOOK_SECRET:''})),false);
+assert.equal(paymentConfigured(serverConnection({...config,STRIPE_SECRET_KEY:'sk_test_fixture'})),false);
+assert.equal(serverConnection({...config,SUPABASE_URL:'https://fixture.supabase.co'}).url,'https://fixture.supabase.co');
+assert.equal(serverConnection({...config,SUPABASE_URL:'https://another.supabase.co'}).url,'');
+assert.equal(serverConnection({...config,SUPABASE_URL:'https://fixture.supabase.co/rest/v1'}).url,'');
+assert.equal(serverConnection({...config,SUPABASE_URL:'http://fixture.supabase.co'}).url,'');
+assert.equal(serverConnection({}).url,'');
+const {default:checkoutHandler}=await import('../api/store/checkout.js');
+const fakeResponse=()=>({statusCode:0,body:null,setHeader(){},end(body){this.body=JSON.parse(body);}});
+const oldFlag=process.env.RB_STORE_CHECKOUT_V2_ENABLED;
+try{
+ process.env.RB_STORE_CHECKOUT_V2_ENABLED='false';
+ const res=fakeResponse();await checkoutHandler({method:'GET',query:{view:'readiness'}},res);
+ assert.equal(res.statusCode,200);assert.deepEqual(res.body,{ok:true,available:false,scope:'configuration_and_database_contract'});
+ const live=fakeResponse();await checkoutHandler({method:'GET',query:{}},live);assert.equal(live.body.scope,'api_liveness_only');
+}finally{if(oldFlag===undefined)delete process.env.RB_STORE_CHECKOUT_V2_ENABLED;else process.env.RB_STORE_CHECKOUT_V2_ENABLED=oldFlag;}
+console.log('SHARED_CONNECTION_PASS: one database target, supported aliases, conflicting origins rejected, webhook requirement, read-only checkout readiness.');

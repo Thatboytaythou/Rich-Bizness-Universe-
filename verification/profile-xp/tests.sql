@@ -1,0 +1,44 @@
+\set ON_ERROR_STOP on
+CREATE FUNCTION pg_temp.assert_true(v boolean,msg text) RETURNS void LANGUAGE plpgsql AS $$BEGIN IF v IS DISTINCT FROM true THEN RAISE EXCEPTION '%',msg; END IF; RAISE NOTICE 'PASS: %',msg; END$$;
+SELECT pg_temp.assert_true(NOT has_schema_privilege('authenticated','rb_profile_xp_private','USAGE') AND NOT has_schema_privilege('anon','rb_profile_xp_private','USAGE') AND NOT has_table_privilege('authenticated','rb_profile_xp_private.reward_state','INSERT') AND NOT has_function_privilege('authenticated','public.rb_apply_xp_queue_row(uuid)','EXECUTE'),'private reward boundary');
+GRANT SELECT,UPDATE ON public.profiles TO authenticated;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+DO $$BEGIN BEGIN UPDATE public.profiles SET has_profile_identity=true WHERE id=auth.uid(); RAISE EXCEPTION 'flag spoof accepted'; EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'PASS: flag spoof rejected'; END; END$$;
+RESET ROLE;
+UPDATE public.profiles SET username='fixture_new',display_name='New user',has_profile_identity=true,onboarding_state='complete',bio='My first genuine biography goes here' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 AND sum(xp_amount)=150 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_complete'),'one initial award');
+SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_updated'),'no double reward on completion');
+SELECT pg_temp.assert_true((SELECT xp_total=150 AND rich_points=150 AND coins=10 FROM public.user_levels WHERE user_id=auth.uid()),'canonical balance');
+UPDATE public.profiles SET metadata=metadata||'{"arbitrary":true}'::jsonb,display_name='Renamed' WHERE id=auth.uid();
+UPDATE public.profiles SET bio=NULL WHERE id=auth.uid();
+UPDATE public.profiles SET bio='Another sufficiently long biography' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.user_xp_ledger WHERE user_id=auth.uid()),'no arbitrary metadata or remove/readd awards');
+UPDATE public.profiles SET website_url='https://example.test',avatar_url='https://example.test/avatar' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 AND sum(xp_amount)=10 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_updated'),'one award for multiple enrichments');
+UPDATE public.profiles SET banner_url='https://example.test/banner' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.xp_event_queue WHERE user_id=auth.uid() AND event_key='profile_updated' AND status='rejected'),'cooldown blocks next enrichment');
+UPDATE public.user_xp_ledger SET created_at=now()-interval '61 seconds' WHERE user_id=auth.uid() AND event_key='profile_updated';
+SELECT public.rb_apply_xp_queue_row(id) FROM public.xp_event_queue WHERE user_id=auth.uid() AND event_key='profile_updated' AND status='rejected';
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_updated'),'rejected event cannot earn later');
+UPDATE public.profiles SET youtube_url='https://example.test/channel' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=2 AND count(DISTINCT source_id)=2 AND sum(xp_amount)=20 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_updated'),'distinct later enrichment source');
+SELECT public.rb_apply_xp_queue_row(id) FROM public.xp_event_queue WHERE user_id=auth.uid() AND status='awarded';
+SELECT pg_temp.assert_true((SELECT xp_total=170 AND rich_points=156 AND coins=10 FROM public.user_levels WHERE user_id=auth.uid()),'queue replay unchanged');
+SELECT pg_temp.assert_true((SELECT rich_points=156 FROM public.profiles WHERE id=auth.uid()) AND (SELECT bool_and(xp=170) FROM public.meta_avatars WHERE user_id=auth.uid()),'Profile and Avatar projection');
+UPDATE public.profiles SET has_profile_identity=false,onboarding_state='pending' WHERE id=auth.uid();
+UPDATE public.profiles SET has_profile_identity=true,onboarding_state='complete' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_complete'),'lifetime completion');
+SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+UPDATE public.profiles SET bio=NULL WHERE id=auth.uid();
+UPDATE public.profiles SET bio='Another existing biography' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.user_xp_ledger WHERE user_id=auth.uid()),'existing history unchanged');
+SELECT pg_temp.assert_true(NOT EXISTS(SELECT * FROM historical_ledger EXCEPT SELECT * FROM public.user_xp_ledger),'historical rows unchanged');
+UPDATE public.profiles SET username='fixture_other',display_name='Other',has_profile_identity=true,onboarding_state='complete',website_url='https://example.test/other' WHERE id='33333333-3333-4333-8333-333333333333';
+SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM public.user_xp_ledger WHERE user_id='33333333-3333-4333-8333-333333333333'),'cross-account reward blocked');
+INSERT INTO public.user_xp_ledger(user_id,event_key,section,xp_amount,coins_amount,rich_points_amount,source_table,source_id,metadata)
+SELECT auth.uid(),'profile_updated','profile',10,0,3,'synthetic_daily_fixture',gen_random_uuid(),'{}'::jsonb FROM generate_series(1,9);
+UPDATE public.profiles SET website_url='https://example.test/limit' WHERE id=auth.uid();
+SELECT pg_temp.assert_true((SELECT count(*)=10 FROM public.user_xp_ledger WHERE user_id=auth.uid() AND event_key='profile_updated'),'daily limit blocks award');
+SELECT pg_temp.assert_true(EXISTS(SELECT 1 FROM public.xp_event_queue WHERE user_id=auth.uid() AND event_key='profile_updated' AND status='rejected'),'daily limit rejection recorded');
+\echo PROFILE_XP_FIXTURE_PASS

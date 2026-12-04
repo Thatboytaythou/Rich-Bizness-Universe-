@@ -1,3 +1,4 @@
+import {serverConnection,paymentConfigured} from '../../packages/config/src/server-connection.js';
 import {createClient} from '@supabase/supabase-js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const respond=(res,status,body)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(body));};
@@ -17,8 +18,8 @@ export default async function handler(req,res){
  if(req.method==='GET'&&!statusRequest)return respond(res,200,{ok:true,service:'rich-bizness-live-checkout',authorization:'Rich ID required',settlement:'verified webhook'});
  if(req.method!=='POST'&&!statusRequest){res.setHeader('Allow','GET, POST');return respond(res,405,{ok:false,error:'method_not_allowed'});}
  const token=String(req.headers.authorization||'');if(!token.startsWith('Bearer '))return respond(res,401,{ok:false,error:'missing_session'});
- const url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY,pub=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,stripe=process.env.STRIPE_SECRET_KEY;
- if(!url||!key||!pub||(!statusRequest&&(!stripe||! /^(sk|rk)_live_/.test(stripe))))return respond(res,503,{ok:false,error:'Live checkout not configured'});
+ const connection=serverConnection(),{url,service:key,pub,stripe}=connection;
+ if(!url||!key||!pub||(!statusRequest&&!paymentConfigured(connection)))return respond(res,503,{ok:false,error:'Live checkout not configured'});
  try{
  const body=statusRequest?req.query:typeof req.body==='string'?JSON.parse(req.body):req.body;const kind=body?.kind,reference=body?.reference_id;if(!creatorRequest&&(!['tip','purchase'].includes(kind)||typeof reference!=='string'||!uuid.test(reference)))return respond(res,400,{ok:false,error:'invalid_reference'});
  const opts={auth:{persistSession:false,autoRefreshToken:false}},auth=createClient(url,pub,opts),admin=createClient(url,key,opts);

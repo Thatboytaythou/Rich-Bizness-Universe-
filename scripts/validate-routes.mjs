@@ -137,3 +137,20 @@ const invalid=decodeCurrentFreeRoam('{"xp":-1,"mission":999999999,"coins":"900",
 assert.equal(invalid.xp,0);assert.equal(invalid.mission,1);assert.equal(invalid.coins,0);assert.equal(invalid.portalShards,0);assert.equal(invalid.x,0);assert.equal(invalid.y,1800);assert.deepEqual(invalid.upgrades,[]);
 assert.equal(decodeCurrentFreeRoam('broken').x,640);
 console.log('Avatar Free Roam save contracts PASS: historical missions, zero coordinates, malformed data and current inventory.');
+
+// Actual shared recovery controller: visible navigation on failure, no override of mounted/hidden sections.
+const {showPageRecovery,settleSectionServices}=await import('../apps/web/src/core/lifecycle/page-recovery.ts');
+const makeRecoveryNode=()=>({dataset:{},hidden:false,style:{},children:[],setAttribute(){},append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x}});
+const recoveryRoot=makeRecoveryNode();let retries=0;
+globalThis.document={createElement:makeRecoveryNode};globalThis.location={reload(){retries++;}};
+assert.equal(showPageRecovery(recoveryRoot,'feed'),true);
+assert.equal(recoveryRoot.children.length,1);
+const panel=recoveryRoot.children[0];assert.equal(panel.children[3].textContent,'Retry section');panel.children[3].onclick();assert.equal(retries,1);
+assert.deepEqual(panel.children[4].children.map(x=>x.href),['/','/tap-in.html','/portal.html']);
+assert.equal(showPageRecovery(recoveryRoot,'feed'),false);
+const mountedRoot=makeRecoveryNode();mountedRoot.dataset.pageMounted='true';assert.equal(showPageRecovery(mountedRoot,'feed'),false);
+const hiddenRoot=makeRecoveryNode();hiddenRoot.hidden=true;assert.equal(showPageRecovery(hiddenRoot,'feed'),false);
+assert.equal(await settleSectionServices([Promise.resolve('XP'),Promise.reject(Error('fixture admin failure')),Promise.resolve('section updates')]),1);
+assert.equal(await settleSectionServices([Promise.resolve('healthy')]),0);
+delete globalThis.document;delete globalThis.location;
+console.log('SHARED_SECTION_RECOVERY_PASS: functional retry and navigation; mounted/account-hidden sections preserved; optional service failures isolated.');

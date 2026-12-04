@@ -23,7 +23,8 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
    const info=document.createElement('p');info.textContent=message;
    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';retry.onclick=()=>location.reload();
    const access=document.createElement('a');access.href='/tap-in.html?next='+encodeURIComponent(location.pathname+location.search+location.hash);access.textContent='Return to Tap In';
-   panel.append(heading,info,retry,access);root.replaceChildren(panel);
+   const gaming=document.createElement('a');gaming.href='/gaming.html';gaming.textContent='Back to Gaming';
+   panel.append(heading,info,retry,access,gaming);root.replaceChildren(panel);
  };
  try{
    await initializeAuth();
@@ -58,10 +59,16 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
    await load();
    if(closed||leaving||(getAuthSnapshot().user?.id??null)!==owner)return false;
    root.dataset.rbGameEntry='mounted';
-   if(lifecycleGames.has(slug))mountOmniMini(slug,false,true);
+   if(lifecycleGames.has(slug))try{mountOmniMini(slug,false,true);}catch(error){console.warn('[Rich Bizness game navigation]',error);}
    return true;
  }catch{
-   if(!closed&&!leaving){stop();reconnect('Game connection interrupted','Reload to restore this game. Existing saved records have not been changed by the entry loader.');}
+   if(!closed&&!leaving){
+     stop();
+     // Dispose a partly mounted game before presenting recovery. Never retry gameplay writes.
+     const host=window as CleanupWindow;const cleanup=host.__rbPageCleanup;delete host.__rbPageCleanup;
+     try{await cleanup?.();}catch(error){console.warn('[Rich Bizness game cleanup]',error);}
+     if(!closed&&!leaving)reconnect('Game connection interrupted','Retry loading this game or return to Gaming. Check your saved progress before continuing.');
+   }
    return false;
  }
 }
