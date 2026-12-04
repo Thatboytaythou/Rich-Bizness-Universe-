@@ -27,3 +27,9 @@ jobs:
           bash verification/profile-xp/race.sh "$cid"
           docker exec "$cid" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_dm_admission_fixture'
           docker exec "$cid" psql -X -U postgres -d rb_dm_admission_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/dm-setup.sql -f /candidate/verification/profile-xp/dm-tests.sql
+          docker exec "$cid" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_store_integrated_fixture'
+          docker exec "$cid" psql -X -U postgres -d rb_store_integrated_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/store-integrated.sql
+          academy=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_academy_combined_fixture -v "$PWD:/candidate:ro" postgres:17)
+          trap 'docker rm -f "$cid" "$academy" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do docker exec "$academy" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_academy_combined_fixture' && break; sleep 1; done
+          docker exec "$academy" psql -X -U postgres -d rb_academy_combined_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/academy-integrated.sql
