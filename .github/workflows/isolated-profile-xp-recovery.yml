@@ -7,12 +7,12 @@ permissions:
 jobs:
   profile-xp:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 10
+          fetch-depth: 30
       - name: Run PostgreSQL 17 in disposable networkless container
         run: |
           set -euo pipefail
@@ -38,3 +38,10 @@ jobs:
           for i in $(seq 1 60); do docker exec "$academy" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_academy_combined_fixture' && break; sleep 1; done
           docker exec "$academy" psql -X -U postgres -d rb_academy_combined_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/generated-academy-rollback.sql
           bash verification/profile-xp/compare-rollback.sh "$academy" academy
+          # Exact review policy-body fingerprint, no actual account or row digests.
+          printf '%s  %s\n' f245e4944a29100e30f96ea98f3961e439f8288d29f69c11445dde219b93d922 verification/profile-xp/transport/policy-body.sql | sha256sum -c -
+          docker pull postgres:17.6
+          transport=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_transport_fixture -v "$PWD:/candidate:ro" postgres:17.6)
+          trap 'docker rm -f "$cid" "$academy" "$transport" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do docker exec "$transport" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_transport_fixture' && break; sleep 1; done
+          docker exec "$transport" psql -X -U postgres -d rb_transport_fixture -v ON_ERROR_STOP=1 -f /candidate/verification/profile-xp/transport/fixture.sql
