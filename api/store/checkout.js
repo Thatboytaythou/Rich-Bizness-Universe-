@@ -1,3 +1,4 @@
+import {serverConnection,paymentConfigured} from '../../packages/config/src/server-connection.js';
 import {createClient} from '@supabase/supabase-js';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const NONCE=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -57,15 +58,23 @@ function json(res,status,body){res.statusCode=status;res.setHeader('Content-Type
 async function bodyOf(req){if(req.body&&typeof req.body==='object')return req.body;if(typeof req.body==='string'){if(req.body.length>1024)throw Error('body_too_large');return JSON.parse(req.body);}const chunks=[];let bytes=0;for await(const chunk of req){const b=Buffer.from(chunk);bytes+=b.length;if(bytes>1024)throw Error('body_too_large');chunks.push(b);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
 function checked(r){if(r.error)throw Error('database_operation_failed');return r.data;}
 export default async function handler(req,res){
- if(req.method==='GET')return json(res,200,{ok:true,service:'rich-bizness-store-checkout',settlement:'webhook-only'});
+ if(req.method==='GET'){
+  if(req.query?.view!=='readiness')return json(res,200,{ok:true,service:'rich-bizness-store-checkout',settlement:'webhook-only',scope:'api_liveness_only'});
+  const connection=serverConnection();
+  let ready=false;
+  if(process.env.RB_STORE_CHECKOUT_V2_ENABLED==='true'&&paymentConfigured(connection)){
+   try{const admin=createClient(connection.url,connection.service,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(5000)})}});const result=await admin.rpc('rb_store_checkout_v2_ready');ready=!result.error&&result.data==='owner-bound-digital-v2';}catch{/* Readiness is unavailable, not enabled. */}
+  }
+  return json(res,200,{ok:true,available:ready,scope:'configuration_and_database_contract'});
+ }
  if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return json(res,405,{error:'method_not_allowed'});}
  const token=String(req.headers.authorization??'');if(!token.startsWith('Bearer '))return json(res,401,{error:'missing_session'});
  let nonce;try{nonce=(await bodyOf(req)).checkoutKey;}catch{return json(res,400,{error:'invalid_request'});}
  if(typeof nonce!=='string'||!NONCE.test(nonce))return json(res,400,{error:'invalid_checkout_key'});
  // Explicit flag AND reviewed database readiness contract are mandatory; no live activation in this commit.
  if(process.env.RB_STORE_CHECKOUT_V2_ENABLED!=='true')return json(res,503,reply('not_started',nonce,{error:'checkout_not_enabled'}));
- const url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL,pub=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY,secret=process.env.STRIPE_SECRET_KEY;
- if(!url||!pub||!service||!secret||!/^(sk|rk)_live_/.test(secret))return json(res,503,reply('not_started',nonce,{error:'checkout_not_enabled'}));
+ const connection=serverConnection(),{url,pub,service,stripe:secret}=connection;
+ if(!paymentConfigured(connection))return json(res,503,reply('not_started',nonce,{error:'checkout_not_enabled'}));
  try{
   const opts={auth:{persistSession:false,autoRefreshToken:false}},auth=createClient(url,pub,opts);
   const result=await auth.auth.getUser(token.slice(7)),owner=result.data?.user?.id;if(result.error||!owner||!UUID.test(owner))return json(res,401,{error:'invalid_session'});

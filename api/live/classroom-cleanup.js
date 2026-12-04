@@ -1,3 +1,4 @@
+import {serverConnection} from '../../packages/config/src/server-connection.js';
 import {timingSafeEqual} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {RoomServiceClient} from 'livekit-server-sdk';
@@ -15,7 +16,8 @@ export function workerAuthorized(header,secret){
 export default async function handler(req,res){
  if(req.method!=='POST'){res.setHeader('Allow','POST');return respond(res,405,{ok:false});}
  if(!workerAuthorized(req.headers.authorization,process.env.RB_CLASSROOM_WORKER_SECRET))return respond(res,403,{ok:false});
- const {SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,LIVEKIT_URL,LIVEKIT_API_KEY,LIVEKIT_API_SECRET}=process.env;
+ const {url:SUPABASE_URL,service:SUPABASE_SERVICE_ROLE_KEY}=serverConnection();
+ const {LIVEKIT_URL,LIVEKIT_API_KEY,LIVEKIT_API_SECRET}=process.env;
  if(!SUPABASE_URL||!SUPABASE_SERVICE_ROLE_KEY||!LIVEKIT_URL||!LIVEKIT_API_KEY||!LIVEKIT_API_SECRET)return respond(res,503,{ok:false});
  try{
   const host=LIVEKIT_URL.replace(/^wss:/,'https:').replace(/^ws:/,'http:');

@@ -1,3 +1,4 @@
+import {serverConnection} from '../../packages/config/src/server-connection.js';
 import { createClient } from '@supabase/supabase-js';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
@@ -33,15 +34,7 @@ async function parseBody(req) {
 }
 
 function clients(sessionToken) {
-  const url = env('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'VITE_SUPABASE_URL');
-  const publicKey = env(
-    'SUPABASE_PUBLISHABLE_KEY',
-    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
-    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-    'VITE_SUPABASE_PUBLISHABLE_KEY',
-    'VITE_SUPABASE_ANON_KEY'
-  );
-  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
+  const {url,pub:publicKey,service:serviceKey}=serverConnection();
   if (!url || !publicKey || !serviceKey) throw new Error('supabase_livekit_not_configured');
 
   return {

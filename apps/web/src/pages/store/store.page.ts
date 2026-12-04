@@ -49,6 +49,14 @@ export async function mount():Promise<void>{
   try{
    const session=getAuthSnapshot().session;
    if(!session||session.user.id!==userId)throw Error('Rich ID changed.');
+   // New payments must verify deployed readiness before creating a local payment reference.
+   // An uncertain previous checkout retains its original reconciliation key.
+   if(!previouslyPending){
+    const readiness=await fetchJsonWithTimeout('/api/store/checkout?view=readiness',{method:'GET'},8000);
+    if(!isCurrent())return;
+    if(!readiness.response.ok||(readiness.payload as Row|null)?.available!==true){note('Secure online checkout is temporarily unavailable. Your cart is unchanged; no payment was started.');return;}
+    if(getAuthSnapshot().session?.user.id!==userId)throw Error('Rich ID changed.');
+   }
    const checkoutKey=cartGate.beginCheckout(secureId);if(!checkoutKey)throw Error('Checkout unavailable');
    sessionStorage.setItem(checkoutStorage,checkoutKey);
    if(sessionStorage.getItem(checkoutStorage)!==checkoutKey)throw Error('Secure retry storage unavailable.');

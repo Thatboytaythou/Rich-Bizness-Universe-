@@ -1,3 +1,4 @@
+import {serverConnection} from '../../packages/config/src/server-connection.js';
 import {createClient} from '@supabase/supabase-js';
 import {RoomServiceClient} from 'livekit-server-sdk';
 import {processClassroomRevocations} from '../../apps/api/_shared/classroom-revocations.js';
@@ -20,9 +21,8 @@ export default async function handler(req,res){
  try{
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
   if(!body||!uuid(body.requestId)||Object.keys(body).some(k=>k!=='requestId'))return respond(res,400,{ok:false});
-  const url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||process.env.VITE_SUPABASE_URL;
-  const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_ANON_KEY;
-  const {SUPABASE_SERVICE_ROLE_KEY,LIVEKIT_URL,LIVEKIT_API_KEY,LIVEKIT_API_SECRET}=process.env;
+  const {url,pub:key,service:SUPABASE_SERVICE_ROLE_KEY}=serverConnection();
+   const {LIVEKIT_URL,LIVEKIT_API_KEY,LIVEKIT_API_SECRET}=process.env;
   if(!url||!key||!SUPABASE_SERVICE_ROLE_KEY||!LIVEKIT_URL||!LIVEKIT_API_KEY||!LIVEKIT_API_SECRET)return respond(res,503,{ok:false});
   const host=LIVEKIT_URL.replace(/^wss:/,'https:');
   if(!host.startsWith('https://'))return respond(res,503,{ok:false});

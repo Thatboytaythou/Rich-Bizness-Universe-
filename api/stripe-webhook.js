@@ -1,3 +1,4 @@
+import {serverConnection} from '../packages/config/src/server-connection.js';
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 const MAX_BODY=1024*1024;
@@ -17,7 +18,7 @@ const response=(res,status,body)=>{res.statusCode=status;res.setHeader('Content-
 export default async function handler(req,res){
  if(req.method==='GET')return response(res,200,{ok:true,service:'rich-bizness-stripe-webhook',mode:'signature-required',processor:'rb_stripe_atomic_v1'});
  if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return response(res,405,{ok:false,error:'method_not_allowed'});}
- const secret=process.env.STRIPE_WEBHOOK_SECRET,url=process.env.SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const {webhook:secret,url,service:key}=serverConnection();
  if(!secret||!url||!key)return response(res,503,{ok:false,error:'webhook_not_configured'});
  let raw;try{raw=await readRaw(req);}catch{return response(res,400,{ok:false,error:'invalid_request_body'});}
  if(!verifyStripeSignature(raw,req.headers['stripe-signature'],secret))return response(res,400,{ok:false,error:'invalid_stripe_signature'});
