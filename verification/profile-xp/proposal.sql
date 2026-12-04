@@ -67,7 +67,10 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'unknown_event');
   end if;
 
-  perform 1 from public.profiles where id=q.user_id for update;
+  -- Queue FK checks already hold KEY SHARE on the Profile. Do not upgrade
+  -- to FOR UPDATE, which conflicts with another queue insert's FK lock.
+  -- NO KEY UPDATE still serializes non-key changes and Profile projection.
+  perform 1 from public.profiles where id=q.user_id for no key update;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('rb-xp:'||q.user_id::text,0));
   -- Historical aliases identify the same persisted action. Under the existing
   -- per-user lock, acknowledge a replay without modifying any earlier ledger rows.

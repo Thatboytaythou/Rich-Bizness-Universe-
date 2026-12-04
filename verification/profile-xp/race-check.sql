@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+SELECT event_key,status,error_message,count(*) FROM public.xp_event_queue WHERE user_id IN ('44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555') GROUP BY 1,2,3 ORDER BY 1,2,3;
 DO $$DECLARE a uuid:='44444444-4444-4444-8444-444444444444'; b uuid:='55555555-5555-4555-8555-555555555555'; BEGIN
  IF (SELECT count(*) FROM public.user_xp_ledger WHERE user_id=a AND event_key='profile_updated')<>1 OR (SELECT count(*) FROM public.xp_event_queue WHERE user_id=a AND event_key='profile_updated' AND status='rejected')<>1 THEN RAISE EXCEPTION 'Concurrent edit cooldown failure'; END IF;
  IF NOT EXISTS(SELECT 1 FROM rb_profile_xp_private.reward_state WHERE user_id=a AND observed_fields @> ARRAY['website_url','banner_url']) THEN RAISE EXCEPTION 'Concurrent enrichment state lost'; END IF;
