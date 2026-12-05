@@ -6,6 +6,7 @@ const requiredFiles = [
   'packages/config/package.json',
   'packages/config/src/index.ts',
   'packages/config/src/routes.ts',
+  'packages/config/src/route-registry.ts',
   'packages/config/src/tables.ts',
   'packages/config/src/buckets.ts',
   'packages/config/src/games.ts',
@@ -33,9 +34,12 @@ const slugs = [...gamesSource.matchAll(/slug:\s*'([^']+)'/g)].map((match) => mat
 if (slugs.length !== 28) throw new Error(`Expected 28 canonical game slugs, found ${slugs.length}.`);
 if (new Set(slugs).size !== slugs.length) throw new Error('Canonical game manifest contains duplicate slugs.');
 
-const routesSource = readFileSync(resolve(root, 'packages/config/src/routes.ts'), 'utf8');
+// Verify the public package export and actual canonical registry, not source formatting.
+const { ROUTES } = await import('../packages/config/src/routes.ts');
+const { ROUTES: registry } = await import('../packages/config/src/route-registry.ts');
+if (ROUTES !== registry || !Object.isFrozen(registry)) throw new Error('Route consumers must share one immutable registry.');
 for (const key of ['portal', 'tapIn', 'profile', 'avatar', 'avatarCharacters', 'meta', 'creatorDimensions', 'gaming', 'store']) {
-  if (!new RegExp(`\\b${key}:`).test(routesSource)) throw new Error(`Missing canonical route key: ${key}`);
+  if (!Object.hasOwn(registry,key) || typeof registry[key] !== 'string' || !registry[key].startsWith('/')) throw new Error(`Missing canonical route key: ${key}`);
 }
 
 const xpSource = readFileSync(resolve(root, 'packages/config/src/xp.ts'), 'utf8');
