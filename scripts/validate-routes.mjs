@@ -158,3 +158,29 @@ assert.equal(await settleSectionServices([Promise.resolve('XP'),Promise.reject(E
 assert.equal(await settleSectionServices([Promise.resolve('healthy')]),0);
 delete globalThis.document;delete globalThis.location;
 console.log('SHARED_SECTION_RECOVERY_PASS: functional retry and navigation; mounted/account-hidden sections preserved; optional service failures isolated.');
+
+// A failed teardown must never keep stale UI marked healthy or mount a second owner.
+// Fresh module instances represent fresh documents; use actual route-loader source.
+for(const mode of ['sync','async','mount-failure']){
+ const {guardedRegistration:guard}=await import('../apps/web/src/route-loader.ts?teardown='+mode);
+ const root=makeRecoveryNode();let incoming=0,attempts=0;
+ globalThis.document={querySelector:()=>root,createElement:makeRecoveryNode};
+ globalThis.window={};
+ const badCleanup=()=>{attempts++;if(mode==='async')return Promise.reject(Error('fixture cleanup failed'));throw Error('fixture cleanup failed');};
+ const old=await guard({auth:'public',owner:'old',loadModule:async()=>({mount(){window.__rbPageCleanup=badCleanup;if(mode==='mount-failure')throw Error('fixture mount failed');}})}).load();
+ const next=await guard({auth:'public',owner:'next',loadModule:async()=>({mount(){incoming++;}})}).load();
+ if(mode==='mount-failure')await assert.rejects(old.mount(),/fixture mount failed/);
+ else{await old.mount();assert.equal(root.dataset.pageMounted,'true');await assert.rejects(next.mount(),/fixture cleanup failed/);}
+ assert.equal(attempts,1);
+ assert.equal(root.dataset.pageMounted,undefined);
+ assert.equal(root.dataset.pageOwner,undefined);
+ assert.equal(window.__rbPageCleanup,null);
+ assert.equal(incoming,0);
+ assert.equal(showPageRecovery(root,'feed'),true);
+ await assert.rejects(next.mount(),/reload required/);
+ assert.equal(incoming,0);
+ assert.equal(root.children.length,1);
+ delete globalThis.document;delete globalThis.window;
+}
+console.log('ROUTE_TEARDOWN_RECOVERY_PASS: throwing/rejected cleanup, partial mount failure, visible recovery and no duplicate resource owner.');
+
