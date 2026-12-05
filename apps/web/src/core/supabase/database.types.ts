@@ -52,6 +52,17 @@ export type Database = {
     };
     Views: { active_brand_assets: Table; creator_products: Table };
     Functions: {
+      rb_claim_upload_jobs: { Args: { p_limit?: number; p_worker: string }; Returns: Row[] };
+      rb_dm_assert_member: { Args: { p_thread_id: string; p_user_id?: string }; Returns: boolean };
+      rb_finish_upload_job: { Args: { p_error?: string | null; p_job_id: string; p_result?: Json; p_success: boolean; p_worker: string }; Returns: Row };
+      rb_live_can_access: { Args: { p_stream_id: string; p_user_id?: string }; Returns: boolean };
+      rb_recover_stale_upload_jobs: { Args: { p_stale_after?: string }; Returns: number };
+      rb_settle_live_payment: { Args: { p_amount_cents?: number | null; p_checkout_session_id?: string | null; p_kind: string; p_metadata?: Json; p_payment_intent_id: string; p_reference_id: string }; Returns: Json };
+      rb_settle_store_payment: { Args: { p_amount_cents?: number | null; p_checkout_key: string; p_checkout_session_id?: string | null; p_currency?: string | null; p_metadata?: Json; p_payment_intent_id: string }; Returns: Json };
+      rb_sync_processed_upload_destination: { Args: { p_result?: Json; p_upload_id: string }; Returns: Json };
+      rb_upload_processing_claim: { Args: { p_limit?: number; p_worker: string }; Returns: Row[] };
+      rb_upload_processing_finish: { Args: { p_error?: string | null; p_job_id: string; p_result?: Json; p_success: boolean; p_worker: string }; Returns: Row };
+      rb_upload_processing_recover_stale: { Args: { p_timeout_minutes?: number }; Returns: number };
       rb_learning_approve_review: { Args: { p_request: string }; Returns: string };
       rb_learning_mentor_consent: { Args: { p_request: string; p_accept?: boolean }; Returns: Json };
       rb_learning_classroom_access: { Args: { p_request: string }; Returns: Json };
