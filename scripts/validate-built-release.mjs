@@ -92,6 +92,41 @@ function walkInventory(dir){
  }
 }
 walkInventory(dist);
+// Runtime-selected filenames are supplied by generated manifests and may never
+// appear as a complete URL in a compiled page or script.
+const deployed = new Map(inventory.map(item => [item.path, item]));
+let manifestReferences = 0;
+function verifyManifestAsset(directory, filename, record) {
+  const path = directory + '/' + filename;
+  const item = deployed.get(path);
+  assert.ok(item && item.bytes > 0, 'Missing manifest asset: ' + path);
+  assert.equal(item.bytes, record.bytes, 'Manifest byte count differs: ' + path);
+  if (record.sha256) assert.equal(item.hash, record.sha256, 'Manifest SHA-256 differs: ' + path);
+  if (record.gitBlob) {
+    const bytes = readFileSync(resolve(dist, path));
+    const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+    assert.equal(blob, record.gitBlob, 'Manifest Git blob differs: ' + path);
+  }
+  manifestReferences++;
+}
+for (const model of JSON.parse(read('character-assets/admission.json')).models) {
+  verifyManifestAsset('character-assets', model.filename, model);
+  for (const variant of model.groomProbe?.variants ?? []) {
+    if (variant.admitted) verifyManifestAsset('character-assets', variant.filename, variant);
+  }
+}
+for (const wearable of JSON.parse(read('character-assets/original-wearables.json')).models) {
+  verifyManifestAsset('character-assets', wearable.name + '.glb', wearable);
+}
+for (const surface of JSON.parse(read('world-surfaces/manifest.json')).assets) {
+  verifyManifestAsset('world-surfaces', surface.name + '.jpg', surface);
+}
+const vehicle = JSON.parse(read('world-models/manifest.json'));
+if (vehicle.available) {
+  verifyManifestAsset('world-models', vehicle.asset, vehicle);
+  if (vehicle.mobileVariant?.available) verifyManifestAsset('world-models', vehicle.mobileVariant.asset, vehicle.mobileVariant);
+}
+console.log('Verified ' + manifestReferences + ' runtime-selected asset references against deployment bytes.');
 const corpus=sources.join('\n');
 // Check literal media links in every compiled page, stylesheet and script against the deployed paths.
 const outputFiles = new Set(inventory.filter(item => item.bytes > 0).map(item => item.path));

@@ -2,6 +2,9 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 
+import { ROUTES } from './packages/config/src/routes.ts';
+import { GAMES } from './packages/config/src/games.ts';
+
 const webRoot = resolve(__dirname, 'apps/web');
 // Publish existing original brand artwork before Vite resolves CSS. Explicit aliases
 // for legacy names whose original files are absent; do not mutate tracked source art.
@@ -52,7 +55,18 @@ export default defineConfig(({ mode }) => {
     APP_NAME: env.APP_NAME ?? 'Rich Bizness Universe',
     APP_ENVIRONMENT: env.VERCEL_ENV ?? mode
   };
-  const page = (name: string) => resolve(webRoot, `${name}.html`);
+  const gameSlugs = new Set<string>(GAMES.map(game => game.slug));
+  const inputs: Record<string, string> = {};
+  for (const [key, route] of Object.entries(ROUTES)) {
+    if (key === 'portalPage') continue; // Alias of portal.
+    inputs[key === 'home' ? 'index' : key] = resolve(webRoot, route === '/' ? 'index.html' : route.slice(1));
+  }
+  for (const game of GAMES) {
+    const key = game.slug.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    inputs[key] = resolve(webRoot, game.slug + '.html');
+  }
+  inputs.onTheGoDash = resolve(webRoot, 'on-the-go-dash.html');
+  inputs.secretDoor = resolve(webRoot, 'rb-secret-door.html');
   return {
     root: webRoot,
     publicDir: resolve(webRoot, 'public'),
@@ -65,8 +79,7 @@ export default defineConfig(({ mode }) => {
         handler(html) {
           const page = html.match(/data-page="([^"]+)"/)?.[1];
           if (!page || page === 'tap-in') return html; // Access owns its presentation; never inject the global cinematic layer.
-          const games = new Set(["rich-chess","crown-connect-four","treehouse-ride","rich-checkers-elite","smoke-room-cards","dj-radio-run","money-road-runner","rich-samurais-son-ninja","aura-shinobi-clash","boss-walk-battle","smoke-burst-arena","hero-villain-showdown","empire-builder","market-flip","vault-unlock","portal-room-rush","avatar-free-roam","smoke-city-hustle","studio-showdown","rich-court-king","diamond-bat-flip","golf-green-gold","gym-grind-reps","cash-rain-catcher","portal-dash","bizness-party-room","rich-color-clash","rich-spades-royale"]);
-          const surface = games.has(page) ? 'game' : 'universe';
+          const surface = gameSlugs.has(page) ? 'game' : 'universe';
           const compatibility=page==='home'||page==='portal'?'':'<link rel="stylesheet" href="/src/styles/device-compatibility.css">\n';
           const unlocked=page!=='home'&&page!=='portal';
           const transition=unlocked?' data-rb-section-transition="v1"':'';
@@ -74,7 +87,7 @@ export default defineConfig(({ mode }) => {
           // Standalone game controllers execute at import time. Run the existing
           // Rich ID verification first, instead of racing it in a second script.
           // Avatar Free Roam already uses main.ts; never wrap that bootstrap.
-          if(games.has(page)&&page!=='avatar-free-roam'){
+          if(gameSlugs.has(page)&&page!=='avatar-free-roam'){
             const entry=/<script\s+type="module"\s+src="(\/src\/[^"]+\.ts)"\s*><\/script>/;
             const match=result.match(entry);
             if(!match||match[1]==='/src/main.ts')throw Error('Unexpected standalone game entry: '+page);
@@ -91,9 +104,7 @@ export default defineConfig(({ mode }) => {
       manifest: true,
       target: 'es2022',
       rollupOptions: {
-        input: {
-          index: page('index'), portal: page('portal'), tapIn: page('tap-in'), profile: page('profile'), editProfile: page('edit-profile'), settings: page('settings'), notifications: page('notifications'), messages: page('messages'), search: page('search'), upload: page('upload'), creator: page('creator'), creatorDimensions: page('creator-dimensions'), admin: page('admin'), feed: page('feed'), gallery: page('gallery'), live: page('live'), watch: page('watch'), music: page('music'), podcast: page('podcast'), radio: page('radio'), sports: page('sports'), store: page('store'), gaming: page('gaming'), meta: page('meta'), avatar: page('avatar'), avatarCharacters: page('avatar-characters'), richChess: page('rich-chess'), smokeRoomCards: page('smoke-room-cards'), djRadioRun: page('dj-radio-run'), moneyRoadRunner: page('money-road-runner'), richSamuraisSonNinja: page('rich-samurais-son-ninja'), auraShinobiClash: page('aura-shinobi-clash'), bossWalkBattle: page('boss-walk-battle'), smokeBurstArena: page('smoke-burst-arena'), heroVillainShowdown: page('hero-villain-showdown'), empireBuilder: page('empire-builder'), marketFlip: page('market-flip'), vaultUnlock: page('vault-unlock'), portalRoomRush: page('portal-room-rush'), avatarFreeRoam: page('avatar-free-roam'), smokeCityHustle: page('smoke-city-hustle'), treehouseRide: page('treehouse-ride'), studioShowdown: page('studio-showdown'), richCourtKing: page('rich-court-king'), diamondBatFlip: page('diamond-bat-flip'), golfGreenGold: page('golf-green-gold'), gymGrindReps: page('gym-grind-reps'), cashRainCatcher: page('cash-rain-catcher'), portalDash: page('portal-dash'), onTheGoDash: page('on-the-go-dash'), secretDoor: page('rb-secret-door'), biznessPartyRoom: page('bizness-party-room'), richColorClash: page('rich-color-clash'), richSpadesRoyale: page('rich-spades-royale'), richCheckersElite: page('rich-checkers-elite'), crownConnectFour: page('crown-connect-four')
-        },
+        input: inputs,
         output: { manualChunks: vendorChunk }
       }
     },

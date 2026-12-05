@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync,readdirSync,statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {safeInternalRoute,isOnboardingRoute,onboardingReturnRoute,onboardingEntry} from '../packages/config/src/routes.ts';
+import { resolveConfig } from 'vite';
 import { access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -19,11 +20,14 @@ const actualEntries=readdirSync(resolve(root,'apps/web'),{withFileTypes:true}).f
 assert.deepEqual([...implementedEntries].sort(),actualEntries,'Route registry must cover every real HTML entry');
 const nameGroups=new Map();for(const entry of actualEntries){const key=entry.toLowerCase().replace(/s(?=[.-])/g,'');const previous=nameGroups.get(key);assert.ok(!previous,'Possible duplicate singular/plural HTML entries: '+previous+' and '+entry);nameGroups.set(key,entry);}
 const sourceRoot=resolve(root,'apps/web/src');const hashes=new Map();for(const entry of readdirSync(sourceRoot,{recursive:true,withFileTypes:true})){if(!entry.isFile()||!/(?:\.page\.ts|\.css)$/.test(entry.name))continue;const path=resolve(entry.parentPath,entry.name);const bytes=readFileSync(path);if(!bytes.length)continue;const hash=createHash('sha256').update(bytes).digest('hex');const group=hashes.get(hash)??[];group.push(path.slice(sourceRoot.length+1));hashes.set(hash,group);}for(const group of hashes.values())if(group.length>1)console.warn('Review identical controller/style contents (not automatically removed): '+group.join(' | '));
-const vite=readFileSync(resolve(root,'vite.config.ts'),'utf8'),vercel=JSON.parse(readFileSync(resolve(root,'vercel.json'),'utf8'));
+const vercel = JSON.parse(readFileSync(resolve(root, 'vercel.json'), 'utf8'));
+const vite = await resolveConfig({}, 'build');
+const buildInputs = Object.values(vite.build.rollupOptions.input);
+assert.deepEqual(buildInputs.sort(), actualEntries.map(entry => resolve(root, entry)).sort(), 'Vite build inputs must match every HTML entry exactly once');
+assert.equal(resolve(vite.root, vite.build.outDir), resolve(root, vercel.outputDirectory), 'Vercel must publish the Vite output directory');
 for(const entry of implementedEntries){
  const name=entry.split('/').pop().replace(/\.html$/,'');
  const html=readFileSync(resolve(root,entry),'utf8');
- assert.ok(vite.includes("page('"+name+"')"),'Missing Vite entry: '+name);
  const script=html.match(/<script[^>]+src=["']([^"']+\.ts)["']/);
  assert.ok(script,'Missing module entry: '+name);
  await access(resolve(root,'apps/web',script[1].replace(/^\//,'')));
