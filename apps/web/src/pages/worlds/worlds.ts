@@ -34,7 +34,27 @@ function render(uid: string | null, ready: boolean) {
       list.append(card);
     }
     app.append(list);
-    if (uid) void import('./academy').then(({addAcademyDoor}) => addAcademyDoor(list,uid));
+    if (uid) {
+      const lifecycle = new AbortController();
+      const channel = 'BroadcastChannel' in window ? new BroadcastChannel('rb-learning-preference') : null;
+      let academySlot: HTMLElement | undefined;
+      const refreshDoor = () => {
+        academySlot?.remove();
+        const slot = document.createElement('article');
+        slot.hidden = true;
+        academySlot = slot;
+        list.append(slot);
+        void import('./academy').then(({addAcademyDoor}) => {
+          if (slot.isConnected) void addAcademyDoor(slot, uid);
+        });
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshDoor();
+      }, {signal: lifecycle.signal});
+      if (channel) channel.onmessage = refreshDoor;
+      stopWatching = () => { lifecycle.abort(); channel?.close(); };
+      refreshDoor();
+    }
     return;
   }
   if (!uid) {

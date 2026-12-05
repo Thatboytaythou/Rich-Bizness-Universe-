@@ -31,10 +31,10 @@ export async function canReadAcademy(root: HTMLElement, uid: string) {
 export async function addAcademyDoor(root: HTMLElement, uid: string) {
   try {
     if (await preference(uid) !== 'female' || !active(root, uid)) return;
-    const card = element('article'), link = element('a', 'Enter classes');
+    const link = element('a', 'Enter classes');
     link.href = academyRoute;
-    card.append(element('h2', 'Women’s Academy'), element('p', 'Classes and your private project workbook.'), link);
-    root.append(card);
+    root.replaceChildren(element('h2', 'Women’s Academy'), element('p', 'Classes and your private project workbook.'), link);
+    root.hidden = false;
   } catch { /* The four existing worlds remain available during an academy outage. */ }
 }
 

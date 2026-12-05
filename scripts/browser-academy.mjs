@@ -193,7 +193,16 @@ export async function testAcademy(browser, origin) {
     assert.equal(await page.getByText('Fixture submitted calculation').count(),0);
     await page.goto(origin+'/rb-secret-door.html');
     await page.getByRole('link',{name:'Enter classes'}).waitFor();
-    gender = 'undisclosed';
+    const preferencesPage = await context.newPage();
+    await preferencesPage.goto(origin+'/edit-profile.html#learningPreferences');
+    const privatePreferences = preferencesPage.locator('#learningPreferences');
+    for (const value of ['undisclosed','female','undisclosed']) {
+      await privatePreferences.getByRole('combobox').selectOption(value);
+      await privatePreferences.getByRole('button',{name:'Save private preference'}).click();
+      await page.getByRole('link',{name:'Enter classes'}).waitFor({state:value === 'female' ? 'visible' : 'detached'});
+      assert.equal(await page.getByRole('link',{name:'Explore world'}).count(),4);
+    }
+    await preferencesPage.close();
     await page.goto(room); await page.getByRole('link',{name:'Edit private learning preferences'}).waitFor();
     assert.equal(await page.locator('.academy textarea').count(),0);
     assert.deepEqual(errors,[]);
