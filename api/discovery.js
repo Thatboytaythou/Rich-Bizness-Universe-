@@ -1,4 +1,4 @@
-import { ROUTES } from '../packages/config/src/routes.ts';
+import { ROUTES } from '../packages/config/src/route-registry.ts';
 import { GAMES } from '../packages/config/src/games.ts';
 
 // Public discovery only: no credentials, account counts, or financial records.
