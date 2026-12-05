@@ -1,34 +1,7 @@
 import { GAMES } from './games.ts';
 
-export const ROUTES = Object.freeze({
-  home: '/',
-  portal: '/portal.html',
-  portalPage: '/portal.html',
-  tapIn: '/tap-in.html',
-  profile: '/profile.html',
-  editProfile: '/edit-profile.html',
-  settings: '/settings.html',
-  notifications: '/notifications.html',
-  messages: '/messages.html',
-  search: '/search.html',
-  upload: '/upload.html',
-  creator: '/creator.html',
-  creatorDimensions: '/creator-dimensions.html',
-  admin: '/admin.html',
-  feed: '/feed.html',
-  gallery: '/gallery.html',
-  live: '/live.html',
-  watch: '/watch.html',
-  music: '/music.html',
-  podcast: '/podcast.html',
-  radio: '/radio.html',
-  sports: '/sports.html',
-  store: '/store.html',
-  gaming: '/gaming.html',
-  meta: '/meta.html',
-  avatar: '/avatar.html',
-  avatarCharacters: '/avatar-characters.html'
-} as const);
+import { ROUTES } from './route-registry.ts';
+export { ROUTES };
 
 export type RouteKey = keyof typeof ROUTES;
 
