@@ -32,6 +32,8 @@ function resetMountState(app: HTMLElement): void {
 }
 
 let mountTail:Promise<void>=Promise.resolve();
+// A failed teardown leaves resource ownership uncertain. Require a fresh document.
+let teardownFailed=false;
 export function guardedRegistration({ auth, owner, loadModule, exportName = 'mount', preload = [] }: RegistrationOptions): PageRegistration {
   return {
     auth,
@@ -48,13 +50,20 @@ export function guardedRegistration({ auth, owner, loadModule, exportName = 'mou
           const app = document.querySelector<HTMLElement>('#app');
           if (!app) throw new Error('Missing #app mount');
 
+          if(teardownFailed)throw new Error('Previous section cleanup failed; reload required');
           const activeOwner = app.dataset[OWNER_KEY];
           const alreadyMounted = activeOwner === owner && app.dataset[MOUNTED_KEY] === 'true';
           if (alreadyMounted) return;
           const epoch = String(Number(app.dataset[EPOCH_KEY] ?? '0') + 1);
           app.dataset[EPOCH_KEY] = epoch;
 
-          await runPreviousCleanup();
+          try {
+            await runPreviousCleanup();
+          } catch (error) {
+            teardownFailed=true;
+            resetMountState(app);
+            throw error;
+          }
           resetMountState(app);
           app.dataset[OWNER_KEY] = owner;
           app.dataset[MOUNTED_KEY] = 'false';
@@ -65,7 +74,7 @@ export function guardedRegistration({ auth, owner, loadModule, exportName = 'mou
             app.dataset[MOUNTED_KEY] = 'true';
           } catch (error) {
             if (app.dataset[EPOCH_KEY] === epoch) {
-              try { await runPreviousCleanup(); } catch(cleanupError) { console.warn('[Rich Bizness route cleanup]',cleanupError); }
+              try { await runPreviousCleanup(); } catch(cleanupError) { teardownFailed=true;console.warn('[Rich Bizness route cleanup]',cleanupError); }
               finally { resetMountState(app); }
             }
             throw error;
