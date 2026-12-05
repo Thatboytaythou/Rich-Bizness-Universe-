@@ -68,3 +68,68 @@ Production target only, canonical release branch release/v1-foundation, canonica
 
 ## Maximum Gear — full registered route and game contracts
 8299d2f production strict diagnostics: 770 (previous ceiling 816). Lower the compiler regression ceiling to 770; add missing authenticated RPC signatures from the live database, use Vite's CSS module declarations, and allow explicit TypeScript import extensions only in the no-emit compiler check. Validate every canonical application and game entry, Vite input, actual script path, Vercel rewrite, legacy game redirects and Auth alias. Gaming search links select the requested slug or ID without narrowing the full catalog; session launch is single-flight. Scores from clients remain pending anti-cheat review, canonical game sessions are serialized and reused, and duration is server-derived. Database rollback probe passed. Catalog readiness is not individual gameplay proof. Preserve locked Omni source and existing graphics budgets.
+
+
+## Original-foundation reconciliation — December 5, 2026
+
+Owner direction: align the existing application from its original beginnings, not by resetting or creating another runtime. Preserve the original ownership rules, all verified V1 improvements and data. This record is an audit checkpoint, not a production release or completed merge.
+
+- Initial commit: `cf5de12e33dae58af54168d54a0319b03a325259` (2026-06-29).
+- Original architecture lock: `f37b0ccdf6418b0e80a0ad539c1203ec740a11b2` (2026-07-13).
+- Shared main/release ancestor: `8d638a288fc53dc25ac9f0ebc6d04ae13e6d3a19` (2026-08-20).
+- Main: `09b7cc5d5ce77065994473d58e78774cd0597bf0` (2026-09-18). Release: `93f5c4d102fe8e4f665475b9c785d3154dde2e2e`. Audited development: `9617ad21b56d7cc7854f81215b9c18f1fea3db71`.
+- Git comparison: main has 24 unique commits; release has 708 unique commits; development has another eight. Counts are history, not functionality.
+- PR #88 remains non-mergeable; PR #90 remains a draft. Do not mark historical work merged until semantic reconciliation and required verification have completed.
+- Observed production alias on December 5: `2fc69d7b61273e52fb1a43c7cc581f6b432f1db8`, deployment `dpl_ACgZcJEbZRp4smCNLBn8UYPRwpha`. Production certification remains incomplete.
+- Historical main document `docs/architecture/PRODUCTION_SOURCE_OF_TRUTH.md` records an earlier `DEPLOYMENT_DISABLED` state and canonical-main policy. Treat it as historical evidence, not a current deployment status or permission to change branch settings. Recover its single-owner and exact-SHA certification rules. Existing V1 release branch remains the release target until a reviewed migration of branch ownership is explicitly approved.
+
+### Original July lock (verbatim historical reference; paths reflect the old layout)
+
+# Rich Bizness Universe — Architecture Lock
+
+This rebuild starts from the repository's first commit.
+
+## One app, one owner per concern
+
+- `index.html` is the single homepage markup owner.
+- `src/styles.css` is the single homepage visual owner.
+- `src/main.js` is the single homepage runtime owner.
+- `src/config.js` is the single routes/tables/buckets source of truth.
+- `src/supabase-client.js` is the only browser Supabase client.
+
+## Rebuild rules
+
+1. Existing files are extended in place; replacement shells are not stacked on top.
+2. No duplicate routers, page owners, global rewrite layers, or runtime wrappers.
+3. A page may load one page module plus shared modules only.
+4. Realtime subscriptions are scoped to the current page and cleaned up on exit.
+5. Supabase schema changes require a named migration; frontend code does not invent table names.
+6. The homepage stays on the original Rich Bizness Universe/Omni Portal direction.
+7. New features are added section by section and verified before the next section begins.
+
+### Reconciliation disposition at the audited SHA
+
+| Main-side path | Disposition |
+| --- | --- |
+| .env.example | Exact blob match. |
+| supabase/migrations/20260901055651_fix_live_member_activity_end_type.sql | Exact blob match. |
+| supabase/migrations/20260902010556_refresh_search_rpc_schema.sql | Exact blob match. |
+| supabase/migrations/20260902010640_fix_search_rpc_extension_path.sql | Exact blob match. |
+| supabase/migrations/20260903095015_remove_redundant_watch_likes_index.sql | Exact blob match. |
+| gaming.html | Absent at both heads; preserve sole apps/web entry. |
+| vercel.json | All historical redirects/rewrites preserved in candidate; 14 additional rewrites and five cache headers. Retain deterministic npm ci. Explicit historical Git deployment flag absent; review project policy without changing it. |
+| packages/config/src/buckets.ts | Candidate retains main lines and adds upload admission; test against live bucket policy. |
+| scripts/validate-routes.mjs | Candidate uses shared routes/games registries and rejects retired root Gaming entry; run exact-SHA validators. |
+| apps/web/src/route-loader.ts | Candidate serializes mounts/cleanup; verify all registrations and authentication. |
+| apps/web/src/pages/gaming/gaming.v4.page.ts | Candidate includes single-flight launch, identity guards and one full-catalog snapshot call; verify against live RPC and game sessions. |
+| apps/web/src/pages/store/store.page.ts | Candidate retains cart/checkout safety; compare behavior without replacing newer protections. |
+| api/store/checkout.js | Distinct contracts; reconcile approved payment mode, RPCs, idempotency and status before acceptance. |
+| api/stripe-webhook.js | Distinct contracts; compare event coverage and settlement/refund handling with canonical backend; never weaken signature checks. |
+| apps/web/src/core/supabase/database.types.ts | Distinct contracts; verify live signatures and proposed schema separately. |
+| docs/architecture/PRODUCTION_SOURCE_OF_TRUTH.md | Absent at candidate head; historical source referenced above, do not copy stale active status. |
+
+Additional root build comparison: candidate Vite entries derive from shared registries and preserve original brand publishing through aliases; candidate package build adds validators and compiler reporting. Retain the current owners pending exact-SHA tests. Do not restore old hardcoded entry lists.
+
+### Required next evidence before consolidation
+
+Review original monorepo relocation and deleted-file history; prove actual owner/import paths for Home, Tap In, Portal, Rich ID, shared Supabase client, APIs and assets. Compare each of the 24 main-only commits to current behavior, then resolve conflicts in a non-production integration path without discarding main history or creating a second app. Preserve all mandatory 56-entry, 28-game, 112-device and 784-viewport gates; authenticated hosted and database compatibility gates are separate. Verify missing private DM storage, Academy/classroom and XP schema in isolation. No live migration, financial operation, credential change, production promotion or blind merge is authorized by this document.
