@@ -64,19 +64,19 @@ try{
      config:{ok:true,app:'Rich Bizness Universe',canonical:'https://rich-bizness.com'},
      domains:{ok:true,canonical:'https://rich-bizness.com',approved:['rich-bizness.com','www.rich-bizness.com']},
      routes:{ok:true,routes},
-     sections:{ok:true,sections:routes.filter(r=>r!=='/').map(r=>r.slice(1).replace(/\\.html$/,''))},
+     sections:{ok:true,sections:routes.filter(r=>r!=='/').map(r=>r.slice(1).replace(/\.html$/,''))},
      games:{ok:true,games:GAMES.map(g=>({slug:g.slug,title:g.title,play_url:g.route}))}
    };
    for(const [kind,contract] of Object.entries(contracts)){
      const response=await context.request.get(new URL('/api/'+kind,url).href,{maxRedirects:0,timeout:15000});
      assert.equal(response.status(),200,'Hosted discovery function failed: '+kind);
-     assert.match(response.headers()['content-type']??'',/application\\/json/i,'Hosted API returned a non-JSON fallback: '+kind);
+     assert.match(response.headers()['content-type']??'',/application\/json/i,'Hosted API returned a non-JSON fallback: '+kind);
      assert.match(response.headers()['cache-control']??'',/no-store/i,'Hosted API cache contract: '+kind);
      assert.deepEqual(await response.json(),contract,'Hosted discovery data differs from exact source: '+kind);
    }
    const rootApi=await context.request.get(new URL('/api',url).href,{maxRedirects:0,timeout:15000});
    assert.equal(rootApi.status(),200,'Hosted API root unavailable');
-   assert.match(rootApi.headers()['content-type']??'',/application\\/json/i);
+   assert.match(rootApi.headers()['content-type']??'',/application\/json/i);
    assert.deepEqual(await rootApi.json(),contracts.index);
    console.log('HOSTED_DISCOVERY_API_PASS: eight deployed aliases, 56 exact routes and 28 exact game contracts.');
  }

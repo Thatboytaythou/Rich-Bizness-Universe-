@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "development/omni-domain-adaptive": false
+    }
+  },
   "framework": "vite",
   "installCommand": "npm ci --no-audit --no-fund",
   "buildCommand": "npm run build",
