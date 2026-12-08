@@ -68,7 +68,14 @@ try{
      games:{ok:true,games:GAMES.map(g=>({slug:g.slug,title:g.title,play_url:g.route}))}
    };
    for(const [kind,contract] of Object.entries(contracts)){
-     const response=await context.request.get(new URL('/api/'+kind,url).href,{maxRedirects:0,timeout:15000});
+     let response=await context.request.get(new URL('/api/'+kind,url).href,{maxRedirects:0,timeout:15000});
+     if(kind==='index' && response.status()===308){
+       const canonical=new URL('/api',url);
+       const location=response.headers()['location'];
+       assert.ok(location,'Missing API index redirect destination');
+       assert.equal(new URL(location,url).href,canonical.href,'Unexpected API index redirect destination');
+       response=await context.request.get(canonical.href,{maxRedirects:0,timeout:15000});
+     }
      assert.equal(response.status(),200,'Hosted discovery function failed: '+kind);
      assert.match(response.headers()['content-type']??'',/application\/json/i,'Hosted API returned a non-JSON fallback: '+kind);
      assert.match(response.headers()['cache-control']??'',/no-store/i,'Hosted API cache contract: '+kind);
