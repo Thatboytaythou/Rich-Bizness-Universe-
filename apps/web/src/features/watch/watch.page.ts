@@ -33,7 +33,12 @@ export async function mount(): Promise<void> {
   let saved = new Set<string>();
   let comments: Row[] = [];
   let metrics: Row = {};
-  let lane = new URLSearchParams(location.search).get('lane') || 'featured';
+  const entryParams = new URLSearchParams(location.search);
+  const replayType = entryParams.get('type');
+  const replayId = entryParams.get('id');
+  const hasReplayLink = entryParams.has('type') || entryParams.has('id');
+  let awaitingEntry = true;
+  let lane = entryParams.get('lane') || 'featured';
   let active: Row | null = null;
   let player: HTMLVideoElement | null = null;
   let progressTimer: number | null = null;
@@ -206,6 +211,7 @@ export async function mount(): Promise<void> {
 
   const open = async (item: Row, savePrevious = true, refreshComments = true) => {
     if (!isCurrent()) return;
+    awaitingEntry = false;
     if(switching){pendingSelection=item;return;}
     switching = true;
     try {
@@ -259,6 +265,15 @@ export async function mount(): Promise<void> {
       if(!active&&player){await teardown(false);if(!isCurrent()||epoch!==requestEpoch)return;heroEl.innerHTML='<div class="media-ultimate__empty">Video no longer available.</div>';}
       renderMetrics();
       render();
+      if (awaitingEntry) {
+        const entry = hasReplayLink
+          ? items.find(item => item.source_type === replayType && String(item.source_id) === replayId)
+          : visible()[0];
+        if (entry) await open(entry, false);
+        else heroEl.innerHTML = hasReplayLink
+          ? '<div class="media-ultimate__empty" role="status">This video is unavailable. Choose another video or check back later.</div>'
+          : '<div class="media-ultimate__empty">No finished video is ready yet.</div>';
+      }
     } catch (error) {
       if (!isCurrent() || epoch !== requestEpoch) return;
       if(player&&player.isConnected){const warning=detail.querySelector('.watch-warning');if(warning)warning.textContent='Connection interrupted. Current playback retained.';else detail.insertAdjacentHTML('afterbegin','<div class="media-ultimate__empty watch-warning" role="status">Connection interrupted. Current playback retained.</div>');}else heroEl.innerHTML = `<div class="media-ultimate__empty">${esc(error instanceof Error ? error.message : 'Watch network failed to load.')}</div>`;
@@ -272,6 +287,7 @@ export async function mount(): Promise<void> {
     button.onclick = () => {
       if (!isCurrent()) return;
       lane = button.dataset.lane!;
+      awaitingEntry = false;
       root.querySelectorAll('[data-lane]').forEach((node) => node.classList.toggle('active', node === button));
       q<HTMLElement>('#watchLaneTitle').textContent = button.textContent ?? 'Watch';
       render();
@@ -316,15 +332,6 @@ export async function mount(): Promise<void> {
   window.addEventListener('beforeunload', onPageExit, { once: true });
 
   await load();
-  if (!isCurrent()) return;
-  const params = new URLSearchParams(location.search);
-  const requestedType = params.get('type');
-  const requestedId = params.get('id');
-  const requested = items.find((item) => String(item.source_type) === requestedType && String(item.source_id) === requestedId);
-  const initial = requested ?? visible()[0] ?? null;
-  active = initial;
-  setWatchUrl(initial);
-  if (initial) await open(initial, false, true); else heroEl.innerHTML = '<div class="media-ultimate__empty">No finished video is ready yet.</div>';
   if (!isCurrent()) return;
 
   catalogChannel = supabase.channel(`watch-catalog-owner:${mountEpoch}`)
