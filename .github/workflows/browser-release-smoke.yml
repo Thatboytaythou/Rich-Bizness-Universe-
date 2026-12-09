@@ -1,7 +1,7 @@
 name: Rich Bizness browser release smoke
 on:
   push:
-    branches: [release/v1-foundation, development/omni-domain-adaptive]
+    branches: [main, release/v1-foundation, development/omni-domain-adaptive]
   workflow_dispatch:
     inputs:
       candidate:
@@ -79,7 +79,7 @@ jobs:
           node scripts/browser-release-smoke.mjs
   # Both trusted development and release pushes require exact hosted verification.
   hosted-browser:
-    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
     needs: [browser, portal-component]
     outputs:
       candidate: ${{ steps.resolve.outputs.candidate }}
@@ -124,7 +124,7 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node scripts/browser-release-smoke.mjs
   authenticated-browser:
-    if: github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
     needs: hosted-browser
     environment: browser-test
     runs-on: ubuntu-24.04
