@@ -317,17 +317,22 @@ export async function mount(): Promise<void> {
     setStreamUrl(null);
     startButton.disabled=false;
     const endedStream=((data??{}) as Row).stream??stream;
-    const {data:recording}=await supabase.from('live_recordings').select('id,status,recording_url').eq('stream_id',stream.id).in('status',['ready','completed','published','processed']).not('recording_url','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+    const {data:recording,error:replayError}=await supabase.from('live_recordings').select('id,status,recording_url').eq('stream_id',stream.id).in('status',['ready','completed','published','processed']).not('recording_url','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
     if(!isCurrent())return;
-    if(recording?.id&&recording.recording_url){
+    if(recording?.id&&safeMedia(recording.recording_url)){
       studioStatus.textContent='PARTY’S OVER — REPLAY READY ON WE 🔥📺';
       const watchUrl=`/watch.html?lane=live&type=live_recording&id=${encodeURIComponent(String(recording.id))}`;
       window.setTimeout(()=>{if(isCurrent())location.assign(watchUrl);},650);
       return;
     }
-    studioStatus.textContent=endedStream.recording_enabled===false?'PARTY’S OVER — NO REPLAY SAVED':'PARTY’S OVER — REPLAY GETTIN’ RIGHT ON WE 🔥📺';
+    if (replayError) {
+      studioStatus.textContent = 'Live ended. Replay status is unavailable.';
+    } else if (endedStream.recording_enabled === false) {
+      studioStatus.textContent = 'Live ended. Recording was off.';
+    } else {
+      studioStatus.textContent = 'Live ended. No playable replay is available yet.';
+    }
     await refresh();
-    window.setTimeout(()=>{if(isCurrent())studio.close();},600);
   };
 
   root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach((button)=>button.onclick=()=>{if(!isCurrent())return;lane=button.dataset.lane||'live';root.querySelectorAll('[data-lane]').forEach((node)=>node.classList.toggle('active',node===button));laneTitle.textContent=button.textContent||'WE LIT🔥';const list=rows();const first=userId?list.find(owned)??null:null;roomEpoch++;void disconnectViewer(true,'switch-lane');active=first;chatRows=[];activityRows=[];memberRows=[];tipRows=[];purchaseRows=[];setStreamUrl(first);renderRoom();void refresh();});
