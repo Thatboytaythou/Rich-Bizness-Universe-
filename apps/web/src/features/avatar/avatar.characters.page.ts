@@ -26,7 +26,7 @@ const archetypes:Record<string,Partial<CharacterLook>>={
   'Titan':{face:'strong',jaw:'square',headWidth:'20',cheekVolume:'0',chinProminence:'40',eyeSpacing:'-20',noseBridge:'20',mouthDepth:'0',shoulders:'60',waist:'-40',neckWidth:'20',chest:'60',backWidth:'60',upperArm:'80',forearm:'60',thigh:'60',calf:'40',hips:'20',gluteVolume:'20',handSize:'20',footSize:'20',torsoLength:'20'},
   'Nova':{face:'angular',jaw:'narrow',headWidth:'-20',cheekVolume:'-20',chinProminence:'-20',eyeSpacing:'20',noseBridge:'0',mouthDepth:'-20',shoulders:'-20',waist:'-20'}
 };
-const optionLabels:Record<string,string>={fade:'Short textured',curls:'Afro',braids:'Braided',long:'Long straight',bald:'Shaved',hazel:'Light brown','high-tops':'Shoe style 2',boots:'Shoe style 3',sneakers:'Shoe style 1',sport:'Sport / casual',workwear:'Work / casual'};
+const optionLabels:Record<string,string>={fade:'Short textured',curls:'Afro',braids:'Braided',long:'Long straight',bald:'Shaved',hazel:'Light brown','high-tops':'Shoe style 2',boots:'Shoe style 3',sneakers:'Shoe style 1',sport:'Sport / casual',workwear:'Work / casual',short_beard:'Short beard',full_beard:'Full beard',mustache_stubble:'Mustache and stubble',sleeve_r:'Right sleeve',forearm_l:'Left forearm',face_marks:'Face markings'};
 const groups=[
   {title:'Hair, skin & grooming',keys:['skin','skinFinish','surfaceDetail','maturity','hair','hairColor','facialHair','brows','browStyle']},
   {title:'Face & eyes',keys:['face','jaw','nose','mouth','eyeShape','eyes']},
@@ -35,7 +35,7 @@ const groups=[
   {title:'Custom clothing design',keys:['designerCut','designerPalette','designerAccent']}
 
 ] as const;
-const label=(s:string)=>optionLabels[s]??s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/-/g,' ');
+const label=(s:string)=>optionLabels[s]??s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
 const swatches:Record<string,string>={ebony:'#422b23',caramel:'#ad7653',olive:'#bd9c72',deep:'#754631',warm:'#ad7352',tan:'#c88f68',light:'#e5b294',black:'#1a1412','dark-brown':'#34251e',brown:'#69452b',blond:'#b89b67',silver:'#a6a3a2',hazel:'#9a783c',blue:'#779dbd'};
 const BODY_FIELDS=new Set<string>(BODY_REGIONS.flatMap(g=>[...g.fields]));
 const sculptRegions=(regions:readonly {title:string;fields:readonly string[]}[])=>regions.map(g=>`<details class="ac-sculpt ac-region"><summary>${g.title} · ${g.fields.length}</summary>${g.fields.map(key=>`<label>${label(key)} <output data-sculpt-readout="${key}">0</output><input type="range" min="-100" max="100" step="5" value="0" data-sculpt="${key}"></label>`).join('')}<button type="button" data-reset-sculpt="${g.fields.join(',')}">RESET REGION</button></details>`).join('');
