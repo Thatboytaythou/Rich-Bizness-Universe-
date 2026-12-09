@@ -197,22 +197,31 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
 /* One wardrobe; no nested category navigation. Keep the existing six workspaces. */
 .ac-shell .ac-unified-wardrobe h2{font-size:20px}.ac-shell .ac-unified-wardrobe h3{font-size:14px;margin:0;color:#e8d7ad}.ac-shell .ac-unified-wardrobe .ac-choice-grid{padding:0}.ac-shell .ac-unified-wardrobe .ac-elite-collections button{min-height:68px}.ac-shell #acWardrobeCurrent{color:#e6cf94;font-weight:700}.ac-shell .ac-picker:not([open])>:not(summary){display:none!important}.ac-shell .ac-choice-grid [data-option-field][hidden]{display:none!important}
 
-/* Mobile visual regression: one full-width workspace, compact motion controls, persistent preview. */
+/* One mobile viewport owner: keep the character visible without trapping edits
+   in a second scroll container. The 3D canvas and Rich ID save path are unchanged. */
 @media(max-width:860px),(any-pointer:coarse){
  body[data-page="avatar-characters"] .ac-shell .ac-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
- body[data-page="avatar-characters"] .ac-shell .ac-stage{position:sticky;top:0;z-index:6;width:100%;min-width:0;background:#0b1714;box-shadow:0 8px 20px #0008}
- body[data-page="avatar-characters"] .ac-shell .ac-viewport{height:clamp(160px,29dvh,300px)}
- .ac-shell .ac-stage-controls{gap:4px;padding:6px}.ac-shell .ac-stage-controls p{margin:2px 0;font-size:11px}
- .ac-shell .ac-stage-controls .ac-edit-jump{display:none}.ac-shell .ac-workspace-actions #saveCharacter{display:none}.ac-shell .ac-workspace-actions{grid-template-columns:minmax(0,1fr)}
- .ac-shell .ac-gestures{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.ac-shell .ac-gestures button{font-size:10px;padding:4px;min-height:44px}
- .ac-shell .ac-motion{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.ac-shell .ac-motion button{font-size:10px;padding:3px}
- .ac-shell .ac-v1-tabs{position:relative;top:auto}.ac-shell .ac-editor{scroll-margin-top:0}
+ body[data-page="avatar-characters"] .ac-shell .ac-stage{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:6;width:100%;min-width:0;
+  max-height:none;overflow:visible;background:#0b1714;box-shadow:0 8px 20px #0008
+ }
+ body[data-page="avatar-characters"] .ac-shell .ac-viewport{height:clamp(145px,24dvh,240px)}
+ .ac-shell .ac-stage-controls{gap:4px;padding:6px 8px}
+ .ac-shell .ac-stage-controls p{margin:2px 0;font-size:11px;line-height:1.35}
+ .ac-shell .ac-stage-controls .ac-edit-jump{display:none}
+ .ac-shell .ac-workspace-actions #saveCharacter{display:none}
+ .ac-shell .ac-workspace-actions{grid-template-columns:minmax(0,1fr)}
+ .ac-shell .ac-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr))}
+ .ac-shell .ac-choices button{min-height:48px;padding:8px 6px;line-height:1.3;overflow-wrap:break-word}
+ .ac-shell .ac-gestures{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .ac-shell .ac-gestures button{font-size:10px;padding:4px;min-height:44px}
+ .ac-shell .ac-motion{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .ac-shell .ac-motion button{font-size:10px;padding:3px}
+ .ac-shell .ac-v1-tabs{position:relative;top:auto}
+ .ac-shell .ac-editor{scroll-margin-top:0}
 }
-@media(max-height:500px){body[data-page="avatar-characters"] .ac-shell .ac-stage{position:relative;top:auto}}
-
-/* Development repair: keep the preview bounded and leave room for editing. */
-@media(max-width:860px),(any-pointer:coarse){
- body[data-page="avatar-characters"] .ac-shell .ac-stage{top:env(safe-area-inset-top,0px);max-height:48dvh;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
- body[data-page="avatar-characters"] .ac-shell .ac-viewport{height:clamp(120px,24dvh,260px)}
+/* Short landscape screens need the full page scroll, not a sticky obstruction. */
+@media(max-height:600px){
+ body[data-page="avatar-characters"] .ac-shell .ac-stage{position:relative;top:auto}
+ body[data-page="avatar-characters"] .ac-shell .ac-viewport{height:clamp(145px,38dvh,230px)}
 }
-@media(max-height:600px){body[data-page="avatar-characters"] .ac-shell .ac-stage{position:relative;top:auto;max-height:none;overflow-y:visible}}
