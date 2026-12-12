@@ -45,3 +45,7 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
  #app .pu-level div{grid-column:2;grid-row:2;height:6px}
  #app .pu-level em{grid-column:3;grid-row:2;font:550 11px system-ui;color:#b4e5d9}
 }
+
+#app .pu-monogram{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:2px solid #071b24;font:italic bold clamp(1.6rem,4vw,3rem) Georgia,serif;color:#ffdfa0;background:radial-gradient(ellipse at 30% 25%,#23545a,#051527 75%)}
+#app .pu-intro:has(+ #puReadBio){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#app #puReadBio{display:block;min-height:44px;padding:0 5px;background:none;color:#98f4d3;border:0;font:600 14px system-ui;cursor:pointer}

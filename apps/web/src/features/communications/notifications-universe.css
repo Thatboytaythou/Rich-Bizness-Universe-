@@ -17,3 +17,6 @@ body[data-page="notifications"]{margin:0;background:#010201;color:#fff;overflow-
 #app .notification-icon{background:#1c3441;border-radius:50%;color:#ffda91}
 #app .notifications-shell button{min-height:44px}
 @media(max-width:620px){#app .notifications-hero{padding:100px 14px 14px;background:linear-gradient(transparent 18%,#06101beb 64%,#06101b),url('/images/districts/notifications.webp') center 28%/cover}#app .notifications-head{padding:10px 6px;gap:6px}#app .notifications-count{padding:7px}}
+
+#app .notifications-actions #markAll{background:linear-gradient(122deg,#a5f4d9,#6fe1c4);color:#042420;border-color:#84f0d0;border-radius:24px}
+#app .notifications-actions button{min-height:44px}

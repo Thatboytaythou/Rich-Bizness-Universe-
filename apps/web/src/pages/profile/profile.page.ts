@@ -161,7 +161,9 @@ export async function mountProfilePage(): Promise<void> {
   const hasOriginal=isOwner&&snap.loadout?.outfit_config?.rig==='rb-original-human-v1';
   const isAdmin = isOwner&&adminData===true;
   const display = profile.display_name ?? profile.username ?? avatar.display_name ?? 'Rich Member';
-  const avatarUrl = safeMedia(profile.avatar_url)||safeMedia(avatar.avatar_url)||'/brand/icons/profile-placeholder.svg';
+  const portrait=safeMedia(profile.avatar_url)||safeMedia(avatar.avatar_url);
+  const avatarUrl=portrait||'/brand/icons/profile-placeholder.svg';
+  const initials=String(display).trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase()||'RB';
   const banner = safeMedia(profile.banner_url);
   const canMessage=!!session&&(isOwner||snap.settings?.dm_privacy==='everyone'||snap.settings?.dm_privacy==='public'||(snap.settings?.dm_privacy==='followers'&&viewer.following===true));
 
@@ -223,11 +225,11 @@ export async function mountProfilePage(): Promise<void> {
     <section class="pu-hero">
       <div class="pu-banner">${banner?`<img src="${esc(banner)}" alt="" decoding="async" fetchpriority="high">`:'<picture><source media="(min-width:1601px)" srcset="/images/brand/rb-skyline-4k.webp"><source media="(min-width:601px)" srcset="/images/brand/rb-skyline-hd.webp"><img src="/images/brand/rb-skyline-mobile.webp" alt="" decoding="async" fetchpriority="high"></picture>'}</div>
       <div class="pu-hero-grid">
-        <div class="pu-avatar"><img src="${esc(avatarUrl)}" alt="${esc(display)}"><span class="${profile.online_status === 'online' ? 'online' : ''}"></span><b>${avatar.is_realistic_3d ? '3D' : 'RB'}</b></div>
+        <div class="pu-avatar">${portrait?`<img src="${esc(portrait)}" alt="${esc(display)}">`:`<i aria-hidden="true" class="pu-monogram">${esc(initials)}</i>`}<span class="${profile.online_status === 'online' ? 'online' : ''}"></span><b>${avatar.is_realistic_3d ? '3D' : 'RB'}</b></div>
         <div class="pu-identity">
           <div class="pu-kickers"><span>${profile.is_verified ? '◆ VERIFIED' : 'RICH MEMBER'}</span>${roles.slice(0,3).map(role => `<span>${esc(role)}</span>`).join('')}</div>
           <h1>${esc(display)}</h1><p>@${esc(profile.username ?? 'member')}</p>
-          <blockquote>${esc(profile.bio ?? '')}</blockquote>${socialLinks(profile)}
+          <blockquote id="puBio" class="pu-intro">${esc(profile.bio ?? '')}</blockquote>${String(profile.bio??'').length>130?'<button type="button" id="puReadBio" aria-expanded="false" aria-controls="puBio">Read full bio</button>':''}${socialLinks(profile)}
         </div>
         <aside class="pu-level"><small>RICH LEVEL</small><strong>${esc(level.level ?? profile.rich_level ?? avatar.level ?? 1)}</strong><span>${esc(level.rank_title ?? profile.rank_title ?? avatar.rank ?? 'Rookie Rich')}</span><div><i style="width:${xpPct}%"></i></div><em>${compact(xpCurrent)} / ${compact(xpNext)} XP</em></aside>
       </div>
@@ -252,6 +254,8 @@ export async function mountProfilePage(): Promise<void> {
 
   // Render one still from the same saved runtime; no continuous WebGL context on Profile.
   const main=root.querySelector<HTMLElement>('.profile-universe');const theme=safeMedia(snap.theme?.background_url);if(main&&theme)main.style.setProperty('--profile-bg','url('+JSON.stringify(theme)+')');
+  const bioButton=root.querySelector<HTMLButtonElement>('#puReadBio');
+  if(bioButton)bioButton.onclick=()=>{const expand=bioButton.getAttribute('aria-expanded')!=='true';bioButton.setAttribute('aria-expanded',String(expand));bioButton.textContent=expand?'Show less':'Read full bio';root.querySelector('#puBio')?.classList.toggle('pu-intro',!expand);};
   root.querySelectorAll<HTMLImageElement>('.pu-avatar img,.pu-banner img').forEach(img=>img.addEventListener('error',()=>{if(img.closest('.pu-avatar')){if(!img.src.endsWith('/brand/icons/profile-placeholder.svg'))img.src='/brand/icons/profile-placeholder.svg';}else img.hidden=true;},{signal:life.signal}));
   const portraitButton=root.querySelector<HTMLButtonElement>('#puLoadPortrait');
   portraitButton?.addEventListener('click',()=>{if(!hasOriginal||portraitButton.disabled)return;portraitButton.disabled=true;portraitButton.textContent='RENDERING…';void (async()=>{
