@@ -72,7 +72,7 @@ export async function mount(): Promise<void> {
     const playlists = snapshot.playlists ?? [];
     const m = snapshot.metrics ?? {};
     metrics.innerHTML = `<article><small>TRACKS</small><strong>${fmt(m.tracks ?? catalog.length)}</strong></article><article><small>PLAYLISTS</small><strong>${fmt(playlists.length)}</strong></article><article><small>PLAYS</small><strong>${fmt(m.total_plays)}</strong></article><article><small>LIKES</small><strong>${fmt(m.likes)}</strong></article>`;
-    list.innerHTML = catalog.map((track) => `<button class="sound-card ${active?.id === track.id ? 'active' : ''}" data-id="${esc(track.id)}"><img src="${esc(safeMedia(track.cover_url) || '/images/districts/music-hero.webp')}" alt=""><span><b>${esc(track.title || 'Untitled Track')}</b><small>${esc(track.display_name || track.username || 'Rich Bizness Artist')} · ${esc(track.genre || 'Music')}</small></span><strong>${fmt(track.play_count)} ▶</strong></button>`).join('') || '<div class="sound-copy"><span>RICH SOUND</span><h2>Set the <em>tone.</em></h2><p>No music published yet.</p></div>';
+    list.innerHTML = catalog.map((track) => `<button class="sound-card ${active?.id === track.id ? 'active' : ''}" data-id="${esc(track.id)}"><img src="${esc(safeMedia(track.cover_url) || '/images/districts/music-hero.webp')}" alt=""><span><b>${esc(track.title || 'Untitled Track')}</b><small>${esc(track.display_name || track.username || 'Rich Bizness Artist')} · ${esc(track.genre || 'Music')}</small></span><strong>${fmt(track.play_count)} ▶</strong></button>`).join('');
     list.querySelectorAll<HTMLElement>('[data-id]').forEach((node) => { node.onclick = () => { const track = catalog.find((row) => String(row.id) === node.dataset.id); if (track) void openTrack(track, false); }; });
     playlistList.innerHTML = userId ? playlists.map((playlist) => `<button class="sound-card" data-playlist="${esc(playlist.id)}"><span class="sound-fallback">PL</span><span><b>${esc(playlist.title)}</b><small>${fmt(playlist.track_count)} tracks</small></span><strong>OPEN</strong></button>`).join('') || '<div class="sound-empty">No private rotations yet.</div>' : '<div class="sound-empty">Tap In to build rotations.</div>';
   };
@@ -139,5 +139,5 @@ export async function mount(): Promise<void> {
   await load(requestedTrack);
   if (!isCurrent()) return;
   const initial = requestedTrack ? tracks().find((row) => String(row.id) === String(requestedTrack)) : tracks()[0];
-  if (initial) await openTrack(initial, false); else hero.innerHTML = '<div class="sound-empty">No music published yet.</div>';
+  if (initial) await openTrack(initial, false); else hero.innerHTML = '<div class="sound-copy"><span>RICH SOUND</span><h2>Set the <em>tone.</em></h2><p>No music published yet.</p></div>';
 }

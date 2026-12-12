@@ -1,0 +1,20 @@
+// Only curated original artwork belongs here. Member uploads stay in the Gallery service.
+export const originals = [
+  {title:'Avatar City',url:'/images/avatar-city-banner.png.jpeg'},
+  {title:'Arcade City',url:'/images/acarde-city.png.jpeg'},
+  {title:'Metaverse',url:'/images/meta-verse-elite.png.jpeg'},
+  {title:'The climb',url:'/images/gaming-hero.png.jpeg'},
+  {title:'Money Road',url:'/images/background-v2.png.jpeg'},
+  {title:'City ride',url:'/images/travel-city.png.jpeg'},
+  {title:'Game day',url:'/images/sports-logo.png.jpeg'},
+  {title:'Rich Bizness Music',url:'/images/music-logo.png.jpeg'},
+  {title:'In the studio',url:'/images/GTA-STUDIO.png.jpeg'},
+  {title:'Father & Son',url:'/images/father-son-elite.png.jpeg'},
+  {title:'Gaming legends',url:'/images/gaming-logo.png.jpeg'},
+  {title:'The original avatar',url:'/images/brand/Avatar-hero-Banner.png.jpeg'},
+  {title:'Studio nights',url:'/images/gta-style-elite.png.jpeg'},
+  {title:'Rich Bizness LLC',url:'/images/hero-logo.png.jpeg'},
+  {title:'Rich Bizness 3D Printing',url:'/images/3D-logo.png.jpeg'},
+  {title:'Money tree',url:'/images/brand/IMG_5997.png'},
+  {title:'Crowned',url:'/images/emoji-sign1.png'},
+] as const;

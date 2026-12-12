@@ -7,3 +7,13 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
 @media(max-width:350px){.pu-owner-deck>div{grid-template-columns:1fr}.pu-hero-grid{grid-template-columns:1fr}.pu-avatar{width:88px}.pu-command{grid-template-columns:1fr}.pu-panel{grid-template-columns:1fr 1fr}}
 
 @media(max-width:760px),(hover:none),(pointer:coarse){.pu-card img,.pu-card:hover img{transform:none;transition:none}}
+
+.pu-hero-grid .pu-avatar{align-self:start}
+.pu-hero-grid .pu-identity>p{overflow-wrap:anywhere}
+.pu-hero .pu-kickers span{background:#05111ceb;color:#ffdd91}
+.pu-hero-grid .pu-level :is(span,em){color:#c6e3da}
+@media(min-width:351px) and (max-width:600px){
+ .pu-hero-grid .pu-identity blockquote{margin-left:-92px;max-width:none;font-size:14px;line-height:1.55}
+ .pu-hero-grid .pu-identity>p{padding-bottom:6px}
+ .pu-hero .pu-banner:after{background:linear-gradient(transparent 90px,#040e18c9 165px,#030b0e 260px)}
+}

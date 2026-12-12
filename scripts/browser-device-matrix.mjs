@@ -58,6 +58,7 @@ try{
        assert.ok(bounds.children>0&&bounds.appWidth>0,'blank application');
        assert.ok(bounds.overflow<=2,'overflow at '+size.width+'x'+size.height+': '+JSON.stringify(bounds));
        if(name==='chromium'&&size.width===390&&['gallery','sports','store','music','watch','live','gaming','feed'].includes(owner)){
+         if(owner==='live')assert.equal(await p.locator('.live-network-rail,#rbLiveNetworkBridge').count(),1);
          await p.evaluate(()=>document.fonts.ready);
          await p.screenshot({path:resolve(process.env.RUNNER_TEMP??'tmp','district-renders',owner+'.png'),animations:'disabled',timeout:12000});
        }

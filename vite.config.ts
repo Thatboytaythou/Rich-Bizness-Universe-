@@ -9,6 +9,19 @@ const webRoot = resolve(__dirname, 'apps/web');
 // Publish existing original brand artwork before Vite resolves CSS. Explicit aliases
 // for legacy names whose original files are absent; do not mutate tracked source art.
 const brandImages = [
+ ['3D-logo.png.jpeg','3D-logo.png.jpeg'],
+ ['GTA-STUDIO.png.jpeg','GTA-STUDIO.png.jpeg'],
+ ['acarde-city.png.jpeg','acarde-city.png.jpeg'],
+ ['avatar-city-banner.png.jpeg','avatar-city-banner.png.jpeg'],
+ ['background-v2.png.jpeg','background-v2.png.jpeg'],
+ ['emoji-sign1.png','emoji-sign1.png'],
+ ['father-son-elite.png.jpeg','father-son-elite.png.jpeg'],
+ ['gaming-hero.png.jpeg','gaming-hero.png.jpeg'],
+ ['gaming-logo.png.jpeg','gaming-logo.png.jpeg'],
+ ['hero-logo.png.jpeg','hero-logo.png.jpeg'],
+ ['meta-verse-elite.png.jpeg','meta-verse-elite.png.jpeg'],
+ ['sports-logo.png.jpeg','sports-logo.png.jpeg'],
+ ['travel-city.png.jpeg','travel-city.png.jpeg'],
  ['0E886281-8F03-4288-B3CA-C45369B7B58E.png','0E886281-8F03-4288-B3CA-C45369B7B58E.png'],
  ['gta-style-elite.png.jpeg','gta-style-elite.png.jpeg'],
  ['Avatar-hero-Banner.png.jpeg','brand/Avatar-hero-Banner.png.jpeg'],

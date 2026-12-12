@@ -48,7 +48,16 @@ export async function mountHomePage():Promise<void>{
         <small>${primaryLabel}</small>
       </a>
     </section>
-  </main>`;
+  </main>
+  <section class="rb-originals" aria-label="Explore Rich Bizness">
+    <header><h2>Explore the <em>Universe.</em></h2><a href="/gallery.html#originals">Originals ↗</a></header>
+    <div><a href="/gaming.html"><img loading="lazy" decoding="async" src="/images/acarde-city.png.jpeg" alt=""><span>Gaming</span></a>
+    <a href="/meta.html"><img loading="lazy" decoding="async" src="/images/meta-verse-elite.png.jpeg" alt=""><span>Meta</span></a>
+    <a href="/avatar-characters.html"><img loading="lazy" decoding="async" src="/images/avatar-city-banner.png.jpeg" alt=""><span>Avatar Studio</span></a>
+    <a href="/music.html"><img loading="lazy" decoding="async" src="/images/GTA-STUDIO.png.jpeg" alt=""><span>Music</span></a>
+    <a href="/sports.html"><img loading="lazy" decoding="async" src="/images/sports-logo.png.jpeg" alt=""><span>Sports</span></a>
+    <a href="/on-the-go-dash.html"><img loading="lazy" decoding="async" src="/images/travel-city.png.jpeg" alt=""><span>On The Go Dash</span></a></div>
+  </section>`;
 
   const unsubscribe=subscribeAuth(state=>{
     if(!isCurrent())return;

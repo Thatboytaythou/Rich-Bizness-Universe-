@@ -112,6 +112,78 @@ try{
        assert.equal(a,b,'Wrong image served at '+source);
      }));
    }
+   const originals=[
+ [
+  "/images/3D-logo.png.jpeg",
+  "93fc5a349343639197e4899fd0c083d4822af6bf2345e44c0e06686c8807e906"
+ ],
+ [
+  "/images/brand/Avatar-hero-Banner.png.jpeg",
+  "fea627914569c5f69d96b5b8ebd567c7246cc856d5d40572ba89632eb11352d1"
+ ],
+ [
+  "/images/GTA-STUDIO.png.jpeg",
+  "ee507b57ed6523df6a2e4ad69865eceaf9612b0bc52e94a93e4ad05689e1aa6e"
+ ],
+ [
+  "/images/acarde-city.png.jpeg",
+  "bfbf464776bc3f764806f4b010c53d2091a05e5c02cc995e3a0ae27363cb8c5b"
+ ],
+ [
+  "/images/avatar-city-banner.png.jpeg",
+  "3069a3bee556bc0913f2824b67218bfdfb27c19a4e448d57aaa250553843f66c"
+ ],
+ [
+  "/images/background-v2.png.jpeg",
+  "f9405568384a5fe6207bd03a6420a2d6ea6472fbe8ecb3180d1c31d145dd97e4"
+ ],
+ [
+  "/images/emoji-sign1.png",
+  "9359ec465897d1480de8d2d794b524502411d41f5a7d1136976bce16fbbcde44"
+ ],
+ [
+  "/images/father-son-elite.png.jpeg",
+  "2d736e3b1fdad8df6a8d14c32ca665a755411c9ab90fdf1f26052197783c0fdb"
+ ],
+ [
+  "/images/gaming-hero.png.jpeg",
+  "6d1a3398952356aade5a0d784b8ace53be974bcc1addc4f452748a55a519124e"
+ ],
+ [
+  "/images/gaming-logo.png.jpeg",
+  "8f6c4fa09205f60bf8911b285f907f4a3531f500a495102ca1f584c2400ee7fb"
+ ],
+ [
+  "/images/gta-style-elite.png.jpeg",
+  "54104e76677aa2bb2189a4db1b003e54e7f1cd25211763c34278e4abd654d6e3"
+ ],
+ [
+  "/images/brand/IMG_5997.png",
+  "a54a5747c1e18e6e680d1cff03a4193d94e9ec800595c99fbed30b92a5a97689"
+ ],
+ [
+  "/images/hero-logo.png.jpeg",
+  "ad842180bf2a2d8dd67296b89f460fcd429ba60b9828c51150b9f3ee8295655c"
+ ],
+ [
+  "/images/meta-verse-elite.png.jpeg",
+  "ac1a9ee1e1d0e1b5783871af78cca716cadc4b1f2e610244c2f137d777bcb74e"
+ ],
+ [
+  "/images/music-logo.png.jpeg",
+  "3235d1d6ddba790b9bc2a0786e29d37cf40d32acbd59577f9fecfadc3d1435e5"
+ ],
+ [
+  "/images/sports-logo.png.jpeg",
+  "59ee27d4d5cdef5a9b78261b3a327d4e695a026ebd8a91c3daf5447701c6f662"
+ ],
+ [
+  "/images/travel-city.png.jpeg",
+  "6eb2525a9d582a74ce4a9f1e401ec3256c10f79ffa1c0ff11847feb5032652d5"
+ ]
+];
+   for(let i=0;i<originals.length;i+=4)await Promise.all(originals.slice(i,i+4).map(async ([path,expected])=>assert.equal(await hash(path),expected,'Original changed: '+path)));
+   console.log('ORIGINAL_ART_PASS: 17 named images served with exact file hashes');
    console.log('HOSTED_SHARED_IMAGES_PASS: '+pairs.length+' image aliases matched '+cache.size+' originals.');
  }
 
@@ -214,6 +286,22 @@ try{
  assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');
  await visit('/','.rb-home h1');
  const art=await page.evaluate(async()=>{const home=document.querySelector('.rb-home');const css=getComputedStyle(home).getPropertyValue('--rb-universe-art');const source=css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];if(!source)return null;const image=new Image();image.src=source;await image.decode();return {source,width:image.naturalWidth,height:image.naturalHeight};});assert.ok(art&&art.width===1080&&art.height>650&&art.source.includes('rb-universe-mobile.webp'),'Mobile artwork missing or wrong variant');
+ if(!authRequired){
+   await visit('/gallery.html#originals','.rb-prints button');
+   assert.equal(await page.locator('.rb-prints button').count(),17);
+   const files=await page.locator('.rb-prints img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{img.loading='eager';await img.decode();return img.currentSrc;})));
+   assert.equal(new Set(files).size,17);
+   await page.locator('.rb-prints button').first().click();
+   await page.locator('#rb-print[open] img').evaluate(i=>i.decode());
+   await page.locator('#rb-print div button:last-child').click();
+   assert.equal(await page.locator('#rb-caption').textContent(),'Arcade City');
+   await page.locator('#rb-print img').evaluate(i=>i.decode());
+   if(local&&process.env.RB_VISUAL_DIR)await page.screenshot({path:process.env.RB_VISUAL_DIR+'/arcade.png',scale:'css'});
+   await page.locator('#rb-print form button').click();
+   await page.locator('#rb-print').waitFor({state:'hidden'});
+   if(local&&process.env.RB_VISUAL_DIR)await page.screenshot({path:process.env.RB_VISUAL_DIR+'/originals.png',scale:'css'});
+   console.log('GALLERY_ORIGINALS_PASS: 17 unique images decoded, open, advance, close');
+ }
  await visit('/on-the-go-dash.html','#app');
  assert.equal(await page.locator('#online').isDisabled(),true,'Guest cannot enable provider GPS');
  assert.equal(await page.locator('button:has-text("Booking unavailable")').isDisabled(),true,'Unverified booking must remain disabled');

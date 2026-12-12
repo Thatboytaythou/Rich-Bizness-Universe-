@@ -32,3 +32,17 @@
  .gallery-lightbox-nav{top:50%}
  .gallery-lightbox-next{right:calc(50% + 8px)}
 }
+
+.gallery-universe .rb-collection{margin:18px 0;scroll-margin-top:128px;border-block:1px solid #fbd79344}
+.rb-collection summary{cursor:pointer;padding:18px 4px;font:600 clamp(17px,4vw,25px) Georgia,serif;color:#ffe3aa}
+.rb-collection summary span{display:inline-block;font:500 12px system-ui;color:#abe5d6;margin-left:6px}
+.rb-prints{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));padding:0 0 20px}
+.rb-prints button{padding:0;background:#02070b;border:1px solid #fae8b736;overflow:hidden;border-radius:15px;color:white;cursor:pointer}
+.rb-prints img{width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;display:block}
+.rb-prints span{display:block;padding:12px 4px;font:600 13px system-ui}
+#rb-print{margin:auto;width:min(96vw,850px);background:#040b10;color:#ffedc9;border:1px solid #fbd79355;border-radius:18px;padding:6px}
+#rb-print::backdrop{background:#000e}
+#rb-print img{display:block;width:100%;height:calc(90dvh - 112px);object-fit:contain}
+#rb-print div,#rb-print form{display:flex;align-items:center;justify-content:space-between;text-align:center}
+#rb-print form{justify-content:flex-end}
+#rb-print button{background:none;color:white;border:none;font:26px system-ui;cursor:pointer;min-width:48px;height:48px}

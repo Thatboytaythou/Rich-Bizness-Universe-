@@ -16,7 +16,7 @@ function linkMarkup(link: Link): string {
 function mountLiveBridge(): void {
   if ((document.body.dataset.page ?? '') !== 'live') return;
   const header = document.querySelector<HTMLElement>('.media-ultimate__head');
-  if (!header || document.querySelector('#rbLiveNetworkBridge')) return;
+  if (!header || document.querySelector('#rbLiveNetworkBridge, .live-network-rail')) return;
 
   const bridge = document.createElement('nav');
   bridge.id = 'rbLiveNetworkBridge';
