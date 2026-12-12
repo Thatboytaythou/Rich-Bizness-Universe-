@@ -46,7 +46,7 @@ try{
      const path=new URL(route.request().url()).pathname;
      if(path==='/images/avatar-city-banner.png.jpeg')return route.fulfill({contentType:'image/jpeg',path:'images/avatar-city-banner.png.jpeg'});
      if(path!=='/')return route.abort();
-     return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;color:white;background:#04101a;font-family:system-ui}'+css+'</style><body data-page="avatar-characters"><div id="app">'+markup+'</details></section></aside></section></main></div></body>'});
+     return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;color:white;background:#04101a;font-family:system-ui}'+css+'</style><body data-page="avatar-characters"><div id="app">'+markup+'</details></section></aside></section></main></div></body>'});
    });
    await page.goto('http://localhost/');
    await page.evaluate(()=>{
@@ -54,6 +54,7 @@ try{
      document.querySelector('#acIdentityName').textContent='Nova';
      document.querySelector('#acPreviewName').textContent='Nova';
      document.querySelector('#acSyncStatus').textContent='Saved character loaded';
+     document.querySelector('#acPreviewDetails').textContent='Medium · Street luxury';
      document.querySelector('#acRetryIdentity').hidden=true;
      for(const button of document.querySelectorAll('[data-view]'))button.disabled=true;
    });
@@ -85,7 +86,7 @@ try{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',route=>{
      const path=new URL(route.request().url()).pathname;
-     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
+     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
      if(path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});

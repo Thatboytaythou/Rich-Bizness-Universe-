@@ -58,7 +58,7 @@ body[data-page="avatar-characters"] .ac-shell{min-height:100dvh;max-width:1280px
 body[data-page="avatar-characters"]{background:radial-gradient(ellipse at 50% 0%,#183128 0%,#080f0e 58%);}
 .ac-shell .ac-stage,.ac-shell .ac-editor{background:linear-gradient(155deg,#14241f,#0a1412 68%);border-color:#425247;box-shadow:0 14px 40px #0004}
 .ac-shell .ac-viewport{background:#08100e;height:clamp(320px,56dvh,690px)}
-.ac-shell .ac-viewport::after{content:"RICH BIZNESS / CHARACTER ATELIER";position:absolute;top:12px;left:12px;font-size:9px;font-weight:800;letter-spacing:.15em;color:#d8c28b;pointer-events:none}
+
 .ac-shell .ac-stage-controls{padding:12px;gap:8px}
 .ac-shell .ac-style-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ac-shell .ac-style-cards button{display:grid;justify-items:start;align-content:space-between;min-height:94px;text-align:left;padding:12px;background:linear-gradient(140deg,#25352d,#101b17);border:1px solid #4c5b4a}
@@ -266,3 +266,14 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
  #app .ac-shell .ac-editor :is(button,input,select,summary){scroll-margin-top:calc(28dvh + 185px)}
 }
 @media(max-height:650px){#app .ac-shell[data-editing=true] .ac-stage{position:relative;top:auto}#app .ac-shell .ac-editor :is(button,input,select,summary){scroll-margin-top:12px}}
+
+#app .ac-account summary strong{display:inline;font:600 14px/1.3 system-ui;vertical-align:middle}
+#app .ac-shell .ac-quick:has(#acStartGraphics:not([hidden])){grid-template-columns:minmax(0,1fr)}
+#app .ac-shell .ac-quick:has(#acStartGraphics:not([hidden])) [data-view]{display:none}
+#app .ac-shell :is(#acSaveTop,#acSaveEnter){color:#2d210b;background:linear-gradient(115deg,#fff2cf,#eabe71);border:1px solid #ffe4ae88}
+#app .ac-shell .ac-editor{background:#0b1d29;border-color:#8cc6da42}
+#app .ac-shell .ac-v1-tabs{background:#06141d;border:1px solid #b8e3f32b;border-radius:18px}
+#app .ac-shell .ac-v1-tabs button:not([aria-selected=true]){color:#d4e6eb;background:#102531}
+#app .ac-shell .ac-stage-controls button:disabled{opacity:.55}
+#app .ac-shell #acPreviewDetails{max-width:100%;overflow-wrap:anywhere;font-size:12px}
+#app .ac-shell .ac-stage-controls #acSyncStatus{color:#cfdecf;text-align:center;padding-block:3px}

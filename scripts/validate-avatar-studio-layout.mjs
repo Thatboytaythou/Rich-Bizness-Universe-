@@ -5,7 +5,14 @@ const source=readFileSync(root+'avatar.characters.page.ts','utf8'),css=readFileS
 const markup=source.slice(source.indexOf('root.innerHTML='),source.indexOf('  const $=<T extends HTMLElement>'));
 const ids=[...markup.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size,'Duplicate Studio element ID');
 for(const key of ['appearance','collections','motion','quality','business','world']){assert.equal([...markup.matchAll(new RegExp('data-workspace="'+key+'"','g'))].length,1);assert.equal([...markup.matchAll(new RegExp('data-workspace-panel="'+key+'"','g'))].length,1);}
-for(const id of ['acEliteView','saveCharacter','acFitStatus','acWorkspace','acCreator','acDesignPublish','acTwinReference','acClaim','acRecordStart','acStill','acShot','acProposedPrice','nameInput','auraInput','randomize','acSaveTop','acSaveEnter'])assert.ok(ids.includes(id),'Missing control '+id);
+for(const id of ['acEdit','acGraphicsStatus','acCompatibility','acQualityTelemetry','acSyncStatus','acWorkspace','acCreator','acDesignPublish','acTwinReference','acClaim','acRecordStart','acStill','acShot','acProposedPrice','nameInput','auraInput','randomize','acSaveTop','acSaveEnter'])assert.ok(ids.includes(id),'Missing control '+id);
+assert.match(markup,/id="acEdit"[^>]+aria-controls="acWorkspace" aria-expanded="false"/);
+assert.match(source,/editor\.hidden=!open/);
+assert.match(source,/saveButtons\.forEach\(b=>b\.onclick=\(\)=>void save\(b\.id==='acSaveEnter'\)\)/);
+assert.match(source,/const saveButtons=\['#acSaveEnter','#acSaveTop'\]/);
+assert.match(source,/visualReport=\(s:string\)=>\{\$\('#acGraphicsStatus'\)\.textContent=s/);
+assert.match(source,/report=\(s:string\)=>\{\$\('#acSyncStatus'\)\.textContent=s/);
+for(const duplicate of ['saveCharacter','acFitStatus','saveStatus','acPerfStatus'])assert.ok(!ids.includes(duplicate),'Duplicate Studio output '+duplicate);
 assert.match(css,/\.ac-layout\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
 assert.match(css,/@media\(min-width:1100px\) and \(hover:hover\) and \(pointer:fine\)/);
 assert.match(css,/@media\(any-pointer:coarse\)\{\s*body\[data-page="avatar-characters"\] \.ac-shell \.ac-layout\{grid-template-columns:minmax\(0,1fr\)/);
