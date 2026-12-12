@@ -90,3 +90,21 @@ for(const scenario of [{name:'account',initial:'A',ready:true,after:'B'},{name:'
 }
 for(const key of ['document','location','window','__rbStandaloneFixture'])delete globalThis[key];
 console.log('Standalone game entry PASS: verified identity before controller evaluation, confirmed guest, unresolved session isolation, duplicate boot, account switch cleanup and same-account refresh.');
+
+// Reproduce the missing refresh token response even if no SIGNED_OUT event arrives.
+{
+ const authSource=readFileSync('apps/web/src/core/auth/auth-store.ts','utf8');
+ const compiled=ts.transpileModule(authSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+   .replace(/import .*?from ['"][^'"]+['"];?/g,'const supabase=globalThis.__rbAuthFixture;');
+ globalThis.window={setTimeout,clearTimeout};
+ try{
+   let index=0;
+   for(const [error,ready] of [[{status:400,code:'refresh_token_not_found'},true],[{status:400,code:'unexpected_failure'},false],[{status:503},false],[{status:401},true]]){
+     globalThis.__rbAuthFixture={auth:{onAuthStateChange(){},async getSession(){return {data:{session:null},error}}}};
+     const auth=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64')+'#case'+index++);
+     const state=await auth.initializeAuth();
+     assert.equal(state.ready,ready);assert.equal(state.user,null);assert.equal(state.session,null);
+   }
+ }finally{delete globalThis.window;delete globalThis.__rbAuthFixture;}
+ console.log('AUTH_REJECTION_PASS: missing refresh token returns to sign-in and ambiguous errors retain retry.');
+}

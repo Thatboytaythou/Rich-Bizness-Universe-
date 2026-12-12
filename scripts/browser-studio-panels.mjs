@@ -34,6 +34,66 @@ export const supabase={
 `;
 const browser=await chromium.launch();
 try{
+ // Local PCM tone and in-memory account. No network requests leave this fixture.
+ {
+  const size=8000*2*8;
+  const wav=Buffer.alloc(44+size);
+  wav.write('RIFF');wav.writeUInt32LE(36+size,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+  wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
+  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(size,40);
+  for(let i=0;i<size/2;i++)wav.writeInt16LE(Math.round(900*Math.sin(i*2*Math.PI*330/8000)),44+i*2);
+  const audioMock=`
+   export const audioRoom=()=>{throw Error('Expected signed-in controller')};
+   export const getAuthSnapshot=()=>({user:{id:'test-listener'}});
+   export const bindSectionIdentity=()=>({current:()=>true,dispose(){}});
+   export const browserSessionId=()=> 'fixture';
+   const rows=['one','two'].map(id=>({id,station_name:id,title:id,media_type:'audio',audio_url:location.origin+'/'+id+'.wav',stream_url:location.origin+'/'+id+'.wav'}));
+   window.actions=[];window.channels=new Set();
+   export const supabase={
+    channel(){const c={on(){return c},subscribe(){window.channels.add(c);return c}};return c},
+    async removeChannel(c){window.channels.delete(c)},
+    async rpc(name,args){
+     if(name.endsWith('_action')){window.actions.push(args.p_action);return {data:{session_id:'test-session'}}}
+     return {data:{tracks:rows,episodes:rows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
+    }
+   };`;
+  for(const room of ['music','podcast','radio']){
+   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const src=ts.transpileModule(readFileSync('apps/web/src/pages/'+room+'/'+room+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+   const css=['audio-room',room==='podcast'?'broadcast-cinema-podcast':'rich-sound'].map(name=>readFileSync('apps/web/src/styles/'+name+'.css','utf8')).join('\n');
+   await page.route('**/*',route=>{
+    const url=new URL(route.request().url()),path=url.pathname;
+    if(url.origin!=='http://localhost')return route.abort();
+    if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#030b10;color:white;font-family:system-ui}'+css+'</style><div id="app" data-page-owner="rich-bizness-'+room+'-v4" data-page-epoch="1"></div>'});
+    if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?audioMock:src});
+    if(path==='/one.wav'||path==='/two.wav')return route.fulfill({contentType:'audio/wav',body:wav});
+    if(/^\/images\/districts\/[a-z-]+\.webp$/.test(path))return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
+    return route.abort();
+   });
+   await page.goto('http://localhost/');
+   await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+   const media=room==='podcast'?'#podcastMedia':'#'+room+'Audio';
+   const toggle=page.locator('#'+room+'Toggle');
+   const playing=file=>page.waitForFunction(([selector,suffix])=>{const el=document.querySelector(selector);return el&&!el.paused&&el.currentTime>0.05&&el.currentSrc.endsWith(suffix)&&!el.error},[media,file],{timeout:10000});
+   await toggle.click({timeout:8000});await playing('/one.wav');
+   await toggle.click();await page.waitForFunction(s=>document.querySelector(s).paused,media);
+   await page.locator('#'+room+'Next').click();await playing('/two.wav');
+   const result=await page.evaluate(async selector=>{
+     const el=document.querySelector(selector);
+     await window.__rbPageCleanup();
+     return {stopped:el.paused&&!el.hasAttribute('src'),channels:window.channels.size,actions:window.actions};
+   },media);
+   assert.ok(result.stopped);assert.equal(result.channels,0);assert.deepEqual(errors,[]);
+   if(room==='radio'){
+     assert.equal(result.actions.filter(a=>a==='start_session').length,2);
+     assert.equal(result.actions.filter(a=>a==='end_session').length,2);
+   }else assert.ok(result.actions.includes('history'));
+   console.log('AUDIO_TRANSPORT_PASS',room,'play, pause, next source, accounting and teardown');
+   await page.close();
+  }
+ }
  // Isolated layout of the pre-render studio, using only the static part of its template.
  {
    const base='apps/web/src/features/avatar/avatar.characters';
