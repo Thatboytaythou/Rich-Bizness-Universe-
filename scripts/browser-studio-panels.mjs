@@ -34,6 +34,53 @@ export const supabase={
 `;
 const browser=await chromium.launch();
 try{
+ // Search with a local catalogue. No production history or user data.
+ {
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const source=ts.transpileModule(readFileSync('apps/web/src/features/search/search.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+  const fixture=`
+   export const getAuthSnapshot=()=>({ready:true,user:{id:'fixture'}});
+   export const subscribeAuth=fn=>{fn(getAuthSnapshot());return ()=>{}};
+   export const publicDiscovery=()=>{throw Error('unexpected guest')};
+   window.actions=[];window.removed=0;
+   const game={id:'chess',category:'gaming',title:'Rich Chess',target_url:'/gaming.html?game=rich-chess',score:5};
+   export const supabase={
+    from:()=>({select:()=>({eq:async()=>({data:[{id:'chess',visual:{symbol:'♛',tone_a:'#57d7ff',tone_b:'#161006'}}]})})}),
+    channel(){return {on(){return this},subscribe(){}}},removeChannel(){window.removed++},
+    async rpc(name,p){
+     if(name==='rb_search_action'){window.actions.push(p.p_action);return {}}
+     if(p.p_query==='offline'&&!window.failed){window.failed=true;return {error:true}}
+     const matches=/chess/i.test(p.p_query);
+     return {data:{featured:[game],results:matches?[game]:[],inventory:{gaming:1},counts:{gaming:matches?1:0}}}
+    }
+   };`;
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!=='http://localhost')return route.abort();
+   if(url.pathname==='/search.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><div id="app" data-page-owner="rich-bizness-search-v3" data-page-epoch="1"></div>'});
+   if(['/mock','/app.js'].includes(url.pathname))return route.fulfill({contentType:'text/javascript',body:url.pathname==='/mock'?fixture:source});
+   return route.abort();
+  });
+  page.setDefaultTimeout(6500);
+  await page.goto('http://localhost/search.html');
+  await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+  const input=page.locator('#searchInput');
+  await input.fill('chess');
+  await page.waitForFunction(()=>location.search.includes('q=chess'));
+  assert.equal(await page.locator('[data-game-art] span').first().textContent(),'♛');
+  assert.equal(await page.locator('#results .search-card').first().getAttribute('href'),'/gaming.html?game=rich-chess');
+  assert.deepEqual(await page.evaluate(()=>window.actions),[]);
+  await input.press('Enter');
+  await page.waitForFunction(()=>window.actions.includes('record_query'));
+  await input.fill('offline');
+  await page.locator('#results .search-state button').click();
+  await page.waitForFunction(()=>location.search.includes('q=offline'));
+  assert.match(await page.locator('#results').innerText(),/no matches/i);
+  await page.evaluate(async()=>{await window.__rbPageCleanup()});
+  assert.equal(await page.evaluate(()=>window.removed),1);
+  console.log('SEARCH_SYNC_PASS: art, destination, submitted history, retry, no matches and cleanup');
+  await page.close();
+ }
  // Local PCM tone and in-memory account. No network requests leave this fixture.
  {
   const size=8000*2*8;
