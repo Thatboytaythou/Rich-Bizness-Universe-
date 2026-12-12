@@ -78,3 +78,13 @@ body[data-page="avatar"]{background:#080f0e;color:#e9eee9}
 #app .al-shell :is(.al-camera-tools button,.al-controls button){box-shadow:0 3px 12px #0006;background:#091d2cef;border-color:#b5ede657;color:#ebfff5}
 #app .al-shell .joystick{border-color:#a2f9da92;background:#0a2232aa}
 #app .al-shell #stick{background:radial-gradient(circle at 32% 18%,#fff,#96f1cc 25%,#0d8977 88%)}
+
+#app .al-guidebook{width:min(1180px,100%);margin:0 auto 8px;border-radius:16px;background:#0b1b26;border:1px solid #f1d99738}
+#app .al-guidebook summary{cursor:pointer;padding:13px 16px;min-height:46px;font:600 15px/1.4 system-ui;color:#ffe9bf}
+#app .al-guidebook:not([open])>:not(summary),#app #alGuide[hidden]{display:none!important}
+#app .al-guidebook .al-experience a{min-height:44px;display:inline-flex;align-items:center;padding:8px;color:#baf4de}
+#app #alGuide:not([hidden]){display:block;max-width:1180px;margin:6px auto 12px;color:#daece7;font:13px/1.45 system-ui}
+#app .al-shell .al-camera-tools button{min-height:44px;font-size:13px}
+#app .al-shell .al-camera-tools button[aria-pressed=true]{background:#a2f3d7;color:#062921}
+#app .al-shell .al-stage{height:clamp(290px,calc(100svh - 350px),650px)}
+@media(max-width:760px){#app .al-shell header{display:flex;align-items:center;justify-content:space-between;gap:6px}#app .al-shell header h1{font-size:clamp(18px,5.6vw,26px);margin:0;min-width:0}}

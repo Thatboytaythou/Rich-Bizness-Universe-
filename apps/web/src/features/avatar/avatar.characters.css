@@ -237,3 +237,32 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
 #app .ac-shell :is(.ac-quick button,.ac-workspace-tabs button){border-radius:20px}
 #app .ac-quick button.primary{background:linear-gradient(115deg,#b6ffe4,#50e8bc);color:#051f1c}
 @media(max-height:550px){#app .ac-config-preview:not([hidden]){padding:7px;gap:4px}#app .ac-config-preview small:first-child{display:none}}
+
+#app .ac-shell [hidden],#app .ac-shell #acGraphicsStatus:empty,#app .ac-shell #acCompatibility:empty{display:none!important}
+#app .ac-shell[data-editing=false] .ac-layout{grid-template-columns:minmax(0,1fr);max-width:920px;margin-inline:auto}
+#app .ac-shell[data-editing=false] .ac-viewport{height:clamp(260px,54dvh,740px)}
+#app .ac-shell[data-editing=false] .ac-stage{position:relative;top:auto}
+#app .ac-shell .ac-system-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;background:transparent;border:none}
+#app .ac-shell .ac-account{flex:1 1 120px;min-width:0;color:#e7d7ae}
+#app .ac-shell .ac-account[open]{flex-basis:100%}
+#app .ac-account summary{min-height:44px;line-height:44px;cursor:pointer;overflow-wrap:anywhere}
+#app .ac-account:not([open]) summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .ac-shell #acOmniSlot{width:auto;max-width:100%}
+#app .ac-shell .ac-stage-controls .ac-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app .ac-shell #acRetryIdentity{grid-column:1/-1}
+#app .ac-shell .ac-stage-controls :is(button,#acEdit){min-height:44px;padding:7px 6px;font-size:12px;border-radius:14px}
+#app .ac-shell #acEdit{color:#ffdf9e;border:1px solid #e8cb8666;background:#182933}
+#app .ac-shell .ac-v1-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:static}
+#app .ac-shell .ac-v1-tabs button{display:flex;justify-content:center;align-items:center;gap:4px;padding:5px;min-height:44px;font-size:12px}
+#app .ac-shell .ac-v1-tabs button span{display:none}
+#app .ac-shell .ac-v1-tabs button[aria-selected=true]{background:#a0f3d2;color:#062921}
+#app .ac-shell #acGraphicsStatus,#app .ac-shell #acSyncStatus{font-size:12px;line-height:1.3;overflow-wrap:anywhere;margin:1px 0}
+#app .ac-shell #acPreviewName{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:860px),(any-pointer:coarse){
+ #app .ac-shell[data-editing=true] .ac-viewport{height:clamp(156px,28dvh,300px)}
+ #app .ac-shell[data-editing=true] .ac-config-preview small{display:none}
+ #app .ac-shell[data-editing=true] .ac-config-preview{align-content:center;overflow:auto}
+ #app .ac-shell[data-editing=true] .ac-stage:has(#acRetryAssets:not([hidden]),#acRetryIdentity:not([hidden])){position:relative;top:auto}
+ #app .ac-shell .ac-editor :is(button,input,select,summary){scroll-margin-top:calc(28dvh + 185px)}
+}
+@media(max-height:650px){#app .ac-shell[data-editing=true] .ac-stage{position:relative;top:auto}#app .ac-shell .ac-editor :is(button,input,select,summary){scroll-margin-top:12px}}

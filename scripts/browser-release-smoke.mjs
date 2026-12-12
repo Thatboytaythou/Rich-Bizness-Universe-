@@ -379,6 +379,23 @@ try{
   await visit('/avatar-characters.html','#app[data-page-mounted="true"]');
   assert.ok(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),'Reduced-motion browser contract lost');
   await page.locator('#app[data-rb-studio-identity="loaded"]').waitFor({state:'visible',timeout:30000});
+  const editLook=page.locator('#acEdit');
+  await editLook.waitFor({state:'visible'});
+  assert.equal(await editLook.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('#acWorkspace').isVisible(),false);
+  const fullHeight=await page.locator('#acViewport').evaluate(el=>el.getBoundingClientRect().height);
+  await editLook.click();
+  assert.equal(await page.locator('#acWorkspace').isVisible(),true);
+  assert.equal(await page.locator('[data-workspace]').count(),6);
+  for(const key of ['collections','motion','quality','business','world','appearance']){
+    await page.locator('[data-workspace="'+key+'"]').click();
+    assert.equal(await page.locator('[data-workspace-panel]:visible').count(),1);
+    assert.equal(await page.locator('[data-workspace-panel]:visible').getAttribute('data-workspace-panel'),key);
+  }
+  assert.ok(await page.locator('#acViewport').evaluate(el=>el.getBoundingClientRect().height)<fullHeight);
+  await editLook.click();
+  assert.equal(await page.locator('#acWorkspace').isVisible(),false);
+  console.log('STUDIO_FOCUS_PASS: six workspaces, one editor, larger full view');
   const enable3d=page.locator('#acStartGraphics');
   await enable3d.waitFor({state:'visible',timeout:20000});
   await enable3d.click();
@@ -420,6 +437,10 @@ try{
     console.log('ADMIN_RESTRICTED');
   }
   await visit('/avatar.html?district=city','#lobbyCanvas');
+  const travel=page.locator('.al-guidebook summary');
+  assert.equal(await page.locator('.al-districts').isVisible(),false);
+  await travel.click();assert.equal(await page.locator('.al-districts').isVisible(),true);
+  await travel.click();assert.equal(await page.locator('.al-districts').isVisible(),false);
   await page.locator('#lobbyCanvas').scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>document.querySelector('#lobbyCanvas')?.dataset.rbRenderState==='frame-rendered',{}, {timeout:90000});
   const city=await page.locator('#lobbyCanvas').evaluate(c=>({parts:Number(c.dataset.rbStaticParts),batches:Number(c.dataset.rbStaticBatches),pixels:c.width*c.height,district:c.dataset.rbDistrict}));
