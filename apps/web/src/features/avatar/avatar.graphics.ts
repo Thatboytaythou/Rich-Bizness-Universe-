@@ -31,8 +31,8 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
   let lightMap:THREE.WebGLRenderTarget|undefined;try{if(!mobile||!device.constrained){lightMap=createCharacterLightMap(renderer);scene.environment=lightMap.texture;scene.environmentIntensity=mobile?.28:.46;}}catch{ /* direct lights remain available */ }
   const camera=new THREE.PerspectiveCamera(34,1,.08,30);const cameraMotion=createStudioCameraMotion(camera);let hasFitted=false;
   const hemi=new THREE.HemisphereLight(0xe5efff,0x534337,1.35);scene.add(hemi);
-  const key=new THREE.DirectionalLight(0xffe6cc,3.1);key.position.set(-3,3.5,5);key.castShadow=!mobile;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=2;key.shadow.camera.bottom=-2;key.shadow.camera.near=.5;key.shadow.camera.far=12;key.shadow.normalBias=.018;key.shadow.bias=-.00015;scene.add(key);
-  const fill=new THREE.DirectionalLight(0xb0ddff,1.65);fill.position.set(4,1.8,3);scene.add(fill);const rim=new THREE.DirectionalLight(0xe9cb81,2.5);rim.position.set(0,3,-4);scene.add(rim);
+  const key=new THREE.DirectionalLight(0xffe6cc,3.1);key.position.set(-3.4,3.25,4.6);key.castShadow=!mobile;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=2;key.shadow.camera.bottom=-2;key.shadow.camera.near=.5;key.shadow.camera.far=12;key.shadow.normalBias=.018;key.shadow.bias=-.00015;scene.add(key);
+  const fill=new THREE.DirectionalLight(0xb0ddff,1.65);fill.position.set(4,1.8,3);scene.add(fill);const rim=new THREE.DirectionalLight(0xe9cb81,2.5);rim.position.set(2.5,2.8,-3.7);scene.add(rim);
   const floorSurface=createStudioFloor();const floor=new THREE.Mesh(new THREE.CircleGeometry(2.8,40),new THREE.MeshStandardMaterial({color:0x16271f,roughness:.72,roughnessMap:floorSurface,metalness:.22}));floor.rotation.x=-Math.PI/2;floor.position.y=-.025;floor.receiveShadow=!mobile;scene.add(floor);
   const contactCanvas=document.createElement('canvas');contactCanvas.width=contactCanvas.height=128;const ctx=contactCanvas.getContext('2d')!;const gradient=ctx.createRadialGradient(64,64,4,64,64,62);gradient.addColorStop(0,'rgba(0,0,0,.75)');gradient.addColorStop(.55,'rgba(0,0,0,.35)');gradient.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);const contactMap=new THREE.CanvasTexture(contactCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.45,1.15),new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=-.012;scene.add(contact);
   const shadeMap=createGroundShade();const directionalShade=groundShadeMesh(shadeMap,1.35,2.5);directionalShade.position.set(.32,-.018,-.34);directionalShade.rotation.z=-.65;directionalShade.material.opacity=.86;directionalShade.visible=mobile;scene.add(directionalShade);
@@ -91,13 +91,13 @@ export function createStudioGraphics(canvas:HTMLCanvasElement,initial:CharacterC
     const cinematic=mode==='cinematic',expressive=mode==='expressive';
     renderer.toneMappingExposure=cinematic?1.0:expressive?1.0:.94;
     hemi.intensity=cinematic?.72:expressive?1.02:.85;
-    key.color.setHex(cinematic?0xfff0df:expressive?0xfff2da:0xc3adff);key.intensity=cinematic?2.65:expressive?2.25:2.85;
-    fill.color.setHex(mode==='fantasy'?0x9e74ff:0xdce9ff);fill.intensity=mode==='fantasy'?1.6:cinematic?.84:.82;
-    rim.color.setHex(mode==='fantasy'?aura(latest.aura):0xf1ddc0);rim.intensity=mode==='fantasy'?2.8:cinematic?1.55:1.45;
+    key.color.setHex(cinematic?0xfff0df:expressive?0xfff2da:0xc3adff);key.intensity=cinematic?2.86:expressive?2.45:2.85;
+    fill.color.setHex(mode==='fantasy'?0x9e74ff:0xdce9ff);fill.intensity=mode==='fantasy'?1.6:cinematic?.92:.88;
+    rim.color.setHex(mode==='fantasy'?aura(latest.aura):0x9bead9);rim.intensity=mode==='fantasy'?2.8:cinematic?2.15:1.85;
     paintStudioBackdrop(backdrop,mode,lighting);
     (scene.fog as THREE.FogExp2).color.setHex(cinematic?0x1b2325:expressive?0x293333:0x11152a);
     if(scene.environment)scene.environmentIntensity=mobile?(lighting==='night'?.20:.32):(lighting==='night'?.36:.55);
-    floor.material.color.setHex(cinematic?0x333537:expressive?0x414847:0x201c3b);ring.visible=mode==='fantasy';directionalShade.visible=mobile&&mode!=='fantasy';
+    floor.material.color.setHex(cinematic?0x243b43:expressive?0x414847:0x201c3b);ring.visible=mode==='fantasy';directionalShade.visible=mobile&&mode!=='fantasy';
     if(value.behavior==='manual'){automaticExpression('neutral');expressionUntil=performance.now()+1000;}
     if(lighting!=='studio'){key.color.setHex(lighting==='warm'?0xffd0a0:0x8eafff);rim.color.setHex(lighting==='warm'?0xffbc72:0x9c7cde);key.intensity=lighting==='warm'?2.4:1.55;fill.intensity=lighting==='warm'?1.15:1.4;}
     invalidate();

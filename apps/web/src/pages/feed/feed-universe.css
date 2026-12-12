@@ -67,3 +67,17 @@
  .feed-shell .feed-command h2 em{display:inline}
  .feed-shell .feed-command p{font-size:14px;margin:0}.feed-shell .feed-command-links a{padding:0 12px;letter-spacing:.06em}
 }
+
+#app .feed-shell{background:radial-gradient(ellipse at top right,#20354e,transparent 565px),#040c14}
+#app .feed-top{border-color:#aed5f32e;background:#081925f5;box-shadow:0 6px 24px #0004}
+#app .feed-top h1{font:600 clamp(24px,4vw,40px)/1.08 Georgia,serif;letter-spacing:-.04em;text-transform:none}
+#app .feed-shell :is(.feed-composer,.feed-card,.feed-side-card){border:1px solid #c4e4f02b;background:linear-gradient(135deg,#112637,#081621 80%);border-radius:23px;box-shadow:0 10px 27px #0003}
+#app .feed-composer textarea{color:#f5fafc;background:#061520;border:1px solid #9bc8db45;border-radius:17px;padding:14px;min-height:90px;font:400 16px/1.5 system-ui}
+#app .feed-composer textarea::placeholder{color:#a6bac8}
+#app .feed-shell .feed-avatar{background:#103436;border:1px solid #ffdb91;border-radius:50%;color:#ffe1a4}
+#app .feed-shell .feed-button{border-radius:24px;border-color:#a8d6e53d;color:#e5f4fb;background:#142d3a;min-height:44px}
+#app .feed-shell .feed-button.primary:not(:disabled){color:#061820;background:linear-gradient(110deg,#b0ffdf,#59e6bd)}
+#app .feed-shell .feed-tabs{background:#071622eb;border-color:#a0cce134;border-radius:20px}
+#app .feed-card .feed-card-actions{gap:7px;padding-block:9px}
+#app .feed-card-actions :is(a,button){min-height:44px}
+@media(max-width:650px){#app .feed-shell .feed-command{min-height:255px;padding:86px 16px 16px;gap:12px}#app .feed-shell .feed-command h2{font-size:clamp(23px,7.2vw,38px)}}

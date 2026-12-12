@@ -17,3 +17,31 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
  .pu-hero-grid .pu-identity>p{padding-bottom:6px}
  .pu-hero .pu-banner:after{background:linear-gradient(transparent 90px,#040e18c9 165px,#030b0e 260px)}
 }
+
+#app .profile-universe{background:radial-gradient(ellipse at 15% 0%,#173643,transparent 680px),#040b13;color:#fff7e7}
+#app .pu-top{background:#071520f2;border-color:#adcdd737;border-radius:22px}
+#app .pu-hero{border-color:#e1bd7766;border-radius:25px;background:#071722}
+#app .pu-banner::after{background:linear-gradient(transparent 6%,#00142426 22%,#071521e8 56%,#071521 84%)}
+#app .pu-avatar{border:1px solid #ffe7a8;padding:4px;border-radius:50%;background:linear-gradient(145deg,#ffe4a9,#a37f38 34%,#48c3b2 80%);box-shadow:0 0 0 4px #041420c9,0 6px 30px #061924}
+#app .pu-avatar img{border:2px solid #081825;border-radius:50%;background:#0d292e}
+#app .pu-avatar b{inset:auto 50% -7px auto;transform:translateX(50%);background:#103038;color:#ffdf9d;border:1px solid #c6af70;border-radius:40px}
+#app .pu-identity h1{font-family:Georgia,serif;letter-spacing:-.035em;color:#fff7e8;text-shadow:0 3px 12px #000b}
+#app .pu-identity>p{color:#86ffdb;font:600 15px system-ui}
+#app .pu-identity blockquote{color:#d5e4ef;white-space:pre-line;line-height:1.5}
+#app .pu-kickers span{background:#041220de;color:#ffe0a0}
+#app .pu-level{background:linear-gradient(110deg,#132c39,#0a1c26);border:1px solid #7deed74d;border-radius:17px;box-sizing:border-box}
+#app .pu-level div{background:#203948}
+#app .pu-level div i{background:linear-gradient(90deg,#53d4c1,#fee199)}
+#app :is(.pu-owner-deck,.pu-owner-control,.pu-activity,.pu-badges,.pu-library){background:#0b1b26;border:1px solid #9fccde33}
+#app .pu-owner-control{background:linear-gradient(125deg,#142d3d,#0a1723);border-radius:16px}
+#app .pu-owner-control i{color:#a4fcdc;background:#103635}
+@media(max-width:600px){
+ #app .pu-hero{padding:clamp(133px,42vw,219px) 16px 18px}
+ #app .pu-banner::after{background:linear-gradient(transparent 78px,#061424bf 152px,#071521 245px)}
+ #app .pu-level{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px 12px}
+ #app .pu-level small{grid-column:1/2;font:700 10px system-ui;letter-spacing:.06em;color:#ffde93}
+ #app .pu-level strong{grid-column:1;grid-row:2;font-size:26px;margin:0}
+ #app .pu-level span{grid-column:2/4;grid-row:1;text-align:right;overflow-wrap:anywhere}
+ #app .pu-level div{grid-column:2;grid-row:2;height:6px}
+ #app .pu-level em{grid-column:3;grid-row:2;font:550 11px system-ui;color:#b4e5d9}
+}

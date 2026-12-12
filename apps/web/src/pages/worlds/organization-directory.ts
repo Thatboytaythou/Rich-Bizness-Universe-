@@ -70,7 +70,7 @@ export function mountOrganizationDirectory(root:HTMLElement):void {
       ]);
       if(!active(uid,version))return;
       if(orgResult.error||inviteResult.error){
-        status('Registration is not enabled on this backend yet. Development schema must be reviewed and applied to a non-production project.');
+        status('Organization registration is unavailable. You can still browse business categories.');
         own.replaceChildren(node('p','No registration changes have been made.'));
         invitations.replaceChildren();
         create.disabled=true;return;

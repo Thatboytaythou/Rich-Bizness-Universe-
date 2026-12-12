@@ -29,15 +29,15 @@ export async function mount(): Promise<void> {
   if (!root) throw new Error('Missing #app');
   const mountEpoch = root.dataset.pageEpoch ?? '';
   let destroyed = false;
-  const isCurrent = () => !destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === OWNER;
+  const isCurrent = () => !destroyed && getAuthSnapshot().user?.id===user?.id && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === OWNER;
   if (root.dataset.pageOwner !== OWNER) return;
 
   const user = getAuthSnapshot().user;
   if (!user) { location.replace(`${ROUTES.tapIn}?next=${encodeURIComponent(ROUTES.admin)}`); return; }
 
   root.innerHTML = `<main class="deep-shell"><div class="deep-wrap">
-    <header class="deep-top"><a href="${ROUTES.portal}" aria-label="Back to Portal">←</a><div><p>RICH BIZNESS PLATFORM OPERATIONS</p><h1>Admin Core</h1></div><span id="adminRole" class="deep-live">SECURE</span></header>
-    <section class="deep-hero"><div><small>MODERATION • HEALTH • WEBHOOKS • MONEY • TRUST</small><h2>CONTROL THE UNIVERSE</h2><p>One protected command center for platform health, moderation, jobs, webhooks, feature control, analytics, money signals, audit history, roles, and trust.</p><div class="deep-actions"><button id="refresh" class="deep-btn primary" type="button">REFRESH SYSTEM</button><a class="deep-btn" href="${ROUTES.notifications}">ADMIN ALERTS</a><a class="deep-btn" href="${ROUTES.creator}">CREATOR CORE</a></div></div></section>
+    <header class="deep-top"><a href="${ROUTES.portal}" aria-label="Back to Portal">←</a><div><p>RICH BIZNESS PLATFORM OPERATIONS</p><h1>Admin Core</h1></div><span id="adminRole" class="deep-live">VERIFYING</span></header>
+    <section class="deep-hero"><div><small>MODERATION • HEALTH • WEBHOOKS • MONEY • TRUST</small><h2>Platform overview</h2><p>One protected command center for platform health, moderation, jobs, webhooks, feature control, analytics, money signals, audit history, roles, and trust.</p><div class="deep-actions"><button id="refresh" class="deep-btn primary" type="button">REFRESH SYSTEM</button><a class="deep-btn" href="${ROUTES.notifications}">ADMIN ALERTS</a><a class="deep-btn" href="${ROUTES.creator}">CREATOR CORE</a></div></div></section>
     <section id="operatorDeck" class="admin-operator-deck" aria-live="polite"></section>
     <section id="stats" class="deep-stats"></section><nav id="tabs" class="deep-tabs" aria-label="Admin sections"></nav><section id="content"></section><p id="status" class="deep-status" role="status"></p>
   </div></main>`;
@@ -118,7 +118,7 @@ export async function mount(): Promise<void> {
     roleNode.textContent = String(s.role.role_label || s.role.role_key || 'SECURE').toUpperCase();
     const failedOps = Number(s.counts.failed_jobs ?? 0) + Number(s.counts.failed_webhooks ?? 0) + Number(s.counts.failed_requests ?? 0);
     const permissions = [['MODERATION', s.permissions.moderate],['USERS', s.permissions.users],['PLATFORM', s.permissions.platform],['MONEY', s.permissions.money]];
-    operatorDeck.innerHTML = `<article class="admin-operator-primary"><small>OPERATOR ACCESS</small><strong>${esc(s.role.role_label || s.role.role_key || 'Protected role')}</strong><p>Snapshot verified ${when(s.generated_at)} · ${failedOps ? `${failedOps} failed operation${failedOps === 1 ? '' : 's'} need review` : 'all monitored operations clear'}</p></article><article class="admin-operator-health ${failedOps ? 'danger' : ''}"><small>OPERATIONS HEALTH</small><strong>${failedOps ? 'ATTENTION' : 'NOMINAL'}</strong><div><span>JOBS ${Number(s.counts.failed_jobs ?? 0)}</span><span>WEBHOOKS ${Number(s.counts.failed_webhooks ?? 0)}</span><span>REQUESTS ${Number(s.counts.failed_requests ?? 0)}</span></div></article><article class="admin-operator-permissions"><small>PERMISSION MATRIX</small><div>${permissions.map(([label,enabled]) => `<span class="${enabled ? 'enabled' : ''}">${label} ${enabled ? 'ON' : 'LOCKED'}</span>`).join('')}</div></article>`;
+    operatorDeck.innerHTML = `<article class="admin-operator-primary"><small>OPERATOR ACCESS</small><strong>${esc(s.role.role_label || s.role.role_key || 'Protected role')}</strong><p>${s.role.permission_level===1?'Support access · ':''}Snapshot verified ${when(s.generated_at)} · ${failedOps ? `${failedOps} failed operation${failedOps === 1 ? '' : 's'} need review` : 'all monitored operations clear'}</p></article><article class="admin-operator-health ${failedOps ? 'danger' : ''}"><small>OPERATIONS HEALTH</small><strong>${failedOps ? 'ATTENTION' : 'NOMINAL'}</strong><div><span>JOBS ${Number(s.counts.failed_jobs ?? 0)}</span><span>WEBHOOKS ${Number(s.counts.failed_webhooks ?? 0)}</span><span>REQUESTS ${Number(s.counts.failed_requests ?? 0)}</span></div></article><article class="admin-operator-permissions"><small>PERMISSION MATRIX</small><div>${permissions.map(([label,enabled]) => `<span class="${enabled ? 'enabled' : ''}">${label} ${enabled ? 'ON' : 'LOCKED'}</span>`).join('')}</div></article>`;
     stats.innerHTML = `<article><small>PENDING REVIEW</small><strong>${Number(s.counts.pending_reviews ?? 0).toLocaleString()}</strong></article><article><small>OPEN REPORTS</small><strong>${Number(s.counts.open_reports ?? 0).toLocaleString()}</strong></article><article><small>FAILED OPS</small><strong>${failedOps.toLocaleString()}</strong></article><article><small>TRACKED VALUE</small><strong>${s.permissions.money ? cash(s.counts.tracked_value_cents) : 'PROTECTED'}</strong></article>`;
 
     if (lane === 'overview') {
@@ -188,7 +188,7 @@ export async function mount(): Promise<void> {
       accessDenied = true;
       queued = false;
       if (statusTimer) clearTimeout(statusTimer);
-      root.innerHTML = `<main class="deep-shell"><div class="deep-wrap"><header class="deep-top"><a href="${ROUTES.portal}">←</a><div><p>RICH BIZNESS SECURITY</p><h1>Restricted</h1></div></header><section class="deep-hero"><div><small>ADMIN ACCESS REQUIRED</small><h2>FOUNDER GATE</h2><p>Admin access could not be verified. This command center requires server-owned roles and permission levels.</p><div class="deep-actions"><a class="deep-btn primary" href="${ROUTES.portal}">RETURN TO PORTAL</a><a class="deep-btn" href="${ROUTES.admin}">RETRY ACCESS</a><a class="deep-btn" href="${ROUTES.profile}">PROFILE</a></div></div></section></div></main>`;
+      root.innerHTML = `<main class="deep-shell"><div class="deep-wrap"><header class="deep-top"><a href="${ROUTES.portal}">←</a><div><p>RICH BIZNESS SECURITY</p><h1>Restricted</h1></div></header><section class="deep-hero"><div><small>ADMIN ACCESS REQUIRED</small><h2>Access required</h2><p>Admin access could not be verified. This command center requires server-owned roles and permission levels.</p><div class="deep-actions"><a class="deep-btn primary" href="${ROUTES.portal}">RETURN TO PORTAL</a><a class="deep-btn" href="${ROUTES.admin}">RETRY ACCESS</a><a class="deep-btn" href="${ROUTES.profile}">PROFILE</a></div></div></section></div></main>`;
     } finally {
       loading = false;
       if (isCurrent() && !accessDenied) {

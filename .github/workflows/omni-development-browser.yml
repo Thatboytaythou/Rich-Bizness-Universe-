@@ -61,6 +61,17 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-messages-component.mjs
+      - name: Verify partial Creator recovery and mobile studio screens without credentials
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+        run: node scripts/browser-studio-panels.mjs
+      - name: Save isolated phone screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: studio-renders
+          path: ${{ runner.temp }}/studio-renders/*.png
+          retention-days: 3
       - name: Render original meshes and game paint helpers in WebGL and Canvas
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component

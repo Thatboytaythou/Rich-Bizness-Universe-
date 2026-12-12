@@ -21,6 +21,7 @@ const APPROVED_PAGES = new Set([
 const TRIGGER_SELECTORS = [
   '[data-admin-secret-door]',
   '.portal-brand',
+  '.pu-top > div',
   '.profile-brand',
   '.settings-brand',
   '.notifications-brand',
@@ -97,6 +98,8 @@ export async function mountAdminSecretDoor(): Promise<(()=>void)|undefined> {
   const { data: allowed, error } = await supabase.rpc('rb_is_admin', { p_min_permission: 1 });
   if (error || allowed!==true || getAuthSnapshot().user?.id!==uid || !trigger.isConnected) return;
 
+  const previousTab=trigger.getAttribute('tabindex');
+  if(trigger.tabIndex<0) trigger.tabIndex=0;
   trigger.dataset.adminDoorMounted = 'true';
   trigger.dataset.adminSecretDoor = 'ready';
   trigger.setAttribute('aria-description', 'Founder access gesture enabled');
@@ -152,7 +155,7 @@ export async function mountAdminSecretDoor(): Promise<(()=>void)|undefined> {
   const preventMenu=(event:Event)=>event.preventDefault();
   trigger.addEventListener('contextmenu',preventMenu);
   let stopAuth=()=>{};
-  function cleanup(){if(disposed)return;disposed=true;clearHold();clearTapReset();closeDoor?.();stopAuth();trigger.removeEventListener('pointerdown',startHold);trigger.removeEventListener('pointerup',clearHold);trigger.removeEventListener('pointercancel',clearHold);trigger.removeEventListener('pointerleave',clearHold);trigger.removeEventListener('click',registerTap);trigger.removeEventListener('keydown',onKeyDown);trigger.removeEventListener('contextmenu',preventMenu);delete trigger.dataset.adminDoorMounted;delete trigger.dataset.adminSecretDoor;trigger.removeAttribute('aria-description');window.removeEventListener('pagehide',cleanup);}
+  function cleanup(){if(disposed)return;disposed=true;clearHold();clearTapReset();closeDoor?.();stopAuth();trigger.removeEventListener('pointerdown',startHold);trigger.removeEventListener('pointerup',clearHold);trigger.removeEventListener('pointercancel',clearHold);trigger.removeEventListener('pointerleave',clearHold);trigger.removeEventListener('click',registerTap);trigger.removeEventListener('keydown',onKeyDown);trigger.removeEventListener('contextmenu',preventMenu);if(previousTab===null)trigger.removeAttribute('tabindex');else trigger.setAttribute('tabindex',previousTab);delete trigger.dataset.adminDoorMounted;delete trigger.dataset.adminSecretDoor;trigger.removeAttribute('aria-description');window.removeEventListener('pagehide',cleanup);}
   stopAuth=subscribeAuth(s=>{if(s.ready&&s.user?.id!==uid)cleanup();});
   window.addEventListener('pagehide',cleanup,{once:true});
   return cleanup;

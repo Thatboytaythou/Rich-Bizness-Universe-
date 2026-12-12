@@ -68,3 +68,13 @@ body[data-page="avatar"]{background:#080f0e;color:#e9eee9}
 .al-shell .al-stage{height:clamp(320px,56dvh,640px)}
 .al-shell .al-hud{align-items:start}
 @media(max-width:760px){.al-shell .al-stage{height:clamp(300px,52dvh,500px)}}
+
+#app .al-shell{background:linear-gradient(135deg,#132c35,#030b13 75%);color:#f9f5e7}
+#app .al-shell>header{border:1px solid #8be1c144;background:#091a27ef}
+#app .al-shell h1{font-family:Georgia,serif;color:#ffedc9;letter-spacing:-.025em}
+#app .al-hud{background:linear-gradient(135deg,#092233e8,#0a1524d9);border-color:#b1ddd642}
+#app .al-stage{background:radial-gradient(ellipse at bottom,#132c3d,#040f1b)}
+#app .al-loading{background:linear-gradient(0deg,#06131cf5,#06111c59),url('/images/avatar-city-banner.png.jpeg') center 32%/cover;color:#ffdf98}
+#app .al-shell :is(.al-camera-tools button,.al-controls button){box-shadow:0 3px 12px #0006;background:#091d2cef;border-color:#b5ede657;color:#ebfff5}
+#app .al-shell .joystick{border-color:#a2f9da92;background:#0a2232aa}
+#app .al-shell #stick{background:radial-gradient(circle at 32% 18%,#fff,#96f1cc 25%,#0d8977 88%)}

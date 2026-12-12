@@ -216,7 +216,7 @@ export async function mountProfilePage(): Promise<void> {
     <div class="pu-atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="pu-top">
       <a href="/portal.html" aria-label="Return to Portal">←</a>
-      <div><small>RICH BIZNESS</small><strong>${isOwner ? 'MY PROFILE' : 'PROFILE'}</strong></div>
+      <div class="profile-brand"><small>RICH BIZNESS</small><strong>${isOwner ? 'MY PROFILE' : 'PROFILE'}</strong></div>
       <button type="button" id="shareButton" aria-label="Share profile">↗</button>
     </header>
 
@@ -229,11 +229,11 @@ export async function mountProfilePage(): Promise<void> {
           <h1>${esc(display)}</h1><p>@${esc(profile.username ?? 'member')}</p>
           <blockquote>${esc(profile.bio ?? '')}</blockquote>${socialLinks(profile)}
         </div>
-        <aside class="pu-level"><small>LEVEL</small><strong>${esc(level.level ?? profile.rich_level ?? avatar.level ?? 1)}</strong><span>${esc(level.rank_title ?? profile.rank_title ?? avatar.rank ?? 'Rookie Rich')}</span><div><i style="width:${xpPct}%"></i></div><em>${compact(xpCurrent)} / ${compact(xpNext)} XP</em></aside>
+        <aside class="pu-level"><small>RICH LEVEL</small><strong>${esc(level.level ?? profile.rich_level ?? avatar.level ?? 1)}</strong><span>${esc(level.rank_title ?? profile.rank_title ?? avatar.rank ?? 'Rookie Rich')}</span><div><i style="width:${xpPct}%"></i></div><em>${compact(xpCurrent)} / ${compact(xpNext)} XP</em></aside>
       </div>
     </section>
 
-    ${isOwner ? `<section class="pu-owner-deck"><header><small>YOUR RICH ID</small><h2>Command center</h2><p>Identity, creation, commerce and connections.</p></header><div>${ownerActions}</div></section>` : ''}
+    ${isOwner ? `<section class="pu-owner-deck"><header><small>YOUR RICH ID</small><h2>Your shortcuts</h2><p>Manage your profile, creations and connections.</p></header><div>${ownerActions}</div></section>` : ''}
 
     <section class="pu-metrics"><article><small>FOLLOWERS</small><strong id="puFollowerCount">${esc(compact(counts.followers))}</strong></article>${stat('FOLLOWING', compact(counts.following))}${stat('DROPS', compact(counts.posts))}${stat('VIEWS', compact(counts.views))}</section>
 

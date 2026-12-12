@@ -17,6 +17,7 @@ let stopWatching = () => {};
 function render(uid: string | null, ready: boolean) {
   stopWatching();
   app.replaceChildren();
+  app.dataset.room=known&&room?room:'directory';
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label','World navigation');
   nav.append(link('/rb-secret-door.html','World directory'), link('/creator-dimensions.html','Creator Secret Door'), link('/creator.html','Creator command'));
@@ -29,6 +30,7 @@ function render(uid: string | null, ready: boolean) {
     const list = document.createElement('section');
     for (const [key,title,description] of rooms) {
       const card = document.createElement('article'), titleNode = document.createElement('h2'), copy = document.createElement('p');
+      card.dataset.world=key;
       titleNode.textContent = title; copy.textContent = description;
       card.append(titleNode,copy,link('/rb-secret-door.html?room='+key,'Explore world'));
       list.append(card);
@@ -41,7 +43,7 @@ function render(uid: string | null, ready: boolean) {
       const refreshDoor = () => {
         academySlot?.remove();
         const slot = document.createElement('article');
-        slot.hidden = true;
+        slot.hidden = true;slot.dataset.world='womens-academy';
         academySlot = slot;
         list.append(slot);
         void import('./academy').then(({addAcademyDoor}) => {

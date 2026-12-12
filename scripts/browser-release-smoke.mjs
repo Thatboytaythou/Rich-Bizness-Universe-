@@ -28,7 +28,7 @@ try{
    if(method==='OPTIONS')return route.continue();
    if(['GET','HEAD'].includes(method)&&(target.pathname==='/auth/v1/user'||(target.pathname.startsWith('/rest/v1/')&&!target.pathname.startsWith('/rest/v1/rpc/'))||target.pathname.startsWith('/storage/v1/object/public/')))return route.continue();
    if(method==='POST'&&target.pathname==='/auth/v1/token'&&target.searchParams.get('grant_type')==='password')return route.continue();
-   const readRpc=new Set(['rb_portal_elite_snapshot','rb_portal_universe_snapshot','rb_avatar_runtime_snapshot','rb_profile_universe_snapshot','rb_feed_snapshot']);
+   const readRpc=new Set(['rb_portal_elite_snapshot','rb_portal_universe_snapshot','rb_avatar_runtime_snapshot','rb_profile_universe_snapshot','rb_feed_snapshot','rb_admin_snapshot','rb_is_admin','rb_creator_dimension_snapshot']);
    if(method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&readRpc.has(target.pathname.split('/').pop()))return route.continue();
    return route.abort();
  });
@@ -395,6 +395,40 @@ try{
     await mini.getByRole('button',{name:'Open Mini Omni Dial'}).click();
     await mini.getByText(/Saved character:|Customize your character/).waitFor({state:'visible',timeout:20000});
   }
+  await visit('/creator.html','#creatorTabs .creator-tab:first-child');
+  assert.equal(await page.locator('#creatorTabs .creator-tab').count(),5);
+  await page.locator('#creatorTabs [data-lane="brand"]').click();
+  await page.locator('#creatorForm').waitFor({state:'visible',timeout:10000});
+  const creatorHealth=await page.evaluate(()=>document.querySelector('#creatorStatus')?.textContent==='Studio up to date');
+  console.log(creatorHealth?'CREATOR_DATA_PASS':'CREATOR_DATA_PARTIAL');
+  await visit('/creator-dimensions.html','.dimension-grid .dimension-card:first-child');
+  assert.equal(await page.locator('.dimension-grid .dimension-card').count(),4);
+  console.log('CREATOR_DIMENSIONS_PASS');
+  await visit('/admin.html','#app[data-page-mounted="true"]');
+  if(await page.locator('#adminRole').count()){
+    await page.locator('.admin-operator-primary').waitFor({state:'visible'});
+    if(await page.locator('.admin-operator-primary').evaluate(node=>node.textContent.includes('Support access'))){
+      for(const lane of ['moderation','platform','analytics']){
+        await page.locator('.deep-tab[data-lane="'+lane+'"]').click();
+        assert.equal(await page.locator('[data-review],[data-flag]').count(),0);
+      }
+      assert.ok(await page.locator('.deep-stats').evaluateAll(nodes=>nodes.some(n=>n.textContent.includes('PROTECTED'))));
+      console.log('ADMIN_SUPPORT_PASS');
+    }else console.log('ADMIN_OTHER_ROLE');
+  }else{
+    assert.ok(await page.locator('#app h1').evaluate(n=>n.textContent==='Restricted'));
+    console.log('ADMIN_RESTRICTED');
+  }
+  await visit('/avatar.html?district=city','#lobbyCanvas');
+  await page.locator('#lobbyCanvas').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('#lobbyCanvas')?.dataset.rbRenderState==='frame-rendered',{}, {timeout:90000});
+  const city=await page.locator('#lobbyCanvas').evaluate(c=>({parts:Number(c.dataset.rbStaticParts),batches:Number(c.dataset.rbStaticBatches),pixels:c.width*c.height,district:c.dataset.rbDistrict}));
+  assert.equal(city.district,'city');assert.ok(city.parts>=30&&city.batches>0&&city.batches<city.parts);
+  assert.ok(city.pixels>0&&city.pixels<=560000);
+  await page.keyboard.down('w');
+  try{await page.waitForFunction(()=>document.querySelector('#lobbyCanvas')?.dataset.rbMoved==='true',{}, {timeout:30000});}
+  finally{await page.keyboard.up('w');}
+  console.log('LOBBY_MOVEMENT_PASS',city.parts,city.batches,city.pixels);
   console.log('Real Chromium authenticated smoke: Rich ID, Portal snapshot, eight destinations, bounded canvas, character frame');
  }else console.log('Authenticated gate NOT RUN: dedicated test identity not configured.');
  assert.deepEqual(errors,[],'Browser page exceptions');
