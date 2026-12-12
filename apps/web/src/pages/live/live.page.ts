@@ -148,7 +148,7 @@ export async function mount(): Promise<void> {
       <div class="copy-actions">
         <button id="stopCopy" type="button" hidden>Stop recording</button>
         <a id="saveCopy" download hidden>Download video</a>
-        <a id="uploadCopy" href="/upload.html?route=feed" target="_blank" rel="noopener noreferrer" hidden>Choose a file to upload</a>
+        <a id="uploadCopy" href="/upload.html?route=feed" target="_blank" rel="noopener noreferrer" hidden>Choose a video for the public Feed</a>
         <button id="clearCopy" type="button" hidden>Discard copy</button>
       </div>
     </div><button id="startLiveButton" class="live-studio__submit">LIGHT THIS SHYT UP</button><p id="studioStatus" class="live-studio__status">CAMERA + MIC ASK WHEN YOU START</p></form></aside></div></dialog></main>`;

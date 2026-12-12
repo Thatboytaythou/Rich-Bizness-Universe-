@@ -41,8 +41,8 @@ export async function createLocalAudioTrack(){
   return local(dest.stream.getAudioTracks()[0]);
 }`;
 async function pageFor(kind,signedIn,search=''){
- const output=await build({entryPoints:['apps/web/src/'+(kind==='watch'?'features/watch/watch.page.ts':'pages/live/live.page.ts')],
-   write:false,loader:{'.css':'empty'},bundle:true,format:'iife',globalName:'appModule',plugins:[{
+ const output=await build({entryPoints:['apps/web/src/'+(kind==='upload'?'features/upload/upload.page.ts':kind==='watch'?'features/watch/watch.page.ts':'pages/live/live.page.ts')],
+   alias:{'@rb/config/buckets':resolve('packages/config/src/buckets.ts')},write:false,loader:{'.css':'empty'},bundle:true,format:'iife',globalName:'appModule',plugins:[{
      name:'offline',setup(b){
        b.onResolve({filter:/auth\/auth-store$|supabase\/client$|^livekit-client$/},()=>({path:'fixtures',namespace:'mock'}));
        b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:fixture}));
@@ -55,7 +55,7 @@ async function pageFor(kind,signedIn,search=''){
  await page.route('**/*',route=>{
    const req=route.request();
    if(req.method()!=='GET')unexpected.push(req.method()+' '+req.url());
-   if(req.resourceType()==='document')return route.fulfill({contentType:'text/html',body:'<html><head><meta name="viewport" content="width=device-width"></head><body><div id="app" data-page-epoch="1" data-page-owner="rich-bizness-'+kind+'-v'+(kind==='watch'?'4':'5')+'"></div></body></html>'});
+   if(req.resourceType()==='document')return route.fulfill({contentType:'text/html',body:'<html><head><meta name="viewport" content="width=device-width"></head><body><div id="app" data-page-epoch="1" data-page-owner="rich-bizness-'+kind+'-v'+(kind==='upload'?'3':kind==='watch'?'4':'5')+'"></div></body></html>'});
    return route.abort();
  });
  await page.goto('https://offline.invalid/'+kind+'.html'+search);
@@ -66,12 +66,27 @@ async function pageFor(kind,signedIn,search=''){
    window.items=[replay,replay,{...replay,source_id:'two',media_url:'/media/two.webm'},
      {...replay,source_id:'bad',media_url:'javascript:void(0)'},{...replay,source_id:'empty',media_url:' '}];
    window.calls=[];window.tracks=[];
+   window.transfers=[];
    window.db={
+    storage:{from(bucket){return {
+      async upload(path,file,options){window.transfers.push({bucket,path,bytes:file.size,upsert:options.upsert});return {error:null};},
+      getPublicUrl(path){return {data:{publicUrl:'https://offline.invalid/'+bucket+'/'+path}};}
+    };}},
+    from(table){return {async insert(payload){window.calls.push({name:table,args:payload});return {error:null};}};},
     rpc(name,args){
       window.calls.push({name,args});
       const stream={id:'room',creator_id:'host',status:'live',livekit_room_name:'fixture'};
       let data;
       switch(name){
+        case 'rb_upload_snapshot':
+          data={routes:[{section:'live',route_key:'live-recording',bucket:'live-recordings',is_public:true},
+            {section:'feed',route_key:'feed',bucket:'general-uploads',is_public:true},
+            {section:'store',route_key:'store-digital',bucket:'store-digital',is_public:false}]};
+          break;
+        case 'rb_register_upload':
+          data={user_id:'host',file_path:args.p_file_path,bucket:'general-uploads',route_key:'feed',
+            published_record:{table:'feed_posts',id:'post',status:window.failReceipt?'pending':'published'}};
+          break;
         case 'rb_watch_feed':data=window.items;break;
         case 'rb_watch_snapshot':data={items:window.items,comments:[{body:'Member comment'}]};break;
         case 'rb_watch_action':data={active:true};break;
@@ -138,7 +153,8 @@ try{
    const video=document.createElement('video');
    const decoded=new Promise((resolve,reject)=>{video.onloadeddata=()=>resolve(video.videoWidth);video.onerror=()=>reject(Error('Unplayable video'));});
    video.muted=true;video.src=a.href;await video.play();
-   return {width:await decoded,bytes:(await response.blob()).size,tracks:window.tracks.map(t=>t.readyState),
+   const file=await response.blob();
+   return {width:await decoded,bytes:file.size,mime:file.type,content:Array.from(new Uint8Array(await file.arrayBuffer())),tracks:window.tracks.map(t=>t.readyState),
      calls:window.calls,filename:a.download};
  });
  assert.equal(evidence.width,160);assert.ok(evidence.bytes>500);assert.match(evidence.filename,/\.(webm|mp4)$/);
@@ -147,6 +163,55 @@ try{
  assert.ok(evidence.calls.some(c=>c.name==='rb_live_action'&&c.args.p_action==='heartbeat'&&c.args.p_stream_id==='room'));
  assert.equal(evidence.calls.filter(x=>x.name==='rb_end_live_stream').length,1);
  assert.equal(await h.locator('#liveRecordingEnabled').isChecked(),false);
+ assert.deepEqual(await h.evaluate(()=>window.transfers),[]);
+ const link=await h.locator('#uploadCopy').getAttribute('href');
+ assert.equal(link,'/upload.html?route=feed');
  await host.close();
+ const upload=await pageFor('upload',true,new URL(link,'https://offline.invalid').search);
+ const u=upload.page;
+ const file={name:evidence.filename,mimeType:evidence.mime,buffer:Buffer.from(evidence.content)};
+ assert.equal(await u.locator('#routeKey').inputValue(),'feed');
+ await u.locator('#fileInput').setInputFiles(file);
+ assert.match(await u.locator('#uploadMessage').innerText(),/public/);
+ assert.equal(await u.locator('#visibility').inputValue(),'public');
+ u.once('dialog',dialog=>dialog.dismiss());
+ await u.locator('#uploadButton').click();
+ assert.deepEqual(await u.evaluate(()=>window.transfers),[]);
+ u.once('dialog',dialog=>dialog.accept());
+ await u.locator('#uploadButton').click();
+ await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent==='Published to the public feed.');
+ const {transfers,calls}=await u.evaluate(()=>({transfers:window.transfers,calls:window.calls.filter(x=>x.name!=='rb_upload_snapshot')}));
+ assert.equal(transfers.length,1);assert.equal(transfers[0].bytes,evidence.bytes);
+ assert.equal(transfers[0].bucket,'general-uploads');assert.equal(transfers[0].upsert,false);
+ assert.match(transfers[0].path,/^host\/feed\/[a-f0-9-]+\.(webm|mp4)$/);
+ assert.equal(calls.length,1);assert.equal(calls[0].name,'rb_register_upload');
+ assert.equal(calls[0].args.p_visibility,'public');assert.equal(calls[0].args.p_file_path,transfers[0].path);
+ assert.equal(calls[0].args.p_public_url,'https://offline.invalid/general-uploads/'+transfers[0].path);
+ assert.equal(calls[0].args.p_mime_type,evidence.mime);
+ await u.locator('#fileInput').setInputFiles(file);
+ await u.locator('#routeKey').selectOption('store-digital');
+ assert.ok(await u.locator('#uploadButton').isDisabled());
+ assert.equal(await u.locator('#visibility').inputValue(),'private');
+ await u.locator('#fileInput').setInputFiles(file);
+ await u.locator('#uploadButton').click();
+ const privateFile=await u.evaluate(()=>window.calls.find(x=>x.name==='uploads').args);
+ assert.match(privateFile.file_path,/^host\/store-digital\//);
+ assert.equal(privateFile.public_url,'private://store-digital/'+privateFile.file_path);
+ assert.equal(privateFile.visibility,'private');
+ assert.equal('object_path' in privateFile||'file_name' in privateFile,false);
+ await u.locator('#routeKey').selectOption('feed');
+ await u.evaluate(()=>{window.failReceipt=true;});
+ await u.locator('#fileInput').setInputFiles(file);
+ u.once('dialog',dialog=>dialog.accept());
+ await u.locator('#uploadButton').click();
+ await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent.includes('unconfirmed'));
+ assert.ok(await u.locator('#uploadButton').isDisabled());
+ assert.equal(await u.evaluate(()=>window.transfers.length),3);
+ await upload.close();
+ const missing=await pageFor('upload',true,'?route=missing-destination');
+ assert.equal(await missing.page.locator('#routeKey').inputValue(),'');
+ assert.ok(await missing.page.locator('#fileInput').isDisabled());
+ await missing.close();
+ console.log('HOST_UPLOAD_PASS: decoded copy, cancel without transfer, explicit public post, owner-scoped path, private file, missing destination, uncertain receipt.');
  console.log('LIVE_WATCH_PASS: guest feed, member snapshot, replay selection, refresh stability, host heartbeat, opt-in local video and audio capture, decoded video, no upload.');
 }finally{await browser.close();}
