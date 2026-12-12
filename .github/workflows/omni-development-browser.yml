@@ -25,7 +25,15 @@ jobs:
       - name: Render actual Portal source in Chromium (no secrets)
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+          RB_VISUAL_DIR: ${{ runner.temp }}/portal-renders
         run: node scripts/browser-portal-component.mjs
+      - name: Save isolated portal renders
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portal-renders
+          path: ${{ runner.temp }}/portal-renders/*.png
+          retention-days: 7
+          if-no-files-found: error
       - name: Render cinematic Profile with isolated owner and visitor fixtures
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
@@ -79,6 +87,7 @@ jobs:
           RB_BROWSER_URL: http://127.0.0.1:4173
           RB_EXPECTED_COMMIT: ${{ github.sha }}
           RB_LOCAL_BUILD: '1'
+          RB_VISUAL_DIR: ${{ runner.temp }}/entrance-renders
         run: |
           set -euo pipefail
           python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/web/dist > "$RUNNER_TEMP/rb-http.log" 2>&1 &
@@ -90,6 +99,13 @@ jobs:
           done
           node scripts/browser-release-smoke.mjs
 
+      - name: Save isolated entrance renders
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: entrance-renders
+          path: ${{ runner.temp }}/entrance-renders/*.png
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify Live device capture and guest and member Watch playback
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser

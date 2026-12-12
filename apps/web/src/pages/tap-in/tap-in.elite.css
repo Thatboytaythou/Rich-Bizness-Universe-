@@ -52,3 +52,34 @@ body[data-page="tap-in"] .auth-card{padding:16px;gap:10px}
 body[data-page="tap-in"] .auth-card header h2{font-size:29px}
 }
 body[data-page="tap-in"] .auth-release-label{font-size:11px;color:#b6c5b9;text-align:center;letter-spacing:.04em;margin:0}
+
+/* Keep all form controls above the decorative plate, including password recovery. */
+body[data-page="tap-in"] .auth-shell{
+ isolation:isolate;background:#020910;grid-template-rows:auto 1fr;
+ gap:14px 6vw;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(32px + env(safe-area-inset-bottom))
+}
+.auth-shell:before{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(0deg,#020910 0%,transparent 35%,transparent 86%,#02091088),url('/images/brand/gateway/rb-universe-hd.webp') right center / cover no-repeat;transform:scaleX(-1)}
+.auth-shell:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,transparent 23%,#02091099 55%,#020910 90%),linear-gradient(transparent 50%,#020910e8)}
+body[data-page="tap-in"] .auth-back{background:#03151dd9;border-color:#e1c58a77;color:#ffde9f}
+body[data-page="tap-in"] .auth-mark{display:none}
+body[data-page="tap-in"] .auth-visual{align-self:end;padding-bottom:5vh;gap:12px;text-shadow:0 2px 12px #000}
+body[data-page="tap-in"] .auth-visual h1{font-size:clamp(40px,5vw,84px);color:#fff5e0;font-style:italic}
+body[data-page="tap-in"] .auth-visual-copy{color:#e3eeee;font-size:16px}
+body[data-page="tap-in"] .auth-card{background:linear-gradient(145deg,#102b30f5,#06131bf7 56%,#061118fc);border:1px solid #beecd533;border-top-color:#e0c88d88;border-radius:26px;box-shadow:inset 0 1px #ffffff1a,0 30px 85px #0009;backdrop-filter:blur(18px)}
+body[data-page="tap-in"] .auth-card header h2{font:italic 500 41px/1.15 Georgia,serif;letter-spacing:-.035em;text-transform:none}
+body[data-page="tap-in"] .auth-tabs,body[data-page="tap-in"] .auth-input{background:#010a12af;border-color:#abd5e03d}
+body[data-page="tap-in"] .auth-tabs button.active{background:linear-gradient(135deg,#1e574c,#103935);color:#acffdb;box-shadow:inset 0 0 0 1px #92f8c43d}
+body[data-page="tap-in"] .auth-form label,body[data-page="tap-in"] .auth-card header>span{color:#d2e3e5}
+body[data-page="tap-in"] .auth-input:focus-within{outline-color:#83efc3}
+body[data-page="tap-in"] .auth-visual>p,body[data-page="tap-in"] .eyebrow,body[data-page="tap-in"] .auth-link,body[data-page="tap-in"] .auth-input button{color:#f4d396}
+body[data-page="tap-in"] .auth-primary{color:#052217;background:linear-gradient(110deg,#afffdc,#58e6b2);box-shadow:inset 0 1px #fff9,0 6px 24px #38ec9819;border-radius:14px;letter-spacing:.12em}
+@media(max-width:800px){
+ body[data-page="tap-in"] .auth-shell{grid-template-rows:auto auto 1fr;align-items:start;gap:10px}
+ .auth-shell:before{inset:0 0 auto;height:clamp(218px,34svh,360px);background:linear-gradient(0deg,#020910,transparent 65%),url('/images/brand/gateway/rb-universe-mobile.webp') center 40% / cover no-repeat;transform:none}
+ .auth-shell:after{background:linear-gradient(110deg,#02091088,transparent 50%)}
+ body[data-page="tap-in"] .auth-visual{display:block;padding:clamp(16px,6svh,72px) 4px 5px}
+ body[data-page="tap-in"] .auth-visual h1{font-size:30px;margin-top:4px}
+ body[data-page="tap-in"] .auth-card{padding:clamp(15px,5vw,23px)}
+ body[data-page="tap-in"] .auth-card header h2{font-size:32px}
+}
+@media(max-height:700px) and (max-width:800px){body[data-page="tap-in"] .auth-visual{padding-top:0}body[data-page="tap-in"] .auth-visual h1{font-size:24px}}

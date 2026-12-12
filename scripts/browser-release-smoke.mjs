@@ -186,8 +186,22 @@ try{
  const visit=async(path,selector)=>{const result=await page.goto(new URL(path,url).href,{waitUntil:'domcontentloaded',timeout:30000});assert.ok(result?.ok(),'Navigation failed: '+path);assert.equal(new URL(page.url()).origin,url.origin,'Unexpected external navigation: '+path);await page.locator(selector).waitFor({state:'visible',timeout:30000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow: '+path);};
  await visit('/','.rb-home h1');
  assert.equal(await page.locator('.rb-home').count(),1,'Duplicate Home mount');
+ if(local && process.env.RB_VISUAL_DIR){
+   await page.evaluate(()=>document.fonts.ready);
+   await page.screenshot({path:process.env.RB_VISUAL_DIR+'/home-phone.png',scale:'css',animations:'disabled'});
+   await page.setViewportSize({width:1440,height:900});
+   await page.evaluate(async()=>{
+     const art=new Image();art.src='/images/brand/gateway/rb-universe-hd.webp';await art.decode();
+   });
+   await page.screenshot({path:process.env.RB_VISUAL_DIR+'/home-wide.png',scale:'css',animations:'disabled'});
+   await page.setViewportSize({width:390,height:844});
+ }
  await page.locator('.rb-home__enter').click();
  await page.locator('#authForm').waitFor({state:'visible'});
+ if(local && process.env.RB_VISUAL_DIR){
+   await page.evaluate(()=>document.fonts.ready);
+   await page.screenshot({path:process.env.RB_VISUAL_DIR+'/tap-in.png',scale:'css',animations:'disabled',fullPage:true});
+ }
  assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');
  await visit('/','.rb-home h1');
  const art=await page.evaluate(async()=>{const home=document.querySelector('.rb-home');const css=getComputedStyle(home).getPropertyValue('--rb-universe-art');const source=css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];if(!source)return null;const image=new Image();image.src=source;await image.decode();return {source,width:image.naturalWidth,height:image.naturalHeight};});assert.ok(art&&art.width===1080&&art.height>650&&art.source.includes('rb-universe-mobile.webp'),'Mobile artwork missing or wrong variant');

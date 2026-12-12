@@ -40,16 +40,16 @@ export async function mountTapInPage(): Promise<void> {
       <section class="auth-visual">
         <div class="auth-mark"><span>RB</span><b></b><i></i></div>
         <p>Rich Bizness LLC</p>
-        <h1>Tap into<br> your empire.</h1>
-        <span class="auth-visual-copy">One protected identity unlocks your full creator universe, avatar, XP, money, live rooms, messages, games and ownership tools.</span>
+        <h1>Your universe<br> awaits.</h1>
+        <span class="auth-visual-copy">Your avatar, saved games and conversations travel with your Rich ID.</span>
         <div class="auth-route-strip"><span>PROFILE LOCK</span><span>AVATAR</span><span>WE LIT 🔥</span><span>STORE</span><span>META</span></div>
       </section>
       <section class="auth-card">
         <div class="auth-card-scan" aria-hidden="true"></div>
         <header>
           <p class="eyebrow">Rich ID · Secure access</p>
-          <h2>${recoveryMode ? 'GET YOUR ACCESS BACK' : 'TAP IN'}</h2>
-          <span>${recoveryMode ? 'Lock a new password to your verified Rich ID.' : 'One identity. Your entire universe.'}</span>
+          <h2>${recoveryMode ? 'Reset your password' : 'Welcome'}</h2>
+          <span>${recoveryMode ? 'Lock a new password to your verified Rich ID.' : 'Sign in or create a Rich ID to enter.'}</span>
         </header>
         ${recoveryMode ? `
           <form id="recoveryForm" class="auth-form">
@@ -71,7 +71,7 @@ export async function mountTapInPage(): Promise<void> {
         `}
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">${reason === 'session' ? 'YOUR SESSION EXPIRED — TAP BACK IN' : 'SECURE GATEWAY READY'}</p>
         ${recoveryMode?'':'<button type="button" id="rbResumeSession" class="auth-link auth-resume">Continue existing session</button>'}
-        <p class="auth-release-label">Access design · Nexus 2</p><details class="auth-support"><summary>Connection &amp; support</summary><div class="auth-support-content">
+        <details class="auth-support"><summary>Connection &amp; support</summary><div class="auth-support-content"><p class="auth-release-label">Access design · Nexus 2</p>
           <small>ACCESS RELEASE • rich-id-single-layer-4</small>
           <small id="rbAccessNetwork" aria-live="polite">Connection: waiting for request</small>
           <small id="rbAccessTouch">Touch: ready</small>

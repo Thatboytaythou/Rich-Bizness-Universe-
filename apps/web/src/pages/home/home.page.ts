@@ -22,27 +22,29 @@ export async function mountHomePage():Promise<void>{
 
     <header class="rb-home__topbar">
       <a class="rb-home__brand" href="/" aria-label="Rich Bizness home">
+        <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="21"/><path d="M11 18l7 5 6-12 6 12 7-5-3 13H14zM16 35h16"/><path fill="currentColor" d="m24 21 2 4-2 3-2-3z"/></svg>
         <small>RICH BIZNESS LLC</small>
         <strong>UNIVERSE</strong>
       </a>
+      <nav aria-label="Explore"><a href="/watch.html">Watch</a><a href="/music.html">Music</a><a href="/gaming.html">Gaming</a></nav>
       <a class="rb-home__enter" href="${primaryHref}">${primaryLabel}</a>
     </header>
 
     <section class="rb-home__stage">
       <div class="rb-home__copy">
-        <p class="rb-home__eyebrow">ONE IDENTITY • ONE UNIVERSE</p>
-        <h1>BUILD IT.<br><span>OWN IT.</span><br>LIVE RICH.</h1>
-        <p class="rb-home__lead">Your creator identity, 3D avatar, live rooms, music, gaming, store, sports and Meta all connect through one Rich Bizness universe.</p>
+        <p class="rb-home__eyebrow">ONE IDENTITY &nbsp; / &nbsp; ONE UNIVERSE</p>
+        <h1>Build it.<br class="wide"> Own it.<br><span>Live Rich.</span></h1>
+        <p class="rb-home__lead">Create your avatar, go live, and discover music, games and worlds made by the community.</p>
         <div class="rb-home__actions">
           <a class="primary" href="${primaryHref}">${primaryLabel}</a>
-          <a href="/profile.html">PROFILE</a>
-          <a href="/avatar.html">AVATAR</a>
+          <a href="/profile.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+          <a href="/avatar.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>Avatar</a>
         </div>
       </div>
 
       <a class="rb-home__gateway" href="${primaryHref}" aria-label="${primaryLabel}">
         <span class="rb-home__gateway-glow" aria-hidden="true"></span>
-        <strong>RB</strong>
+        <i aria-hidden="true"></i>
         <small>${primaryLabel}</small>
       </a>
     </section>

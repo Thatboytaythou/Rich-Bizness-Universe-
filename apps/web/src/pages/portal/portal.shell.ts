@@ -1,13 +1,13 @@
 import { ROUTES } from '@rb/config/routes';
 const destinations=[
- {key:'live',label:'Live',icon:'◉',href:ROUTES.live,kicker:'BROADCAST',color:'#ff9d89',detail:'Live rooms & creators'},
- {key:'music',label:'Music',icon:'♪',href:ROUTES.music,kicker:'AUDIO',color:'#8de9fa',detail:'Tracks & sound'},
- {key:'gaming',label:'Gaming',icon:'♜',href:ROUTES.gaming,kicker:'PLAY',color:'#a6a9ff',detail:'28 game experiences'},
- {key:'store',label:'Store',icon:'◇',href:ROUTES.store,kicker:'MARKET',color:'#ffd48b',detail:'Shop & sell'},
- {key:'meta',label:'Meta',icon:'◎',href:ROUTES.meta,kicker:'WORLDS',color:'#81edb6',detail:'Discover worlds'},
- {key:'sports',label:'Sports',icon:'★',href:ROUTES.sports,kicker:'ARENA',color:'#ffc17b',detail:'Sports & highlights'},
- {key:'upload',label:'Upload',icon:'↑',href:ROUTES.upload,kicker:'CREATE',color:'#8af0d3',detail:'Publish your work'},
- {key:'gallery',label:'Gallery',icon:'▣',href:ROUTES.gallery,kicker:'VISUALS',color:'#d9a9ff',detail:'Visual collection'}
+ {key:'live',label:'Live',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M10 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0"/></svg>',href:ROUTES.live,kicker:'BROADCAST',color:'#ff9d89',detail:'Live rooms & creators'},
+ {key:'music',label:'Music',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M9 17V5l12-3v13M9 9l12-3M9 17c0 5-7 6-7 2s7-5 7-2m12-2c0 5-7 6-7 2s7-5 7-2"/></svg>',href:ROUTES.music,kicker:'AUDIO',color:'#8de9fa',detail:'Tracks & sound'},
+ {key:'gaming',label:'Gaming',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M8 6h8q4 0 5 5l1 6q0 5-4 2l-3-3H9l-3 3q-4 3-4-2l1-6q1-5 5-5ZM6 11h4M8 9v4m7-1h.1m2.3-2h.1"/></svg>',href:ROUTES.gaming,kicker:'PLAY',color:'#a6a9ff',detail:'28 game experiences'},
+ {key:'store',label:'Store',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 1 1 8 0v4"/></svg>',href:ROUTES.store,kicker:'MARKET',color:'#ffd48b',detail:'Shop & sell'},
+ {key:'meta',label:'Meta',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20Z"/></svg>',href:ROUTES.meta,kicker:'WORLDS',color:'#81edb6',detail:'Discover worlds'},
+ {key:'sports',label:'Sports',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M5 5l14 14M5 19 19 5M12 2q-1 11 10 10M2 12q11-1 10 10"/></svg>',href:ROUTES.sports,kicker:'ARENA',color:'#ffc17b',detail:'Sports & highlights'},
+ {key:'upload',label:'Upload',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M12 16V3M6 9l6-6 6 6M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg>',href:ROUTES.upload,kicker:'CREATE',color:'#8af0d3',detail:'Publish your work'},
+ {key:'gallery',label:'Gallery',icon:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 5M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>',href:ROUTES.gallery,kicker:'VISUALS',color:'#d9a9ff',detail:'Visual collection'}
 ] as const;
 const lanes=[['Identity & world', [['Avatar Studio',ROUTES.avatarCharacters,'Design your character'],['Enter the city',ROUTES.avatar,'Explore in 3D'],['Profile',ROUTES.profile,'Your Rich ID'],['Settings',ROUTES.settings,'Personalize your universe']]],
  ['Entertainment',[['Watch',ROUTES.watch,'Discover videos'],['Podcasts',ROUTES.podcast,'Listen to shows'],['Radio',ROUTES.radio,'Find stations'],['Sports',ROUTES.sports,'Explore the arena']]],

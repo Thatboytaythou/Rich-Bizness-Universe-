@@ -24,3 +24,16 @@ for(const [name,width,start,budget] of [['mobile',1080,81,300000],['hd',1920,83,
 }
 await writeFile(dest+'/rb-universe-art.json',JSON.stringify({source:source.split('/').pop(),original:{width:original.width,height:original.height},variants}));
 console.log('Cinematic universe art: '+JSON.stringify(variants));
+
+// Home and Tap In use a separate plate so the original eight-district scene stays intact.
+const gateway = 'images/rb-gateway.webp';
+await mkdir(dest+'/gateway',{recursive:true});
+const plate=await sharp(gateway).metadata();
+assert.equal(plate.width,1672);assert.equal(plate.height,941);
+for(const mobile of [true,false]){
+ const variant=mobile
+   ? await sharp(gateway).extract({left:592,top:0,width:1080,height:941}).webp({quality:86,effort:5}).toBuffer()
+   : await import('node:fs/promises').then(fs=>fs.readFile(gateway));
+ assert.ok(variant.length<=(mobile?300000:400000),'Gateway transfer budget exceeded');
+ await writeFile(dest+'/gateway/rb-universe-'+(mobile?'mobile':'hd')+'.webp',variant);
+}
