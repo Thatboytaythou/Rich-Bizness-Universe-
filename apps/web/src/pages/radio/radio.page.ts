@@ -1,3 +1,4 @@
+import {audioRoom} from '../../core/audio-room';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
@@ -19,15 +20,22 @@ export async function mount(): Promise<void> {
   const host = window as CleanupHost;
   const mountEpoch = root.dataset.pageEpoch ?? '';
 
+  const identity=bindSectionIdentity(root);
   const user = getAuthSnapshot().user;
   const userId = user?.id ?? null;
+  if(!userId){
+    audioRoom(root,'radio');
+    const leave=async()=>{identity.dispose();window.removeEventListener('pagehide',leave);if(host.__rbPageCleanup===leave)host.__rbPageCleanup=null;};
+    host.__rbPageCleanup=leave;
+    window.addEventListener('pagehide',leave,{once:true});
+    return;
+  }
   const anonymousId = browserSessionId('rb_radio_anon','session');
 
   root.innerHTML = `<main class="sound-universe radio-universe"><div class="sound-wrap">
-    <header class="sound-head"><a href="/portal.html">←</a><div class="sound-brand"><small>RICH BIZNESS LIVE AUDIO</small><h1>RADIO UNIVERSE</h1></div><nav class="sound-nav"><a href="/music.html">MUSIC</a><a href="/podcast.html">PODCAST</a><a class="active" href="/radio.html">RADIO</a></nav></header>
-    <section class="radio-command-banner"><span>24/7 AUDIO SIGNAL</span><strong>LIVE STATIONS · DJ SETS · CREATOR TAKEOVERS · GLOBAL LISTENERS</strong><i></i></section>
+    <header class="sound-head"><a href="/portal.html">←</a><div class="sound-brand"><small>RICH BIZNESS LIVE AUDIO</small><h1>Radio Universe</h1></div><nav class="sound-nav"><a href="/music.html">MUSIC</a><a href="/podcast.html">PODCAST</a><a class="active" href="/radio.html">RADIO</a></nav></header>
     <section class="sound-hero"><article id="radioHero" class="sound-now radio-now"></article><aside class="sound-panel radio-command-panel"><section id="radioMetrics" class="sound-metrics"></section><div class="radio-list-head"><div><small>GLOBAL AIRWAVES</small><h2>Station queue</h2></div><span id="radioQueueCount">0 STATIONS</span></div><div id="radioList" class="sound-list"></div></aside></section>
-    <section class="sound-lower"><article class="sound-panel radio-network-panel"><h3>ON AIR NETWORK</h3><p>Continuous Rich Bizness radio, interviews, DJ sets and creator broadcasts. Radio remains a pure live-audio system connected to Music and Podcast without duplicating their media ownership.</p><div class="radio-network-badges"><span>24/7 SIGNAL</span><span>LIVE AUDIO</span><span>CREATOR TAKEOVERS</span><span>GLOBAL NETWORK</span></div><div class="sound-actions"><a class="sound-btn primary" href="/upload.html?route=radio">BUILD STATION</a><a class="sound-btn" href="/creator.html">CREATOR HUB</a><a class="sound-btn" href="/live.html?category=radio">GO LIVE</a></div></article><article class="sound-panel"><h3>STATION STATUS</h3><div id="radioStatus" class="sound-empty">Select a station to connect.</div></article></section>
+    <section class="sound-lower"><article class="sound-panel radio-network-panel"><h3>ON AIR NETWORK</h3><p>Pick a station to join the listener room.</p><div class="radio-network-badges"><span>24/7 SIGNAL</span><span>LIVE AUDIO</span><span>CREATOR TAKEOVERS</span><span>GLOBAL NETWORK</span></div><div class="sound-actions"><a class="sound-btn primary" href="/upload.html?route=radio">BUILD STATION</a><a class="sound-btn" href="/creator.html">CREATOR HUB</a><a class="sound-btn" href="/live.html?category=radio">GO LIVE</a></div></article><article class="sound-panel"><h3>STATION STATUS</h3><div id="radioStatus" class="sound-empty">Select a station to connect.</div></article></section>
     <section class="sound-panel radio-conversation-panel"><div class="radio-conversation-head"><div><small>LIVE LISTENER ROOM</small><h3>STATION CONVERSATION</h3></div><span id="radioConversationSignal">OFF AIR</span></div><div id="radioComments" class="sound-comments"></div><form id="radioCommentForm" class="sound-form"><input id="radioCommentInput" maxlength="2000" placeholder="Talk inside the station..."><button class="sound-btn primary">POST</button></form></section>
     <aside id="radioPlayer" class="sound-player radio-player" hidden><img id="radioPlayerCover" alt=""><div class="radio-player-copy"><strong id="radioPlayerTitle"></strong><small id="radioPlayerMeta"></small></div><div class="radio-player-controls"><button id="radioPrev" type="button" aria-label="Previous station">⏮</button><button id="radioToggle" type="button" aria-label="Play or pause station">▶</button><button id="radioNext" type="button" aria-label="Next station">⏭</button></div><audio id="radioAudio" controls preload="none"></audio></aside>
     <p id="radioMessage" class="sound-empty" role="status"></p>
@@ -60,13 +68,13 @@ export async function mount(): Promise<void> {
   let commentChannel: Channel | null = null;
   let listenerChannel: Channel | null = null;
   let loading = false;
-  let queued = false;
+  let queued = false, loadSelection=-1;
   let destroyed = false;
   let refreshTimer: number | undefined;
   let messageTimer: number | undefined;
   let autoplayAfterSelect = false;
 
-  const identity=bindSectionIdentity(root);
+
   const isCurrent = () =>identity.current()&&!destroyed && root.dataset.pageEpoch === mountEpoch && root.dataset.pageOwner === 'rich-bizness-radio-v4';
   const setMessage = (text: string, error = false) => {
     if (!isCurrent()) return;
@@ -95,7 +103,7 @@ export async function mount(): Promise<void> {
 
   const renderList = () => {
     if (!isCurrent()) return;
-    list.innerHTML = stations.map((station, index) => `<button class="sound-card ${active && String(active.id) === String(station.id) ? 'active' : ''}" data-id="${esc(station.id)}"><span class="radio-station-index">${String(index + 1).padStart(2, '0')}</span><img src="${esc(safeMedia(station.cover_url) || '/images/brand/IMG_5997.png')}" alt=""><span><b>${esc(station.station_name || 'Rich Radio')}</b><small>${station.is_live ? '● LIVE' : 'RADIO'} · ${esc(station.station_tag || station.genre || 'Global')}</small></span><strong>${fmt(station.listener_count)} ◉</strong></button>`).join('') || '<div class="sound-empty">The Radio Universe is ready for its first station.</div>';
+    list.innerHTML = stations.map((station, index) => `<button class="sound-card ${active && String(active.id) === String(station.id) ? 'active' : ''}" data-id="${esc(station.id)}"><span class="radio-station-index">${String(index + 1).padStart(2, '0')}</span><img src="${esc(safeMedia(station.cover_url) || '/images/districts/frequency.webp')}" alt=""><span><b>${esc(station.station_name || 'Rich Radio')}</b><small>${station.is_live ? '● LIVE' : 'RADIO'} · ${esc(station.station_tag || station.genre || 'Global')}</small></span><strong>${fmt(station.listener_count)} ◉</strong></button>`).join('') || '<div class="sound-empty">The Radio Universe is ready for its first station.</div>';
     list.querySelectorAll<HTMLElement>('[data-id]').forEach((node) => { node.onclick = () => { const station = stations.find((item) => String(item.id) === node.dataset.id); if (station) void selectStation(station, false); }; });
   };
 
@@ -116,20 +124,20 @@ export async function mount(): Promise<void> {
   const playActive = async () => {
     if (!isCurrent()) return;
     if (!active || !safeMedia(active.stream_url)) return setMessage('This station has no playable stream source.', true);
-    try { await audio.play(); await startSession(); } catch { setMessage('The station signal could not start on this device.', true); }
+    try { await audio.play(); } catch { setMessage('The station signal could not start on this device.', true); }
   };
 
   const bindActive = () => {
     if (!active || !isCurrent()) return;
     const source = safeMedia(active.stream_url);
-    const cover = safeMedia(active.cover_url) || '/images/brand/IMG_5997.png';
+    const cover = safeMedia(active.cover_url) || '/images/districts/frequency.webp';
     const liked = Boolean(snapshot.liked);
-    hero.innerHTML = `<img src="${esc(cover)}" alt=""><div class="radio-spectrum" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--bar:${i}"></i>`).join('')}</div><div class="sound-copy"><span>${active.is_live ? '● LIVE NOW' : 'RICH RADIO'} · ${esc(active.station_tag || active.genre || 'GLOBAL')}</span><h2>${esc(active.station_name || 'Rich Radio')}</h2><p>${esc(active.description || 'Streaming the Rich Bizness universe live and worldwide.')}</p><div class="sound-actions"><button id="radioPlayBtn" class="sound-btn primary" ${source ? '' : 'disabled'}>▶ LISTEN LIVE</button><button id="radioLikeBtn" class="sound-btn">${liked ? '♥ LIKED' : '♡ LIKE'}</button><a class="sound-btn" href="/profile.html?id=${encodeURIComponent(String(active.user_id || ''))}">STATION PROFILE</a><a class="sound-btn" href="/music.html">MUSIC</a><a class="sound-btn" href="/podcast.html">PODCAST</a></div></div>`;
+    hero.innerHTML = `<img src="${esc(cover)}" alt=""><div class="radio-spectrum" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--bar:${i}"></i>`).join('')}</div><div class="sound-copy"><span>${active.is_live ? '● LIVE NOW' : 'RICH RADIO'} · ${esc(active.station_tag || active.genre || 'GLOBAL')}</span><h2>${esc(active.station_name || 'Rich Radio')}</h2><p>${esc(active.description || 'Streaming the Rich Bizness universe live and worldwide.')}</p><div class="sound-actions"><button id="radioPlayBtn" class="sound-btn primary" ${source ? '' : 'disabled'}>▶ ${active.is_live?"LISTEN LIVE":"LISTEN"}</button><button id="radioLikeBtn" class="sound-btn">${liked ? '♥ LIKED' : '♡ LIKE'}</button><a class="sound-btn" href="/profile.html?id=${encodeURIComponent(String(active.user_id || ''))}">STATION PROFILE</a><a class="sound-btn" href="/music.html">MUSIC</a><a class="sound-btn" href="/podcast.html">PODCAST</a></div></div>`;
     player.hidden = false;
     q<HTMLImageElement>('#radioPlayerCover').src = cover;
     q<HTMLElement>('#radioPlayerTitle').textContent = active.station_name || 'Rich Radio';
     q<HTMLElement>('#radioPlayerMeta').textContent = `${active.is_live ? 'LIVE' : 'RADIO'} · ${active.station_tag || active.genre || 'Rich Bizness'}`;
-    if(source){if(audio.src!==source)audio.src=source;}else if(audio.hasAttribute('src')){audio.pause();audio.removeAttribute('src');audio.load();}
+    if(source){if(audio.getAttribute('src')!==source)audio.src=source;}else if(audio.hasAttribute('src')){audio.pause();audio.removeAttribute('src');audio.load();}
     status.innerHTML = source ? `<strong>${active.is_live ? 'LIVE SIGNAL' : 'STREAM READY'}</strong><br>${fmt(active.listener_count)} listeners · ${fmt(active.peak_listeners)} peak · ${fmt(active.play_count)} total connects` : 'STREAM URL NOT AVAILABLE';
     q<HTMLButtonElement>('#radioPlayBtn').onclick = () => void playActive();
     q<HTMLButtonElement>('#radioLikeBtn').onclick = async () => { if (!requireUser()) return; try { await action('toggle_like', { station_id: active!.id }); await load(active!.id); } catch (error) { setMessage(error instanceof Error ? error.message : 'Favorite failed.', true); } };
@@ -167,7 +175,8 @@ export async function mount(): Promise<void> {
 
   const load = async (stationId?: string) => {
     if (!isCurrent()) return;
-    if (loading) { queued = true; return; }
+    if (loading && loadSelection===selectionEpoch) { queued = true; return; }
+    loadSelection=selectionEpoch;
     loading = true;const selection=selectionEpoch;
     try {
       const params = new URLSearchParams(location.search);
@@ -179,9 +188,10 @@ export async function mount(): Promise<void> {
       stations = snapshot.stations ?? [];
       active = stations.find((station) => String(station.id) === String(snapshot.active_id)) ?? stations[0] ?? null;
       renderMetrics(); renderList(); renderComments();
-      if (active) bindActive(); else {audio.pause();audio.removeAttribute('src');audio.load();hero.innerHTML = '<div class="sound-empty">No radio stations are public yet.</div>'; player.hidden = true; }
+      if (active) bindActive(); else {audio.pause();audio.removeAttribute('src');audio.load();hero.innerHTML = '<div class="sound-empty">The airwaves are quiet. No stations are broadcasting yet. <a class="sound-btn" href="/music.html">Browse music</a></div>'; player.hidden = true; }
     } catch (error) {
       if (!isCurrent()||selection!==selectionEpoch) return;
+      if(active&& !audio.paused){setMessage("Station updates paused. Playback continues.",true);return;}
       snapshot = {};
       stations = [];
       active = null;
@@ -194,10 +204,10 @@ export async function mount(): Promise<void> {
       renderComments();
       hero.innerHTML = '<div class="sound-empty">Radio network is temporarily unavailable.</div>';
       setMessage(error instanceof Error ? error.message : 'Radio network failed to load.', true);
-    } finally { loading = false; if (queued && isCurrent()) { queued = false; void load(active?.id); } }
+    } finally { if(selection===loadSelection){loading = false; if (queued && isCurrent()) { queued = false; void load(active?.id); }} }
   };
 
-  const scheduleLoad = (stationId?: string) => { if (!isCurrent()) return; window.clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()) void load(stationId || active?.id); }, 180); };
+  const scheduleLoad = (stationId?: string) => { if (!isCurrent()) return; window.clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()&&(!stationId||String(active?.id)===String(stationId))) void load(active?.id); }, 180); };
 
   commentForm.onsubmit = async (event) => {
     event.preventDefault();
@@ -214,7 +224,8 @@ export async function mount(): Promise<void> {
   q<HTMLButtonElement>('#radioPrev').onclick = () => void moveQueue(-1);
   q<HTMLButtonElement>('#radioNext').onclick = () => void moveQueue(1);
   q<HTMLButtonElement>('#radioToggle').onclick = () => audio.paused ? void playActive() : audio.pause();
-  audio.onplay = () => { if (isCurrent()){q<HTMLButtonElement>('#radioToggle').textContent = 'Ⅱ';void startSession().catch(()=>undefined);} };
+  audio.onerror=()=>{if(isCurrent()&&audio.hasAttribute("src")){void closeSession();setMessage("Signal interrupted. Try another station.",true);}};
+  audio.onplaying = () => { if (isCurrent()){q<HTMLButtonElement>('#radioToggle').textContent = 'Ⅱ';void startSession().catch(()=>undefined);} };
   audio.onpause = () => { if (isCurrent()){q<HTMLButtonElement>('#radioToggle').textContent = '▶';void closeSession();} };
 
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
@@ -238,6 +249,6 @@ export async function mount(): Promise<void> {
   window.addEventListener('beforeunload', onPageExit, { once: true });
 
   stationChannel = supabase.channel(`rich-radio-stations:${mountEpoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'radio_stations' }, () => scheduleLoad()).subscribe();
-  listenerChannel = supabase.channel(`rich-radio-listeners:${mountEpoch}:${userId || anonymousId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'radio_listen_sessions' }, () => scheduleLoad(active?.id)).subscribe();
+  listenerChannel = supabase.channel(`rich-radio-listeners:${mountEpoch}:${userId || anonymousId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'radio_sessions', filter: `user_id=eq.${userId}` }, () => scheduleLoad(active?.id)).subscribe();
   await load();const initialStation=stations.find(station=>String(station.id)===String(snapshot.active_id))??stations[0];if(isCurrent()&&initialStation)await subscribeComments(String(initialStation.id));
 }

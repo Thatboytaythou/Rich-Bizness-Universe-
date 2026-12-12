@@ -25,7 +25,9 @@ try{
     const context=await browser.newContext({viewport:sizes[0],deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
     const errors=[];let p;let phase='setup',viewport=null,checked=0;try{
       await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-      p=await context.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+      p=await context.newPage();
+      const guestCalls=[];
+      p.on('request',r=>{if(/\/rpc\/rb_(music|feed|radio|podcast)_(action|snapshot)$/.test(new URL(r.url()).pathname))guestCalls.push(new URL(r.url()).pathname);});p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
       const owner=readFileSync(resolve('apps/web',file),'utf8').match(/<body\b[^>]*\bdata-page=["']([^"']+)["']/i)?.[1];
       phase='navigation';
       const response=await p.goto(origin+'/'+file,{waitUntil:'domcontentloaded',timeout:20000});assert.ok(response?.ok(),'entry unavailable');
@@ -50,6 +52,18 @@ try{
        }
        assert.equal(await p.locator('.rb-section-reveal').count(),0,'reduced-motion overlay unexpectedly mounted');
       }
+      if(['music','radio','podcast'].includes(owner)){
+        const gate=p.locator('.rb-listen-in');await gate.waitFor({state:'visible'});
+        const destination=new URL(await gate.getAttribute('href'),origin);
+        assert.equal(destination.pathname,'/tap-in.html');assert.equal(destination.searchParams.get('next'),'/'+file);
+        await p.locator('.rb-listen img').evaluate(img=>img.decode());
+        assert.equal(await p.locator('.rb-listen nav a[aria-current]').count(),1);
+      }
+      if(owner==='rich-chess'){
+        await p.locator('.rc-piece svg').first().waitFor({state:'attached'});
+        assert.equal(await p.locator('.rc-piece svg').count(),32);
+        assert.equal(await p.locator('.rc-square[aria-label]').count(),64);
+      }
       phase='viewport layout';
       for(const size of sizes){
        viewport=size;
@@ -57,13 +71,14 @@ try{
        const bounds=await p.evaluate(()=>({width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,appWidth:document.querySelector('#app')?.getBoundingClientRect().width??0,children:document.querySelector('#app')?.childElementCount??0}));
        assert.ok(bounds.children>0&&bounds.appWidth>0,'blank application');
        assert.ok(bounds.overflow<=2,'overflow at '+size.width+'x'+size.height+': '+JSON.stringify(bounds));
-       if(name==='chromium'&&size.width===390&&['gallery','sports','store','music','watch','live','gaming','feed','secret-world'].includes(owner)){
+       if(name==='chromium'&&size.width===390&&['gallery','sports','store','music','podcast','radio','rich-chess','watch','live','gaming','feed','secret-world'].includes(owner)){
          if(owner==='live')assert.equal(await p.locator('.live-network-rail,#rbLiveNetworkBridge').count(),1);
          await p.evaluate(()=>document.fonts.ready);
          await p.screenshot({path:resolve(process.env.RUNNER_TEMP??'tmp','district-renders',owner+'.png'),animations:'disabled',timeout:12000});
        }
        checked++;
       }
+      if(['music','radio','podcast','feed'].includes(owner))assert.deepEqual(guestCalls,[],'Guest attempted member-only RPC');
       phase='public profile verification';
       if(owner==='profile'){
        // Test public identity-addressed Profile separately, with the isolated backend blocked.

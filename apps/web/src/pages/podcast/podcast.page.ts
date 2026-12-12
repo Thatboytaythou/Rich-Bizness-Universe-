@@ -1,3 +1,4 @@
+import {audioRoom} from '../../core/audio-room';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
@@ -24,8 +25,15 @@ export async function mount(): Promise<void> {
 
   const user = getAuthSnapshot().user;
   const userId = user?.id ?? null;
+  if(!userId){
+    audioRoom(root,'podcast');
+    const leave=async()=>{identity.dispose();window.removeEventListener('pagehide',leave);if(host.__rbPageCleanup===leave)host.__rbPageCleanup=null;};
+    host.__rbPageCleanup=leave;
+    window.addEventListener('pagehide',leave,{once:true});
+    return;
+  }
 
-  root.innerHTML = `<main class="media-ultimate podcast-universe"><div class="media-ultimate__wrap"><header class="media-ultimate__head"><a href="/music.html">←</a><div><p>RICH BIZNESS ORIGINAL PODCAST NETWORK</p><h1>PODCAST UNIVERSE</h1></div><nav class="media-ultimate__tabs"><a href="/music.html">MUSIC</a><a class="active" href="/podcast.html">PODCAST</a><a href="/radio.html">RADIO</a></nav></header><nav class="podcast-network-rail" aria-label="Podcast network connections"><a href="/live.html?category=podcast"><b>🔴</b><span>WE LIT 🔥 LIVE</span></a><a href="/watch.html?lane=podcast"><b>📺</b><span>WE 🔥 📺 REPLAYS</span></a><a href="/upload.html?route=podcast"><b>⬆</b><span>DROP EPISODE</span></a><a href="/creator.html"><b>♛</b><span>CREATOR</span></a></nav><section class="podcast-stage"><article id="podcastStage" class="podcast-cover"></article><aside class="podcast-queue"><section id="podcastMetrics" class="media-ultimate__metrics"></section><nav class="media-ultimate__tabs" id="showTabs"></nav><div id="episodeQueue"></div></aside></section><section class="media-ultimate__split"><article class="media-ultimate__panel"><header><h4>EPISODE INTELLIGENCE</h4></header><div id="episodeDetail" class="media-ultimate__list"></div></article><article class="media-ultimate__panel"><header><h4>LISTENER CONVERSATION</h4></header><div id="podcastComments" class="media-ultimate__chat"></div><form id="podcastCommentForm" class="media-ultimate__form"><input id="podcastCommentInput" maxlength="2000" placeholder="Join the episode discussion..."><button class="media-ultimate__btn primary">POST</button></form></article></section><section class="media-ultimate__panel podcast-launchpad"><div><small>PODCAST CREATOR COMMAND</small><h2>Publish the episode. Build the show. Send live moments to WE LIT 🔥 and finished video to WE 🔥 📺.</h2></div><div class="media-ultimate__actions"><a class="media-ultimate__btn primary" href="/upload.html?route=podcast">DROP EPISODE</a><a class="media-ultimate__btn" href="/live.html?category=podcast">GO LIVE ON WE LIT 🔥</a><a class="media-ultimate__btn" href="/watch.html?lane=podcast">WATCH ON WE 🔥 📺</a><a class="media-ultimate__btn" href="/creator.html">CREATOR HUB</a><a class="media-ultimate__btn" href="/portal.html">PORTAL</a></div></section><aside id="podcastPlayer" class="podcast-player" hidden><img id="podcastPlayerCover" alt=""><div class="podcast-player-copy"><strong id="podcastPlayerTitle"></strong><small id="podcastPlayerMeta"></small></div><div class="podcast-player-controls"><button id="podcastPrev" type="button" aria-label="Previous episode">⏮</button><button id="podcastToggle" type="button" aria-label="Play or pause">▶</button><button id="podcastNext" type="button" aria-label="Next episode">⏭</button></div></aside><p id="podcastStatus" class="media-ultimate__empty" role="status"></p></div></main>`;
+  root.innerHTML = `<main class="media-ultimate podcast-universe"><div class="media-ultimate__wrap"><header class="media-ultimate__head"><a href="/music.html">←</a><div><p>RICH BIZNESS ORIGINAL PODCAST NETWORK</p><h1>Podcast Universe</h1></div><nav class="media-ultimate__tabs"><a href="/music.html">MUSIC</a><a class="active" href="/podcast.html">PODCAST</a><a href="/radio.html">RADIO</a></nav></header><nav class="podcast-network-rail" aria-label="Podcast network connections"><a href="/live.html?category=podcast"><b>🔴</b><span>WE LIT 🔥 LIVE</span></a><a href="/watch.html?lane=podcast"><b>📺</b><span>WE 🔥 📺 REPLAYS</span></a><a href="/upload.html?route=podcast"><b>⬆</b><span>DROP EPISODE</span></a><a href="/creator.html"><b>♛</b><span>CREATOR</span></a></nav><section class="podcast-stage"><article id="podcastStage" class="podcast-cover"></article><aside class="podcast-queue"><section id="podcastMetrics" class="media-ultimate__metrics"></section><nav class="media-ultimate__tabs" id="showTabs"></nav><div id="episodeQueue"></div></aside></section><section class="media-ultimate__split"><article class="media-ultimate__panel"><header><h4>EPISODE INTELLIGENCE</h4></header><div id="episodeDetail" class="media-ultimate__list"></div></article><article class="media-ultimate__panel"><header><h4>LISTENER CONVERSATION</h4></header><div id="podcastComments" class="media-ultimate__chat"></div><form id="podcastCommentForm" class="media-ultimate__form"><input id="podcastCommentInput" maxlength="2000" placeholder="Join the episode discussion..."><button class="media-ultimate__btn primary">POST</button></form></article></section><section class="media-ultimate__panel podcast-launchpad"><div><small>PODCAST CREATOR COMMAND</small><h2>Publish the episode. Build the show. Send live moments to WE LIT 🔥 and finished video to WE 🔥 📺.</h2></div><div class="media-ultimate__actions"><a class="media-ultimate__btn primary" href="/upload.html?route=podcast">DROP EPISODE</a><a class="media-ultimate__btn" href="/live.html?category=podcast">GO LIVE ON WE LIT 🔥</a><a class="media-ultimate__btn" href="/watch.html?lane=podcast">WATCH ON WE 🔥 📺</a><a class="media-ultimate__btn" href="/creator.html">CREATOR HUB</a><a class="media-ultimate__btn" href="/portal.html">PORTAL</a></div></section><aside id="podcastPlayer" class="podcast-player" hidden><img id="podcastPlayerCover" alt=""><div class="podcast-player-copy"><strong id="podcastPlayerTitle"></strong><small id="podcastPlayerMeta"></small></div><div class="podcast-player-controls"><button id="podcastPrev" type="button" aria-label="Previous episode">⏮</button><button id="podcastToggle" type="button" aria-label="Play or pause">▶</button><button id="podcastNext" type="button" aria-label="Next episode">⏭</button></div></aside><p id="podcastStatus" class="media-ultimate__empty" role="status"></p></div></main>`;
 
   const stage = root.querySelector<HTMLElement>('#podcastStage')!;
   const metrics = root.querySelector<HTMLElement>('#podcastMetrics')!;
@@ -44,7 +52,7 @@ export async function mount(): Promise<void> {
   let networkChannel: Channel | null = null;
   let commentChannel: Channel | null = null;
   let listenerChannel: Channel | null = null;
-  let loading = false;let commentBusy=false;
+  let loading = false, loadSelection=-1;let commentBusy=false;
   let queued = false;
   let refreshTimer: number | undefined;
   let statusTimer: number | undefined;
@@ -76,7 +84,7 @@ export async function mount(): Promise<void> {
 
   const renderQueue = () => {
     if (!isCurrent()) return;
-    queue.innerHTML = visible().map((episode, index) => `<button class="podcast-episode ${String(active?.id) === String(episode.id) ? 'active' : ''}" data-id="${esc(episode.id)}"><img src="${esc(safe(episode.thumbnail_url || episode.cover_url || episode.show_cover_url) || '/images/brand/IMG_5997.png')}" alt=""><div><h4>${esc(episode.title || 'Rich Podcast')}</h4><p>${esc(episode.show_title || episode.display_name || 'Rich Original')} · ${runtime(episode.duration_seconds)} · ${esc((episode.media_type || 'audio').toUpperCase())}</p></div><strong>${String(index + 1).padStart(2, '0')}</strong></button>`).join('') || '<div class="media-ultimate__empty">No episodes in this show.</div>';
+    queue.innerHTML = visible().map((episode, index) => `<button class="podcast-episode ${String(active?.id) === String(episode.id) ? 'active' : ''}" data-id="${esc(episode.id)}"><img src="${esc(safe(episode.thumbnail_url || episode.cover_url || episode.show_cover_url) || '/images/districts/air-studio.webp')}" alt=""><div><h4>${esc(episode.title || 'Rich Podcast')}</h4><p>${esc(episode.show_title || episode.display_name || 'Rich Original')} · ${runtime(episode.duration_seconds)} · ${esc((episode.media_type || 'audio').toUpperCase())}</p></div><strong>${String(index + 1).padStart(2, '0')}</strong></button>`).join('') || '<div class="media-ultimate__empty">No episodes in this show.</div>';
     queue.querySelectorAll<HTMLButtonElement>('[data-id]').forEach((button) => { button.onclick = () => { const episode = (snapshot.episodes ?? []).find((candidate) => String(candidate.id) === button.dataset.id); if (episode) void openEpisode(episode, false, true); }; });
   };
 
@@ -122,11 +130,12 @@ export async function mount(): Promise<void> {
     autoplayAfterOpen = shouldPlay;
     if (refresh) await load(String(episode.id), false);
     if (!isCurrent()||selection!==selectionEpoch) return;
-    const current = (snapshot.episodes ?? []).find((candidate) => String(candidate.id) === String(episode.id)) ?? episode;
+    const current = (snapshot.episodes ?? []).find((candidate) => String(candidate.id) === String(episode.id));
+    if(!current||String(active?.id)!==String(episode.id))return;
     active = current;
     const video = safe(current.video_url || (current.media_type === 'video' ? current.file_url : ''));
     const audio = safe(current.audio_url || (current.media_type !== 'video' ? current.file_url : ''));
-    const poster = safe(current.thumbnail_url || current.cover_url || current.show_cover_url) || '/images/brand/IMG_5997.png';
+    const poster = safe(current.thumbnail_url || current.cover_url || current.show_cover_url) || '/images/districts/air-studio.webp';
     const mediaType = video ? 'video' : audio ? 'audio' : 'processing';
     stage.innerHTML = `${video ? `<video id="podcastMedia" src="${esc(video)}" poster="${esc(poster)}" controls playsinline preload="metadata"></video>` : `<img src="${esc(poster)}" alt="">${audio ? `<audio id="podcastMedia" src="${esc(audio)}" controls preload="metadata"></audio>` : '<div class="media-ultimate__empty">EPISODE PROCESSING</div>'}`}<div class="podcast-cover__copy"><span class="media-ultimate__eyebrow">RICH ORIGINAL · ${esc(current.show_category || 'PODCAST')}</span><h2>${esc(current.title || 'Rich Podcast')}</h2><p>${esc(current.description || 'Long-form conversation, culture, business and creator stories from the Rich Bizness universe.')}</p><div class="media-ultimate__actions"><button id="podcastPlayBtn" class="media-ultimate__btn primary" ${mediaType === 'processing' ? 'disabled' : ''}>▶ PLAY EPISODE</button><button id="podcastLikeBtn" class="media-ultimate__btn">${snapshot.liked ? '♥ LIKED' : '♡ LIKE'}</button><a class="media-ultimate__btn" href="/profile.html?id=${encodeURIComponent(String(current.creator_id || current.user_id || ''))}">HOST PROFILE</a><a class="media-ultimate__btn" href="/live.html?category=podcast">WE LIT 🔥</a><a class="media-ultimate__btn" href="/watch.html?lane=podcast&type=podcast&id=${encodeURIComponent(String(current.id))}">WE 🔥 📺</a></div></div>`;
     detail.innerHTML = [['FORMAT', `${mediaType.toUpperCase()} · ${runtime(current.duration_seconds)}`], ['SHOW', `${current.show_title || 'Rich Original'} · ${current.show_category || 'Podcast'}`], ['AUDIENCE', `${fmt(current.play_count)} plays · ${fmt(current.like_count)} likes · ${fmt(current.comment_count)} comments`], ['OWNERSHIP', 'Podcast owns shows and episodes · WE LIT 🔥 owns live rooms · WE 🔥 📺 owns replay viewing']].map(([name, value]) => `<div class="media-ultimate__row"><div><h5>${name}</h5><p>${esc(value)}</p></div></div>`).join('');
@@ -138,10 +147,11 @@ export async function mount(): Promise<void> {
     if(!isCurrent()||selection!==selectionEpoch)return;
     const media = getMedia();
     if (media) {
+      media.onerror=()=>{if(isCurrent()&&selection===selectionEpoch&&media.hasAttribute('src'))setStatus('Episode unavailable. Try again or choose another episode.',true);};
       media.onplay = () => { if (!isCurrent()) return; const toggle = root.querySelector<HTMLButtonElement>('#podcastToggle'); if (toggle) toggle.textContent = 'Ⅱ'; void persist(media, false); };
       media.onpause = () => { if (!isCurrent()) return; const toggle = root.querySelector<HTMLButtonElement>('#podcastToggle'); if (toggle) toggle.textContent = '▶'; };
       media.ontimeupdate = () => { if (isCurrent()) void persist(media, false); };
-      media.onended = () => { if (isCurrent()) { void persist(media, true); void moveQueue(1); } };
+      media.onended = () => { if (isCurrent()) { void persist(media, true); if(activeIndex()>=0&&activeIndex()+1<visible().length)void moveQueue(1); } };
     }
     root.querySelector<HTMLButtonElement>('#podcastPlayBtn')!.onclick = () => void playActive();
     root.querySelector<HTMLButtonElement>('#podcastLikeBtn')!.onclick = async () => { if (!requireUser()) return; try { const result = await action('toggle_like', { episode_id: current.id }); if (!isCurrent()) return; snapshot.liked = Boolean(result.liked); await load(String(current.id), false); if (isCurrent()&&selection===selectionEpoch){const button=root.querySelector<HTMLButtonElement>('#podcastLikeBtn');if(button)button.textContent=snapshot.liked?'♥ LIKED':'♡ LIKE';} } catch (error) { setStatus(error instanceof Error ? error.message : 'Like failed', true); } };
@@ -152,26 +162,29 @@ export async function mount(): Promise<void> {
 
   const load = async (episodeId?: string, open = true) => {
     if (!isCurrent()) return;
-    if (loading) { queued = true; return; }
+    if (loading&&loadSelection===selectionEpoch) { queued = true; return; }
+    loadSelection=selectionEpoch;
     const epoch = ++requestEpoch;const selection=selectionEpoch;
     loading = true;
     try {
       const { data, error } = await supabase.rpc('rb_podcast_snapshot', { p_episode_id: episodeId || active?.id || null, p_limit: 100 });
       if (error) throw error;
       if (!isCurrent() || epoch !== requestEpoch || selection!==selectionEpoch) return;
+      const previousId=String(active?.id??'');
       snapshot = (data ?? {}) as Snapshot;
       const params = new URLSearchParams(location.search);
       const requested = episodeId || params.get('episode') || params.get('id');
       active = (snapshot.episodes ?? []).find((episode) => String(episode.id) === String(requested)) ?? (active ? (snapshot.episodes ?? []).find((episode) => String(episode.id) === String(active?.id)) : null) ?? (snapshot.episodes ?? [])[0] ?? null;
       render();
-      if (open && active) await openEpisode(active, false, false);
-      if (!active && isCurrent()) { stage.innerHTML = '<div class="media-ultimate__empty">No podcast episodes are public yet.</div>'; detail.innerHTML = ''; player.hidden = true; await subscribeComments(null); }
+      if (active && (open||!getMedia()||String(active.id)!==previousId)) await openEpisode(active, false, false);
+      if (!active && isCurrent()) { stage.innerHTML = '<div class="media-ultimate__empty">No episodes published yet. <a class="sound-btn" href="/upload.html?route=podcast">Upload an episode</a></div>'; detail.innerHTML = ''; player.hidden = true; await subscribeComments(null); }
     } catch (error) {
       if (!isCurrent() || epoch !== requestEpoch || selection!==selectionEpoch) return;
+      if(getMedia()?.getAttribute('src')&&active){setStatus('Episode updates paused. Try again shortly.',true);return;}
       snapshot = {}; active = null;
       const media = getMedia(); if (media) { media.pause(); media.removeAttribute('src'); media.load(); }
       player.hidden = true; render(); stage.innerHTML = '<div class="media-ultimate__empty">Podcast network is temporarily unavailable.</div>'; detail.innerHTML = ''; await subscribeComments(null); setStatus(error instanceof Error ? error.message : 'Podcast sync failed', true);
-    } finally { loading = false; if (queued && isCurrent()) { queued = false; void load(active?.id ? String(active.id) : undefined, false); } }
+    } finally { if(epoch===requestEpoch){loading = false; if (queued && isCurrent()) { queued = false; void load(active?.id ? String(active.id) : undefined, false); } }}
   };
 
   const scheduleLoad = (episodeId?: string) => { if (!isCurrent()) return; window.clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()&&(!episodeId||String(active?.id)===episodeId)) void load(active?.id ? String(active.id) : undefined, false); }, 180); };

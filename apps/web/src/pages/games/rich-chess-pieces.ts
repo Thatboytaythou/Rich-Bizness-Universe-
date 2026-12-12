@@ -8,6 +8,19 @@ n:'<path d="M31 79L38 62 56 42 40 48 25 40 38 19 47 23 56 12Q79 30 72 53L63 65 7
 p:'<circle cx="50" cy="28" r="15"/><path d="M39 43H61L58 62 69 79H31L42 62Z"/>'
 };
 export function chessPiece(kind:PieceKind,side:'w'|'b',square:number):string{
-const id='rc-metal-'+square,colors=side==='w'?['#fff3bf','#d8a54b','#79501e']:['#83ad9a','#24483e','#071713'];
-return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${colors[0]}"/><stop offset=".48" stop-color="${colors[1]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><ellipse cx="50" cy="91" rx="34" ry="5" fill="#000" opacity=".35"/><g fill="url(#${id})" stroke="${colors[0]}" stroke-width="1.7" stroke-linejoin="round">${silhouettes[kind]}<path d="M28 77H72L79 87Q50 94 21 87Z"/><path d="M28 81H72" fill="none" opacity=".65"/></g></svg>`;
+const id='rc-metal-'+square;
+const colors=side==='w'?['#6f3c12','#f8bd54','#fffbe1','#e7a739','#8e4a0c','#ffe199']:['#030b12','#17423d','#8dc7ae','#176257','#03151b','#5da08a'];
+const edge=side==='w'?'#67380f':'#9dcfb8';
+return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+<defs><linearGradient id="${id}" x1="0%" y1="0%" x2="100%" y2="9%">${colors.map((color,i)=>`<stop offset="${[0,.18,.34,.56,.82,1][i]}" stop-color="${color}"/>`).join('')}</linearGradient></defs>
+<ellipse cx="50" cy="89" rx="35" ry="7" fill="#020603" opacity=".5"/>
+<g fill="url(#${id})" stroke="${edge}" stroke-width="2" stroke-linejoin="round">
+${silhouettes[kind]}
+<path d="M30 73Q50 76 70 73L77 79V84L81 88Q50 98 19 88L23 84V79Z"/>
+<path d="M35 57Q50 60 65 57L66 63Q50 67 34 63Z"/>
+</g>
+<path d="M26 80Q50 85 74 80M36 59Q50 62 64 59" fill="none" stroke="#ffdf94" stroke-width="2.4"/>
+<path d="M23 86Q50 93 77 86" fill="none" stroke="#1b110b" opacity=".7" stroke-width="3"/>
+<path d="M45 48L50 42L55 48L50 54Z" fill="${side==='w'?'#006552':'#ffd072'}" stroke="#fff2bd" stroke-width="1.3"/>
+</svg>`;
 }
