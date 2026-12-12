@@ -1,3 +1,4 @@
+import {mediaUrl as safeUrl, playableItems} from './watch.media';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
@@ -12,8 +13,6 @@ type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | n
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
 const itemKey = (row: Row) => `${row.source_type}:${row.source_id}`;
 const progressPercent = (row: Row | undefined) => row && Number(row.duration_seconds) > 0 ? Math.min(100, Math.round(Number(row.position_seconds) / Number(row.duration_seconds) * 100)) : 0;
-const safeUrl = (value: unknown) => { if(typeof value!=='string'||!value.trim())return '';try { const url = new URL(value, location.origin); return ['http:', 'https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } };
-
 export async function mount(): Promise<void> {
   const root = document.querySelector<HTMLElement>('#app');
   if (!root) throw new Error('Missing #app mount');
@@ -25,7 +24,7 @@ export async function mount(): Promise<void> {
   const auth = getAuthSnapshot();
   const user = auth.user;
   const userId = user?.id ?? null;
-  const sessionId = browserSessionId('rb_watch_session');
+  const sessionId = userId ? browserSessionId('rb_watch_session') : '';
 
   let items: Row[] = [];
   let progress = new Map<string, Row>();
@@ -61,8 +60,18 @@ export async function mount(): Promise<void> {
     return false;
   };
 
+  const readCatalog = async (item: Row | null) => {
+    if (!userId) {
+      const {data, error} = await supabase.rpc('rb_watch_feed', {p_limit: 160});
+      return {data: {items: data}, error};
+    }
+    return supabase.rpc('rb_watch_snapshot', {
+      p_source_type: item?.source_type ?? null, p_source_id: item?.source_id ?? null
+    });
+  };
+
   const action = async (name: string, item: Row, payload: Row = {}) => {
-    if (!isCurrent()) return { data: null, error: new Error('Stale Watch mount') } as any;
+    if (!userId || !isCurrent()) return { data: null, error: new Error('Stale Watch mount') } as any;
     return supabase.rpc('rb_watch_action', {
       p_action: name,
       p_source_type: item.source_type,
@@ -88,13 +97,16 @@ export async function mount(): Promise<void> {
   const apply = (data: unknown) => {
     if (!isCurrent()) return;
     const snapshot = (data ?? {}) as Row;
-    items = (snapshot.items ?? []) as Row[];
+    items = playableItems(snapshot.items);
     progress = new Map(((snapshot.progress ?? []) as Row[]).map((row) => [`${row.source_type}:${row.source_id}`, row]));
     liked = new Set(((snapshot.likes ?? []) as Row[]).map((row) => `${row.source_type}:${row.source_id}`));
     saved = new Set(((snapshot.watchlist ?? []) as Row[]).map((row) => `${row.source_type}:${row.source_id}`));
     comments = (snapshot.comments ?? []) as Row[];
     metrics = snapshot.metrics ?? {};
-    if (active && !items.some((item) => itemKey(item) === itemKey(active!))) active = null;
+    if (active && !items.some((item) => itemKey(item) === itemKey(active!))) {
+      active = null;
+      comments = [];
+    }
   };
 
   root.innerHTML = `<main class="media-ultimate watch-universe"><div class="media-ultimate__wrap">
@@ -147,6 +159,10 @@ export async function mount(): Promise<void> {
 
   const renderComments = () => {
     if (!isCurrent()) return;
+    if (!userId) {
+      commentsEl.innerHTML = '<div class="media-ultimate__empty">Tap In to read and post comments.</div>';
+      return;
+    }
     commentsEl.innerHTML = comments.length
       ? comments.map((comment) => `<article><p>${esc(comment.body)}</p><small>${esc(comment.display_name || comment.username || 'Rich Viewer')} · ${new Date(comment.created_at).toLocaleString()}</small></article>`).join('')
       : '<div class="media-ultimate__empty">Start the conversation.</div>';
@@ -202,10 +218,11 @@ export async function mount(): Promise<void> {
   };
 
   const replaceChannel = async (item: Row) => {
+    if (!userId) return;
     if (interactionChannel) await supabase.removeChannel(interactionChannel);
     if (!isCurrent()) return;
     interactionChannel = supabase.channel(`watch-owner:${mountEpoch}:${item.source_type}:${item.source_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'watch_comments', filter: `source_id=eq.${item.source_id}` }, () => void load(item))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'watch_comments', filter: `source_id=eq.${item.source_id}` }, () => { if (active === item) void load(item); })
       .subscribe();
   };
 
@@ -214,16 +231,20 @@ export async function mount(): Promise<void> {
     awaitingEntry = false;
     if(switching){pendingSelection=item;return;}
     switching = true;
+    ++requestEpoch;
     try {
       await teardown(savePrevious);
       if (!isCurrent()) return;
       active = item;
       setWatchUrl(item);
-      if (refreshComments) {
+      if (userId && refreshComments) {
         const epoch = ++requestEpoch;
-        const { data, error } = await supabase.rpc('rb_watch_snapshot', { p_source_type: item.source_type, p_source_id: item.source_id });
+        const { data, error } = await readCatalog(item);
         if(!isCurrent()||epoch!==requestEpoch)return;if(error){active=null;heroEl.innerHTML='<div class="media-ultimate__empty">Video connection unavailable. Select a video to retry.</div>';return;}
-        apply(data);if(!active||!items.some(candidate=>itemKey(candidate)===itemKey(item))){heroEl.innerHTML='<div class="media-ultimate__empty">Video unavailable.</div>';return;}
+        apply(data);
+        const updated = items.find(candidate => itemKey(candidate) === itemKey(item));
+        if (!active || !updated) {heroEl.innerHTML='<div class="media-ultimate__empty">Video unavailable.</div>';render();return;}
+        active = item = updated;
       }
       if (!isCurrent()) return;
       heroEl.innerHTML = hero(item, liked.has(itemKey(item)), saved.has(itemKey(item)), Boolean(userId));
@@ -235,30 +256,38 @@ export async function mount(): Promise<void> {
         player.playsInline = true;
         const currentProgress = progress.get(itemKey(item)),mountedPlayer=player;
         mountedPlayer.addEventListener('loadedmetadata', () => { if (isCurrent()&&player===mountedPlayer&&currentProgress?.position_seconds && Number(currentProgress.position_seconds) < mountedPlayer.duration - 5) mountedPlayer.currentTime = Number(currentProgress.position_seconds); }, { once: true });
-        player.addEventListener('play', () => { if (isCurrent()) { activeSessionKey = itemKey(item); void sync(true); } });
-        player.addEventListener('pause', () => { if (isCurrent()) void sync(true); });
-        player.addEventListener('ended', () => { if (isCurrent()) void sync(true); });
+        player.addEventListener('play', () => { if (isCurrent() && mountedPlayer === player) { detail.querySelector('.watch-warning')?.remove(); if(userId){activeSessionKey = itemKey(item); void sync(true);} } });
+        player.addEventListener('pause', () => { if (isCurrent() && mountedPlayer === player) void sync(true); });
+        player.addEventListener('ended', () => { if (isCurrent() && mountedPlayer === player) void sync(true); });
         player.addEventListener('stalled', () => { if (isCurrent()&&player===mountedPlayer&&!detail.querySelector('.watch-warning')) detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">STREAM STALLED — waiting for playback…</div>'); });
         player.addEventListener('error', () => { if (isCurrent()&&player===mountedPlayer){const warning=detail.querySelector('.watch-warning');if(warning)warning.textContent='This media source is unavailable.';else detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">This media source is unavailable.</div>');} });
-        progressTimer = window.setInterval(() => { if (isCurrent()) void sync(false); }, 15000);
+        if (userId) progressTimer = window.setInterval(() => { if (isCurrent()) void sync(false); }, 15000);
       }
       q<HTMLButtonElement>('#watchPlayBtn')?.addEventListener('click', () => { if (isCurrent()) void player?.play().catch(() => undefined); });
-      q<HTMLButtonElement>('#watchLikeBtn')?.addEventListener('click', async () => { if (!requireUser() || !isCurrent()||pendingActions.has('like')) return; pendingActions.add('like');try{const { data, error } = await action('toggle_like', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) liked.add(itemKey(item)); else liked.delete(itemKey(item)); const button=q<HTMLButtonElement>('#watchLikeBtn');if(button){button.textContent=liked.has(itemKey(item))?'♥ LIKED':'♡ LIKE';button.setAttribute('aria-pressed',String(liked.has(itemKey(item))));} }}finally{pendingActions.delete('like');} });
-      q<HTMLButtonElement>('#watchSaveBtn')?.addEventListener('click', async () => { if (!requireUser() || !isCurrent()||pendingActions.has('save')) return; pendingActions.add('save');try{const { data, error } = await action('toggle_save', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) saved.add(itemKey(item)); else saved.delete(itemKey(item)); metrics.saved_count = saved.size; renderMetrics(); render(); const button=q<HTMLButtonElement>('#watchSaveBtn');if(button){button.textContent=saved.has(itemKey(item))?'✓ MY LIST':'+ MY LIST';button.setAttribute('aria-pressed',String(saved.has(itemKey(item))));} }}finally{pendingActions.delete('save');} });
+      q<HTMLButtonElement>('#watchLikeBtn')?.addEventListener('click', async () => { if (!isCurrent() || !requireUser() ||pendingActions.has('like')) return; pendingActions.add('like');try{const { data, error } = await action('toggle_like', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) liked.add(itemKey(item)); else liked.delete(itemKey(item)); const button=q<HTMLButtonElement>('#watchLikeBtn');if(button){button.textContent=liked.has(itemKey(item))?'♥ LIKED':'♡ LIKE';button.setAttribute('aria-pressed',String(liked.has(itemKey(item))));} }}finally{pendingActions.delete('like');} });
+      q<HTMLButtonElement>('#watchSaveBtn')?.addEventListener('click', async () => { if (!isCurrent() || !requireUser() ||pendingActions.has('save')) return; pendingActions.add('save');try{const { data, error } = await action('toggle_save', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) saved.add(itemKey(item)); else saved.delete(itemKey(item)); metrics.saved_count = saved.size; renderMetrics(); render(); const button=q<HTMLButtonElement>('#watchSaveBtn');if(button){button.textContent=saved.has(itemKey(item))?'✓ MY LIST':'+ MY LIST';button.setAttribute('aria-pressed',String(saved.has(itemKey(item))));} }}finally{pendingActions.delete('save');} });
       render();
       await replaceChannel(item);
     } finally {
-      switching = false;if(pendingSelection&&isCurrent()){const next=pendingSelection;pendingSelection=null;void open(next);}
+      switching = false;
+      if (pendingSelection && isCurrent()) {
+        const next = pendingSelection;
+        pendingSelection = null;
+        void open(next);
+      } else if (queued && !loading && isCurrent()) {
+        queued = false;
+        void load(active);
+      }
     }
   };
 
   const load = async (selected: Row | null = active) => {
     if (!isCurrent()) return;
-    if (loading) { queued = true; return; }
+    if (loading || switching) { queued = true; return; }
     loading = true;
     const epoch = ++requestEpoch;
     try {
-      const { data, error } = await supabase.rpc('rb_watch_snapshot', { p_source_type: selected?.source_type ?? null, p_source_id: selected?.source_id ?? null });
+      const { data, error } = await readCatalog(selected);
       if (error) throw error;
       if (!isCurrent() || epoch !== requestEpoch) return;
       apply(data);
@@ -286,19 +315,37 @@ export async function mount(): Promise<void> {
   root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach((button) => {
     button.onclick = () => {
       if (!isCurrent()) return;
-      lane = button.dataset.lane!;
+      const nextLane = button.dataset.lane!;
+      if (!userId && ['saved', 'continue'].includes(nextLane)) {
+        location.href = '/tap-in.html?next=' + encodeURIComponent('/watch.html?lane=' + nextLane);
+        return;
+      }
+      lane = nextLane;
       awaitingEntry = false;
       root.querySelectorAll('[data-lane]').forEach((node) => node.classList.toggle('active', node === button));
       q<HTMLElement>('#watchLaneTitle').textContent = button.textContent ?? 'Watch';
       render();
       const first = visible()[0] ?? null;
-      if(first)void open(first,true,true);else void teardown(true).then(()=>{if(!isCurrent())return;active=null;setWatchUrl(null);heroEl.innerHTML='<div class="media-ultimate__empty">Nothing in this lane yet.</div>';});
+      if (first) { void open(first); return; }
+      const epoch = ++requestEpoch;
+      pendingSelection = null;
+      void teardown(true).then(() => {
+        if (!isCurrent() || epoch !== requestEpoch) return;
+        active = null;
+        comments = [];
+        detail.replaceChildren();
+        if (interactionChannel) void supabase.removeChannel(interactionChannel);
+        interactionChannel = null;
+        setWatchUrl(null);
+        renderComments();
+        heroEl.innerHTML = '<div class="media-ultimate__empty">Nothing in this lane yet.</div>';
+      });
     };
   });
 
   q<HTMLFormElement>('#watchCommentForm').onsubmit = async (event) => {
     event.preventDefault();
-    if (!requireUser() || !active || !isCurrent()||commentBusy) return;
+    if (!isCurrent() || !requireUser() || !active || commentBusy) return;
     const input = q<HTMLInputElement>('#watchCommentInput');
     const body = input.value.trim();
     if (!body) return;

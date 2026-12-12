@@ -1,4 +1,4 @@
--- DEVELOPMENT PROPOSAL ONLY. Never auto-apply or enable production checkout.
+-- Store checkout V2 guard only. Activation remains a separate decision.
 -- Positive-price USD digital orders only; existing keys and financial records remain untouched.
 begin;
 -- Refuse to activate a reserved namespace if an unexpected pre-existing row exists.

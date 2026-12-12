@@ -220,6 +220,230 @@
   ],
   "rewrites": [
     {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow001.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow001.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow002.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow002.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow003.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow003.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow004.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow004.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow005.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow005.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow006.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow006.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow007.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow007.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow008.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow008.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow009.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow009.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow010.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow010.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow011.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow011.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyebrows_eyebrow012.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyebrows_eyebrow012.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyelashes_eyelashes01.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyelashes_eyelashes01.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyelashes_eyelashes02.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyelashes_eyelashes02.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyelashes_eyelashes03.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyelashes_eyelashes03.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyelashes_eyelashes04.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyelashes_eyelashes04.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_blackbrown.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_blackbrown.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_blue.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_blue.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_bluegreen.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_bluegreen.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_brown.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_brown.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_brownlight.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_brownlight.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_darkbrown.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_darkbrown.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_deepblue.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_deepblue.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_green.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_green.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_grey.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_grey.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_ice.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_ice.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/eyes_lightblue.png",
+      "destination": "/character-assets/ara-1.2.0/textures/eyes_lightblue.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/outfit_fedora_cocked.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_fedora01.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/outfit_fedora_cocked_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_fedora01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_fedora01_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_fedora01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_fedora_cocked_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_fedora01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_female_sportsuit01_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_female_sportsuit01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes01.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes01.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/outfit_shoes04_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes01_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes04_normal.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes01_normal.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes02.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes02.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes03.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes03.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes04.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes04.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes05.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes05.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_shoes06.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/outfit_shoes06.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/teeth_teeth_shape01.png",
+      "destination": "/character-assets/ara-1.2.0/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/teeth_teeth_shape02.png",
+      "destination": "/character-assets/ara-1.2.0/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/teeth_teeth_shape03.png",
+      "destination": "/character-assets/ara-1.2.0/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/teeth_teeth_shape04.png",
+      "destination": "/character-assets/ara-1.2.0/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/textures/teeth_teeth_shape05.png",
+      "destination": "/character-assets/ara-1.2.0/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/tongue_tongue01.jpg",
+      "destination": "/character-assets/ara-1.2.0/textures/tongue_tongue01.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/outfit_fedora_cocked.jpg",
+      "destination": "/character-assets/ara-1.2.0/web/textures/outfit_fedora01.jpg"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_shape01.png",
+      "destination": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_shape02.png",
+      "destination": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_shape03.png",
+      "destination": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_shape04.png",
+      "destination": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_shape05.png",
+      "destination": "/character-assets/ara-1.2.0/web/textures/teeth_teeth_base.png"
+    },
+    {
+      "source": "/character-assets/rb-regalia-emerald.png",
+      "destination": "/character-assets/rb-mantle-emerald.png"
+    },
+    {
+      "source": "/character-assets/rb-regalia-obsidian.png",
+      "destination": "/character-assets/rb-mantle-obsidian.png"
+    },
+    {
+      "source": "/images/brand/C54535CD-E2B2-481B-81C8-4CFA81CC2ACD.png",
+      "destination": "/images/brand/IMG_5997.png"
+    },
+    {
       "source": "/onboarding",
       "destination": "/edit-profile.html"
     },

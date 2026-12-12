@@ -242,3 +242,6 @@ console.log('Deployment asset inventory: '+JSON.stringify({
  console.log('::group::Complete compiled asset inventory (paths, size, SHA-256)');
  for(const item of inventory.sort((a,b)=>a.path.localeCompare(b.path)))console.log('Asset inventory row: '+JSON.stringify(item));
  console.log('::endgroup::');
+
+// All original paths must pass the inventory above before packaging Vercel aliases.
+await import("./pack-shared-images.mjs");

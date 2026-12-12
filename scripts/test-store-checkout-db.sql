@@ -4,7 +4,7 @@ do $rb_fixture$ begin if not exists(select 1 from pg_catalog.pg_roles where roln
 create table public.products(id uuid primary key,is_digital boolean);
 create table public.store_orders(id uuid primary key,buyer_id uuid,product_id uuid,fulfillment_type text,currency text,amount_total integer,metadata jsonb,payment_status text);
 insert into public.products values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-\ir ../docs/development/store-checkout-v2-proposal.sql
+\ir ../supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql
 do $$begin
  if public.rb_store_checkout_v2_ready() is distinct from 'owner-bound-digital-v2' then raise exception 'guard not active'; end if;
  if has_function_privilege('anon','public.rb_store_checkout_v2_ready()','execute') or has_function_privilege('authenticated','public.rb_store_checkout_v2_ready()','execute') or not has_function_privilege('service_role','public.rb_store_checkout_v2_ready()','execute') then raise exception 'incorrect readiness permissions'; end if;

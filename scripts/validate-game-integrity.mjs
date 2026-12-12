@@ -140,3 +140,16 @@ for(const invalid of [{},{...historicalCloud,portalShards:-1},{...historicalClou
 console.log('Account checkpoint fixture PASS: separate owner keys, unowned legacy retention, read-only cloud restore, malformed envelope rejection, stale load cancellation and validated historical Free Roam fields without invented XP.');
 
 console.log('Historical score recovery fixture PASS: Runner and DJ best records, owner isolation, no reward RPC, malformed cloud rejection, preserved original guest bytes.');
+
+// All historic entry points must resolve to the same released games.
+const {GAMES: legacyGrid} = await import('../games/registry.js');
+const {GAME_MANIFESTS} = await import('../games/registry.ts');
+const contracts = rows => rows.map(({slug, title, route}) => [slug,title,route]);
+assert.deepEqual(contracts(legacyGrid), contracts(GAMES));
+assert.deepEqual(contracts(GAME_MANIFESTS), contracts(GAMES));
+for (const game of GAME_MANIFESTS) {
+  assert.equal(game.entry,game.slug+'.html');
+  assert.equal(game.route,'/'+game.slug);
+  assert.ok(readFileSync('apps/web/'+game.entry,'utf8').includes('data-page="'+game.slug+'"'));
+}
+console.log('All 28 game placements match the shared catalog, legacy grid and real HTML owners.');

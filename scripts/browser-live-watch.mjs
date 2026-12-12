@@ -1,0 +1,152 @@
+// Run the real page modules with isolated media, Auth and database fixtures.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {build} from 'esbuild';
+
+const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
+const browser=await chromium.launch({headless:true,
+  args:['--autoplay-policy=no-user-gesture-required']});
+const fixture = `
+export const getAuthSnapshot=()=>window.session;
+export const subscribeAuth=()=>()=>{};
+export const supabase=window.db;
+export const RoomEvent={Disconnected:'disconnected',TrackSubscribed:'subscribed',TrackUnsubscribed:'unsubscribed'};
+export const Track={Kind:{Video:'video'}};
+export class Room{
+  localParticipant={async publishTrack(){}};
+  on(){}
+  async connect(){}
+  async disconnect(){}
+}
+function local(track){
+  window.tracks.push(track);
+  return {mediaStreamTrack:track,attach(){const el=document.createElement('video');el.srcObject=new MediaStream([track]);return el;},
+    detach:()=>[],stop:()=>track.stop()};
+}
+export async function createLocalVideoTrack(){
+  const c=document.createElement('canvas');c.width=160;c.height=120;
+  const ctx=c.getContext('2d');let n=0;
+  const track=c.captureStream(15).getVideoTracks()[0];
+  function draw(){
+    if(track.readyState==='ended')return;
+    ctx.fillStyle='rgb(20,180,65)';ctx.fillRect(0,0,160,120);
+    ctx.fillStyle='black';ctx.fillRect(n++%150,0,2,2);requestAnimationFrame(draw);
+  }
+  draw();return local(track);
+}
+export async function createLocalAudioTrack(){
+  const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination();
+  const oscillator=ctx.createOscillator();oscillator.connect(dest);oscillator.start();
+  return local(dest.stream.getAudioTracks()[0]);
+}`;
+async function pageFor(kind,signedIn,search=''){
+ const output=await build({entryPoints:['apps/web/src/'+(kind==='watch'?'features/watch/watch.page.ts':'pages/live/live.page.ts')],
+   write:false,loader:{'.css':'empty'},bundle:true,format:'iife',globalName:'appModule',plugins:[{
+     name:'offline',setup(b){
+       b.onResolve({filter:/auth\/auth-store$|supabase\/client$|^livekit-client$/},()=>({path:'fixtures',namespace:'mock'}));
+       b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:fixture}));
+     }
+   }]});
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ page.setDefaultTimeout(8000);
+ const unexpected=[];
+ page.on('pageerror',err=>{console.error(err.message);unexpected.push(err.message);});
+ await page.route('**/*',route=>{
+   const req=route.request();
+   if(req.method()!=='GET')unexpected.push(req.method()+' '+req.url());
+   if(req.resourceType()==='document')return route.fulfill({contentType:'text/html',body:'<html><head><meta name="viewport" content="width=device-width"></head><body><div id="app" data-page-epoch="1" data-page-owner="rich-bizness-'+kind+'-v'+(kind==='watch'?'4':'5')+'"></div></body></html>'});
+   return route.abort();
+ });
+ await page.goto('https://offline.invalid/'+kind+'.html'+search);
+ await page.evaluate(signedIn=>{
+   const user=signedIn?{id:'host'}:null;
+   window.session={user,session:user?{user,access_token:'local'}:null};
+   const replay={source_type:'live_recording',source_id:'one',section:'live',title:'First',media_url:'/media/one.webm'};
+   window.items=[replay,replay,{...replay,source_id:'two',media_url:'/media/two.webm'},
+     {...replay,source_id:'bad',media_url:'javascript:void(0)'},{...replay,source_id:'empty',media_url:' '}];
+   window.calls=[];window.tracks=[];
+   window.db={
+    rpc(name,args){
+      window.calls.push({name,args});
+      const stream={id:'room',creator_id:'host',status:'live',livekit_room_name:'fixture'};
+      let data;
+      switch(name){
+        case 'rb_watch_feed':data=window.items;break;
+        case 'rb_watch_snapshot':data={items:window.items,comments:[{body:'Member comment'}]};break;
+        case 'rb_watch_action':data={active:true};break;
+        case 'rb_live_snapshot':data={live:[],metrics:{live_count:3,viewer_count:8,member_count:2}};break;
+        case 'rb_go_live_bootstrap':data={categories:[]};break;
+        case 'rb_start_live_stream':data={ok:true,stream};break;
+        case 'rb_live_action':data={ok:true};break;
+        case 'rb_end_live_stream':data={ok:true,stream,recording:{id:'one',status:'processing'}};break;
+        default: throw Error('Unexpected RPC '+name);
+      }
+      const response=Promise.resolve({data,error:null});
+      response.abortSignal=()=>response;
+      return response;
+    },
+    auth:{getSession:async()=>({data:{session:window.session.session}})},
+    channel(){return {on(_,f,cb){if(f.table==='live_recordings')window.refresh=cb;return this;},subscribe(){return this;}};},
+    removeChannel:async()=>{}
+   };
+   const original=window.setInterval;
+   window.setInterval=(fn,ms,...args)=>{if(ms===30000)window.beat=fn;return original(fn,ms,...args);};
+   const fetch=window.fetch.bind(window);
+   window.fetch=(url,opts)=>url==='/api/live/token'
+     ? Promise.resolve(Response.json({ok:true,role:'host',url:'wss://offline.invalid',token:'fixture',roomName:'fixture'}))
+     : fetch(url,opts);
+ },signedIn);
+ await page.addScriptTag({content:output.outputFiles[0].text});
+ await page.evaluate(()=>window.appModule.mount());
+ return {page,async close(){await page.evaluate(()=>window.__rbPageCleanup());await page.close();assert.deepEqual(unexpected,[]);}};
+}
+try{
+ const guest=await pageFor('watch',false,'?lane=live&type=live_recording&id=two');
+ const p=guest.page;
+ assert.equal(await p.locator('#watchRail [data-key]').count(),2);
+ assert.equal(await p.locator('#watchPlayer').getAttribute('src'),'https://offline.invalid/media/two.webm');
+ await p.locator('#watchRail [data-key]').first().click();
+ await p.waitForFunction(()=>document.querySelector('#watchPlayer')?.src.endsWith('one.webm'));
+ await p.evaluate(()=>{window.player=document.querySelector('#watchPlayer');window.refresh();});
+ assert.equal(await p.evaluate(()=>window.player===document.querySelector('#watchPlayer')),true);
+ await p.evaluate(()=>{window.items=[];window.refresh();});
+ await p.locator('#watchPlayer').waitFor({state:'detached'});
+ const guestRPC=await p.evaluate(()=>window.calls.map(x=>x.name));
+ assert.ok(guestRPC.length>=3 && guestRPC.every(x=>x==='rb_watch_feed'));
+ await guest.close();
+ const member=await pageFor('watch',true);
+ await member.page.locator('#watchSaveBtn').click();
+ assert.ok(await member.page.locator('#watchComments').innerText().then(x=>x.includes('Member comment')));
+ assert.deepEqual(await member.page.evaluate(()=>window.calls.map(x=>x.name)),['rb_watch_snapshot','rb_watch_snapshot','rb_watch_action']);
+ await member.close();
+ const host=await pageFor('live',true),h=host.page;
+ await h.locator('#goLiveButton').click();
+ assert.equal(await h.locator('#liveRecordingEnabled').isChecked(),false);
+ await h.locator('#liveRecordingEnabled').check();
+ await h.locator('#startLiveButton').click();
+ await h.locator('#stopCopy').waitFor();
+ await h.evaluate(()=>window.beat());
+ await h.waitForFunction(()=>window.tracks.length===2 && document.querySelector('#hostVideoMount video').currentTime>0.6);
+ await h.locator('#endLive').click();
+ await h.locator('#saveCopy').waitFor();
+ assert.equal(await h.locator('#uploadCopy').isVisible(),true);
+ assert.ok(h.url().includes('/live.html'));
+ const evidence=await h.evaluate(async()=>{
+   const a=document.querySelector('#saveCopy');
+   const response=await fetch(a.href);
+   const video=document.createElement('video');
+   const decoded=new Promise((resolve,reject)=>{video.onloadeddata=()=>resolve(video.videoWidth);video.onerror=()=>reject(Error('Unplayable video'));});
+   video.muted=true;video.src=a.href;await video.play();
+   return {width:await decoded,bytes:(await response.blob()).size,tracks:window.tracks.map(t=>t.readyState),
+     calls:window.calls,filename:a.download};
+ });
+ assert.equal(evidence.width,160);assert.ok(evidence.bytes>500);assert.match(evidence.filename,/\.(webm|mp4)$/);
+ assert.deepEqual(evidence.tracks,['ended','ended']);
+ assert.equal(evidence.calls.find(x=>x.name==='rb_start_live_stream').args.p_recording_enabled,false);
+ assert.ok(evidence.calls.some(c=>c.name==='rb_live_action'&&c.args.p_action==='heartbeat'&&c.args.p_stream_id==='room'));
+ assert.equal(evidence.calls.filter(x=>x.name==='rb_end_live_stream').length,1);
+ assert.equal(await h.locator('#liveRecordingEnabled').isChecked(),false);
+ await host.close();
+ console.log('LIVE_WATCH_PASS: guest feed, member snapshot, replay selection, refresh stability, host heartbeat, opt-in local video and audio capture, decoded video, no upload.');
+}finally{await browser.close();}

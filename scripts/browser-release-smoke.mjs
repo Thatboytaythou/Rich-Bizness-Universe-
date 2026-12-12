@@ -88,6 +88,33 @@ try{
    console.log('HOSTED_DISCOVERY_API_PASS: eight deployed aliases, 56 exact routes and 28 exact game contracts.');
  }
 
+ // Verify every compacted asset over HTTP against its original destination in this exact build.
+ if(!local && !authRequired){
+   const {createHash}=await import('node:crypto');
+   const pairs=JSON.parse(readFileSync('vercel.json','utf8')).rewrites.filter(r=>/^\/(?:character-assets|images\/brand)\/.*\.(png|jpg)$/.test(r.source));
+   const cache=new Map();
+   const hash=async path=>{
+     const target=new URL(path,url);
+     assert.equal(target.origin,url.origin);
+     const r=await context.request.get(target.href,{maxRedirects:0,timeout:20000});
+     try{
+       assert.equal(r.status(),200,'Missing hosted image '+path);
+       assert.match(r.headers()['content-type']??'',/^image\/(png|jpeg)/);
+       const bytes=await r.body();
+       assert.ok(bytes.length>0);
+       return createHash('sha256').update(bytes).digest('hex');
+     }finally{await r.dispose();}
+   };
+   for(let i=0;i<pairs.length;i+=5){
+     await Promise.all(pairs.slice(i,i+5).map(async({source,destination})=>{
+       if(!cache.has(destination))cache.set(destination,hash(destination));
+       const [a,b]=await Promise.all([hash(source),cache.get(destination)]);
+       assert.equal(a,b,'Wrong image served at '+source);
+     }));
+   }
+   console.log('HOSTED_SHARED_IMAGES_PASS: '+pairs.length+' image aliases matched '+cache.size+' originals.');
+ }
+
  // All 56 HTML source entry points must exist in the exact compiled deployment.
  // Network reachability is distinct from actual interactive and authenticated acceptance.
  const sourceRoot=resolve('apps/web');

@@ -23,7 +23,7 @@ GRANT EXECUTE ON FUNCTION public.rb_settle_store_payment(text,text,text,integer,
 REVOKE ALL ON FUNCTION public.rb_store_checkout(text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.rb_store_checkout(text) TO authenticated,service_role;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO service_role;
-\ir ../../docs/development/store-checkout-v2-proposal.sql
+\ir ../../supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql
 INSERT INTO public.products(id,title,currency,price_cents,seller_id,inventory_count,quantity,is_digital,fulfillment_type,status,is_public,avatar_item_key) VALUES
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Synthetic avatar item','usd',1000,'22222222-2222-4222-8222-222222222222',0,0,true,'digital','active',true,'fixture-wardrobe'),
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Synthetic digital item','usd',500,'22222222-2222-4222-8222-222222222222',0,0,true,'digital','active',true,null);

@@ -90,6 +90,11 @@ jobs:
           done
           node scripts/browser-release-smoke.mjs
 
+      - name: Verify Live device capture and guest and member Watch playback
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+        run: node scripts/browser-live-watch.mjs
+
       - name: Render all 28 actual compiled game entries in offline Chromium
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:

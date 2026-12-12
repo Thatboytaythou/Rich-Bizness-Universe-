@@ -55,7 +55,7 @@ create table public.live_alert_subscriptions(user_id uuid,creator_id uuid,stream
 -- Model the original broad direct table grants, then verify the new migration removes them.
 grant insert,update,delete on public.live_chat_messages,public.live_reactions,public.live_stream_members to anon,authenticated,service_role;
 \i supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql
-\i supabase/migrations/20261130110900_v1_live_authoritative_rpc_write_boundary.sql
+\i supabase/migrations/20261211235349_v1_live_authoritative_rpc_write_boundary.sql
 
 do $tests$
 declare

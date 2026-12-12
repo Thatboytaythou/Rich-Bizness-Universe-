@@ -100,7 +100,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: resolve(__dirname, 'apps/web/dist'),
       emptyOutDir: true,
-      sourcemap: true,
+      sourcemap: process.env.VERCEL !== '1',
       manifest: true,
       target: 'es2022',
       rollupOptions: {

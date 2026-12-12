@@ -1,3 +1,5 @@
+import {bindDeviceCopy} from './device-copy';
+import {playableItems} from '../../features/watch/watch.media';
 import {fetchJsonWithTimeout} from '../../core/lifecycle/browser-capabilities';
 import {recentPaidReceipts} from './live.receipts';
 import './live.gifts.css';
@@ -77,6 +79,7 @@ export async function mount(): Promise<void> {
   let hostAudio: LocalAudioTrack | null = null;
   let heartbeat = 0;
   let hostStarting = false;
+  let hostEnding = false;
   const viewerElements = new Set<HTMLMediaElement>();
 
   const setStreamUrl = (stream: Row | null) => {
@@ -111,6 +114,7 @@ export async function mount(): Promise<void> {
   };
 
   const stopHost = async () => {
+    deviceCopy.end();
     if (heartbeat) window.clearInterval(heartbeat);
     heartbeat = 0;
     hostVideo?.detach().forEach((element) => element.remove());
@@ -139,7 +143,15 @@ export async function mount(): Promise<void> {
     <section class="media-ultimate__section"><header><div><h3 id="laneTitle">WE LIT🔥</h3><p>LiveKit rooms, reactions, chat, member activity, VIP access and creator earnings—one live broadcast owner.</p></div><div class="live-command-actions"><a class="media-ultimate__btn" href="/upload.html?route=live-thumbnail">THUMBNAIL</a><a class="media-ultimate__btn" href="/creator.html">CREATOR</a><button id="goLiveButton" class="live-studio-launch" type="button">GO LIVE 🔴</button></div></header><div id="liveGrid" class="media-ultimate__grid"></div></section>
     <section class="media-ultimate__split live-command-split"><article class="media-ultimate__panel"><header><h4>ROOM INTELLIGENCE</h4></header><div id="liveDetail" class="media-ultimate__list"></div><div id="liveActivity" class="live-activity-rail"></div></article><article class="media-ultimate__panel"><header><h4>RICH LIVE CHAT</h4></header><div id="liveChat" class="media-ultimate__chat"><div class="media-ultimate__empty">Pop in a room.</div></div><form id="chatForm" class="media-ultimate__form"><input id="chatInput" maxlength="800" placeholder="Say that shyt..." ${user?'':'disabled'}><button class="media-ultimate__btn primary">${user?'DROP IT':'TAP IN'}</button></form></article></section>
   </div>
-  <dialog id="goLiveStudio" class="live-studio"><div class="live-studio__shell"><section id="studioPreview" class="live-studio__preview"><div class="live-studio__preview-empty"><strong>PREVIEW CAM</strong><p>Pick your lane, check the camera, then light this shyt up.</p></div><div class="live-studio__preview-overlay"><small id="previewCategory">${esc(categories.find((category)=>category.slug===selectedCategory)?.slang_label ?? 'FAMILY BIZNESS')}</small><h3 id="previewTitle">${esc(activeHostStream?.title ?? 'Your Live Title')}</h3></div></section><aside class="live-studio__panel"><header class="live-studio__top"><div><p>RICH BIZNESS LLC</p><h2>GO LIVE 🔴</h2></div><button id="closeStudio" class="live-studio__close" type="button">×</button></header><form id="goLiveForm" class="live-studio__form"><label>WHAT WE CALLIN’ THIS LIVE?<input id="liveTitle" maxlength="120" required value="${esc(activeHostStream?.title ?? 'Family Bizness')}"></label><label>WHAT’S THE MOVE?<textarea id="liveDescription" maxlength="1200">${esc(activeHostStream?.description ?? '')}</textarea></label><label>PICK YOUR LIVE LANE<div class="live-category-grid">${categories.map((category)=>`<button class="live-category ${category.slug===selectedCategory?'active':''}" type="button" data-category="${esc(category.slug)}" style="background-image:url('${esc(safeMedia(category.hero_asset_url))}')"><span>${esc(category.icon)}</span><strong>${esc(category.slang_label)}</strong><small>${esc(category.label)}</small></button>`).join('')}</div></label><div class="live-studio__toggles"><label>ROOM ACCESS<select id="liveAccess"><option value="free">FREE ROOM</option><option value="vip">VIP ROOM</option><option value="paid">PAID ROOM</option><option value="private">PRIVATE</option></select></label><label>PRICE<input id="livePrice" type="number" min="0" step="1" value="0"></label></div><div class="live-studio__toggles"><label class="live-studio__toggle"><input id="liveChatEnabled" type="checkbox" checked> LIVE CHAT</label><label class="live-studio__toggle"><input id="liveCohostEnabled" type="checkbox" checked> CO-HOST</label><label class="live-studio__toggle"><input id="liveRecordingEnabled" type="checkbox" checked> SAVE REPLAY</label><label class="live-studio__toggle"><input id="liveCaptionsEnabled" type="checkbox"> CAPTIONS</label></div><button id="startLiveButton" class="live-studio__submit">LIGHT THIS SHYT UP</button><p id="studioStatus" class="live-studio__status">CAMERA + MIC ASK WHEN YOU START</p></form></aside></div></dialog></main>`;
+  <dialog id="goLiveStudio" class="live-studio"><div class="live-studio__shell"><section id="studioPreview" class="live-studio__preview"><div class="live-studio__preview-empty"><strong>PREVIEW CAM</strong><p>Pick your lane, check the camera, then light this shyt up.</p></div><div class="live-studio__preview-overlay"><small id="previewCategory">${esc(categories.find((category)=>category.slug===selectedCategory)?.slang_label ?? 'FAMILY BIZNESS')}</small><h3 id="previewTitle">${esc(activeHostStream?.title ?? 'Your Live Title')}</h3></div></section><aside class="live-studio__panel"><header class="live-studio__top"><div><p>RICH BIZNESS LLC</p><h2>GO LIVE 🔴</h2></div><button id="closeStudio" class="live-studio__close" type="button">×</button></header><form id="goLiveForm" class="live-studio__form"><label>WHAT WE CALLIN’ THIS LIVE?<input id="liveTitle" maxlength="120" required value="${esc(activeHostStream?.title ?? 'Family Bizness')}"></label><label>WHAT’S THE MOVE?<textarea id="liveDescription" maxlength="1200">${esc(activeHostStream?.description ?? '')}</textarea></label><label>PICK YOUR LIVE LANE<div class="live-category-grid">${categories.map((category)=>`<button class="live-category ${category.slug===selectedCategory?'active':''}" type="button" data-category="${esc(category.slug)}" style="background-image:url('${esc(safeMedia(category.hero_asset_url))}')"><span>${esc(category.icon)}</span><strong>${esc(category.slang_label)}</strong><small>${esc(category.label)}</small></button>`).join('')}</div></label><div class="live-studio__toggles"><label>ROOM ACCESS<select id="liveAccess"><option value="free">FREE ROOM</option><option value="vip">VIP ROOM</option><option value="paid">PAID ROOM</option><option value="private">PRIVATE</option></select></label><label>PRICE<input id="livePrice" type="number" min="0" step="1" value="0"></label></div><div class="live-studio__toggles"><label class="live-studio__toggle"><input id="liveChatEnabled" type="checkbox" checked> LIVE CHAT</label><label class="live-studio__toggle"><input id="liveCohostEnabled" type="checkbox" checked> CO-HOST</label><label class="live-studio__toggle"><input id="liveRecordingEnabled" type="checkbox" aria-describedby="copyStatus"> DEVICE COPY</label><label class="live-studio__toggle"><input id="liveCaptionsEnabled" type="checkbox"> CAPTIONS</label></div><div class="live-copy">
+      <p id="copyStatus" role="status"></p>
+      <div class="copy-actions">
+        <button id="stopCopy" type="button" hidden>Stop recording</button>
+        <a id="saveCopy" download hidden>Download video</a>
+        <a id="uploadCopy" href="/upload.html?route=feed" target="_blank" rel="noopener noreferrer" hidden>Choose a file to upload</a>
+        <button id="clearCopy" type="button" hidden>Discard copy</button>
+      </div>
+    </div><button id="startLiveButton" class="live-studio__submit">LIGHT THIS SHYT UP</button><p id="studioStatus" class="live-studio__status">CAMERA + MIC ASK WHEN YOU START</p></form></aside></div></dialog></main>`;
 
   const q = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
   const heroEl = q<HTMLElement>('#liveHero');
@@ -154,6 +166,13 @@ export async function mount(): Promise<void> {
   const studioStatus = q<HTMLElement>('#studioStatus');
   const startButton = q<HTMLButtonElement>('#startLiveButton');
 
+  const deviceCopy = bindDeviceCopy(studio, isCurrent);
+  const initialPreview = studioPreview.innerHTML;
+  const restorePreview = () => {
+    studioPreview.innerHTML = initialPreview;
+    q<HTMLElement>('#previewTitle').textContent = q<HTMLInputElement>('#liveTitle').value || 'Your Live Title';
+    q<HTMLElement>('#previewCategory').textContent = categories.find(row => row.slug === selectedCategory)?.slang_label ?? 'BIZNESS PARTY';
+  };
   const showActionError = (message: string) => {
     if (!isCurrent()) return;
     detailEl.innerHTML = `<div class="media-ultimate__empty">${esc(message)}</div>`;
@@ -189,15 +208,19 @@ export async function mount(): Promise<void> {
   const renderRoom = () => {
     if (!isCurrent()) return;
     const list=rows();const activeId=String(active?.id??'');const owner=!!active&&owned(active);const gifts=recentPaidReceipts(owner?tipRows:[],'tip',activeId),access=recentPaidReceipts(owner?purchaseRows:[],'purchase',activeId);
-    metricsEl.innerHTML=`<article><small>LIVE NOW</small><strong>${Number(metrics.live_now??streams.filter(liveNow).length).toLocaleString()}</strong></article><article><small>WATCHING</small><strong>${Number(metrics.viewers??0).toLocaleString()}</strong></article><article><small>MEMBERS</small><strong>${Number(metrics.members??memberRows.length).toLocaleString()}</strong></article><article><small>RECENT PAID GIFTS</small><strong>${owner?money(gifts.gross):'—'}</strong></article>`;
+    metricsEl.innerHTML=`<article><small>LIVE NOW</small><strong>${Number(metrics.live_count??metrics.live_now??streams.filter(liveNow).length).toLocaleString()}</strong></article><article><small>WATCHING</small><strong>${Number(metrics.viewer_count??metrics.viewers??0).toLocaleString()}</strong></article><article><small>MEMBERS</small><strong>${Number(metrics.member_count??metrics.members??memberRows.length).toLocaleString()}</strong></article><article><small>RECENT PAID GIFTS</small><strong>${owner?money(gifts.gross):'—'}</strong></article>`;
     gridEl.innerHTML=list.map(renderCard).join('')||'<div class="media-ultimate__empty">No rooms in this lane yet.</div>';
     gridEl.querySelectorAll<HTMLElement>('[data-id]').forEach((card)=>card.onclick=()=>{const row=list.find((item)=>String(item.id)===card.dataset.id);if(row)void open(row);});
     if(!active){heroEl.innerHTML=user?'<div class="media-ultimate__empty"><strong>YOUR LIVE COMMAND IS READY.</strong><span>Pick a live room or launch your own.</span></div>':'<div class="media-ultimate__empty"><strong>WE LIT 🔥</strong><span>Pick any public live room to pop in.</span></div>';detailEl.innerHTML=checkoutNotice?`<p class="live-checkout-status" role="status">${esc(checkoutNotice)}</p>`:'';chatEl.innerHTML='<div class="media-ultimate__empty">Pop in a room.</div>';activityEl.innerHTML='';return;}
-    const giftChoice=q<HTMLSelectElement>('#giftAmount')?.value;
-    heroEl.innerHTML=hero(active);
-    const giftSelect=q<HTMLSelectElement>('#giftAmount');if(giftSelect&&giftChoice&&[...giftSelect.options].some(o=>o.value===giftChoice))giftSelect.value=giftChoice;
-    if(checkoutBusy)root.querySelectorAll<HTMLButtonElement>('#buyAccessBtn,#tipBtn').forEach(b=>b.disabled=true);
-    if(viewerRoom && viewerJoinedStreamId===String(active.id)){const stage=heroEl.querySelector('#viewerStage');viewerElements.forEach(element=>stage?.append(element));const pop=q<HTMLButtonElement>('#popInBtn');if(pop)pop.textContent='LEAVE ROOM';}
+    const watching = viewerRoom && viewerJoinedStreamId === String(active.id);
+    // Chat, attendance and counter refreshes must never detach the playing tracks.
+    if (!watching || !heroEl.querySelector('#leaveRoomBtn')) {
+      const giftChoice=q<HTMLSelectElement>('#giftAmount')?.value;
+      heroEl.innerHTML=hero(active);
+      const giftSelect=q<HTMLSelectElement>('#giftAmount');
+      if(giftSelect&&giftChoice&&[...giftSelect.options].some(o=>o.value===giftChoice))giftSelect.value=giftChoice;
+      if(checkoutBusy)root.querySelectorAll<HTMLButtonElement>('#buyAccessBtn,#tipBtn').forEach(b=>b.disabled=true);
+    }
     detailEl.innerHTML=[['ROOM',active.display_room_name||active.category||'BIZNESS PARTY'],['HOST',active.display_name||active.username||'Rich Creator'],['ACCESS',String(active.access_type||'free').toUpperCase()],['VIEWERS',Number(active.viewer_count??0).toLocaleString()],['STATUS',String(active.status_label||active.status||'LIVE').toUpperCase()]].map(([label,value])=>`<div class="media-ultimate__row"><div><h5>${esc(label)}</h5><p>${esc(value)}</p></div></div>`).join('');
     if(owner)detailEl.insertAdjacentHTML('beforeend',`<section class="live-receipt-card"><h5>RECENT PAID RECEIPTS</h5><div><span>Gift receipts (${gifts.count})</span><strong>${money(gifts.creator)}</strong></div><div><span>VIP access receipts (${access.count})</span><strong>${money(access.creator)}</strong></div><div><span>Creator share recorded</span><strong>${money(gifts.creator+access.creator)}</strong></div><p>Latest receipt list only (up to 80 per type), before subsequent refund reconciliation. Not available balance or payout.</p></section>`);
     if(checkoutNotice)detailEl.insertAdjacentHTML('beforeend',`<p class="live-checkout-status" role="status">${esc(checkoutNotice)}</p>`);
@@ -224,7 +247,7 @@ export async function mount(): Promise<void> {
     memberRows=(snap.members??[]) as Row[];
     tipRows=(snap.tips??[]) as Row[];
     purchaseRows=(snap.purchases??[]) as Row[];
-    if(active && !streams.some((row)=>String(row.id)===String(active?.id))) active=null;
+    if (active) active = streams.find(row => String(row.id) === String(active?.id)) ?? null;
     if (!active && userId) active=streams.find((row)=>owned(row)&&liveNow(row))??null;
   };
 
@@ -305,49 +328,85 @@ export async function mount(): Promise<void> {
     }finally{viewerStarting=false;}
   };
 
-  const connectHost = async (stream: Row) => { studioStatus.textContent='CHECKING CAMERA + MIC...';await stopHost();const {Room,RoomEvent,createLocalVideoTrack,createLocalAudioTrack}=await import('livekit-client');if(!isCurrent())return;const payload=await tokenFor(stream,'host');if(!isCurrent())return;const room=new Room({adaptiveStream:true,dynacast:true});hostRoom=room;room.on(RoomEvent.Disconnected,()=>{if(isCurrent()&&hostRoom){studioStatus.textContent='LIVE ROOM DISCONNECTED';}});await room.connect(payload.url,payload.token);const valid=()=>isCurrent()&&hostRoom===room;if(!valid()){await room.disconnect().catch(()=>undefined);return;}const video=await createLocalVideoTrack({facingMode:'user',resolution:{width:1280,height:720}});if(!valid()){video.stop();return;}hostVideo=video;const audio=await createLocalAudioTrack({echoCancellation:true,noiseSuppression:true,autoGainControl:true});if(!valid()){audio.stop();video.stop();return;}hostAudio=audio;await room.localParticipant.publishTrack(video,{simulcast:true});if(!valid())return;await room.localParticipant.publishTrack(audio);if(!valid())return;studioPreview.innerHTML=`<div id="hostVideoMount" class="live-host-stage"></div><span class="live-host-badge">● WE LIT🔥</span><div class="live-host-controls"><button id="toggleMic">🎙️</button><button id="toggleCam">📹</button><button id="endLive" class="danger">■</button></div><div class="live-studio__preview-overlay"><small>${esc(stream.display_room_name||'BIZNESS PARTY')}</small><h3>${esc(stream.title)}</h3></div>`;const element=lockMedia(hostVideo.attach(),'live-inline-video live-host-video');element.muted=true;element.autoplay=true;q<HTMLElement>('#hostVideoMount').append(element);heartbeat=window.setInterval(()=>{if(isCurrent())void supabase.rpc('rb_live_heartbeat',{p_stream_id:stream.id});},30000);studioStatus.textContent=`WE LIT🔥 — YOU LIVE AS ${String(profile.display_name||profile.username||'RICH CREATOR').toUpperCase()}`;q<HTMLButtonElement>('#toggleMic').onclick=async()=>{if(hostAudio){const track=hostAudio;try{if(track.isMuted)await track.unmute();else await track.mute();}catch(error){if(isCurrent())studioStatus.textContent=error instanceof Error?error.message:'Media toggle failed';return;}if(!isCurrent()||hostAudio!==track)return;q<HTMLButtonElement>('#toggleMic').textContent=hostAudio.isMuted?'🔇':'🎙️';}};q<HTMLButtonElement>('#toggleCam').onclick=async()=>{if(hostVideo){const track=hostVideo;try{if(track.isMuted)await track.unmute();else await track.mute();}catch(error){if(isCurrent())studioStatus.textContent=error instanceof Error?error.message:'Media toggle failed';return;}if(!isCurrent()||hostVideo!==track)return;q<HTMLButtonElement>('#toggleCam').textContent=hostVideo.isMuted?'🚫':'📹';}};q<HTMLButtonElement>('#endLive').onclick=()=>void endLive(stream); };
+  const connectHost = async (stream: Row) => { studioStatus.textContent='CHECKING CAMERA + MIC...';await stopHost();const {Room,RoomEvent,createLocalVideoTrack,createLocalAudioTrack}=await import('livekit-client');if(!isCurrent())return;const payload=await tokenFor(stream,'host');if(!isCurrent())return;const room=new Room({adaptiveStream:true,dynacast:true});hostRoom=room;room.on(RoomEvent.Disconnected,()=>{if(isCurrent()&&hostRoom===room){void stopHost();studioStatus.textContent='Connection lost. End this room before starting another.';}});await room.connect(payload.url,payload.token);const valid=()=>isCurrent()&&hostRoom===room;if(!valid()){await room.disconnect().catch(()=>undefined);if(isCurrent())throw Error('Host disconnected before publishing.');return;}const video=await createLocalVideoTrack({facingMode:'user',resolution:{width:1280,height:720}});if(!valid()){video.stop();return;}hostVideo=video;const audio=await createLocalAudioTrack({echoCancellation:true,noiseSuppression:true,autoGainControl:true});if(!valid()){audio.stop();video.stop();return;}hostAudio=audio;await room.localParticipant.publishTrack(video,{simulcast:true});if(!valid())return;await room.localParticipant.publishTrack(audio);if(!valid())return;studioPreview.innerHTML=`<div id="hostVideoMount" class="live-host-stage"></div><span class="live-host-badge">● WE LIT🔥</span><div class="live-host-controls"><button id="toggleMic" aria-label="Toggle microphone">🎙️</button><button id="toggleCam" aria-label="Toggle camera">📹</button><button id="endLive" aria-label="End Live" class="danger">■</button></div><div class="live-studio__preview-overlay"><small>${esc(stream.display_room_name||'BIZNESS PARTY')}</small><h3>${esc(stream.title)}</h3></div>`;const element=lockMedia(hostVideo.attach(),'live-inline-video live-host-video');element.muted=true;element.autoplay=true;q<HTMLElement>('#hostVideoMount').append(element);
+    deviceCopy.start(video.mediaStreamTrack, audio.mediaStreamTrack);
+    let pendingBeat = false;
+    const beat = async () => {
+      if (!valid() || pendingBeat) return;
+      pendingBeat = true;
+      try {
+        const {error} = await supabase.rpc('rb_live_action', {
+          p_action:'heartbeat', p_stream_id:stream.id, p_payload:{}
+        }).abortSignal(AbortSignal.timeout(12000));
+        if (valid() && error) studioStatus.textContent = 'Could not confirm room status. Checking again shortly.';
+        else if (valid() && studioStatus.textContent?.startsWith('Could not confirm')) studioStatus.textContent = 'Live connection confirmed.';
+      } catch {
+        if (valid()) studioStatus.textContent = 'Could not confirm room status. Checking again shortly.';
+      } finally { pendingBeat = false; }
+    };
+    heartbeat=window.setInterval(()=>void beat(),30000);
+    studioStatus.textContent=`WE LIT🔥 — YOU LIVE AS ${String(profile.display_name||profile.username||'RICH CREATOR').toUpperCase()}`;q<HTMLButtonElement>('#toggleMic').onclick=async()=>{if(hostAudio){const track=hostAudio;try{if(track.isMuted)await track.unmute();else await track.mute();}catch(error){if(isCurrent())studioStatus.textContent=error instanceof Error?error.message:'Media toggle failed';return;}if(!isCurrent()||hostAudio!==track)return;q<HTMLButtonElement>('#toggleMic').textContent=hostAudio.isMuted?'🔇':'🎙️';}};q<HTMLButtonElement>('#toggleCam').onclick=async()=>{if(hostVideo){const track=hostVideo;try{if(track.isMuted)await track.unmute();else await track.mute();}catch(error){if(isCurrent())studioStatus.textContent=error instanceof Error?error.message:'Media toggle failed';return;}if(!isCurrent()||hostVideo!==track)return;q<HTMLButtonElement>('#toggleCam').textContent=hostVideo.isMuted?'🚫':'📹';}};q<HTMLButtonElement>('#endLive').onclick=()=>void endLive(stream); };
   const endLive = async (stream: Row) => {
-    studioStatus.textContent='WRAPPIN’ THE PARTY UP...';
-    await stopHost();
-    const {data,error}=await supabase.rpc('rb_end_live_stream',{p_stream_id:stream.id});
-    if(error){studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}
-    if(!isCurrent())return;
-    activeHostStream=null;
-    active=null;
-    setStreamUrl(null);
-    startButton.disabled=false;
-    const endedStream=((data??{}) as Row).stream??stream;
-    const {data:recording,error:replayError}=await supabase.from('live_recordings').select('id,status,recording_url').eq('stream_id',stream.id).in('status',['ready','completed','published','processed']).not('recording_url','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
-    if(!isCurrent())return;
-    if(recording?.id&&safeMedia(recording.recording_url)){
-      studioStatus.textContent='PARTY’S OVER — REPLAY READY ON WE 🔥📺';
-      const watchUrl=`/watch.html?lane=live&type=live_recording&id=${encodeURIComponent(String(recording.id))}`;
-      window.setTimeout(()=>{if(isCurrent())location.assign(watchUrl);},650);
-      return;
+    if (hostEnding || !isCurrent() || activeHostStream?.id !== stream.id) return;
+    hostEnding = true;
+    studioStatus.textContent = 'Ending Live…';
+    try {
+      await stopHost();
+      if (!isCurrent()) return;
+      const {data,error} = await supabase.rpc('rb_end_live_stream',{p_stream_id:stream.id});
+      if (!isCurrent()) return;
+      if (error || (data as Row | null)?.ok !== true) {
+        studioStatus.textContent = 'Camera and mic stopped. Room closure is unconfirmed. Tap End Live to retry.';
+        studioStatus.dataset.error = 'true';
+        return;
+      }
+      activeHostStream = null;
+      active = null;
+      setStreamUrl(null);
+      restorePreview();
+      studioStatus.dataset.error = 'false';
+      studioStatus.textContent = 'Live ended. Device copies stay on your device until you choose to upload.';
+      // A database placeholder is not a playable replay. Use the same catalog as Watch.
+      const recording = (data as Row)?.recording;
+      if (recording?.id && recording.status === 'ready' && recording.visibility === 'public' && safeMedia(recording.recording_url)) {
+        const feed = await supabase.rpc('rb_watch_feed',{p_limit:160});
+        if (!isCurrent()) return;
+        if (!feed.error && playableItems(feed.data).some(item => item.source_type === 'live_recording' && item.source_id === recording.id)) {
+          const link = document.createElement('a');
+          link.href = '/watch.html?lane=live&type=live_recording&id=' + encodeURIComponent(recording.id);
+          link.textContent = 'Open replay in Watch';
+          studioStatus.replaceChildren('Live ended. ',link);
+        }
+      }
+      await refresh();
+    } finally {
+      hostEnding = false;
+      if (isCurrent()) startButton.disabled = !!activeHostStream;
     }
-    if (replayError) {
-      studioStatus.textContent = 'Live ended. Replay status is unavailable.';
-    } else if (endedStream.recording_enabled === false) {
-      studioStatus.textContent = 'Live ended. Recording was off.';
-    } else {
-      studioStatus.textContent = 'Live ended. No playable replay is available yet.';
-    }
-    await refresh();
   };
 
   root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach((button)=>button.onclick=()=>{if(!isCurrent())return;lane=button.dataset.lane||'live';root.querySelectorAll('[data-lane]').forEach((node)=>node.classList.toggle('active',node===button));laneTitle.textContent=button.textContent||'WE LIT🔥';const list=rows();const first=userId?list.find(owned)??null:null;roomEpoch++;void disconnectViewer(true,'switch-lane');active=first;chatRows=[];activityRows=[];memberRows=[];tipRows=[];purchaseRows=[];setStreamUrl(first);renderRoom();void refresh();});
   q<HTMLFormElement>('#chatForm').onsubmit=async(event)=>{event.preventDefault();if(!active||!requireUser()||!isCurrent())return;const input=q<HTMLInputElement>('#chatInput');const message=input.value.trim();if(!message)return;const submit=event.submitter as HTMLButtonElement|null;if(submit)submit.disabled=true;const result=await runLiveAction('chat',{message});if(result){input.value='';await refresh();}if(submit)submit.disabled=false;};
   q<HTMLButtonElement>('#goLiveButton').onclick=()=>{if(requireUser()&&isCurrent())studio.showModal();};
-  q<HTMLButtonElement>('#closeStudio').onclick=()=>{if(!hostRoom)studio.close();};
-  studio.addEventListener('cancel',(event)=>{if(hostRoom)event.preventDefault();});
-  root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((button)=>button.onclick=()=>{selectedCategory=button.dataset.category||selectedCategory;root.querySelectorAll('[data-category]').forEach((node)=>node.classList.toggle('active',node===button));q<HTMLElement>('#previewCategory').textContent=categories.find((item)=>item.slug===selectedCategory)?.slang_label??'BIZNESS PARTY';});
-  q<HTMLInputElement>('#liveTitle').addEventListener('input',(event)=>{q<HTMLElement>('#previewTitle').textContent=(event.target as HTMLInputElement).value||'Your Live Title';});
-  q<HTMLFormElement>('#goLiveForm').onsubmit=async(event)=>{event.preventDefault();if(hostStarting||hostRoom||!requireUser()||!isCurrent())return;hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:q<HTMLSelectElement>('#liveAccess').value,p_price_cents:Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100),p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:q<HTMLInputElement>('#liveRecordingEnabled').checked,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){await stopHost();if(activeHostStream?.id)await supabase.rpc('rb_end_live_stream',{p_stream_id:activeHostStream.id});activeHostStream=null;active=null;startButton.disabled=false;studioStatus.textContent=connectError instanceof Error?connectError.message:'Camera or live room failed.';}finally{hostStarting=false;}};
+  q<HTMLButtonElement>('#closeStudio').onclick=()=>{if(!hostRoom&&!hostStarting&&!hostEnding)studio.close();};
+  studio.addEventListener('cancel',(event)=>{if(hostRoom||hostStarting||hostEnding)event.preventDefault();});
+  root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((button)=>button.onclick=()=>{selectedCategory=button.dataset.category||selectedCategory;root.querySelectorAll('[data-category]').forEach((node)=>node.classList.toggle('active',node===button));if(q<HTMLElement>('#previewCategory'))q<HTMLElement>('#previewCategory').textContent=categories.find((item)=>item.slug===selectedCategory)?.slang_label??'BIZNESS PARTY';});
+  q<HTMLInputElement>('#liveTitle').addEventListener('input',(event)=>{if(q<HTMLElement>('#previewTitle'))q<HTMLElement>('#previewTitle').textContent=(event.target as HTMLInputElement).value||'Your Live Title';});
+  q<HTMLFormElement>('#goLiveForm').onsubmit=async(event)=>{event.preventDefault();if(hostStarting||hostEnding||hostRoom||!requireUser()||!isCurrent())return;hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:q<HTMLSelectElement>('#liveAccess').value,p_price_cents:Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100),p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:false,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){
+      await stopHost();
+      if(!isCurrent())return;
+      // Never close a previously running room on another device if reconnect failed.
+      if(activeHostStream?.id && !(data as Row)?.reused) await supabase.rpc('rb_end_live_stream',{p_stream_id:activeHostStream.id});
+      if(!isCurrent())return;
+      activeHostStream=null;active=null;restorePreview();startButton.disabled=false;
+      studioStatus.textContent=connectError instanceof Error?connectError.message:'Camera or live room failed.';
+    }finally{hostStarting=false;}};
 
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')void refresh();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup=async()=>{
     if(disposed)return;
     disposed=true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
+    deviceCopy.dispose();
     receiptCheck?.abort();roomEpoch++;
     snapshotEpoch++;
     snapshotQueued=false;

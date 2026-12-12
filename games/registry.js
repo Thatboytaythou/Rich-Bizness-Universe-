@@ -1,3 +1,6 @@
-export const GAMES=[
-['avatar-free-roam','Avatar Free Roam'],['bizness-party-room','Bizness Party Room'],['boss-walk-battle','Boss Walk Battle'],['cash-rain-catcher','Cash Rain Catcher'],['diamond-bat-flip','Diamond Bat Flip'],['dj-radio-run','DJ Radio Run'],['empire-builder','Empire Builder'],['golf-green-gold','Golf Green Gold'],['gym-grind-reps','Gym Grind Reps'],['hero-villain-showdown','Hero Villain Showdown'],['market-flip','Market Flip'],['money-road-runner','Money Road Runner'],['portal-dash','Portal Dash'],['portal-room-rush','Portal Room Rush'],['rich-chess','Rich Chess'],['rich-court-king','Rich Court King'],['rich-runner','Rich Runner'],['smoke-burst-arena','Smoke Burst Arena'],['smoke-city-hustle','Smoke City Hustle'],['smoke-room-cards','Smoke Room Cards'],['smoke-tap','Smoke Tap'],['studio-showdown','Studio Showdown'],['treehouse-ride','Treehouse Ride'],['vault-unlock','Vault Unlock']
-].map(([slug,title],index)=>({slug,title,index:index+1,route:`/games/${slug}/`,status:'rebuild'}));
+// Legacy grid adapter. Use the same slug, title and launch path as the Vite app.
+import {GAMES as catalog} from '../packages/config/src/games.ts';
+
+export const GAMES = Object.freeze(catalog.map((game, index) =>
+  Object.freeze({...game, index: index + 1})
+));
