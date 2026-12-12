@@ -37,3 +37,16 @@ for(const mobile of [true,false]){
  assert.ok(variant.length<=(mobile?300000:400000),'Gateway transfer budget exceeded');
  await writeFile(dest+'/gateway/rb-universe-'+(mobile?'mobile':'hd')+'.webp',variant);
 }
+
+// Use the skyline only for profiles without a member-supplied banner.
+for (const {file,width,budget} of variants) {
+ const source=sharp('images/rb-skyline.webp');
+ if(width===1080) source.extract({left:235,top:0,width:1170,height:827});
+ let bytes;
+ for(let quality=87;quality>=52;quality-=5){
+  bytes=await source.clone().resize({width}).webp({quality,effort:5}).toBuffer();
+  if(bytes.length<=budget) break;
+ }
+ assert.ok(bytes.length<=budget,'Profile banner transfer budget exceeded');
+ await writeFile(dest+'/'+file.replace('rb-universe-','rb-skyline-'),bytes);
+}

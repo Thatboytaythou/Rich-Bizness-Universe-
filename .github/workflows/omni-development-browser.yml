@@ -37,7 +37,14 @@ jobs:
       - name: Render cinematic Profile with isolated owner and visitor fixtures
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
+          RB_VISUAL_DIR: ${{ runner.temp }}/profile-renders
         run: node scripts/browser-profile-component.mjs
+      - name: Save isolated profile view
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: profile-renders
+          path: ${{ runner.temp }}/profile-renders/*.png
+          retention-days: 7
       - name: Exercise actual Feed media and request lifecycle in Chromium and WebKit
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component

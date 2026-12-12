@@ -221,7 +221,7 @@ export async function mountProfilePage(): Promise<void> {
     </header>
 
     <section class="pu-hero">
-      <div class="pu-banner">${banner?`<img src="${esc(banner)}" alt="" decoding="async" fetchpriority="high">`:'<img src="/images/districts/profile-hero.webp" alt="" decoding="async" fetchpriority="high">'}</div>
+      <div class="pu-banner">${banner?`<img src="${esc(banner)}" alt="" decoding="async" fetchpriority="high">`:'<picture><source media="(min-width:1601px)" srcset="/images/brand/rb-skyline-4k.webp"><source media="(min-width:601px)" srcset="/images/brand/rb-skyline-hd.webp"><img src="/images/brand/rb-skyline-mobile.webp" alt="" decoding="async" fetchpriority="high"></picture>'}</div>
       <div class="pu-hero-grid">
         <div class="pu-avatar"><img src="${esc(avatarUrl)}" alt="${esc(display)}"><span class="${profile.online_status === 'online' ? 'online' : ''}"></span><b>${avatar.is_realistic_3d ? '3D' : 'RB'}</b></div>
         <div class="pu-identity">
