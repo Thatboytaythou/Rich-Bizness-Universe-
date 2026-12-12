@@ -72,7 +72,7 @@ export async function mount(): Promise<void> {
     const playlists = snapshot.playlists ?? [];
     const m = snapshot.metrics ?? {};
     metrics.innerHTML = `<article><small>TRACKS</small><strong>${fmt(m.tracks ?? catalog.length)}</strong></article><article><small>PLAYLISTS</small><strong>${fmt(playlists.length)}</strong></article><article><small>PLAYS</small><strong>${fmt(m.total_plays)}</strong></article><article><small>LIKES</small><strong>${fmt(m.likes)}</strong></article>`;
-    list.innerHTML = catalog.map((track) => `<button class="sound-card ${active?.id === track.id ? 'active' : ''}" data-id="${esc(track.id)}"><img src="${esc(safeMedia(track.cover_url) || '/images/brand/IMG_5997.png')}" alt=""><span><b>${esc(track.title || 'Untitled Track')}</b><small>${esc(track.display_name || track.username || 'Rich Bizness Artist')} · ${esc(track.genre || 'Music')}</small></span><strong>${fmt(track.play_count)} ▶</strong></button>`).join('') || '<div class="sound-empty">No music published yet.</div>';
+    list.innerHTML = catalog.map((track) => `<button class="sound-card ${active?.id === track.id ? 'active' : ''}" data-id="${esc(track.id)}"><img src="${esc(safeMedia(track.cover_url) || '/images/districts/music-hero.webp')}" alt=""><span><b>${esc(track.title || 'Untitled Track')}</b><small>${esc(track.display_name || track.username || 'Rich Bizness Artist')} · ${esc(track.genre || 'Music')}</small></span><strong>${fmt(track.play_count)} ▶</strong></button>`).join('') || '<div class="sound-copy"><span>RICH SOUND</span><h2>Set the <em>tone.</em></h2><p>No music published yet.</p></div>';
     list.querySelectorAll<HTMLElement>('[data-id]').forEach((node) => { node.onclick = () => { const track = catalog.find((row) => String(row.id) === node.dataset.id); if (track) void openTrack(track, false); }; });
     playlistList.innerHTML = userId ? playlists.map((playlist) => `<button class="sound-card" data-playlist="${esc(playlist.id)}"><span class="sound-fallback">PL</span><span><b>${esc(playlist.title)}</b><small>${fmt(playlist.track_count)} tracks</small></span><strong>OPEN</strong></button>`).join('') || '<div class="sound-empty">No private rotations yet.</div>' : '<div class="sound-empty">Tap In to build rotations.</div>';
   };
@@ -105,7 +105,7 @@ export async function mount(): Promise<void> {
     await load(track.id);
     if (!isCurrent()||revision!==selection||String(active?.id)!==String(track.id)) return;
     const state = snapshot.active_state ?? {};
-    const cover = safeMedia(track.cover_url) || '/images/brand/IMG_5997.png';
+    const cover = safeMedia(track.cover_url) || '/images/districts/music-hero.webp';
     hero.innerHTML = `<img src="${esc(cover)}" alt=""><div class="sound-copy"><span>RICH SOUND · ${esc(track.genre || 'MUSIC')}</span><h2>${esc(track.title || 'Untitled Track')}</h2><p>${esc(track.description || track.display_name || track.username || 'Rich Bizness Artist')}</p><div class="sound-actions"><button id="musicPlayBtn" class="sound-btn primary">▶ PLAY</button><button id="musicLikeBtn" class="sound-btn">${state.liked ? '♥ LIKED' : '♡ LIKE'}</button><button id="musicRotationBtn" class="sound-btn">${state.in_rotation ? 'REMOVE ROTATION' : 'ADD ROTATION'}</button></div></div>`;
     player.hidden = false;
     q<HTMLImageElement>('#musicPlayerCover').src = cover;

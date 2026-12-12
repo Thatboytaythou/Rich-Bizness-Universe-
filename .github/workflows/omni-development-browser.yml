@@ -129,6 +129,12 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
         run: node scripts/browser-device-matrix.mjs
+      - name: Save isolated phone views
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: district-renders
+          path: ${{ runner.temp }}/district-renders/*.png
+          retention-days: 7
       - name: Test actual isolated two-participant LiveKit WebRTC transport
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:

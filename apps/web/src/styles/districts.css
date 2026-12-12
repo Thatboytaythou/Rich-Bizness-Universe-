@@ -1,0 +1,27 @@
+/* Full-width district artwork. Only the introduction owns the backdrop. */
+.gallery-universe .gallery-hero{--scene:url('/images/districts/gallery-hero.webp');--focus:48%}
+.sports-arena .sports-hero{--scene:url('/images/districts/sports-hero.webp');--focus:26%}
+.store-shell .store-hero{--scene:url('/images/districts/store-hero.webp');--focus:40%}
+#app :is(.gallery-hero,.sports-hero,.store-hero){
+  display:flex;align-items:flex-end;padding:clamp(28px,4vw,60px);min-height:clamp(360px,36vw,540px);
+  border:1px solid #efc98159;border-radius:28px;isolation:isolate;
+  background:linear-gradient(90deg,#030914 15%,#030914db 37%,transparent 74%),linear-gradient(0deg,#030914b0,transparent 50%),var(--scene) right var(--focus)/72% auto no-repeat,#030914;
+  box-shadow:0 18px 46px #0006;
+}
+
+#app :is(.gallery-hero,.sports-hero,.store-hero)::before,#app :is(.gallery-hero,.sports-hero,.store-hero)::after{content:none}
+#app :is(.gallery-hero,.sports-hero,.store-hero)>div{max-width:min(54%,670px);padding:0}
+#app :is(.gallery-hero,.sports-hero,.store-hero) h2{font:750 clamp(40px,5vw,78px)/1.02 system-ui,sans-serif;color:#fffaf0;background:none;-webkit-text-fill-color:currentColor;letter-spacing:-.055em;text-transform:none;margin:12px 0;max-width:none}
+#app :is(.gallery-hero,.sports-hero,.store-hero) em{font:italic 1.08em Georgia,serif;color:#ffdb99}
+#app :is(.gallery-hero,.sports-hero,.store-hero) p{font:400 16px/1.45 system-ui;color:#e1e7ee;max-width:38ch;margin:0}
+#app :is(.gallery-hero,.sports-hero,.store-hero) :is(small,.store-hero-copy>span){color:#9bffe0;font:700 10px/1.5 system-ui;letter-spacing:.17em;background:none;padding:0;border:none}
+#app :is(.gallery-hero,.sports-hero) .deep-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#app :is(.gallery-hero,.sports-hero) .deep-btn{font:750 11px/1.2 system-ui;letter-spacing:.035em;min-height:44px;border-radius:24px;padding:10px 14px;width:auto}
+#app :is(.gallery-hero,.sports-hero) .deep-btn.primary{background:linear-gradient(115deg,#afffe0,#54e6b1);color:#022017}
+@media(max-width:800px){
+ #app :is(.gallery-hero,.sports-hero,.store-hero){min-height:0;padding:clamp(150px,47vw,310px) 18px 22px;border-radius:22px;background:linear-gradient(to bottom,transparent 22vw,#030914 57vw),var(--scene) center top/100% auto no-repeat,#030914}
+ #app :is(.gallery-hero,.sports-hero,.store-hero)>div{max-width:100%}
+ #app :is(.gallery-hero,.sports-hero,.store-hero) h2{font-size:clamp(32px,8.7vw,52px);margin:6px 0 10px}
+ #app :is(.gallery-hero,.sports-hero,.store-hero) p{font-size:14px}
+ #app :is(.gallery-hero,.sports-hero) .deep-btn{flex:1 1 41%;text-align:center}
+}
