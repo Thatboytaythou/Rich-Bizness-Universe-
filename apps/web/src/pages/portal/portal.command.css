@@ -75,3 +75,17 @@ body[data-page="portal"] .portal-command{
 .portal-command .pc-feature-live{background:radial-gradient(ellipse at right top,#612c43,transparent 90%),#160f19}
 @media(max-width:780px){.portal-command .pc-intro h1{font-size:clamp(23px,6.6vw,36px)}.portal-command .pc-intro p{font-size:12px}.portal-command .pc-sync{max-width:37%;flex-wrap:wrap;justify-content:flex-end}.portal-command .pc-intro{align-items:center}}
 @media(max-width:460px){.portal-command .portal-node__copy small{display:none}.portal-command .portal-node__copy strong{font-size:clamp(10px,2.85vw,13px)}.portal-command .portal-node{gap:4px}.portal-command .pc-city{background-size:cover,auto 91%;background-position:center,center 38%}}
+
+.portal-command .portal-topbar{background:transparent;border:0;box-shadow:none;margin-bottom:18px}
+.portal-command .portal-profile{background:linear-gradient(120deg,#163437,#091720);border-color:#b3dcca44}
+.portal-command .portal-brand strong{letter-spacing:.1em}
+.portal-command .pc-intro>div>p{margin:5px 0 0}
+.portal-command .pc-control-head h2{margin:4px 0}
+.portal-command .pc-selected strong{line-height:1.1}
+@media(min-width:1000px){
+ .portal-command .pc-main{grid-template-columns:minmax(0,1fr) minmax(300px,33%);gap:4vw}
+ .portal-command .portal-world{width:min(100%,710px)}
+ .portal-command .pc-intro h1 br{display:none}
+ .portal-command .pc-intro h1 span{margin-left:.2em}
+ .portal-command .pc-intro h1{font-size:clamp(36px,4.1vw,60px)}
+}

@@ -45,3 +45,22 @@
 @media(max-width:1200px){.gv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gv-layout{grid-template-columns:minmax(0,1fr) 320px}}
 @media(max-width:900px){.gv-hero>article{grid-template-columns:1fr}.gv-hero-visual{min-height:360px;border-right:0;border-bottom:1px solid rgba(255,255,255,.07)}.gv-layout{grid-template-columns:1fr}.gv-inspector{position:relative;top:auto}.gv-inspector>.gv-visual{height:330px}.gv-command>header{align-items:stretch;flex-direction:column}.gv-command label{min-width:0}.gv-metrics{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.gv-shell{padding-inline:6px}.gv-top{grid-template-columns:auto 1fr}.gv-player{grid-column:1/-1;border-radius:16px}.gv-network{margin-inline:-1px}.gv-hero>article{min-height:0;border-radius:26px}.gv-hero-visual{min-height:340px}.gv-hero h2{font-size:clamp(2.8rem,16vw,5rem)}.gv-hero-stats{grid-template-columns:repeat(2,1fr)}.gv-metrics{grid-template-columns:1fr 1fr}.gv-grid{grid-template-columns:1fr}.gv-command{padding:12px}.gv-bottom{grid-template-columns:1fr}.gv-top h1{font-size:1.25rem}}
+
+.gv-shell{--green:#8bf8ca;--gold:#efce90;background:radial-gradient(ellipse 780px 540px at 12% 0,#123232,transparent),#030c14}
+.gv-shell .gv-top{background:#07141ef2;border-color:#daefea27}
+.gv-shell .gv-command{background:#07141d;border-color:#a4ddd430}
+.gv-command>header{background:linear-gradient(90deg,#040e18 5%,#040e18d9 35%,transparent 85%),url('/images/districts/gaming.webp') right 62%/max(68%,600px) auto no-repeat,#040e18;flex-wrap:wrap;border-radius:20px;padding:clamp(18px,3vw,38px);min-height:216px;align-content:end;box-sizing:border-box}
+.gv-command>header>div{max-width:40ch;min-width:0}
+.gv-command>header h2{font:italic 500 clamp(31px,3.4vw,50px)/1.08 Georgia,serif;letter-spacing:-.045em;color:#ffebc9}
+.gv-command>header p{color:#d2dee5;font-size:15px;line-height:1.42}
+.gv-command>header label{background:#04111ee8;border-color:#d9e9ff55;box-sizing:border-box}
+.gv-command>header input{min-width:0}
+.gv-command>header input::placeholder{color:#bcccd2}
+.gv-hero .gv-hero-copy{background:linear-gradient(145deg,#152637,#07151c);padding:clamp(20px,3.8vw,46px);min-width:0}
+.gv-hero .gv-hero-copy h2{font-size:clamp(40px,5.6vw,80px);line-height:1;letter-spacing:-.05em;overflow-wrap:anywhere;max-width:100%;color:#fff5df}
+.gv-shell .gv-visual.has-art i,.gv-shell .gv-visual.has-art span{display:none}
+.gv-shell .gv-hero-stats div,.gv-shell .gv-metrics article{background:#0b202b;border-color:#97e3da21}
+@media(max-width:900px){
+ .gv-shell .gv-command>header{padding:103px 16px 16px;gap:14px;background:linear-gradient(0deg,#040d18 0%,#040d18da 46%,transparent 95%),url('/images/districts/gaming.webp') 70% 60%/cover;align-content:stretch}
+ .gv-shell .gv-command>header label{width:100%;min-width:0}
+}

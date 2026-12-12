@@ -4,11 +4,11 @@
 .feed-shell{background:radial-gradient(circle at 12% 0,rgba(49,255,99,.14),transparent 28%),radial-gradient(circle at 88% 12%,rgba(247,201,72,.11),transparent 26%),linear-gradient(155deg,#061008,#020402 48%,#000);isolation:isolate}
 .feed-shell:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);background-size:58px 58px;mask-image:linear-gradient(to bottom,#000,transparent 92%)}
 .feed-top{backdrop-filter:blur(24px) saturate(1.25);box-shadow:0 22px 70px rgba(0,0,0,.34)}
-.feed-command{background:linear-gradient(110deg,rgba(0,0,0,.93),rgba(0,0,0,.3)),radial-gradient(circle at 80% 20%,rgba(247,201,72,.2),transparent 24%),radial-gradient(circle at 20% 30%,rgba(49,255,99,.25),transparent 34%),url('/images/0E886281-8F03-4288-B3CA-C45369B7B58E.png') center/cover,#061008;position:relative;overflow:hidden;box-shadow:0 42px 130px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.05)}
-.feed-command:before{content:"SOCIAL";position:absolute;right:-.03em;bottom:-.2em;color:rgba(255,255,255,.035);font-family:Georgia,"Times New Roman",serif;font-size:clamp(6rem,18vw,16rem);font-weight:900;letter-spacing:-.1em;pointer-events:none}
-.feed-command:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.4),transparent 72%);pointer-events:none}
+.feed-command{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(90deg,#040d18 5%,#04101be6 29%,transparent 77%),url('/images/districts/feed.webp') right 55% / max(72%,650px) auto no-repeat,#040d18;box-shadow:0 18px 50px #0005;border-color:#ebcc963b}
+
+
 .feed-command>div{position:relative;z-index:1}
-.feed-command h2{font-family:Georgia,"Times New Roman",serif;text-shadow:0 18px 50px rgba(0,0,0,.65)}
+.feed-command h2{font:700 clamp(40px,5vw,74px)/1.02 system-ui;letter-spacing:-.052em;color:#fffaf1;text-shadow:0 2px 8px #040a12}.feed-command h2 em{display:block;font:italic 500 1.14em/1.04 Georgia,serif;color:#ffdfa7}.feed-command p{font-size:16px;line-height:1.5;max-width:37ch;color:#dae6ed}.feed-command span{color:#8bf2c9}.feed-command-links a{background:#03101dda;color:#ffe9bf;border-color:#ffdf9355;display:grid;align-items:center;min-height:44px}
 .feed-command-links{position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .feed-command-links a{backdrop-filter:blur(16px);box-shadow:inset 0 1px rgba(255,255,255,.06)}
 .feed-metrics article,.feed-composer,.feed-side-card{background:linear-gradient(155deg,rgba(11,27,13,.93),rgba(2,7,3,.96));box-shadow:0 22px 70px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.035)}
@@ -57,4 +57,13 @@
  .feed-card,.feed-card:hover{transform:none;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 8px 24px rgba(0,0,0,.32)}
  .feed-card-actions button:hover,.feed-card-actions a:hover{transform:none}
  .feed-tabs,.feed-top{backdrop-filter:none;-webkit-backdrop-filter:none;background:#08140c}
+}
+
+.feed-shell{--feed-green:#87f9ce;--feed-gold:#ffda9a;background:radial-gradient(ellipse 800px 530px at top left,#153136,transparent),#030c14}
+.feed-shell .feed-top{background:#07151eee;border-color:#bce3ea22}
+@media(max-width:760px){
+ .feed-shell .feed-command{background:linear-gradient(0deg,#040d18 0%,#040d18ec 29%,transparent 93%),url('/images/districts/feed.webp') center top/cover;min-height:310px;padding:114px 18px 16px;gap:16px;align-content:end}
+ .feed-shell .feed-command h2{font-size:clamp(27px,7.4vw,42px);margin:6px 0 10px}
+ .feed-shell .feed-command h2 em{display:inline}
+ .feed-shell .feed-command p{font-size:14px;margin:0}.feed-shell .feed-command-links a{padding:0 12px;letter-spacing:.06em}
 }

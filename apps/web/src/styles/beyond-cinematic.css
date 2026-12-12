@@ -1,14 +1,7 @@
 /* Beyond cinematic V1. Paint-only, no hit targets, stacking, layout or identity changes. */
 body[data-rb-visual]{--rb-beyond-cinematic:1;--rb-metal:#efd69a;--rb-emerald:#79e9ab;--rb-depth:#07130f}
 body[data-rb-visual] :is(button,a,input,select,textarea):focus-visible{outline:2px solid #a9f7c4;outline-offset:3px}
-body[data-page="home"][data-rb-visual] .rb-home__bg{background-image:linear-gradient(180deg,rgba(2,8,5,.02),rgba(0,0,0,.68)),var(--rb-home-bg),linear-gradient(160deg,#0b2b1e,#020402 65%);background-position:center}
-body[data-page="home"][data-rb-visual] .rb-home__shade{background:radial-gradient(ellipse at 74% 38%,#86ffd322,transparent 36%),linear-gradient(90deg,#000d,#0003 50%,#0007)}
-body[data-page="home"][data-rb-visual] .rb-home__copy h1{color:#fff7e2;text-shadow:0 3px 12px #000a}
-body[data-page="home"][data-rb-visual] .rb-home__copy h1 span{color:#b1f7cd;text-shadow:0 2px 0 #174e32,0 0 24px #45c98e65}
-body[data-page="home"][data-rb-visual] .rb-home__enter,body[data-page="home"][data-rb-visual] .rb-home__actions a:not(.primary){border-color:#e5c87970;background:linear-gradient(145deg,#183b2ce8,#06110eeb);box-shadow:inset 0 1px #ffffff20,0 8px 22px #0007}
-body[data-page="portal"][data-rb-visual] .portal-bg{filter:none;background-image:linear-gradient(180deg,#00110a0a,#000a),var(--portal-bg),linear-gradient(150deg,#153e2b,#020402)}
-body[data-page="portal"][data-rb-visual] :is(.portal-node,.portal-media-node,.portal-profile,.portal-stats article,.portal-actions a){border-color:#d9bb6d7a;box-shadow:inset 0 1px #fff3,0 5px 20px #0009}
-body[data-page="portal"][data-rb-visual] :is(.portal-node,.portal-media-node){background-image:linear-gradient(150deg,#25503d55,#030c09b8)}
+
 body[data-page="tap-in"][data-rb-visual] .auth-shell{background:radial-gradient(ellipse at 14% 24%,#21654280,transparent 47%),linear-gradient(145deg,#102b20,#020906 70%)}
 body[data-page="tap-in"][data-rb-visual] .auth-visual h1{color:#f8edce;text-shadow:0 3px 0 #382b12,0 10px 25px #0008}
 body[data-page="tap-in"][data-rb-visual] .auth-mark{background:radial-gradient(circle at 35% 28%,#70bb8b,#184c32 40%,#06150e 72%);border-color:#ffe0a0;box-shadow:inset 0 1px #fff5,0 0 28px #51ce9440}
@@ -32,7 +25,7 @@ body[data-rb-visual="game"] #app>main :is(section,div)[class$="-hero"] h2{color:
 body[data-rb-visual="game"] #app>main :is(section,div):is([class$="-stage"],[class$="-arena"],[class$="-board-shell"],[class$="-board-wrap"],[class$="-table"],[class$="-map"],[class$="-market"]){border-color:var(--rb-game-accent);box-shadow:inset 0 0 0 1px #fff1,0 0 18px color-mix(in srgb,var(--rb-game-glow) 40%,transparent),0 12px 30px #0008}
 body[data-rb-visual="game"] #app>main :is(section,article):is([class$="-card"],[class$="-panel"]){border-color:#d4bc7850;box-shadow:inset 0 1px #fff1,0 6px 18px #0006}
 body[data-rb-visual="game"] #app>main canvas{image-rendering:auto}
-@media(max-width:760px){body[data-rb-visual="game"] #app>main :is(section,article):is([class$="-card"],[class$="-panel"]){box-shadow:inset 0 1px #fff1}body[data-page="home"][data-rb-visual] .rb-home__shade{background:linear-gradient(180deg,#0003,#000b 82%)}}
+@media(max-width:760px){body[data-rb-visual="game"] #app>main :is(section,article):is([class$="-card"],[class$="-panel"]){box-shadow:inset 0 1px #fff1}}
 
 /* Individual gameplay materials; not page chrome. */
 body[data-page="rich-chess"][data-rb-visual] .rc-square.light{background-image:repeating-linear-gradient(33deg,#fff2 0 1px,transparent 1px 12px),linear-gradient(145deg,#ead8aa,#a98c50)}body[data-page="rich-chess"][data-rb-visual] .rc-square.dark{background-image:linear-gradient(145deg,#29533f,#0b2118)}body[data-page="rich-chess"][data-rb-visual] .rc-piece.white{color:#fff1d5;text-shadow:0 1px #684727,0 3px 4px #0009}

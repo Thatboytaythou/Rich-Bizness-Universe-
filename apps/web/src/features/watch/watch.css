@@ -6,3 +6,8 @@
 #app .watch-universe #watchHero:after{display:none}
 #app .watch-universe #watchHero>.media-ultimate__empty{min-height:220px}
 @media(max-width:760px),(hover:none),(pointer:coarse){.watch-universe .media-ultimate__card,.watch-universe .media-ultimate__card:hover{transform:none;transition:none}}
+
+#app .watch-universe #watchHero>.media-ultimate__empty{display:grid;align-content:end;justify-items:start;min-height:clamp(240px,36vh,450px);padding:28px;background:linear-gradient(0deg,#060b18f5,transparent 90%),url('/images/districts/watch.webp') center/cover;color:#fff1d2;font-size:18px}
+#app .watch-universe #watchHero>.media-ultimate__hero-copy{background:linear-gradient(120deg,#13283b,#091221);border-color:#b0d3ff25}
+.watch-universe .media-ultimate__head{background:linear-gradient(100deg,#071721f5,#15172bf2);border-color:#ccd7ff33}
+.watch-universe .media-ultimate__head h1{letter-spacing:-.052em;color:#fff5e5}

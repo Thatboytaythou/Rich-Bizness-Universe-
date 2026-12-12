@@ -186,13 +186,22 @@ try{
  const visit=async(path,selector)=>{const result=await page.goto(new URL(path,url).href,{waitUntil:'domcontentloaded',timeout:30000});assert.ok(result?.ok(),'Navigation failed: '+path);assert.equal(new URL(page.url()).origin,url.origin,'Unexpected external navigation: '+path);await page.locator(selector).waitFor({state:'visible',timeout:30000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow: '+path);};
  await visit('/','.rb-home h1');
  assert.equal(await page.locator('.rb-home').count(),1,'Duplicate Home mount');
+ const verifyGateway=async()=>{
+   const painted=await page.locator('.rb-home__bg').evaluate(async el=>{
+     const style=getComputedStyle(el),rect=el.getBoundingClientRect();
+     const src=style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+     if(!src || style.visibility!=='visible'||Number(style.opacity)===0||rect.width<280||rect.height<180)return false;
+     const img=new Image();img.src=src;await img.decode();
+     return img.naturalWidth>1000 && new URL(img.src).pathname.startsWith('/images/brand/gateway/');
+   });
+   assert.ok(painted,'Home gateway must paint on its visible art layer');
+ };
+ await verifyGateway();
  if(local && process.env.RB_VISUAL_DIR){
    await page.evaluate(()=>document.fonts.ready);
    await page.screenshot({path:process.env.RB_VISUAL_DIR+'/home-phone.png',scale:'css',animations:'disabled'});
    await page.setViewportSize({width:1440,height:900});
-   await page.evaluate(async()=>{
-     const art=new Image();art.src='/images/brand/gateway/rb-universe-hd.webp';await art.decode();
-   });
+   await verifyGateway();
    await page.screenshot({path:process.env.RB_VISUAL_DIR+'/home-wide.png',scale:'css',animations:'disabled'});
    await page.setViewportSize({width:390,height:844});
  }

@@ -43,16 +43,16 @@
 @media(min-width:901px) and (min-aspect-ratio:19/10){.rb-home__bg{background-size:auto 111%;background-position:right 5vw center;mask-image:linear-gradient(90deg,transparent 16%,#000 50%,#000 90%,transparent 97%)}}
 @media(max-width:1070px){.rb-home__actions a{padding:0 15px}.rb-home__actions .primary{min-width:115px}}
 @media(max-width:900px),(max-aspect-ratio:10/11){
- .rb-home{--gutter:5vw;--rb-universe-art:url('/images/brand/gateway/rb-universe-mobile.webp');--scene:min(90vw,48svh);--top:calc(max(14px,env(safe-area-inset-top)) + 58px)}
+ .rb-home{--gutter:5vw;--rb-universe-art:url('/images/brand/gateway/rb-universe-mobile.webp');--scene:min(98vw,50svh);--top:calc(max(14px,env(safe-area-inset-top)) + 58px)}
  .rb-home__topbar{top:max(12px,env(safe-area-inset-top))}
  .rb-home nav,.rb-home .wide{display:none}
  .rb-home__brand{column-gap:6px}.rb-home__brand svg{width:36px}.rb-home__brand small{font-size:7px}.rb-home__brand strong{font-size:15px}
  .rb-home__enter{font-size:10px;min-height:44px;padding:0 16px}
- .rb-home__bg{top:var(--top);height:var(--scene);background-size:auto 100%;background-position:center;mask-image:linear-gradient(transparent,#000 10%,#000 78%,transparent)}
+ .rb-home__bg{top:var(--top);height:var(--scene);background-size:auto 100%;background-position:53% center;mask-image:linear-gradient(transparent,#000 10%,#000 78%,transparent)}
  .rb-home__shade{top:var(--top);height:var(--scene);background:radial-gradient(ellipse 55% 70% at center,transparent 70%,#020910 100%)}
  .rb-home__gateway{inset:var(--top) 10% auto;height:calc(var(--scene) * .87)}
- .rb-home__stage{align-content:center;padding:calc(var(--top) + var(--scene) * .92) var(--gutter) max(22px,env(safe-area-inset-bottom))}
- .rb-home__copy{width:100%;min-width:0;text-align:center}
+ .rb-home__stage{align-content:start;padding:calc(var(--top) + var(--scene) * .99) var(--gutter) max(22px,env(safe-area-inset-bottom))}
+ .rb-home__copy{width:100%;min-width:0;text-align:center;align-self:start}
  .rb-home__eyebrow{justify-content:center;margin-bottom:12px;font-size:clamp(8px,2.1vw,11px)}
  .rb-home__eyebrow:before,.rb-home__eyebrow:after{content:"";width:22px;height:1px;background:currentColor}
  .rb-home h1{font-size:clamp(32px,11.4vw,76px);line-height:1.02}
