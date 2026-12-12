@@ -287,7 +287,7 @@ try{
  await visit('/','.rb-home h1');
  const art=await page.evaluate(async()=>{const home=document.querySelector('.rb-home');const css=getComputedStyle(home).getPropertyValue('--rb-universe-art');const source=css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];if(!source)return null;const image=new Image();image.src=source;await image.decode();return {source,width:image.naturalWidth,height:image.naturalHeight};});assert.ok(art&&art.width===1080&&art.height>650&&art.source.includes('rb-universe-mobile.webp'),'Mobile artwork missing or wrong variant');
  if(!authRequired){
-   await visit('/gallery.html#originals','.rb-prints button');
+   await visit('/gallery.html#originals','#originals[open] .rb-prints');
    assert.equal(await page.locator('.rb-prints button').count(),17);
    const files=await page.locator('.rb-prints img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{img.loading='eager';await img.decode();return img.currentSrc;})));
    assert.equal(new Set(files).size,17);
