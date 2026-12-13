@@ -6,3 +6,21 @@
 .seller-orders li{border:var(--studio-line);padding:18px;border-radius:18px;background:#112026;display:grid;gap:6px}
 .seller-orders li strong{font:600 22px Georgia;color:var(--studio-gold);margin-bottom:4px}
 .seller-orders li small,.seller-orders [role=status]{color:#b5ceca}
+
+.store-private{min-height:100dvh;box-sizing:border-box;padding:clamp(14px,4vw,32px);background:#07110f;color:#f7f3e8;font-family:system-ui,sans-serif}
+.store-private-back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px;color:#f9d98b}
+.store-private-status{margin:0;color:#f6e3ad}.store-private-status:empty{display:none}
+.store-private-card{max-width:58rem;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;border:1px solid #5b5639;border-radius:18px;background:#101d19}
+.store-private-card figure{margin:0;background:#0e1b15}
+.store-private-card img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.store-private-copy{padding:clamp(16px,4vw,28px);min-width:0}
+.store-private-copy h1{margin:6px 0 12px;font:700 clamp(1.65rem,4vw,2.5rem)/1.1 Georgia,serif;overflow-wrap:anywhere}
+.store-private-copy h2{margin:16px 0 8px;font-size:1rem}
+.store-private-kicker,.store-private-price span{font-size:.72rem;font-weight:750;letter-spacing:.08em;color:#f4d07c}
+.store-private-price{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0}
+.store-private-price strong{font-size:1.45rem}.store-private-price span{padding:6px 8px;border:1px solid #78643c;border-radius:6px}
+.store-private-description,.store-private-copy li{line-height:1.55;color:#e5e8e0}
+.store-private-copy ul{padding-inline-start:20px;margin:0}.store-private-note{font-size:.84rem;line-height:1.5;color:#c2d1c7;margin:16px 0 0}
+@media(min-width:680px){.store-private-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}}
+/* The floating progression toggle must not obscure draft price on short phones. */
+body:has(.store-private) #rbXpDock{display:none}

@@ -1,0 +1,51 @@
+import {createHash} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {serverConnection} from '../../packages/config/src/server-connection.js';
+
+const PRODUCTION_ORIGIN='https://xfsrqomsiulswbalgknx.supabase.co';
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const DIGEST=/^[0-9a-f]{64}$/;
+const COVER=/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/;
+
+export function isPrivatePreviewOwner(id,digest){
+ return typeof digest==='string'&&DIGEST.test(digest)&&typeof id==='string'&&UUID.test(id)&&createHash('sha256').update(id.toLowerCase()).digest('hex')===digest;
+}
+
+export function readStorePreview(raw){
+ if(typeof raw!=='string'||raw.length>58000)throw Error('preview_unavailable');
+ const d=JSON.parse(raw);
+ const text=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
+ if(!d||!text(d.name,100)||!text(d.coverAlt,180)||!text(d.description,750)||
+   !Number.isSafeInteger(d.priceCents)||d.priceCents<1||d.priceCents>1000000||d.currency!=='USD'||
+   !text(d.cover,56000)||!COVER.test(d.cover)||!Array.isArray(d.files)||!d.files.length||d.files.length>8||!d.files.every(x=>text(x,120)))throw Error('preview_unavailable');
+ const {name,priceCents,currency,cover,coverAlt,description,files}=d;
+ return {name,priceCents,currency,cover,coverAlt,description,files};
+}
+
+export function createPrivatePreviewHandler({connect=serverConnection,verify=verifyUser,env=process.env}={}){
+ return async function handler(req,res){
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  res.setHeader('Cache-Control','private, no-store, max-age=0');
+  res.setHeader('Vary','Authorization');
+  res.setHeader('X-Robots-Tag','noindex, nofollow');
+  const send=(status,body)=>{res.statusCode=status;res.end(JSON.stringify(body));};
+  if(req.method!=='GET'){res.setHeader('Allow','GET');return send(405,{error:'method_not_allowed'});}
+  const token=/^Bearer ([^\s]{1,10000})$/.exec(String(req.headers.authorization??''))?.[1];
+  if(!token)return send(401,{error:'sign_in_required'});
+  const {url,pub}=connect();
+  if(url!==PRODUCTION_ORIGIN||!pub)return send(503,{error:'preview_unavailable'});
+  try{
+   const id=await verify(url,pub,token);
+   if(!id)return send(401,{error:'sign_in_required'});
+   if(!isPrivatePreviewOwner(id,env.RB_STORE_PREVIEW_OWNER_DIGEST))return send(404,{error:'preview_not_available'});
+   return send(200,readStorePreview(env.RB_STORE_PREVIEW_DRAFT_JSON));
+  }catch{return send(503,{error:'preview_unavailable'});}
+ };
+}
+async function verifyUser(url,key,token){
+ const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(6500)})}});
+ const {data,error}=await client.auth.getUser(token);
+ if(error){if([400,401,403].includes(Number(error.status)))return null;throw error;}
+ return data.user?.id??null;
+}
+export default createPrivatePreviewHandler();

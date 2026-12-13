@@ -97,3 +97,30 @@ import {authorizeStoreDownload,PRIVATE_BUCKET,LINK_SECONDS} from '../api/store/d
  assert.deepEqual(calls,['verify','resolve']);
  console.log('Store private downloads: verified session and paid-order mapping before a short-lived private link.');
 }
+
+import {createPrivatePreviewHandler} from '../api/store/private-preview.js';
+{
+ const owner='11111111-1111-4111-8111-111111111111', other='22222222-2222-4222-8222-222222222222';
+ const digest=crypto.createHash('sha256').update(owner).digest('hex');
+ const draft={name:'Private fixture',priceCents:299,currency:'USD',cover:'data:image/webp;base64,AA==',coverAlt:'Fixture',description:'Example preview',files:['Fixture PNG'],privateNotes:'never serialized'};
+ const env={RB_STORE_PREVIEW_OWNER_DIGEST:digest,RB_STORE_PREVIEW_DRAFT_JSON:JSON.stringify(draft)};
+ let origin='https://xfsrqomsiulswbalgknx.supabase.co',activeCalls=0;
+ const handler=createPrivatePreviewHandler({env,connect:()=>({url:origin,pub:'fixture'}),verify:async(_url,_key,t)=>{activeCalls++;return t==='owner'?owner:t==='other'?other:null;}});
+ const call=async(token,method='GET')=>{
+  const headers={};let payload;
+  const res={statusCode:0,setHeader(k,v){headers[k]=v;},end(data){payload=JSON.parse(data);}};
+  await handler({method,headers:token?{authorization:'Bearer '+token}:{}},res);
+  return {status:res.statusCode,headers,payload};
+ };
+ assert.equal((await call()).status,401);
+ assert.equal((await call('owner','POST')).status,405);
+ assert.equal(activeCalls,0);
+ assert.equal((await call('invalid')).status,401);
+ const denied=await call('other');assert.equal(denied.status,404);assert.equal(denied.payload.cover,undefined);
+ const approved=await call('owner');assert.equal(approved.status,200);assert.equal(approved.payload.priceCents,299);
+ assert.equal(approved.payload.privateNotes,undefined);assert.match(approved.headers['Cache-Control'],/no-store/);assert.equal(approved.headers.Vary,'Authorization');
+ env.RB_STORE_PREVIEW_OWNER_DIGEST='';assert.equal((await call('owner')).status,404);
+ env.RB_STORE_PREVIEW_OWNER_DIGEST=digest;env.RB_STORE_PREVIEW_DRAFT_JSON='{';assert.equal((await call('owner')).status,503);
+ origin='https://wrong-project.invalid';const before=activeCalls;assert.equal((await call('owner')).status,503);assert.equal(activeCalls,before);
+ console.log('Store private preview: exact verified owner only, no public payload, no mutation or cache.');
+}

@@ -7,6 +7,7 @@ import '../creator/creator-layout.css';
 import {entryPath} from '../creator/dimension-routes';
 import './store.css';
 import {DOWNLOADS_ROUTE,mountStoreDownloads} from './store.downloads';
+import {PRIVATE_PREVIEW_ROUTE,mountPrivateStorePreview} from './store.private-preview';
 
 type Product={id:string;seller_id:string|null;title:string;description:string|null;category:string|null;product_type:string|null;fulfillment_type:string|null;price_cents:number|null;currency:string|null;image_url:string|null;cover_url:string|null;media_url:string|null;preview_url:string|null;inventory_count:number|null;is_digital:boolean|null;is_local:boolean|null;is_featured:boolean|null;city:string|null;state:string|null;location_label:string|null;views:number|null;likes:number|null;sales_count:number|null;marketing_emoji:string|null;created_at:string|null;seller_name:string|null;seller_avatar_url:string|null;seller_rank:string|null};
 type CartRow={product_id:string;quantity:number;price_cents:number;currency:string};
@@ -26,6 +27,12 @@ export async function mount():Promise<void>{
  const isCurrent=()=>identity.current()&&!disposed&&root.dataset.pageEpoch===mountEpoch&&root.dataset.pageOwner==='rich-bizness-store-v2';
  const auth=getAuthSnapshot(),user=auth.user,userId=user?.id??null;
  const params=new URLSearchParams(location.search);
+ if(params.get('view')==='private-preview'){
+  if(!userId){identity.dispose();location.replace('/tap-in.html?next='+encodeURIComponent(PRIVATE_PREVIEW_ROUTE));return;}
+  const stop=mountPrivateStorePreview(root,userId,isCurrent);
+  (window as CleanupHost).__rbPageCleanup=()=>{if(disposed)return;disposed=true;stop();identity.dispose();};
+  return;
+ }
  if(params.get('view')==='downloads'){
   if(!userId){identity.dispose();location.replace('/tap-in.html?next='+encodeURIComponent(DOWNLOADS_ROUTE));return;}
   const stop=mountStoreDownloads(root,userId,isCurrent);
