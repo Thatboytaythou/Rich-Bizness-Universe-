@@ -1,51 +1,228 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
+import './creator-layout.css';
 import './creator-dimensions.css';
 
 type DimensionKey = 'on_the_go' | 'dash_businesses' | 'private_world' | 'movies';
 type Rule = { route_key:string; route_path:string; entry_cost_cents:number|null; metadata:Record<string,unknown>|null };
-type Access = { id:string; dimension_key:DimensionKey; status:string; fee_cents:number; currency:string; approved_at:string|null; expires_at:string|null };
-type Snapshot = { rules?:Rule[]; access?:Access[]; profile?:Record<string,unknown> };
-type WorkspaceCard = { eyebrow:string; title:string; body:string; href:string; stat:string; icon:string };
+type Access = { id:string; dimension_key:DimensionKey; status:string; fee_cents:number; currency:string; approved_at:string|null; expires_at:string|null; starts_at?:string|null; revoked_at?:string|null; metadata?:{request_history?:Array<{reason?:string}>} };
+type Snapshot = { rules:Rule[]; access:Access[]; profile?:{id?:string} };
+type WorkspaceCard = { eyebrow:string; title:string; body:string; href:string };
 
 const OWNER = 'rich-bizness-creator-dimensions-v3';
-const DETAILS: Record<DimensionKey,{label:string;eyebrow:string;description:string;icon:string;cards:WorkspaceCard[]}> = {
-  on_the_go:{label:'On The Go',eyebrow:'MOBILE EARNINGS DIMENSION',description:'Local rides, pickups, deliveries, driver sessions, dispatch and creator mobility tools.',icon:'⚡',cards:[{eyebrow:'DRIVER MODE',title:'Open Driver Sessions',body:'Start or manage mobile earning sessions, availability and service status.',href:'/on-the-go-dash.html?mode=provider',stat:'PROVIDER MODE',icon:'🚘'},{eyebrow:'DISPATCH',title:'Pickup + Delivery Board',body:'Connect local delivery, pickup and creator service opportunities.',href:'/on-the-go-dash.html#marketplace',stat:'SERVICE LISTINGS',icon:'📍'},{eyebrow:'EARNINGS',title:'Mobility Revenue',body:'Review available, pending and paid creator earnings from one place.',href:'/creator.html?lane=money',stat:'WALLET CONNECTED',icon:'💵'},{eyebrow:'IDENTITY',title:'Driver Profile',body:'Keep the public profile, avatar and Rich identity connected to every job.',href:'/edit-profile.html',stat:'RICH ID',icon:'🪪'}]},
-  dash_businesses:{label:'Dash Businesses',eyebrow:'BUSINESS NETWORK DIMENSION',description:'Private seller operations, local business dashboards, service drops, orders and paid growth tools.',icon:'🏙️',cards:[{eyebrow:'OPERATIONS',title:'Business Command',body:'Control seller identity, service listings and private business operations.',href:'/rb-secret-door.html?room=businesses',stat:'ORGANIZATIONS',icon:'🏢'},{eyebrow:'ORDERS',title:'Store',body:'Browse products and review your marketplace activity.',href:'/store.html',stat:'MARKETPLACE',icon:'📦'},{eyebrow:'PUBLISH',title:'Create Business Drop',body:'Launch a new product, service, promotion or seller media package.',href:'/upload.html?route=store',stat:'UPLOAD READY',icon:'⬆️'},{eyebrow:'ALERTS',title:'Business Notifications',body:'See seller, order, payout and customer activity alerts.',href:'/notifications.html',stat:'REALTIME',icon:'🔔'}]},
-  private_world:{label:'Private World',eyebrow:'MEMBERS-ONLY WORLD',description:'A protected social and Meta layer for approved members, private rooms, events and premium experiences.',icon:'◎',cards:[{eyebrow:'WORLD',title:'Enter Meta Universe',body:'Open the connected Meta command center and private world inventory.',href:'/meta.html',stat:'WORLD LINK',icon:'🪐'},{eyebrow:'COMMUNITY',title:'Private Rich-DM',body:'Message members, create direct conversations and launch calls.',href:'/messages.html',stat:'DIRECT MESSAGES',icon:'💨'},{eyebrow:'EVENTS',title:'Private Live Events',body:'Launch members-only broadcasts and protected watch experiences.',href:'/live.html',stat:'LIVEKIT READY',icon:'◉'},{eyebrow:'IDENTITY',title:'Avatar Lobby',body:'Enter the 3D avatar lobby connected to the private world identity.',href:'/avatar-characters.html',stat:'3D AVATAR',icon:'🧍'}]},
-  movies:{label:'Movies',eyebrow:'CINEMA DIMENSION',description:'Premium screenings, creator premieres, watch rooms, releases and protected movie experiences.',icon:'🎬',cards:[{eyebrow:'SCREEN',title:'Global Entertainment',body:'Browse official movie, television and audio destinations.',href:'/rb-secret-door.html?room=movie-room',stat:'MEDIA DIRECTORY',icon:'📺'},{eyebrow:'PREMIERE',title:'Launch Premiere',body:'Prepare a protected live premiere with chat, reactions and VIP access.',href:'/live.html',stat:'PREMIERE MODE',icon:'🔥'},{eyebrow:'RELEASE',title:'Upload Movie Drop',body:'Register a new video, cover, trailer or protected creator release.',href:'/upload.html?route=gallery',stat:'MEDIA PIPELINE',icon:'🎞️'},{eyebrow:'AUDIENCE',title:'Cinema Alerts',body:'Review viewer, member, reaction and premiere notifications.',href:'/notifications.html',stat:'AUDIENCE LIVE',icon:'🍿'}]}
+const DETAILS: Record<DimensionKey,{label:string;description:string;cards:WorkspaceCard[]}> = {
+  on_the_go:{label:'On The Go',description:'Manage rides, local deliveries and driver sessions.',cards:[{eyebrow:'DRIVER MODE',title:'Open Driver Sessions',body:'Start or manage mobile earning sessions, availability and service status.',href:'/on-the-go-dash.html?mode=provider'},{eyebrow:'DISPATCH',title:'Pickup + Delivery Board',body:'Connect local delivery, pickup and creator service opportunities.',href:'/on-the-go-dash.html#marketplace'},{eyebrow:'EARNINGS',title:'Mobility Revenue',body:'Review available, pending and paid creator earnings from one place.',href:'/creator.html?lane=money'},{eyebrow:'IDENTITY',title:'Driver Profile',body:'Keep the public profile, avatar and Rich identity connected to every job.',href:'/edit-profile.html'}]},
+  dash_businesses:{label:'Dash Businesses',description:'Run your business, publish services and track orders.',cards:[{eyebrow:'OPERATIONS',title:'Business Command',body:'Control seller identity, service listings and private business operations.',href:'/rb-secret-door.html?room=businesses'},{eyebrow:'ORDERS',title:'Store',body:'Browse products and review your marketplace activity.',href:'/store.html'},{eyebrow:'PUBLISH',title:'Create Business Drop',body:'Launch a new product, service, promotion or seller media package.',href:'/upload.html?route=store'},{eyebrow:'ALERTS',title:'Business Notifications',body:'See seller, order, payout and customer activity alerts.',href:'/notifications.html'}]},
+  private_world:{label:'Private World',description:'Meet members in private rooms and host live events.',cards:[{eyebrow:'WORLD',title:'Enter Meta Universe',body:'Open the connected Meta command center and private world inventory.',href:'/meta.html'},{eyebrow:'COMMUNITY',title:'Private Rich-DM',body:'Message members, create direct conversations and launch calls.',href:'/messages.html'},{eyebrow:'EVENTS',title:'Private Live Events',body:'Launch members-only broadcasts and protected watch experiences.',href:'/live.html'},{eyebrow:'IDENTITY',title:'Avatar Lobby',body:'Enter the 3D avatar lobby connected to the private world identity.',href:'/avatar.html'}]},
+  movies:{label:'Movies',description:'Plan premieres, share releases and host screenings.',cards:[{eyebrow:'SCREEN',title:'Global Entertainment',body:'Browse official movie, television and audio destinations.',href:'/rb-secret-door.html?room=movie-room'},{eyebrow:'PREMIERE',title:'Launch Premiere',body:'Prepare a protected live premiere with chat, reactions and VIP access.',href:'/live.html'},{eyebrow:'RELEASE',title:'Upload Movie Drop',body:'Register a new video, cover, trailer or protected creator release.',href:'/upload.html?route=gallery'},{eyebrow:'AUDIENCE',title:'Cinema Alerts',body:'Review viewer, member, reaction and premiere notifications.',href:'/notifications.html'}]}
 };
 
-const money=(cents:number|null|undefined,currency='usd')=>new Intl.NumberFormat('en-US',{style:'currency',currency:currency.toUpperCase()}).format(Number(cents??0)/100);
-const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[c]??c));
-const isDimension=(value:string|null):value is DimensionKey=>Boolean(value&&Object.prototype.hasOwnProperty.call(DETAILS,value));
+const keys=Object.keys(DETAILS) as DimensionKey[];
+const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
+function price(cents:number|null|undefined,currency='usd'){
+  if(typeof cents!=='number'||!Number.isSafeInteger(cents)||cents<0)return null;
+  try{return new Intl.NumberFormat('en-US',{style:'currency',currency}).format(cents/100);}
+  catch{return null;}
+}
+
+// The account vault and approval for a specific space are independent.
+function accessState(row:Access|undefined,now:number){
+  if(!row)return 'locked';
+  if(row.status==='pending')return 'pending';
+  if(row.status==='expired' && row.metadata?.request_history?.at(-1)?.reason==='owner_requested_reset')return 'reset';
+  if(row.status!=='active')return ['expired','denied','revoked'].includes(row.status)?row.status:'unverified';
+  if(row.revoked_at)return 'revoked';
+  if(row.expires_at!=null && !(Date.parse(row.expires_at)>now))return 'expired';
+  if(row.starts_at!=null && !(Date.parse(row.starts_at)<=now))return 'scheduled';
+  return 'active';
+}
 
 export async function mount():Promise<void>{
-  const root=document.querySelector<HTMLElement>('#app'); if(!root) throw new Error('Missing #app');
-  const mountEpoch=root.dataset.pageEpoch??'';
-  let destroyed=false;
-  const isCurrent=()=>!destroyed&&getAuthSnapshot().user?.id===user?.id&&root.dataset.pageOwner===OWNER&&root.dataset.pageEpoch===mountEpoch;
+  const root=document.querySelector<HTMLElement>('#app');
+  if(!root)throw new Error('Missing #app');
   if(root.dataset.pageOwner!==OWNER)return;
   const user=getAuthSnapshot().user;
   if(!user){location.replace('/tap-in.html?next=%2Fcreator-dimensions.html');return;}
+  const mountEpoch=root.dataset.pageEpoch??'';
+  const lifetime=new AbortController();
+  const isCurrent=()=>!lifetime.signal.aborted && getAuthSnapshot().user?.id===user.id &&
+    root.dataset.pageOwner===OWNER && root.dataset.pageEpoch===mountEpoch;
   const params=new URLSearchParams(location.search);
-  const requested=isDimension(params.get('dimension'))?params.get('dimension') as DimensionKey:null;
-  const mode=params.get('mode');
-  root.innerHTML=`<main class="dimension-shell"><div class="dimension-wrap"><header class="dimension-head"><a href="/creator.html">←</a><div><p>RICH BIZNESS SECRET CREATOR GATE</p><h1>Creator Dimensions</h1><a href="/rb-secret-door.html">World directory</a></div><span id="dimensionState" class="dimension-live">SECURE</span></header><section id="dimensionHero" class="dimension-hero"><div><span>ADMIN APPROVAL · PAID ACCESS · PRIVATE ROUTES</span><h2 id="dimensionHeroTitle">ENTER ANOTHER DIMENSION</h2><p id="dimensionHeroCopy">Explore four creator spaces. Open the world directory for classes and local services.</p></div></section><section id="dimensionSummary" class="dimension-summary"></section><section id="dimensionGrid" class="dimension-grid"></section><p id="dimensionStatus" class="dimension-status" role="status"></p></div></main>`;
-  const grid=root.querySelector<HTMLElement>('#dimensionGrid')!,summary=root.querySelector<HTMLElement>('#dimensionSummary')!,status=root.querySelector<HTMLElement>('#dimensionStatus')!,state=root.querySelector<HTMLElement>('#dimensionState')!,hero=root.querySelector<HTMLElement>('#dimensionHero')!,heroTitle=root.querySelector<HTMLElement>('#dimensionHeroTitle')!,heroCopy=root.querySelector<HTMLElement>('#dimensionHeroCopy')!;
-  let loading=false,queued=false,refreshTimer:number|undefined,entryAwarded=false,requesting=false;
+  const keyParam=params.get('dimension');
+  const requested=keys.find(k=>k===keyParam);
+  const entering=params.get('mode')==='enter'?requested:undefined;
+  root.innerHTML=`<main class="dimension-shell"><div class="dimension-wrap">
+    <header class="dimension-head" data-creator-header>
+      <a href="/creator.html" aria-label="Back to Creator Studio">←</a><h1>Creator Dimensions</h1>
+    </header>
+    <section id="dimensionHero" class="dimension-hero" aria-labelledby="dimensionHeroTitle">
+      <div><span id="dimensionState">Creator access</span>
+        <h2 id="dimensionHeroTitle">Beyond the door</h2>
+        <p id="dimensionHeroCopy">Each space has its own access request. Check the fee and approval status below.</p>
+        <a id="dimensionDirectory" href="/rb-secret-door.html">World directory ↗</a>
+      </div>
+    </section>
+    <section id="dimensionSummary" class="dimension-summary" aria-label="Your access"></section>
+    <div class="dimension-check">
+      <p id="dimensionStatus" role="status"></p>
+      <button type="button" id="dimensionRefresh">Refresh access</button>
+    </div>
+    <section id="dimensionGrid" class="dimension-grid" aria-label="Creator spaces"></section>
+  </div></main>`;
+  const el=(id:string)=>root.querySelector<HTMLElement>('#'+id)!;
+  const grid=el('dimensionGrid'),summary=el('dimensionSummary'),status=el('dimensionStatus');
+  const hero=el('dimensionHero'),directory=el('dimensionDirectory') as HTMLAnchorElement;
+  const retry=el('dimensionRefresh') as HTMLButtonElement;
+  let loading=false,requesting=false,queued=false,entryAwarded=false,firstVisit=true;
+  let refreshTimer:number|undefined,expiryTimer:number|undefined;
   let channel:ReturnType<typeof supabase.channel>|null=null;
-  const setStatus=(message:string,error=false)=>{if(!isCurrent())return;status.textContent=message;status.dataset.error=String(error);};
-  const requestAccess=async(key:DimensionKey)=>{if(!isCurrent()||loading||requesting)return;requesting=true;grid.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);setStatus('CREATING SECURE ACCESS REQUEST…');try{const{error}=await supabase.rpc('rb_creator_request_dimension',{p_dimension_key:key});if(!isCurrent())return;if(error){setStatus('Access request could not be confirmed. Refresh before trying again.',true);return;}setStatus('REQUEST SENT — ADMIN APPROVAL AND PAYMENT CONFIRMATION REQUIRED');await load();}catch{setStatus('Access request could not be confirmed. Refresh before trying again.',true);}finally{requesting=false;}};
-  const renderWorkspace=async(key:DimensionKey,access:Access,profile:Record<string,unknown>)=>{if(!isCurrent())return;const detail=DETAILS[key];hero.dataset.dimension=key;heroTitle.textContent=detail.label.toUpperCase();heroCopy.textContent=detail.description;state.textContent='ACCESS ACTIVE';summary.innerHTML=`<article><small>DIMENSION</small><strong>${esc(detail.label)}</strong></article><article><small>STATUS</small><strong>${esc(access.status.toUpperCase())}</strong></article><article><small>ACCESS FEE</small><strong>${money(access.fee_cents,access.currency)}</strong></article><article><small>RICH ID</small><strong>${esc(profile.display_name||profile.username||'CREATOR')}</strong></article>`;grid.className='dimension-grid workspace-grid';grid.innerHTML=detail.cards.map(card=>`<article class="dimension-card workspace-card active"><div class="dimension-icon">${card.icon}</div><span>${esc(card.eyebrow)}</span><h3>${esc(card.title)}</h3><p>${esc(card.body)}</p><div class="dimension-meta"><strong>${esc(card.stat)}</strong><em>CONNECTED</em></div><a class="dimension-btn primary" href="${esc(card.href)}">OPEN SYSTEM</a></article>`).join('');if(!entryAwarded){entryAwarded=true;void supabase.rpc('rb_award_xp',{p_event_key:'section_visit',p_section:'creator',p_source_table:'creator_dimension_access',p_source_id:access.id,p_amount:8});}setStatus(`${detail.label.toUpperCase()} DIMENSION ONLINE`);};
-  const renderGate=(rules:Rule[],accessRows:Access[],profile:Record<string,unknown>)=>{if(!isCurrent())return;const accessMap=new Map(accessRows.map(row=>[row.dimension_key,row]));hero.dataset.dimension='gate';heroTitle.textContent='Beyond the door';heroCopy.textContent='Four protected creator systems. Pricing comes from secured route rules; payment state and approval remain server controlled.';summary.innerHTML=`<article><small>DIMENSIONS</small><strong>4</strong></article><article><small>ACTIVE</small><strong>${accessRows.filter(row=>row.status==='active'&&(!row.expires_at||new Date(row.expires_at)>new Date())).length}</strong></article><article><small>PENDING</small><strong>${accessRows.filter(row=>row.status==='pending').length}</strong></article><article><small>VAULT</small><strong>${profile.vault_unlocked?'UNLOCKED':'SECURE'}</strong></article>`;grid.className='dimension-grid';grid.innerHTML=(Object.keys(DETAILS) as DimensionKey[]).map(key=>{const detail=DETAILS[key];const rule=rules.find(row=>row.route_key===`dimension_${key}`);const access=accessMap.get(key);const fee=rule?.entry_cost_cents;const priceKnown=typeof fee==='number'&&Number.isSafeInteger(fee)&&fee>=0;const active=access?.status==='active'&&(!access.expires_at||new Date(access.expires_at)>new Date());const pending=access?.status==='pending';const badge=active?'ACCESS ACTIVE':pending?'APPROVAL PENDING':access?.status?access.status.toUpperCase():'LOCKED';return `<article class="dimension-card ${active?'active':''}"><div class="dimension-icon">${detail.icon}</div><span>${esc(detail.eyebrow)}</span><h3>${esc(detail.label)}</h3><p>${esc(detail.description)}</p><div class="dimension-meta"><strong>${priceKnown?money(fee):'PRICE UNAVAILABLE'}</strong><em>${esc(badge)}</em></div>${active?`<button class="dimension-btn primary" data-enter="${key}">ENTER DIMENSION</button>`:`<button class="dimension-btn" data-request="${key}" ${pending||!priceKnown?'disabled':''}>${pending?'REQUEST PENDING':!priceKnown?'CHECK BACK':'REQUEST ACCESS'}</button>`}</article>`;}).join('');state.textContent=profile.vault_unlocked?'VAULT UNLOCKED':'SECURE';grid.querySelectorAll<HTMLButtonElement>('[data-request]').forEach(button=>button.onclick=()=>void requestAccess(button.dataset.request as DimensionKey));grid.querySelectorAll<HTMLButtonElement>('[data-enter]').forEach(button=>button.onclick=()=>location.assign(`/creator-dimensions.html?dimension=${encodeURIComponent(button.dataset.enter||'')}&mode=enter`));};
-  const load=async()=>{if(!isCurrent())return;if(loading){queued=true;return;}loading=true;grid.replaceChildren();summary.replaceChildren();state.textContent='VERIFYING';setStatus('VERIFYING DIMENSION ACCESS…');try{const{data,error}=await supabase.rpc('rb_creator_dimension_snapshot');if(!isCurrent())return;if(error||!data){state.textContent='UNVERIFIED';setStatus('Dimension access could not be verified. No access or price is confirmed.',true);return;}const snapshot=data as Snapshot;const rules=snapshot.rules??[],accessRows=snapshot.access??[],profile=snapshot.profile??{};if(requested&&mode==='enter'){const access=accessRows.find(row=>row.dimension_key===requested);const active=access?.status==='active'&&(!access.expires_at||new Date(access.expires_at)>new Date());if(active&&access)await renderWorkspace(requested,access,profile);else{renderGate(rules,accessRows,profile);setStatus('ACTIVE ACCESS REQUIRED FOR THIS DIMENSION',true);}}else renderGate(rules,accessRows,profile);}catch{if(isCurrent()){grid.replaceChildren();summary.replaceChildren();state.textContent='UNVERIFIED';setStatus('Dimension access could not be verified. No access or price is confirmed.',true);}}finally{loading=false;if(queued&&isCurrent()){queued=false;void load();}}};
+  const setStatus=(message:string,error=false)=>{
+    if(!isCurrent())return;
+    status.textContent=message;
+    status.dataset.error=String(error);
+  };
+  function setHero(key?:DimensionKey){
+    hero.dataset.dimension=key??'gate';
+    el('dimensionState').textContent=key?'Access active':'Creator access';
+    el('dimensionHeroTitle').textContent=key?DETAILS[key].label:'Beyond the door';
+    el('dimensionHeroCopy').textContent=key?DETAILS[key].description:'Each space has its own access request. Check the fee and approval status below.';
+    directory.href=key?'/creator-dimensions.html':'/rb-secret-door.html';
+    directory.textContent=key?'← All dimensions':'World directory ↗';
+  }
+  const stat=(title:string,value:string)=>`<article><strong>${esc(value)}</strong><small>${title}</small></article>`;
+  function renderWorkspace(key:DimensionKey,access:Access){
+    const detail=DETAILS[key];
+    setHero(key);
+    summary.innerHTML=stat('Access','Active')+stat('Entry fee',price(access.fee_cents,access.currency)??'Unreported')+stat('Tools',String(detail.cards.length));
+    grid.innerHTML=detail.cards.map(card=>`<article class="dimension-card workspace-card">
+      <span class="dimension-kind">${esc(card.eyebrow)}</span><h3>${esc(card.title)}</h3>
+      <p>${esc(card.body)}</p>
+      <a class="dimension-btn primary" href="${esc(card.href)}" aria-label="Open ${esc(card.title)}">Open ↗</a>
+    </article>`).join('');
+    if(!entryAwarded){
+      entryAwarded=true;
+      void supabase.rpc('rb_award_xp',{p_event_key:'section_visit',p_section:'creator',p_source_table:'creator_dimension_access',p_source_id:access.id,p_amount:8});
+    }
+    if(access.expires_at){
+      const expires=Date.parse(access.expires_at);
+      const check=()=>{
+        if(!isCurrent())return;
+        const left=expires-Date.now();
+        if(left>0){expiryTimer=window.setTimeout(check,Math.min(left,2147483647));return;}
+        grid.replaceChildren();summary.replaceChildren();setHero();void load();
+      };
+      check();
+    }
+    setStatus(detail.label+' is open.');
+  }
+  function renderGate(rules:Rule[],access:Access[],now:number){
+    setHero();
+    const spaces=keys.map(key=>{
+      const row=access.find(a=>a.dimension_key===key);
+      const rule=rules.find(r=>r.route_key==='dimension_'+key);
+      return {key,row,amount:price(rule?.entry_cost_cents),state:accessState(row,now)};
+    });
+    const count=(value:string)=>String(spaces.filter(space=>space.state===value).length);
+    summary.innerHTML=stat('Dimensions',String(spaces.length))+stat('Active',count('active'))+stat('Pending',count('pending'));
+    grid.innerHTML=spaces.map(({key,row,amount,state})=>{
+      const detail=DETAILS[key],active=state==='active',pending=state==='pending';
+      const prior=state==='reset'||state==='expired'||state==='denied'||state==='revoked';
+      const label=state==='reset'?'Reset':state==='locked'?'Not requested':state;
+      const canApply=amount!==null && (state==='locked'||prior) && row?.status!=='active';
+      const fee=active||pending?price(row?.fee_cents,row?.currency):amount;
+      const action=active
+        ? `<a class="dimension-btn primary" data-enter="${key}" href="/creator-dimensions.html?dimension=${key}&amp;mode=enter">Enter ${esc(detail.label)} →</a>`
+        :canApply
+          ? `<button type="button" class="dimension-btn" data-request="${key}" aria-label="${prior?'Request again':'Request access'} for ${esc(detail.label)}">${prior?'Request again':'Request access'}</button>`
+          : `<span class="dimension-note">${pending?'Awaiting approval':state==='scheduled'?'Opens on your start date':!amount?'Price unavailable':'Access needs review'}</span>`;
+      return `<article class="dimension-card" id="space-${key}" data-state="${esc(state)}" tabindex="-1">
+        <div class="dimension-title"><h3>${esc(detail.label)}</h3><span>${esc(label)}</span></div>
+        <p>${esc(detail.description)}</p>
+        <div class="dimension-meta"><div><small>Entry fee</small><strong>${esc(fee??'Unavailable')}</strong></div>${action}</div>
+      </article>`;
+    }).join('');
+    for(const button of grid.querySelectorAll<HTMLButtonElement>('[data-request]')){
+      const key=keys.find(k=>k===button.dataset.request);
+      if(key)button.onclick=()=>void requestAccess(key,button);
+    }
+    if(entering)setStatus('You need active access to enter '+DETAILS[entering].label+'.',true);
+    else if(spaces.some(space=>space.state==='reset'))setStatus('You can apply again for reset spaces.');
+    else setStatus('Access checked.');
+    if(requested&&firstVisit){
+      const target=el('space-'+requested);
+      target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+    }
+  }
+  function syncButtons(){
+    retry.disabled=loading||requesting;
+    grid.querySelectorAll<HTMLButtonElement>('[data-request]').forEach(b=>b.disabled=loading||requesting||b.dataset.uncertain==='true');
+  }
+  async function requestAccess(key:DimensionKey,button:HTMLButtonElement){
+    if(!isCurrent()||loading||requesting||button.disabled)return;
+    requesting=true;syncButtons();
+    button.textContent='Sending…';setStatus('Sending request for '+DETAILS[key].label+'…');
+    let confirmed=false;
+    try{
+      const {data,error}=await supabase.rpc('rb_creator_request_dimension',{p_dimension_key:key});
+      const result=data as {ok?:boolean;access?:Access}|null;
+      if(!isCurrent())return;
+      confirmed=!error && result?.ok===true && result.access?.dimension_key===key;
+    }catch{/* An uncertain response must be checked before submitting again. */}
+    finally{requesting=false;}
+    if(!isCurrent())return;
+    if(!confirmed){
+      button.dataset.uncertain='true';button.textContent='Check status';
+      setStatus('Could not confirm your request. Refresh access before trying again.',true);
+      syncButtons();retry.focus();return;
+    }
+    await load();
+  }
+  async function load(){
+    if(!isCurrent())return;
+    if(loading||requesting){queued=true;return;}
+    queued=false;loading=true;syncButtons();setStatus('Checking access…');
+    try{
+      const {data,error}=await supabase.rpc('rb_creator_dimension_snapshot');
+      if(!isCurrent())return;
+      const snapshot=data as Snapshot|null;
+      if(error||!snapshot||!Array.isArray(snapshot.rules)||!Array.isArray(snapshot.access)||
+        (snapshot.profile?.id && snapshot.profile.id!==user?.id))throw Error('Access unavailable');
+      clearTimeout(expiryTimer);
+      const now=Date.now(),row=snapshot.access.find(a=>a.dimension_key===entering);
+      if(entering&&row&&accessState(row,now)==='active')renderWorkspace(entering,row);
+      else renderGate(snapshot.rules,snapshot.access,now);
+      firstVisit=false;
+    }catch{
+      if(!isCurrent())return;
+      clearTimeout(expiryTimer);grid.replaceChildren();summary.replaceChildren();setHero();
+      setStatus('Access could not be verified. Refresh to try again.',true);
+    }finally{
+      loading=false;
+      if(isCurrent()){
+        syncButtons();
+        if(queued){queued=false;void load();}
+      }
+    }
+  }
+  const refresh=()=>{
+    if(!isCurrent()||document.visibilityState!=='visible')return;
+    clearTimeout(refreshTimer);refreshTimer=window.setTimeout(()=>void load(),180);
+  };
+  const cleanup=()=>{
+    if(lifetime.signal.aborted)return;
+    lifetime.abort();clearTimeout(refreshTimer);clearTimeout(expiryTimer);
+    if(channel)void supabase.removeChannel(channel);
+    channel=null;
+  };
+  const {signal}=lifetime;
+  (window as Window & {__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
+  window.addEventListener('pagehide',cleanup,{once:true,signal});
+  document.addEventListener('visibilitychange',refresh,{signal});
+  window.addEventListener('online',refresh,{signal});
+  retry.onclick=()=>void load();
   await load();
   if(!isCurrent())return;
-  channel=supabase.channel(`creator-dimensions:${user.id}:${mountEpoch}`).on('postgres_changes',{event:'*',schema:'public',table:'creator_dimension_access',filter:`user_id=eq.${user.id}`},()=>{clearTimeout(refreshTimer);refreshTimer=window.setTimeout(()=>void load(),180);}).subscribe();
-  const refresh=()=>{if(document.visibilityState==='visible')void load();};
-  document.addEventListener('visibilitychange',refresh);window.addEventListener('online',refresh);
-  const cleanup=()=>{if(destroyed)return;destroyed=true;document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);clearTimeout(refreshTimer);if(channel)void supabase.removeChannel(channel);channel=null;};
-  (window as Window & {__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
-  window.addEventListener('pagehide',cleanup,{once:true});window.addEventListener('beforeunload',cleanup,{once:true});
+  channel=supabase.channel(`creator-dimensions:${user.id}:${mountEpoch}`).on('postgres_changes',{
+    event:'*',schema:'public',table:'creator_dimension_access',filter:`user_id=eq.${user.id}`
+  },refresh).subscribe();
 }

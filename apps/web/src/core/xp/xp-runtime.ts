@@ -27,6 +27,14 @@ function removeStaleDocks():void{
 }
 
 function placeDock(dock:HTMLElement,section:string):void{
+  if(section==='creator'||section==='creator-dimensions'){
+    const header=document.querySelector('#app [data-creator-header]');
+    if(header){
+      dock.classList.add('rb-xp-dock--inline');
+      header.append(dock);
+      return;
+    }
+  }
   if(section==='avatar-characters'||section==='avatar'){
     const slot=document.getElementById(section==='avatar'?'alXpSlot':'acXpSlot');
     if(slot){dock.classList.add('rb-xp-dock--inline');slot.append(dock);return;}

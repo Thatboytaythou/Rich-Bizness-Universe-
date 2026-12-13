@@ -15,7 +15,21 @@ export const mountEliteCapabilities=()=>()=>{};
 export const ROUTES={portal:'/portal.html',profile:'/profile.html',feed:'/feed.html',messages:'/messages.html'};
 export const supabase={
   channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
-  async rpc(name){
+  auth:{getSession:async()=>({data:{session:{user:{id:'isolated'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
+  rpc(name,params){
+    if(name==='rb_xp_snapshot')return {abortSignal:async()=>({data:{level:8,progress_percent:32,xp_total:4200}})};
+    if(name==='rb_creator_dimension_snapshot'){
+      const rules=['on_the_go','dash_businesses','private_world','movies'].map((key,i)=>({route_key:'dimension_'+key,entry_cost_cents:5000+i*2500}));
+      if(window.noPrice)rules.pop();
+      return window.offline?{error:true}:{data:{rules,profile:{id:'isolated',vault_unlocked:true},access:window.access}};
+    }
+    if(name==='rb_creator_request_dimension'){
+      window.attempts++;
+      if(window.failRequest)return {error:true};
+      const access=window.access.find(row=>row.dimension_key===params.p_dimension_key);
+      access.status='pending';return {data:{ok:true,access}};
+    }
+    if(name==='rb_award_xp'){window.awards++;return {data:null};}
     if(name==='rb_notifications_snapshot')return {data:{notifications:[
       {id:'n1',title:'A new set is live',body:'Catch the rooftop session in Live.',type:'live',is_seen:true,is_read:false,created_at:new Date().toISOString()},
       {id:'n2',title:'New follower',body:'Nova followed you.',type:'follow',is_seen:true,is_read:true,created_at:new Date().toISOString()}],counts:{all:2,unread:1}}};
@@ -182,26 +196,55 @@ try{
    console.log('STUDIO_LAYOUT_PASS');
  }
  for(const [name,owner,dir,styles] of [
-   ['creator','rich-bizness-creator-v4','pages/creator',['creator']],
+   ['creator','rich-bizness-creator-v4','pages/creator',['creator-layout','creator']],
+   ['creator-dimensions','rich-bizness-creator-dimensions-v3','pages/creator',['creator-layout','creator-dimensions']],
    ['notifications','rich-bizness-notifications-v2','features/communications',['communications','notifications-universe']],
    ['upload','rich-bizness-upload-v3','features/upload',['upload']]
  ]){
    const base='apps/web/src/'+dir+'/';
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
-   const css='body{margin:0;background:#030b10;color:#fff;font-family:system-ui}*{box-sizing:border-box}'+styles.map(f=>readFileSync(base+f+'.css','utf8')).join('\n');
+   const creator=name==='creator'||name==='creator-dimensions';
+   const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+   const css='body{margin:0;background:#030b10;color:#fff;font-family:system-ui}*{box-sizing:border-box}'+(creator?readFileSync('apps/web/src/styles/xp-runtime.css','utf8'):'')+styles.map(f=>readFileSync(base+f+'.css','utf8')).join('\n');
    const page=await browser.newPage({viewport:{width:390,height:844}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',route=>{
      const path=new URL(route.request().url()).pathname;
      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
+     if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
-     if(path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
+     if(path==='/images/districts/vault.webp'||path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
      if(path==='/brand/icons/profile-placeholder.svg')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#365"/></svg>'});
      return route.abort();
    });
    await page.goto('http://localhost/');
-   await page.evaluate(async()=>{window.balanceOffline=true;await (await import('/app.js')).mount();});
+   await page.evaluate(async()=>{
+     window.balanceOffline=true;window.attempts=0;window.awards=0;
+     window.access=['dash_businesses','movies','private_world'].map(dimension_key=>({
+       id:dimension_key,dimension_key,status:'expired',metadata:{request_history:[{reason:'owner_requested_reset'}]}
+     }));
+     await (await import('/app.js')).mount();
+   });
+   if(creator){
+     await page.evaluate(async()=>{await (await import('/xp.js')).mountXpRuntime({readOnly:true});});
+     await page.locator('[data-creator-header] #rbXpToggle').waitFor();
+     for(const width of [320,390,430,844,1440]){
+       await page.setViewportSize({width,height:width===844?390:844});
+       const fits=await page.evaluate(()=>{
+         const toggle=document.getElementById('rbXpToggle').getBoundingClientRect();
+         const title=document.querySelector('[data-creator-header] h1').getBoundingClientRect();
+         const hero=document.querySelector('.creator-hero,.dimension-hero').getBoundingClientRect();
+         return toggle.left>=title.right && toggle.right<=innerWidth && toggle.bottom<=hero.top &&
+           [...document.querySelectorAll('.dimension-card,.creator-btn,.creator-tab,.dimension-btn')].every(el=>el.scrollWidth<=el.clientWidth+1);
+       });
+       assert.ok(fits,name+' level, controls or title overlap at '+width);
+     }
+     await page.setViewportSize({width:390,height:844});
+     await page.locator('#rbXpToggle').click();
+     await page.locator('#rbXpPanel').waitFor({state:'visible'});
+     await page.locator('#rbXpClose').click();
+   }
    if(name==='creator'){
      assert.equal(await page.locator('#creatorTabs .creator-tab').count(),5);
      assert.match(await page.locator('#creatorStatus').textContent(),/Balances/);
@@ -211,7 +254,7 @@ try{
    }
    if(name==='notifications')assert.match(await page.locator('#noticeList').textContent(),/Nova/);
    if(name==='upload')assert.ok(await page.locator('#routeKey option').count()>=2);
-   await page.evaluate(async n=>{const img=new Image();img.src='/images/districts/'+n+'.webp';await img.decode()},name);
+   await page.evaluate(async n=>{const img=new Image();img.src='/images/districts/'+n+'.webp';await img.decode()},name==='creator-dimensions'?'vault':name);
    await page.screenshot({path:resolve(output,name+'.png')});
    if(name==='creator'){
      await page.locator('#creatorTabs [data-lane="brand"]').click();
@@ -219,6 +262,45 @@ try{
      await page.evaluate(()=>dispatchEvent(new Event('online')));
      await page.waitForTimeout(400);
      assert.equal(await page.locator('#creatorTitleInput').inputValue(),'My unsaved title');
+   }
+   if(name==='creator-dimensions'){
+     assert.equal(await page.locator('[data-request]').count(),4);
+     assert.equal(await page.locator('[data-state=reset]').count(),3);
+     assert.equal(await page.locator('[data-enter]').count(),0);
+     assert.doesNotMatch(await page.locator('#app').innerText(),/vault unlocked/i);
+     await page.locator('[data-request=movies]').click();
+     await page.locator('#space-movies[data-state=pending]').waitFor();
+     assert.equal(await page.locator('#space-movies button').count(),0);
+     assert.equal(await page.evaluate(()=>window.attempts),1);
+     await page.evaluate(()=>{window.failRequest=true;});
+     await page.locator('[data-request=private_world]').click();
+     assert.ok(await page.locator('[data-request=private_world]').isDisabled());
+     assert.ok(await page.locator('[data-request=on_the_go]').isEnabled());
+     await page.evaluate(()=>{window.offline=true;});
+     await page.locator('#dimensionRefresh').click();
+     await page.locator('#dimensionGrid:empty').waitFor({state:'attached'});
+     await page.evaluate(()=>{window.offline=false;window.noPrice=true;window.access=[];});
+     await page.locator('#dimensionRefresh').click();
+     await page.locator('#space-movies').waitFor();
+     assert.equal(await page.locator('#space-movies button').count(),0);
+     assert.equal(await page.evaluate(()=>window.attempts),2);
+     await page.evaluate(async()=>{
+       window.__rbPageCleanup();history.replaceState(null,'','/?dimension=private_world&mode=enter');
+       window.access=[{dimension_key:'private_world',id:'private',status:'active',expires_at:'2000-01-01'}];
+       await (await import('/app.js')).mount();
+     });
+     assert.equal(await page.locator('.workspace-card').count(),0);
+     assert.equal(await page.evaluate(()=>window.awards),0);
+     await page.evaluate(()=>{window.access[0].expires_at=null;});
+     await page.locator('#dimensionRefresh').click();
+     await page.locator('.workspace-card').first().waitFor();
+     assert.equal(await page.locator('.workspace-card').count(),4);
+     assert.equal(await page.evaluate(()=>window.awards),1);
+     await page.evaluate(()=>{window.access[0].status='revoked';});
+     await page.locator('#dimensionRefresh').click();
+     await page.locator('#space-private_world[data-state=revoked]').waitFor();
+     assert.equal(await page.locator('.workspace-card').count(),0);
+     console.log('CREATOR_ACCESS_PASS');
    }
    for(const width of [320,390,1024]){
      await page.setViewportSize({width,height:844});
