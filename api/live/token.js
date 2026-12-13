@@ -87,25 +87,29 @@ async function dmToken(req,res,body,config,sessionToken){
 
 // Attendance is client-writable in the legacy schema; it is NOT an entitlement.
 // Fail closed on missing reconciliation, expired access and unknown access types.
-export async function viewerAllowed(admin, stream, userId, now=Date.now()) {
-  if (stream.creator_id === userId) return true;
-  const type=String(stream.access_type||'free').toLowerCase();
-  if (type==='free'||type==='public') return true;
-  if(type===PAID_ACCESS){
-    const {data,error}=await admin.from('live_stream_purchases').select('status,stripe_payment_intent_id,purchased_at,refunded_amount_cents').eq('stream_id',stream.id).eq('user_id',userId).eq('status','paid').limit(50);
+async function verifiedLiveReceipt(admin,stream,userId,linkedIds=null){
+    const {data,error}=await admin.from('live_stream_purchases').select('id,status,stripe_payment_intent_id,purchased_at,refunded_amount_cents').eq('stream_id',stream.id).eq('user_id',userId).eq('status','paid').limit(50);
     if(error)throw Error('live_payment_access_unavailable');
-    const valid=(data??[]).filter(row=>row.status==='paid'&&/^pi_[A-Za-z0-9]+$/.test(row.stripe_payment_intent_id||'')&&typeof row.purchased_at==='string'&&Number.isFinite(Date.parse(row.purchased_at))&&Number(row.refunded_amount_cents??0)===0);
+    const valid=(data??[]).filter(row=>(linkedIds===null||linkedIds.has(row.id))&&row.status==='paid'&&/^pi_[A-Za-z0-9]+$/.test(row.stripe_payment_intent_id||'')&&typeof row.purchased_at==='string'&&Number.isFinite(Date.parse(row.purchased_at))&&Number(row.refunded_amount_cents??0)===0);
     if(!valid.length)return false;
     const ids=[...new Set(valid.map(row=>row.stripe_payment_intent_id))];
     const review=await admin.from('rb_stripe_refund_review').select('payment_intent_id,refunded_cents').in('payment_intent_id',ids);
     if(review.error)throw Error('live_payment_reconciliation_unavailable');
     const blocked=new Set((review.data??[]).filter(row=>Number(row.refunded_cents)>0).map(row=>row.payment_intent_id));
     return ids.some(id=>!blocked.has(id));
-  }
+}
+export async function viewerAllowed(admin, stream, userId, now=Date.now()) {
+  if(stream.creator_id===userId)return true;
+  const type=String(stream.access_type||'free').toLowerCase();
+  if(type==='free'||type==='public')return true;
+  if(type===PAID_ACCESS)return verifiedLiveReceipt(admin,stream,userId);
   if(VIP_ACCESS.has(type)){
-    const {data,error}=await admin.from('vip_live_access').select('access_status,expires_at').eq('stream_id',stream.id).eq('user_id',userId).eq('access_status','active').limit(50);
+    const {data,error}=await admin.from('vip_live_access').select('access_status,access_source,expires_at,metadata').eq('stream_id',stream.id).eq('user_id',userId).eq('access_status','active').limit(50);
     if(error)throw Error('live_vip_access_unavailable');
-    return (data??[]).some(row=>row.access_status==='active'&&(row.expires_at==null||Date.parse(row.expires_at)>now));
+    const active=(data??[]).filter(row=>row.access_status==='active'&&(row.expires_at==null||Date.parse(row.expires_at)>now));
+    if(active.some(row=>['gift','admin','creator','subscriber'].includes(row.access_source)))return true;
+    const linkedIds=new Set(active.filter(row=>row.access_source==='purchase'&&typeof row.metadata?.purchase_id==='string').map(row=>row.metadata.purchase_id));
+    return linkedIds.size>0&&verifiedLiveReceipt(admin,stream,userId,linkedIds);
   }
   return false;
 }

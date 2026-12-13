@@ -27,7 +27,7 @@ create table public.live_streams (
 );
 create table public.live_stream_members(stream_id uuid,user_id uuid,status text);
 create table public.live_stream_bans(stream_id uuid,banned_user_id uuid,expires_at timestamptz);
-create table public.vip_live_access(stream_id uuid,user_id uuid,access_status text,expires_at timestamptz);
+create table public.vip_live_access(stream_id uuid,user_id uuid,access_status text,expires_at timestamptz,access_source text default 'creator',metadata jsonb default '{}');
 create table public.live_stream_purchases(
   stream_id uuid,user_id uuid,status text,stripe_payment_intent_id text,
   amount_cents integer,refunded_amount_cents integer
@@ -56,6 +56,7 @@ create table public.live_alert_subscriptions(user_id uuid,creator_id uuid,stream
 grant insert,update,delete on public.live_chat_messages,public.live_reactions,public.live_stream_members to anon,authenticated,service_role;
 \i supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql
 \i supabase/migrations/20261211235349_v1_live_authoritative_rpc_write_boundary.sql
+\i verification/live-stream-permissions/vip-refund-access.sql
 -- Verify the exact proposed Live stream column correction on disposable PostgreSQL.
 grant select,insert,update on public.live_streams to anon,authenticated,service_role;
 \i verification/live-stream-permissions/permissions.sql
@@ -95,6 +96,7 @@ declare
   vip_room constant uuid := '00000000-0000-4000-8000-0000000000a3';
   private_room constant uuid := '00000000-0000-4000-8000-0000000000a4';
   unknown_room constant uuid := '00000000-0000-4000-8000-0000000000a5';
+  vip_receipt uuid;
   heartbeat_before timestamptz;
   snapshot jsonb;
 begin
@@ -154,6 +156,21 @@ begin
   if not public.rb_live_can_access(private_room,viewer_id) then raise exception 'Invited private room rejected'; end if;
   update public.vip_live_access set expires_at=now()+interval '1 hour' where stream_id=vip_room;
   if not public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Valid VIP entitlement rejected'; end if;
+  insert into public.live_stream_purchases(stream_id,user_id,status,amount_cents,currency,purchased_at,stripe_payment_intent_id)
+    values(vip_room,viewer_id,'paid',500,'usd',now(),'pi_vipfixture') returning id into vip_receipt;
+  update public.vip_live_access set access_source='purchase',metadata=jsonb_build_object('purchase_id',vip_receipt) where stream_id=vip_room;
+  if not public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Verified VIP purchase denied'; end if;
+  insert into public.rb_stripe_refund_review values('pi_vipfixture',1);
+  if public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Refunded VIP purchase granted access'; end if;
+  delete from public.rb_stripe_refund_review where payment_intent_id='pi_vipfixture';
+  update public.live_stream_purchases set refunded_amount_cents=1 where id=vip_receipt;
+  if public.rb_live_can_access(vip_room,viewer_id) then raise exception 'VIP refunded receipt granted access'; end if;
+  update public.live_stream_purchases set refunded_amount_cents=0 where id=vip_receipt;
+  update public.vip_live_access set metadata='{}' where stream_id=vip_room;
+  if public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Unlinked VIP grant admitted'; end if;
+  update public.vip_live_access set access_source='creator' where stream_id=vip_room;
+  if not public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Independent creator invitation denied'; end if;
+  raise notice 'LIVE_VIP_REFUND_ACCESS_PASS: verified purchase, refund review, receipt refund, missing link and independent grant';
 
   insert into public.live_stream_bans(stream_id,banned_user_id,expires_at)
     values(free_room,viewer_id,null);
