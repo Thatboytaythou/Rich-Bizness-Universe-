@@ -8,6 +8,8 @@ const {chromium}=require('playwright'),ts=require('typescript');
 const output=resolve(process.env.RUNNER_TEMP??'.','studio-renders');
 mkdirSync(output,{recursive:true});
 const mock=`
+export const testAccess=false;
+export const dimensionAction=()=>{throw Error('No test checkout in the standard build');};
 export const getAuthSnapshot=()=>({user:{id:'isolated'}});
 export const bindSectionIdentity=()=>({current:()=>true,dispose(){}});
 export const uploadBucketMode=()=>'public',secureId=()=>'demo';
@@ -322,6 +324,10 @@ try{
        assert.deepEqual(await page.locator('.workspace-card a').evaluateAll(items=>items.map(el=>el.getAttribute('href'))),links);
      }
      assert.equal(await page.evaluate(()=>window.attempts),2);
+     await page.evaluate(()=>{window.access[0].payment_provider='stripe_test';});
+     await page.locator('#dimensionRefresh').click();
+     await page.locator('#space-movies[data-state=unverified]').waitFor();
+     assert.equal(await page.locator('[data-checkout],.workspace-card').count(),0);
      console.log('CREATOR_TOOLS_PASS: 4 independent access checks, 16 destinations');
      console.log('CREATOR_ACCESS_PASS');
    }

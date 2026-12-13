@@ -5,6 +5,8 @@ import { GAMES } from '@rb/config/games';
 import { fetchJsonWithTimeout } from '../../core/lifecycle/browser-capabilities';
 import { inspectSectionRelease } from '../../core/section-update/release-evidence';
 import './admin.css';
+import {testAccess} from '../creator/dimension-client';
+import {reviewDimensions} from './dimension-review';
 
 type Row = Record<string, any>;
 type Snapshot = {
@@ -68,11 +70,15 @@ export async function mount(): Promise<void> {
   };
 
   const lanes = [['overview','OVERVIEW'],['moderation','MODERATION'],['systems','SYSTEMS'],['platform','PLATFORM'],['analytics','ANALYTICS + MONEY'],['audit','AUDIT + TRUST'],['roles','ROLES']];
+  const canReview=()=>testAccess&&snapshot?.role.is_active===true&&snapshot.role.role_key!=='support'&&
+    snapshot.role.can_manage_users===true&&snapshot.role.can_manage_money===true;
   const requestedLane = new URLSearchParams(location.search).get('lane');
-  if (requestedLane && lanes.some(([key]) => key === requestedLane)) lane = requestedLane;
+  if (requestedLane && (lanes.some(([key]) => key === requestedLane) || (testAccess&&requestedLane==='dimensions'))) lane = requestedLane;
   const renderTabs = () => {
     if (!isCurrent()) return;
-    tabs.innerHTML = lanes.map(([key,label]) => `<button class="deep-tab ${lane === key ? 'active' : ''}" data-lane="${key}" type="button">${label}</button>`).join('');
+    const available=canReview()?[...lanes,['dimensions','CREATOR REQUESTS']]:lanes;
+    if(lane==='dimensions'&&!canReview())lane='overview';
+    tabs.innerHTML = available.map(([key,label]) => `<button class="deep-tab ${lane === key ? 'active' : ''}" data-lane="${key}" type="button">${label}</button>`).join('');
     tabs.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach((button) => button.onclick = () => {
       if (!isCurrent()) return;
       lane = button.dataset.lane!;
@@ -121,7 +127,9 @@ export async function mount(): Promise<void> {
     operatorDeck.innerHTML = `<article class="admin-operator-primary"><small>OPERATOR ACCESS</small><strong>${esc(s.role.role_label || s.role.role_key || 'Protected role')}</strong><p>${s.role.permission_level===1?'Support access · ':''}Snapshot verified ${when(s.generated_at)} · ${failedOps ? `${failedOps} failed operation${failedOps === 1 ? '' : 's'} need review` : 'all monitored operations clear'}</p></article><article class="admin-operator-health ${failedOps ? 'danger' : ''}"><small>OPERATIONS HEALTH</small><strong>${failedOps ? 'ATTENTION' : 'NOMINAL'}</strong><div><span>JOBS ${Number(s.counts.failed_jobs ?? 0)}</span><span>WEBHOOKS ${Number(s.counts.failed_webhooks ?? 0)}</span><span>REQUESTS ${Number(s.counts.failed_requests ?? 0)}</span></div></article><article class="admin-operator-permissions"><small>PERMISSION MATRIX</small><div>${permissions.map(([label,enabled]) => `<span class="${enabled ? 'enabled' : ''}">${label} ${enabled ? 'ON' : 'LOCKED'}</span>`).join('')}</div></article>`;
     stats.innerHTML = `<article><small>PENDING REVIEW</small><strong>${Number(s.counts.pending_reviews ?? 0).toLocaleString()}</strong></article><article><small>OPEN REPORTS</small><strong>${Number(s.counts.open_reports ?? 0).toLocaleString()}</strong></article><article><small>FAILED OPS</small><strong>${failedOps.toLocaleString()}</strong></article><article><small>TRACKED VALUE</small><strong>${s.permissions.money ? cash(s.counts.tracked_value_cents) : 'PROTECTED'}</strong></article>`;
 
-    if (lane === 'overview') {
+    if(lane==='dimensions'&&canReview()){
+      void reviewDimensions(content,user.id,()=>isCurrent()&&!accessDenied&&lane==='dimensions'&&canReview(),releaseAbort.signal);
+    } else if (lane === 'overview') {
       const cards = [['Review Queue',s.reviews.length,'content_review_queue'],['Moderation Reports',s.reports.length,'moderation_reports'],['System Checks',s.health.length,'system_health_checks'],['API Jobs',s.jobs.length,'api_jobs'],['Webhook Events',s.webhooks.length,'api_webhook_events'],['API Requests',s.requests.length,'api_request_logs'],['Analytics Events',s.analytics.length,'platform_analytics_events'],['Feature Flags',s.flags.length,'feature_flags'],['Audit Logs',s.audits.length,'admin_audit_logs'],['Admin Roles',s.roles.length,'admin_roles']];
       content.innerHTML = `<section class="deep-grid">${cards.map(([title,count,source]) => `<article class="deep-card"><div class="deep-card-body"><span class="deep-badge">${esc(source)}</span><h3>${esc(title)}</h3><p>${Number(count).toLocaleString()} secured records loaded</p></div></article>`).join('')}</section>`;
     } else if (lane === 'moderation') {

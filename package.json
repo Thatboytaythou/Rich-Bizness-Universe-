@@ -25,14 +25,16 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
-    "livekit-server-sdk": "^2.13.3"
+    "livekit-server-sdk": "^2.13.3",
+    "stripe": "23.2.0"
   },
   "devDependencies": {
     "typescript": "^5.9.2",
     "vite": "^7.1.7",
     "@types/node": "24.10.0",
     "@types/three": "0.179.0",
-    "sharp": "0.34.5"
+    "sharp": "0.34.5",
+    "pg": "8.16.3"
   },
   "overrides": {
     "vite": {

@@ -84,7 +84,13 @@ export default defineConfig(({ mode }) => {
     root: webRoot,
     publicDir: resolve(webRoot, 'public'),
     envDir: __dirname,
-    define: { __RB_PUBLIC_ENV__: JSON.stringify(runtimeEnv) },
+    define: {
+      __RB_PUBLIC_ENV__: JSON.stringify(runtimeEnv),
+      __RB_DIMENSION_SANDBOX__: JSON.stringify(env.RB_DIMENSION_SANDBOX==='1' &&
+        env.VERCEL_ENV!=='production' && env.VERCEL_TARGET_ENV!=='production' &&
+        !!runtimeEnv.NEXT_PUBLIC_SUPABASE_URL && runtimeEnv.NEXT_PUBLIC_SUPABASE_URL===env.RB_DIMENSION_TEST_DATABASE_ORIGIN &&
+        !runtimeEnv.NEXT_PUBLIC_SUPABASE_URL.includes('xfsrqomsiulswbalgknx'))
+    },
     plugins: [{
       name: 'rb-beyond-cinematic-surfaces',
       transformIndexHtml: {

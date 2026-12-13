@@ -9,3 +9,9 @@
 #app .deep-hero p{font-size:15px;line-height:1.5;color:#dfebf6}
 #app :is(.deep-stats article,.deep-section,.admin-operator-deck article){border:1px solid #93b4ca38;background:#0a1c29;border-radius:17px;min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){#app .deep-hero{padding-top:140px;background:linear-gradient(transparent 12%,#05101af0 51%,#05101a),url('/images/districts/vault.webp') center top/100% auto no-repeat,#06101a}}
+
+.dimension-reviews article{border:1px solid #b4decc42;border-radius:16px;background:#0c2225;padding:16px;overflow-wrap:anywhere}
+.dimension-reviews article h3{margin:0;color:#f6dda1}
+.dimension-reviews article button{min-height:44px;border:1px solid #f3b6a950;background:transparent;color:#ffc3b1;border-radius:16px;padding:8px 14px;margin:5px 6px 0 0;font:600 14px system-ui;cursor:pointer}
+.dimension-reviews article button[data-dimension-review=approve]{background:#8ff4c9;color:#09211d}
+.dimension-reviews article button:disabled{opacity:.55}

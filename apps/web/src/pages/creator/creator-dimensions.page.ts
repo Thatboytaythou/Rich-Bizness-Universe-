@@ -1,11 +1,12 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './creator-layout.css';
+import {dimensionAction,testAccess} from './dimension-client';
 import './creator-dimensions.css';
 
 import {dimensions as DETAILS,dimensionKeys as keys,entryPath,worldPath,type DimensionKey} from './dimension-routes';
 type Rule = { route_key:string; route_path:string; entry_cost_cents:number|null; metadata:Record<string,unknown>|null };
-type Access = { id:string; dimension_key:DimensionKey; status:string; fee_cents:number; currency:string; approved_at:string|null; expires_at:string|null; starts_at?:string|null; revoked_at?:string|null; metadata?:{request_history?:Array<{reason?:string}>} };
+type Access = { id:string; dimension_key:DimensionKey; status:string; fee_cents:number; currency:string; payment_provider?:string|null; payment_reference?:string|null; approved_at:string|null; expires_at:string|null; starts_at?:string|null; revoked_at?:string|null; metadata?:{dimension_test?:string;request_history?:Array<{reason?:string}>} };
 type Snapshot = { rules:Rule[]; access:Access[]; profile?:{id?:string} };
 type WorkspaceCard = { eyebrow:string; title:string; body:string; href:string };
 
@@ -46,6 +47,12 @@ function price(cents:number|null|undefined,currency='usd'){
 // The account vault and approval for a specific space are independent.
 function accessState(row:Access|undefined,now:number){
   if(!row)return 'locked';
+  // A test receipt cannot travel into the regular app, even in a copied dataset.
+  if(!testAccess&&(row.payment_provider==='stripe_test'||row.metadata?.dimension_test))return 'unverified';
+  if(testAccess&&row.metadata?.dimension_test==='review')return 'review';
+  if(testAccess&&row.status==='active'&&
+    (row.metadata?.dimension_test!=='paid'||row.payment_provider!=='stripe_test'||!row.approved_at||
+      !/^pi_[A-Za-z0-9]+$/.test(row.payment_reference??'')))return 'unverified';
   if(row.status==='pending')return 'pending';
   if(row.status==='expired' && row.metadata?.request_history?.at(-1)?.reason==='owner_requested_reset')return 'reset';
   if(row.status!=='active')return ['expired','denied','revoked'].includes(row.status)?row.status:'unverified';
@@ -68,6 +75,8 @@ export async function mount():Promise<void>{
   const params=new URLSearchParams(location.search);
   const keyParam=params.get('dimension');
   const requested=keys.find(k=>k===keyParam);
+  const checkoutReturn=testAccess?params.get('checkout'):null;
+  let receiptChecks=0,receiptTimer:number|undefined;
   const entering=params.get('mode')==='enter'?requested:undefined;
   root.innerHTML=`<main class="dimension-shell"><div class="dimension-wrap">
     <header class="dimension-head" data-creator-header>
@@ -152,17 +161,23 @@ export async function mount():Promise<void>{
     grid.innerHTML=spaces.map(({key,row,amount,state})=>{
       const detail=DETAILS[key],active=state==='active',pending=state==='pending';
       const prior=state==='reset'||state==='expired'||state==='denied'||state==='revoked';
-      const label=state==='reset'?'Reset':state==='locked'?'Not requested':state;
+      const label=state==='reset'?'Reset':state==='locked'?'Not requested':state==='review'?'Under review':state;
       const canApply=amount!==null && (state==='locked'||prior) && row?.status!=='active';
       const fee=active||pending?price(row?.fee_cents,row?.currency):amount;
-      const action=active
+      const phase=testAccess&&pending?row?.metadata?.dimension_test:undefined;
+      const payable=(phase==='ready'||phase==='open')&&!!row?.approved_at&&fee!==null&&fee===amount;
+      const note=phase==='processing'?'Confirming payment':phase==='expired'?'Checkout expired · Awaiting review':
+        phase==='failed'?'Payment failed · Awaiting review':phase==='ready'||phase==='open'?'Price needs review':'Awaiting approval';
+      const action=payable
+        ? `<button type="button" class="dimension-btn primary" data-checkout="${key}">${phase==='open'?'Resume test checkout':'Pay in test mode'}</button>`
+        :active
         ? `<a class="dimension-btn primary" data-enter="${key}" href="${esc(entryPath(key))}">Enter ${esc(detail.label)} →</a>`
         :canApply
           ? `<button type="button" class="dimension-btn" data-request="${key}" aria-label="${prior?'Request again':'Request access'} for ${esc(detail.label)}">${prior?'Request again':'Request access'}</button>`
-          : `<span class="dimension-note">${pending?'Awaiting approval':state==='scheduled'?'Opens on your start date':!amount?'Price unavailable':'Access needs review'}</span>`;
+          : `<span class="dimension-note">${pending?note:state==='scheduled'?'Opens on your start date':!amount?'Price unavailable':'Access needs review'}</span>`;
       return `<article class="dimension-card" id="space-${key}" data-space="${key}" data-state="${esc(state)}" tabindex="-1">
         <img class="dimension-cover" src="${detail.art}" alt="" decoding="async">
-        <div class="dimension-title"><h3>${esc(detail.label)}</h3><span>${esc(label)}</span></div>
+        <div class="dimension-title"><h3>${esc(detail.label)}</h3><span>${esc(payable?'Approved':label)}</span></div>
         <p>${esc(detail.description)}</p>
         <div class="dimension-meta"><div><small>Entry fee</small><strong>${esc(fee??'Unavailable')}</strong></div>${action}</div>
       </article>`;
@@ -171,7 +186,20 @@ export async function mount():Promise<void>{
       const key=keys.find(k=>k===button.dataset.request);
       if(key)button.onclick=()=>void requestAccess(key,button);
     }
-    if(entering)setStatus('Access for '+DETAILS[entering].label);
+    for(const button of grid.querySelectorAll<HTMLButtonElement>('[data-checkout]')){
+      const row=access.find(a=>a.dimension_key===button.dataset.checkout);
+      if(row)button.onclick=()=>void openCheckout(row,button);
+    }
+    clearTimeout(receiptTimer);
+    const focus=spaces.find(space=>space.key===requested);
+    if(checkoutReturn==='return'&&focus?.state==='pending'&&['ready','open','processing'].includes(focus.row?.metadata?.dimension_test??'')){
+      const pay=grid.querySelector<HTMLButtonElement>('[data-checkout="'+requested+'"]');
+      if(pay){pay.dataset.uncertain='true';pay.textContent='Confirming payment';}
+      setStatus('Waiting for a verified test receipt. Refresh access to check again.');
+      if(receiptChecks++<3)receiptTimer=window.setTimeout(()=>void load(),3000);
+    }else if(checkoutReturn==='cancel'&&focus?.state==='pending'&&focus.row?.metadata?.dimension_test==='open')
+      setStatus('You left checkout. No access has been granted.');
+    else if(entering)setStatus('Access for '+DETAILS[entering].label);
     else if(spaces.some(space=>space.state==='reset'))setStatus('You can apply again for reset spaces.');
     else setStatus('Access checked.');
     if(requested&&firstVisit){
@@ -181,7 +209,22 @@ export async function mount():Promise<void>{
   }
   function syncButtons(){
     retry.disabled=loading||requesting;
-    grid.querySelectorAll<HTMLButtonElement>('[data-request]').forEach(b=>b.disabled=loading||requesting||b.dataset.uncertain==='true');
+    grid.querySelectorAll<HTMLButtonElement>('[data-request],[data-checkout]').forEach(b=>b.disabled=loading||requesting||b.dataset.uncertain==='true');
+  }
+  async function openCheckout(row:Access,button:HTMLButtonElement){
+    if(!user||!isCurrent()||loading||requesting||button.disabled)return;
+    requesting=true;syncButtons();setStatus('Checking the approved price…');
+    try{
+      const result=await dimensionAction(user.id,isCurrent,lifetime.signal,{action:'checkout',id:row.id});
+      const target=new URL(result.url??'');
+      if(target.origin!=='https://checkout.stripe.com'||target.username||target.password)throw Error('Invalid checkout');
+      if(isCurrent())location.assign(target.href);
+    }catch{
+      if(!isCurrent())return;
+      requesting=false;button.dataset.uncertain='true';syncButtons();
+      setStatus('Checkout could not be confirmed. Refresh access before trying again.',true);
+      retry.focus();
+    }
   }
   async function requestAccess(key:DimensionKey,button:HTMLButtonElement){
     if(!isCurrent()||loading||requesting||button.disabled)return;
@@ -236,7 +279,7 @@ export async function mount():Promise<void>{
   };
   const cleanup=()=>{
     if(lifetime.signal.aborted)return;
-    lifetime.abort();clearTimeout(refreshTimer);clearTimeout(expiryTimer);
+    lifetime.abort();clearTimeout(receiptTimer);clearTimeout(refreshTimer);clearTimeout(expiryTimer);
     if(channel)void supabase.removeChannel(channel);
     channel=null;
   };

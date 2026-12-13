@@ -53,6 +53,16 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_recovery_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_recovery_fixture -v ON_ERROR_STOP=1 -f scripts/test-recovery-acl-db.sql
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify four Creator approvals and signed fixture receipts in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_dimension_fixture'
+          node verification/dimensions/test.mjs
   integrated-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
