@@ -24,3 +24,8 @@
 @media(min-width:680px){.store-private-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}}
 /* The floating progression toggle must not obscure draft price on short phones. */
 body:has(.store-private) #rbXpDock{display:none}
+.store-private-payment{margin-top:18px;padding-top:12px;border-top:1px solid #5b5639;font-size:.9rem}
+.store-private-payment summary{cursor:pointer;min-height:36px;color:#f4d07c}
+.store-private-payment button{min-height:44px;padding:0 14px;border:1px solid #78643c;border-radius:6px;background:#14281e;color:#f7edcd;font:inherit}
+.store-private-payment p{color:#e5e8e0;margin:10px 0 0;line-height:1.5}
+.store-private-payment p:empty{display:none}

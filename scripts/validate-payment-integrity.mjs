@@ -124,3 +124,32 @@ import {createPrivatePreviewHandler} from '../api/store/private-preview.js';
  origin='https://wrong-project.invalid';const before=activeCalls;assert.equal((await call('owner')).status,503);assert.equal(activeCalls,before);
  console.log('Store private preview: exact verified owner only, no public payload, no mutation or cache.');
 }
+
+import {inspectStoreStripe} from '../api/store/private-preview.js';
+{
+ const acct='acct_fixture',expected=crypto.createHash('sha256').update(acct).digest('hex');
+ const never=async()=>{assert.fail('No request may run for test or missing keys');};
+ assert.deepEqual(await inspectStoreStripe('sk_test_fixture',{fetcher:never,expected}),{state:'not_configured'});
+ const fetcher=async(url,init)=>{
+  assert.equal(url,'https://api.stripe.com/v1/account');assert.equal(init.method,'GET');
+  assert.equal(init.headers.Authorization,'Bearer rk_live_fixture');assert.equal(init.redirect,'error');
+  return Response.json({object:'account',id:acct,charges_enabled:true,payouts_enabled:false,privacy:'not serialized'});
+ };
+ const ok=await inspectStoreStripe('rk_live_fixture',{fetcher,expected});
+ assert.deepEqual(ok,{state:'matched',chargesEnabled:true,payoutsEnabled:false});
+ assert.deepEqual(await inspectStoreStripe('rk_live_fixture',{fetcher,expected:'other'}),{state:'different_account'});
+ assert.deepEqual(await inspectStoreStripe('rk_live_fixture',{fetcher:async()=>new Response('',{status:403}),expected}),{state:'not_verified'});
+ const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+ let inspections=0;
+ const env={RB_STORE_PREVIEW_OWNER_DIGEST:crypto.createHash('sha256').update(owner).digest('hex')};
+ const handler=createPrivatePreviewHandler({env,connect:()=>({url:'https://xfsrqomsiulswbalgknx.supabase.co',pub:'fixture',stripe:'rk_live_fixture'}),verify:async(_url,_key,t)=>t==='owner'?owner:other,
+ inspect:async key=>{inspections++;assert.equal(key,'rk_live_fixture');return ok;}});
+ async function read(token,method='GET'){
+  const res={statusCode:0,setHeader(){},end(data){this.payload=JSON.parse(data);}};
+  await handler({method,headers:token?{authorization:'Bearer '+token}:{},query:{view:'payment-routing'}},res);
+  return res;
+ }
+ assert.equal((await read(null)).statusCode,401);assert.equal((await read('other')).statusCode,404);assert.equal((await read('owner','POST')).statusCode,405);assert.equal(inspections,0);
+ const result=await read('owner');assert.equal(result.statusCode,200);assert.deepEqual(result.payload,ok);assert.equal(inspections,1);
+ console.log('Store account identity: owner-only Stripe account GET, wrong account distinguished, no charge or payout action.');
+}

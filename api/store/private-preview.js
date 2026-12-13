@@ -22,7 +22,23 @@ export function readStorePreview(raw){
  return {name,priceCents,currency,cover,coverAlt,description,files};
 }
 
-export function createPrivatePreviewHandler({connect=serverConnection,verify=verifyUser,env=process.env}={}){
+const STORE_STRIPE_ACCOUNT_DIGEST='a63ea6a23f46486355abf0b6215accfdb363c4fd6bad535ac127764b84cf363c';
+const STRIPE_ACCOUNT='https://api.stripe.com/v1/account';
+
+// No calls other than this GET. Never return the account object or log credentials.
+export async function inspectStoreStripe(stripe,{fetcher=fetch,expected=STORE_STRIPE_ACCOUNT_DIGEST}={}){
+ if(typeof stripe!=='string'||!(/^(?:sk|rk)_live_[A-Za-z0-9]+$/).test(stripe))return {state:'not_configured'};
+ try{
+  const response=await fetcher(STRIPE_ACCOUNT,{method:'GET',headers:{Authorization:'Bearer '+stripe},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(!response.ok)return {state:'not_verified'};
+  const account=await response.json();
+  if(account?.object!=='account'||!/^acct_[A-Za-z0-9]+$/.test(account.id??''))return {state:'not_verified'};
+  if(createHash('sha256').update(account.id).digest('hex')!==expected)return {state:'different_account'};
+  return {state:'matched',chargesEnabled:account.charges_enabled===true,payoutsEnabled:account.payouts_enabled===true};
+ }catch{return {state:'not_verified'};}
+}
+
+export function createPrivatePreviewHandler({connect=serverConnection,verify=verifyUser,inspect=inspectStoreStripe,env=process.env}={}){
  return async function handler(req,res){
   res.setHeader('Content-Type','application/json; charset=utf-8');
   res.setHeader('Cache-Control','private, no-store, max-age=0');
@@ -32,12 +48,13 @@ export function createPrivatePreviewHandler({connect=serverConnection,verify=ver
   if(req.method!=='GET'){res.setHeader('Allow','GET');return send(405,{error:'method_not_allowed'});}
   const token=/^Bearer ([^\s]{1,10000})$/.exec(String(req.headers.authorization??''))?.[1];
   if(!token)return send(401,{error:'sign_in_required'});
-  const {url,pub}=connect();
+  const {url,pub,stripe}=connect();
   if(url!==PRODUCTION_ORIGIN||!pub)return send(503,{error:'preview_unavailable'});
   try{
    const id=await verify(url,pub,token);
    if(!id)return send(401,{error:'sign_in_required'});
    if(!isPrivatePreviewOwner(id,env.RB_STORE_PREVIEW_OWNER_DIGEST))return send(404,{error:'preview_not_available'});
+   if(req.query?.view==='payment-routing')return send(200,await inspect(stripe));
    return send(200,readStorePreview(env.RB_STORE_PREVIEW_DRAFT_JSON));
   }catch{return send(503,{error:'preview_unavailable'});}
  };

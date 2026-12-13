@@ -43,13 +43,41 @@ export function mountPrivateStorePreview(root:HTMLElement,userId:string,current:
     <p class="store-private-kicker">RICH BIZNESS · DIGITAL WALLPAPERS</p><h1></h1>
     <p class="store-private-price"><strong></strong><span>PRIVATE DRAFT · NOT FOR SALE</span></p>
     <p class="store-private-description"></p><h2>What’s included</h2><ul></ul>
-    <p class="store-private-note">Price is for review. Purchase and download aren’t available in this preview.</p></div></div>`;
+    <p class="store-private-note">Price is for review. Purchase and download aren’t available in this preview.</p>
+    <details class="store-private-payment"><summary>Payment destination</summary><button type="button">Check Stripe account</button><p role="status"></p></details></div></div>`;
    const img=panel.querySelector('img')!;img.src=d.cover;img.alt=d.coverAlt;
    panel.querySelector('h1')!.textContent=d.name;
    panel.querySelector('strong')!.textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:d.currency}).format(d.priceCents/100);
    panel.querySelector('.store-private-description')!.textContent=d.description;
    const items=panel.querySelector('ul')!;
    for(const file of d.files){const li=document.createElement('li');li.textContent=file;items.append(li);}
+   const details=panel.querySelector<HTMLDetailsElement>('.store-private-payment')!;
+   const check=details.querySelector('button')!, message=details.querySelector<HTMLElement>('[role="status"]')!;
+   check.addEventListener('click',async()=>{
+    const currentSession=getAuthSnapshot().session;
+    if(!active()||!currentSession||check.disabled)return;
+    check.disabled=true;message.textContent='Checking the Store’s configured Stripe account…';
+    try{
+     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(9000)]);
+     const result=await fetch('/api/store/private-preview?view=payment-routing',{headers:{Authorization:'Bearer '+currentSession.access_token},cache:'no-store',signal});
+     if(!result.ok)throw Error('Unavailable');
+     const routing=await result.json();
+     if(!active())return;
+     if(routing?.state==='matched'){
+      message.textContent=routing.chargesEnabled===true&&routing.payoutsEnabled===true
+       ?'Matches Rich Bizness LLC. Stripe reports that charges and payouts are enabled. No charge was made.'
+       :'Matches Rich Bizness LLC, but Stripe did not confirm both charges and payouts are enabled.';
+     }else if(routing?.state==='different_account'){
+      message.textContent='The Store is configured for a different Stripe account. Keep checkout off.';
+     }else if(routing?.state==='not_configured'){
+      message.textContent='A live Stripe credential is not configured for the Store. Keep checkout off.';
+     }else{
+      message.textContent='The account could not be verified. Keep checkout off.';
+     }
+    }catch{if(active())message.textContent='Could not check the account. Try again later.';}
+    finally{if(active())check.disabled=false;}
+   },{signal:controller.signal});
+
   }catch{if(active())status.textContent='Couldn’t open the private preview. Try reloading.';}
  }
  void load();
