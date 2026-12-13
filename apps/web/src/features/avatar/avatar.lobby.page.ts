@@ -2,8 +2,7 @@ import {renderScheduler} from '../../core/experience/render-scheduler';
 import * as THREE from 'three';
 import {automotiveShell,foliageGeometry,streetVehicleBody,streetLampLens} from './avatar.visual.assets';
 import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} from './avatar.cinematic.depth';
-import {phoneRenderLimit,smoothPlayback} from './avatar.quality.v31';
-import {studioFrameInterval} from './avatar.energy.motion';
+import {createMobileWorldPacer,smoothPlayback} from './avatar.quality.v31';
 import {nextRenderScale} from './avatar.render.budget';
 import {parkedVehicleBounds,vehicleLampLevels} from './world.vehicle.contact';
 import {smoothWorldHeading,clearWorldView} from './world.camera';
@@ -329,7 +328,7 @@ export async function mount(): Promise<void> {
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
-  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');phoneLimit=device.initialEdge;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
+  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');phoneLimit=device.initialEdge;const mobilePacer=createMobileWorldPacer(phoneLimit,device.constrained?640:800);let frameInterval=mobile?32:16;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
   const failure=(message:string)=>{if(graphicsFailed||disposed)return;graphicsFailed=true;stopFrames();stopLife();root.querySelector<HTMLElement>('#avatarLoading')?.remove();const panel=document.createElement('div');panel.className='al-loading';panel.setAttribute('role','status');panel.textContent=message+' ';const link=document.createElement('a');link.href='/avatar-characters.html';link.textContent='Return to Avatar Studio';const retry=document.createElement('a');retry.href=location.pathname+location.search;retry.textContent='Retry 3D';retry.style.marginInlineStart='12px';panel.append(link,retry);canvas.parentElement?.append(panel);canvas.dataset.rbRenderState='failed';root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=true);};
   try{renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: mobile?'low-power':'high-performance' });}catch{failure('3D graphics unavailable. Your saved Rich ID is unchanged.');return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failure('3D graphics paused. Your saved Rich ID is unchanged.');},{signal:abort.signal,once:true});
@@ -388,7 +387,7 @@ export async function mount(): Promise<void> {
     save.onclick=async()=>{if(!residenceReady||residenceSaving)return;residenceSaving=true;setBusy(true);status.textContent='Saving…';try{residence=await saveResidence(user.id,residence,abort.signal);if(isCurrent()){sync();status.textContent='Verified • saved to your Rich ID';}}catch(error){if(isCurrent())status.textContent='Save failed: '+(error instanceof Error?error.message:'Retry');}finally{residenceSaving=false;if(isCurrent())setBusy(false);}};
   }
 
-  try{avatarRuntime=await createTexturedAvatar(gender,character.look,build);}catch(error){if(isCurrent())failure('Character asset unavailable: '+(error instanceof Error?error.message:'load failed')+'. Saved Rich ID is unchanged.');return;}
+  try{avatarRuntime=await createTexturedAvatar(gender,character.look,build,'auto','motion');}catch(error){if(isCurrent())failure('Character asset unavailable: '+(error instanceof Error?error.message:'load failed')+'. Saved Rich ID is unchanged.');return;}
   setAvatarMotion(avatarRuntime,'idle',0);
   canvas.dataset.rbModelState=original?'textured-human':'unsaved-textured-human';
   if (!isCurrent()) { disposeSkinnedAvatar(avatarRuntime); return; }
@@ -496,9 +495,10 @@ export async function mount(): Promise<void> {
   canvas.dataset.rbStaticBatches=String(world.userData.partBatches??0);
   let vehicleStarted=false;
   const loop = (now=0) => {
-    if (disposed || graphicsFailed || !avatarRuntime || !renderer || document.hidden || !worldVisible) return;if(lastFrame&&now-lastFrame<studioFrameInterval(mobile,drawCost,'auto'))return;
+    if (disposed || graphicsFailed || !avatarRuntime || !renderer || document.hidden || !worldVisible) return;if(lastFrame&&now-lastFrame<frameInterval)return;
     const interval=lastFrame?now-lastFrame:0;lastFrame=now;if(interval>0&&interval<250){averageFrame+=(interval-averageFrame)*.08;frameSamples++;}
-    if(frameSamples>=90&&now-lastAdapt>3000){lastAdapt=now;if(mobile){const next=Math.min(device.constrained?640:800,phoneRenderLimit('auto',drawCost>24?Math.max(52,averageFrame):averageFrame,frameSamples,phoneLimit));if(next!==phoneLimit){phoneLimit=next;resize();}}else{const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}}
+    if(mobile&&interval>0&&interval<250){const next=mobilePacer.update(now,drawCost,averageFrame);frameInterval=next.interval;if(next.edge!==phoneLimit){phoneLimit=next.edge;resize();}}
+    else if(!mobile&&frameSamples>=90&&now-lastAdapt>3000){lastAdapt=now;const next=nextRenderScale(renderScale,averageFrame,frameSamples,false);if(Math.abs(next-renderScale)>.01){renderScale=next;resize();}}
     if(now-lastTelemetry>1000){lastTelemetry=now;const status=root.querySelector<HTMLElement>('#alPerformance');if(status&&status.closest("details")?.open)status.textContent='~'+Math.round(1000/averageFrame)+' fps · '+canvas.width+' × '+canvas.height+' px';}
     const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);cameraYaw=smoothWorldHeading(cameraYaw,requestedYaw,dt,reducedFx.matches);
     try{
@@ -556,7 +556,7 @@ export async function mount(): Promise<void> {
     if(skyDome)skyDome.position.copy(camera.position);
     if(!mobile){sun.position.set(position.x-9,9,position.z+6);sun.target.position.set(position.x,0,position.z);sun.target.updateMatrixWorld();}
     transition?.tick(dt,reducedFx.matches);const effectState=transition?.active?'active':'idle';if(canvas.dataset.rbTransitionFx!==effectState)canvas.dataset.rbTransitionFx=effectState;
-    renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbMotion=activeMotion;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=world.userData.vehicleStatus??'fallback';}
+    renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbFrameInterval=String(frameInterval);canvas.dataset.rbMotion=activeMotion;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=world.userData.vehicleStatus??'fallback';}
     }catch(error){failure('Graphics stopped. Saved appearance is unchanged.');console.warn('[Avatar Lobby]',error);}
   };
   if(district==='personal'){
@@ -578,7 +578,7 @@ export async function mount(): Promise<void> {
     mountLobbyCloset(root,character,{
       current:canPreview,
       async preview(candidate){
-        const fitted=await createTexturedAvatar(gender,candidate.look,build);
+        const fitted=await createTexturedAvatar(gender,candidate.look,build,'auto','motion');
         if(!canPreview()){disposeSkinnedAvatar(fitted);throw Error('3D or Rich ID is unavailable.');}
         const previous=swapFit(fitted);
         if(parkedAvatar)disposeSkinnedAvatar(previous);
@@ -611,5 +611,5 @@ export async function mount(): Promise<void> {
       }
     });
   }
-  const frames=renderScheduler(loop,cb=>requestAnimationFrame(cb),id=>cancelAnimationFrame(id));stopFrames=frames.stop;syncFrames=()=>{lastFrame=0;frames.setVisible(!disposed&&!graphicsFailed&&!document.hidden&&worldVisible);};document.addEventListener('visibilitychange',syncFrames,{signal:abort.signal});syncFrames();
+  const frames=renderScheduler(loop,cb=>requestAnimationFrame(cb),id=>cancelAnimationFrame(id));stopFrames=frames.stop;syncFrames=()=>{lastFrame=0;mobilePacer.resetSamples();frames.setVisible(!disposed&&!graphicsFailed&&!document.hidden&&worldVisible);};document.addEventListener('visibilitychange',syncFrames,{signal:abort.signal});syncFrames();
 }

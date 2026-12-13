@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // original edges untouched, so neighboring material/UV seams cannot crack.
 // Retain existing vertices, groups, skinning and relative expression targets.
 // Optional, one-time fit operation: never increase draw calls or run per frame.
-export function refinePhoneSkin(g:THREE.BufferGeometry,skinMaterials:readonly number[],materialCount:number,headJoint:number,triangleHeadroom:number,vertexHeadroom:number,byteLimit=20*1024*1024){
+export function refinePhoneSkin(g:THREE.BufferGeometry,skinMaterials:readonly number[],materialCount:number,headJoint:number,triangleHeadroom:number,vertexHeadroom:number,byteLimit=20*1024*1024,focus:'balanced'|'portrait'='balanced'){
  const p=g.getAttribute('position'),n=g.getAttribute('normal'),si=g.getAttribute('skinIndex'),sw=g.getAttribute('skinWeight'),index=g.index;
  if(!index||!p||!n||!si||!sw||p.itemSize!==3||n.itemSize!==3||si.itemSize!==4||sw.itemSize!==4||!skinMaterials.length||p.count>45000||(g.morphAttributes.position?.length&&!g.morphTargetsRelative)||!Number.isFinite(triangleHeadroom+vertexHeadroom+byteLimit))return null;
  const attributes=Object.entries(g.attributes),morphEntries=Object.entries(g.morphAttributes).flatMap(([name,list])=>(list??[]).map((attribute,i)=>({name,i,attribute})));
@@ -11,8 +11,9 @@ export function refinePhoneSkin(g:THREE.BufferGeometry,skinMaterials:readonly nu
  // Do not guess how to interpolate vendor-specific packed/normalized attributes.
  if(all.some(a=>!(a instanceof THREE.BufferAttribute)||a.normalized||a.count!==p.count))return null;
  if(attributes.some(([name,a])=>name!=='skinIndex'&&!(a.array instanceof Float32Array))||morphEntries.some(e=>!(e.attribute.array instanceof Float32Array)))return null;
+ const indexBytes=2; // Refined meshes are explicitly capped below 65,536 vertices.
  const perVertex=all.reduce((sum,a)=>sum+a.itemSize*a.array.BYTES_PER_ELEMENT,0);
- const max=Math.min(12000,Math.floor(triangleHeadroom/2),Math.floor(vertexHeadroom),45000-p.count,Math.floor((byteLimit-index.count*4-p.count*perVertex)/(perVertex+24)));
+ const max=Math.min(12000,Math.floor(triangleHeadroom/2),Math.floor(vertexHeadroom),45000-p.count,Math.floor((byteLimit-index.count*indexBytes-p.count*perVertex)/(perVertex+6*indexBytes)));
  if(max<1)return null;
  const groups=g.groups.length?g.groups:materialCount===1?[{start:0,count:index.count,materialIndex:0}]:[];
  if(!groups.length||groups.reduce((sum,group)=>sum+group.count,0)!==index.count||g.drawRange.start!==0||g.drawRange.count<index.count)return null;
@@ -23,7 +24,7 @@ export function refinePhoneSkin(g:THREE.BufferGeometry,skinMaterials:readonly nu
   const ids:[number,number,number]=[index.getX(offset),index.getX(offset+1),index.getX(offset+2)];if(new Set(ids).size!==3||ids.some(i=>!Number.isInteger(i)||i<0||i>=p.count))continue;
   const weights=new Map<number,number>();let headWeight=0;
   for(const i of ids)for(let k=0;k<4;k++){const weight=sw.getComponent(i,k),joint=si.getComponent(i,k);if(!Number.isFinite(weight)||!Number.isInteger(joint)||joint<0||weight<=.0001)continue;weights.set(joint,(weights.get(joint)??0)+weight/3);if(joint===headJoint)headWeight+=weight/3;}
-  if(!weights.size||weights.size>4)continue;
+  if(!weights.size||weights.size>4||(focus==='portrait'&&headWeight<.86))continue;
   // Only regions with a common dominant joint: avoid changing skin interpolation
   // across elbows, fingers, eyelid borders and other strongly bending seams.
   const sorted=[...weights].sort((x,y)=>y[1]-x[1]);const primary=sorted[0];if(!primary||primary[1]<.82)continue;const sum=sorted.reduce((s,v)=>s+v[1],0);if(!Number.isFinite(sum)||Math.abs(sum-1)>.02)continue;
@@ -56,7 +57,7 @@ export function refinePhoneSkin(g:THREE.BufferGeometry,skinMaterials:readonly nu
  for(const [name,attribute] of attributes)out.setAttribute(name,expand(attribute as THREE.BufferAttribute,name,false));
  for(const {name,i,attribute} of morphEntries){const list=(out.morphAttributes as Record<string,THREE.BufferAttribute[]>)[name]??=[];list[i]=expand(attribute as THREE.BufferAttribute,name,true);}
  out.morphTargetsRelative=g.morphTargetsRelative;out.name=g.name;
- const indices=new Uint32Array(index.count+chosen.length*6);let write=0;
+ const indices=new Uint16Array(index.count+chosen.length*6);let write=0;
  for(const group of groups){const start=write;for(let offset=group.start;offset<group.start+group.count;offset+=3){const v=chosenMap.get(offset);if(v){indices.set([v.a,v.b,v.vertex,v.b,v.c,v.vertex,v.c,v.a,v.vertex],write);write+=9;}else{indices.set([index.getX(offset),index.getX(offset+1),index.getX(offset+2)],write);write+=3;}}out.addGroup(start,write-start,group.materialIndex??0);}
  out.setIndex(new THREE.BufferAttribute(indices,1));out.computeBoundingBox();out.computeBoundingSphere();
  return {geometry:out,addedTriangles:chosen.length*2,addedVertices:chosen.length,headTriangles:chosen.filter(v=>v.weights.some(([j,w])=>j===headJoint&&w>.8)).length*2};

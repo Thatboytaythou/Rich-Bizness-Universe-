@@ -2,7 +2,7 @@ import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {adaptCharacterColorMaps} from './avatar.texture.adaptive';
 import * as THREE from 'three';
 import {createCharacter} from 'ara3d';
-import {mobileDetail,phoneTriangleBudget,admitsPhoneMesh} from './avatar.quality.v31';
+import {mobileDetail,phoneTriangleBudget,admitsPhoneMesh,type AvatarGeometryFocus} from './avatar.quality.v31';
 import {authoredPerformance} from './avatar.performance.motion';
 import {energeticClip} from './avatar.energy.motion';
 import {editableSurface,originalForm,secondarySurface,secondaryEligible,secondaryResponse,formSelection,cloneFormGeometry} from './avatar.original.forms';
@@ -21,17 +21,17 @@ import {normalizeLook} from './avatar.character.config';
 import type {AvatarGender,AvatarExpression,SkinnedAvatarRuntime} from './avatar.skinned.runtime';
 
 class PhoneFitBudgetError extends Error{}
-export async function createHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail'):Promise<SkinnedAvatarRuntime>{
+export async function createHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail',focus:AvatarGeometryFocus='balanced'):Promise<SkinnedAvatarRuntime>{
  const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
  const policy=currentDeviceGraphicsPolicy(mobile);
  // The measured Emerald collection contains unusually dense groom geometry.
  // Start with its lower mesh on phones rather than construct and discard a
  // medium fit. Preserve all saved recipe fields and admit only verified LOD.
  const denseGroom=mobile&&normalizeLook(raw).collection==='emerald-legacy';
- if(policy.preferLowMesh||denseGroom){const fitted=await fitHDCharacter(gender,raw,build,policy.preferLowMesh?'auto':quality,true,true);fitted.assetLabel=(fitted.assetLabel??'Fitted character')+(policy.preferLowMesh?' · constrained-device fit':' · collection-aware mobile fit');return fitted;}
- try{return await fitHDCharacter(gender,raw,build,quality,mobile,false);}catch(error){if(!mobile||!(error instanceof PhoneFitBudgetError))throw error;const fallback=await fitHDCharacter(gender,raw,build,quality,true,true);fallback.assetLabel=(fallback.assetLabel??'Fitted character')+' · budget-safe lower mesh';return fallback;}
+ if(policy.preferLowMesh||denseGroom){const fitted=await fitHDCharacter(gender,raw,build,policy.preferLowMesh?'auto':quality,true,true,policy.preferLowMesh&&focus==='portrait'?'balanced':focus);fitted.assetLabel=(fitted.assetLabel??'Fitted character')+(policy.preferLowMesh?' · constrained-device fit':' · collection-aware mobile fit');return fitted;}
+ try{return await fitHDCharacter(gender,raw,build,quality,mobile,false,focus);}catch(error){if(!mobile||!(error instanceof PhoneFitBudgetError))throw error;const fallback=await fitHDCharacter(gender,raw,build,quality,true,true,focus);fallback.assetLabel=(fallback.assetLabel??'Fitted character')+' · budget-safe lower mesh';return fallback;}
 }
-async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail',mobile:boolean,fallback:boolean):Promise<SkinnedAvatarRuntime>{
+async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quality:'auto'|'detail',mobile:boolean,fallback:boolean,focus:AvatarGeometryFocus):Promise<SkinnedAvatarRuntime>{
  const recipe=hdRecipe(gender,raw,build);if(!recipe.params)throw Error('HD asset compatibility: '+recipe.unsupported.join(', '));
  const detail=mobile?mobileDetail(quality,fallback):quality==='detail'?'high':'medium';
  const hero=await createCharacter({kind:'ara-character',version:1,params:recipe.params},{detail,animations:[...HD_CLIPS],rootMotion:false,assetsUrl:new URL('/character-assets/ara-1.2.0/',location.origin).href});
@@ -79,7 +79,7 @@ async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quali
     const portraitRefine=(portrait||enhanced)&&headJoint>=0;
     const skinVertices=muscleSegments.length||portraitRefine?selectionFor(m=>surfaceRole(m.name,mesh.name)==='skin'):[];
     const muscleRefine=skinVertices.length>=24;
-    const skinMaterials=mobile&&!fallback&&skinned.isSkinnedMesh?materials.map((m,i)=>surfaceRole(m.name,mesh.name)==='skin'?i:-1).filter(i=>i>=0):[];
+    const skinMaterials=mobile&&focus!=='motion'&&(!fallback||focus==='portrait')&&skinned.isSkinnedMesh?materials.map((m,i)=>surfaceRole(m.name,mesh.name)==='skin'?i:-1).filter(i=>i>=0):[];
     const densityRefine=skinMaterials.length>0&&phoneTriangleBudget(quality)-triangles>=2&&refinedCount+count<45000;
     const staticRefine=enhanced&&materials.every(m=>surfaceRole(m.name,mesh.name)===role)&&editableSurface(authored)&&(role==='hair'||['denim','tailoring','knit','techwear','fabric'].includes(role));
     if((selections.length||drivers.length||staticRefine||muscleRefine||densityRefine||(portraitRefine&&skinVertices.length>=60))&&(!mobile||refinedCount+count<=((selections.length||densityRefine)?45000:30000))){
@@ -88,7 +88,7 @@ async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quali
      if(muscleRefine)anatomyVertices+=sculptLimbRelief(refined,skinVertices,muscleSegments);
      if(portraitRefine)portraitVertices+=sculptPortraitRelief(refined,skinVertices,headJoint,enhanced?1:.65).changed;
      if(!selections.length&&staticRefine)sculptedVertices+=sculptSurfaceGeometry(refined,role,true);
-     if(densityRefine){const dense=refinePhoneSkin(refined,skinMaterials,materials.length,head?skinned.skeleton.bones.indexOf(head):-1,phoneTriangleBudget(quality)-triangles,Math.min(quality==='detail'?12000:6000,45000-refinedCount));if(dense){const prior=refined;refined=dense.geometry;mesh.geometry=refined;const replacement=replacements.at(-1);if(!replacement)throw Error('Missing geometry ownership');replacement.refined=refined;prior.dispose();triangles+=dense.addedTriangles;densityAdded+=dense.addedTriangles;refinedCount+=dense.addedVertices;}}
+     if(densityRefine){const dense=refinePhoneSkin(refined,skinMaterials,materials.length,headJoint,phoneTriangleBudget(quality)-triangles,Math.min(quality==='detail'?12000:6000,45000-refinedCount),20*1024*1024,focus==='portrait'?'portrait':'balanced');if(dense){const prior=refined;refined=dense.geometry;mesh.geometry=refined;const replacement=replacements.at(-1);if(!replacement)throw Error('Missing geometry ownership');replacement.refined=refined;prior.dispose();triangles+=dense.addedTriangles;densityAdded+=dense.addedTriangles;refinedCount+=dense.addedVertices;}}
      for(const candidate of drivers){const driver=secondarySurface(refined,candidate.kind,candidate.vertices);if(driver){secondary.push(driver);secondaryCount+=driver.count;}}
     }
    }
@@ -110,6 +110,6 @@ async function fitHDCharacter(gender:AvatarGender,raw:unknown,build:string,quali
   const headPrevious=head?.getWorldQuaternion(new THREE.Quaternion()),chestPrevious=chest?.getWorldQuaternion(new THREE.Quaternion()),current=new THREE.Quaternion(),deltaQ=new THREE.Quaternion();let hairMotion=0,fabricMotion=0,secondaryElapsed=0;
   const tickSecondary=(dt:number)=>{if(!secondary.length||!Number.isFinite(dt)||dt<=0)return;const turn=(bone:THREE.Bone|undefined,prev:THREE.Quaternion|undefined)=>{if(!bone||!prev)return 0;bone.getWorldQuaternion(current);deltaQ.copy(prev).invert().multiply(current);const angle=prev.angleTo(current)*(deltaQ.y+deltaQ.x*.35+deltaQ.z*.35<0?-1:1);prev.copy(current);return angle;};hairMotion=secondaryResponse(hairMotion,turn(head,headPrevious),dt);fabricMotion=secondaryResponse(fabricMotion,turn(chest,chestPrevious),dt);secondaryElapsed+=dt;if(secondaryElapsed>=.083){secondaryElapsed%=.083;for(const item of secondary)item.apply(item.kind==='hair'?hairMotion:fabricMotion);}};
   const moods:Record<AvatarExpression,string>={neutral:'neutral',smile:'happy',focused:'determined',surprised:'surprised',confident:'happy',laugh:'laughing',sad:'sad',angry:'angry'};
-  return {root,mixer,actions,clips,bounds,height,currentMotion:'idle',currentAction:null,accessoryWidth:wearables.width,assetLabel:(look.evolution!=='none'?'EVOLUTION '+look.evolution:look.designerCut!=='collection'||look.designerPalette!=='collection'||look.designerAccent!=='collection'||look.designerFootwear!=='collection'?'CUSTOM ATELIER':look.collection==='none'?'HD skeletal mesh':'ELITE '+look.collection.replace(/-/g,' '))+' · '+(cinematic?'CINEMATIC':fantasy?'FANTASY':'HUMAN')+' · '+detail.toUpperCase()+' · '+Math.round(triangles/1000)+'k triangles · '+bones.size+' bones'+(waveVertices||sovereignVertices?' · original form':sculptedVertices?' · refined surface':'')+(densityAdded?' · refined skin geometry':'')+(anatomyVertices?' · muscle contour':'')+(portraitVertices?' · portrait contour':'')+(secondaryCount?' · responsive fabric/hair':'')+(adaptiveTextures?.textureCount?' · adaptive color maps':'') ,locomotionSpeed:{walk:1.5*height/1.78,run:3.7*height/1.78},expression:(value,strength=1)=>hero.setExpression(moods[value],value==='confident'?strength*.35:strength),animateFace:dt=>{hero.update(dt);wearables?.tick(dt);tickSecondary(dt);},lookAt:target=>hero.lookAt(target,{amount:.35,smoothing:.45}),dispose:()=>{mixer?.stopAllAction();mixer?.uncacheRoot(hero.scene);wearables?.dispose();microSkin?.dispose();textiles.forEach(t=>t.dispose());textiles.clear();strands?.dispose();releaseSurfaces();adaptiveTextures?.restore();hero.dispose();root.clear();}};
+  return {root,mixer,actions,clips,bounds,height,currentMotion:'idle',currentAction:null,accessoryWidth:wearables.width,assetLabel:(look.evolution!=='none'?'EVOLUTION '+look.evolution:look.designerCut!=='collection'||look.designerPalette!=='collection'||look.designerAccent!=='collection'||look.designerFootwear!=='collection'?'CUSTOM ATELIER':look.collection==='none'?'HD skeletal mesh':'ELITE '+look.collection.replace(/-/g,' '))+' · '+(cinematic?'CINEMATIC':fantasy?'FANTASY':'HUMAN')+' · '+detail.toUpperCase()+' · '+Math.round(triangles/1000)+'k triangles · '+bones.size+' bones'+(waveVertices||sovereignVertices?' · original form':sculptedVertices?' · refined surface':'')+(densityAdded?(focus==='portrait'?' · refined portrait geometry':' · refined skin geometry'):'')+(anatomyVertices?' · muscle contour':'')+(portraitVertices?' · portrait contour':'')+(secondaryCount?' · responsive fabric/hair':'')+(adaptiveTextures?.textureCount?' · adaptive color maps':'') ,locomotionSpeed:{walk:1.5*height/1.78,run:3.7*height/1.78},expression:(value,strength=1)=>hero.setExpression(moods[value],value==='confident'?strength*.35:strength),animateFace:dt=>{hero.update(dt);wearables?.tick(dt);tickSecondary(dt);},lookAt:target=>hero.lookAt(target,{amount:.35,smoothing:.45}),dispose:()=>{mixer?.stopAllAction();mixer?.uncacheRoot(hero.scene);wearables?.dispose();microSkin?.dispose();textiles.forEach(t=>t.dispose());textiles.clear();strands?.dispose();releaseSurfaces();adaptiveTextures?.restore();hero.dispose();root.clear();}};
  }catch(error){mixer?.stopAllAction();mixer?.uncacheRoot(hero.scene);wearables?.dispose();microSkin?.dispose();textiles.forEach(t=>t.dispose());textiles.clear();strands?.dispose();releaseSurfaces();adaptiveTextures?.restore();hero.dispose();throw error;}
 }
