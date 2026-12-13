@@ -15,4 +15,6 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
+      - name: Verify historical SQL archive integrity (read-only)
+        run: node scripts/check-migration-history.mjs
       - run: npm run typecheck
