@@ -1,4 +1,4 @@
-import {metalPanel} from './arcade-cinematic';
+import {createArcadeScene,paintRunnerCity,runnerSprites} from './arcade-scene';
 import {createArcadePersistence} from './arcade-persistence';
 import {createGameBestRecord,runGameRoomAction,trackGameRealtimeChannel,releaseGameRealtimeChannel} from './game-runtime-client';
 import {enterGameRoom} from './room-gateway';
@@ -24,7 +24,11 @@ root.innerHTML=`<main class="mrr-shell"><div class="mrr-wrap">
 <aside class="mrr-side"><section class="mrr-card"><h3>RUN CONTROL</h3><select id="difficulty" class="mrr-select"><option value="1">ROOKIE STREET</option><option value="2" selected>ELITE CITY</option><option value="3">BOSS HIGHWAY</option></select><div class="mrr-controls"><button id="start" class="mrr-btn primary">START RUN</button><button id="pause" class="mrr-btn">PAUSE</button><button id="local" class="mrr-btn">LOCAL CHALLENGE</button><button id="end" class="mrr-btn danger">END RUN</button></div><p id="log" class="mrr-log">Arrows, WASD, swipe or touch controls.</p></section><section class="mrr-card"><h3>ONLINE SCORE RACE</h3><input id="roomCode" class="mrr-input" maxlength="8" placeholder="ROOM CODE"><div class="mrr-controls"><button id="createRoom" class="mrr-btn primary">CREATE</button><button id="joinRoom" class="mrr-btn">JOIN</button></div><p id="roomState" class="mrr-log">Tap In required for realtime score races.</p></section><section class="mrr-card"><h3>LEADERBOARD</h3><div id="leaders" class="mrr-board"></div></section></aside></section>
 </div></main>`;
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
-const canvas=$<HTMLCanvasElement>('#game'); const ctx=canvas.getContext('2d')!;
+const canvas=$<HTMLCanvasElement>('#game'); const ctx=canvas.getContext('2d',{alpha:false})!;
+const scene=createArcadeScene(canvas,ctx,paintRunnerCity,2),sprites=runnerSprites();
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let visualLane=1,lastHudPaint=-Infinity;
+const hudNodes=new Map<string,HTMLElement>();
 let lane=1,objects:ObjectRow[]=[],running=false,paused=false,jump=0,slide=0,score=0,combo=1,lives=3,speed=8,spawn=0,last=0,startAt=0,rival=0,rush=0,distance=0,cashCount=0,invincible=0,magnet=0,localTarget=0;
 const user=getAuthSnapshot().user;
 let room:{id:string;code:string}|null=null;
@@ -35,20 +39,54 @@ const inputLifecycle=new AbortController();
 const {signal:inputSignal}=inputLifecycle;
 const bestRecord=createGameBestRecord(SLUG,'rb-mrr-best');
 const best=bestRecord.best;
-function size(){const r=canvas.getBoundingClientRect();if(r.width<1||r.height<1)return;const d=Math.min(devicePixelRatio||1,2,Math.sqrt(1100000/(r.width*r.height)));canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0)}
-function hud(){canvas.dataset.lane=String(lane);canvas.dataset.posture=jump>2?'jump':slide>0?'slide':'run';$('#score').textContent=Math.floor(score).toLocaleString();$('#best').textContent=best().toLocaleString();$('#combo').textContent=`x${combo}`;$('#rush').textContent=`${Math.floor(rush)}%`;$('#distance').textContent=`${Math.floor(distance)}m`;$('#lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);$('#speed').textContent=`${(speed/8).toFixed(1)}X`;$('#rival').textContent=Math.floor(rival).toLocaleString();$('#mission').textContent=cashCount<20?`COLLECT ${20-cashCount} CASH`:'MISSION COMPLETE'}
-function reset(){lane=1;spawn=0;last=0;swipe=null;objects=[];jump=slide=score=rush=distance=cashCount=invincible=magnet=0;combo=1;lives=3;speed=7+Number($<HTMLSelectElement>('#difficulty').value)*1.5;startAt=Date.now();hud()}
+function size(){if(scene.resize())draw();}
+function hud(t=performance.now(),force=false){
+ const nextLane=String(lane),posture=jump>2?'jump':slide>0?'slide':'run';
+ if(canvas.dataset.lane!==nextLane)canvas.dataset.lane=nextLane;
+ if(canvas.dataset.posture!==posture)canvas.dataset.posture=posture;
+ if(!force&&t-lastHudPaint<90)return;
+ lastHudPaint=t;
+ const values={score:Math.floor(score).toLocaleString(),best:best().toLocaleString(),combo:`x${combo}`,rush:`${Math.floor(rush)}%`,distance:`${Math.floor(distance)}m`,lives:'♥'.repeat(Math.max(0,lives))+'♡'.repeat(Math.min(3,3-lives)),speed:`${(speed/8).toFixed(1)}X`,rival:Math.floor(rival).toLocaleString(),mission:cashCount<20?`COLLECT ${20-cashCount} CASH`:'MISSION COMPLETE'};
+ for(const [id,value] of Object.entries(values)){let node=hudNodes.get(id);if(!node){node=$('#'+id);hudNodes.set(id,node);}if(node.textContent!==value)node.textContent=value;}
+}
+function reset(){lane=visualLane=1;spawn=0;last=0;swipe=null;objects=[];jump=slide=score=rush=distance=cashCount=invincible=magnet=0;combo=1;lives=3;speed=7+Number($<HTMLSelectElement>('#difficulty').value)*1.5;startAt=Date.now();hud(performance.now(),true)}
 const laneX=(l:number,y:number,w:number,h:number)=>w/2+(l-1)*(w*.17+w*.11*y/h);
-function road(w:number,h:number,t:number){const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#071d0b');sky.addColorStop(.45,'#041007');sky.addColorStop(1,'#010201');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);ctx.fillStyle='rgba(247,201,72,.08)';for(let i=0;i<18;i++){const px=(i*137+t*.02)%w;ctx.fillRect(px,70+(i%4)*24,2,70)}ctx.fillStyle='#111612';ctx.beginPath();ctx.moveTo(w*.34,0);ctx.lineTo(w*.66,0);ctx.lineTo(w*.98,h);ctx.lineTo(w*.02,h);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(247,201,72,.58)';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([18,22]);ctx.lineDashOffset=-(t*.12)%40;ctx.strokeStyle='rgba(255,255,255,.24)';for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(w*(.34+.16*i),0);ctx.lineTo(w*(.02+.96*i/3),h);ctx.stroke()}ctx.setLineDash([])}
-function drawObject(o:ObjectRow,w:number,h:number){const s=o.size+o.y/h*44,px=laneX(o.lane,o.y,w,h);ctx.save();ctx.translate(px,o.y);ctx.rotate(o.spin);ctx.shadowBlur=18;ctx.shadowColor=o.kind==='cash'?'#f7c948':o.kind==='boost'||o.kind==='magnet'?'#31ff63':'#ff485d';ctx.fillStyle=o.kind==='cash'?'#f7c948':o.kind==='boost'?'#31ff63':o.kind==='magnet'?'#67e8f9':o.kind==='barrier'?'#f59e0b':'#d93645';metalPanel(ctx,-s/2,-s/2,s,s,String(ctx.fillStyle));ctx.shadowBlur=0;ctx.fillStyle='#031006';ctx.font=`900 ${s*.48}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.kind==='cash'?'$':o.kind==='boost'?'⚡':o.kind==='magnet'?'◎':o.kind==='barrier'?'▰':'◆',0,0);ctx.restore()}
-function draw(t=performance.now()){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);road(w,h,t);objects.forEach(o=>drawObject(o,w,h));const py=h*.83-jump,px=laneX(lane,h*.83,w,h);ctx.save();ctx.translate(px,py);ctx.shadowColor=invincible>0?'#f7c948':'#31ff63';ctx.shadowBlur=28;ctx.fillStyle=invincible>0?'#f7c948':'#31ff63';metalPanel(ctx,-25,-(slide?15:68),50,slide?28:68,String(ctx.fillStyle));ctx.fillStyle='#031006';ctx.fillRect(-13,-(slide?9:54),26,18);ctx.restore();if(!running){ctx.fillStyle='rgba(0,0,0,.58)';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font='900 30px system-ui';ctx.textAlign='center';ctx.fillText('MONEY ROAD RUNNER',w/2,h*.44);ctx.fillStyle='#f7c948';ctx.font='800 14px system-ui';ctx.fillText(localTarget?`BEAT ${localTarget.toLocaleString()}`:'PRESS START RUN',w/2,h*.5)}}
-function act(a:string){if(disposed||!running||paused)return;if(a==='left')lane=Math.max(0,lane-1);if(a==='right')lane=Math.min(2,lane+1);if(a==='jump'&&jump<2&&slide===0)jump=96;if(a==='slide'&&jump<2)slide=520;hud();}
-function togglePause(){if(disposed||!running)return;paused=!paused;swipe=null;last=0;root.dataset.gameplayActive=String(!paused);$('#pause').textContent=paused?'RESUME':'PAUSE';}
+function stripes(w:number,h:number,t:number){
+ const phase=reducedMotion.matches?0:t*.00055%1;
+ ctx.strokeStyle='#e5ffc79c';ctx.lineCap='round';
+ for(const i of [1,2]){
+  const line=(y:number)=>w*(.34+(.32*i/3))+(y/h)*(w*(.02+.96*i/3)-w*(.34+.32*i/3));
+  for(let j=0;j<10;j++){const a=(j+phase)/10,b=Math.min(1,a+.045),y=h*(.28+.72*a*a),yy=h*(.28+.72*b*b);
+   ctx.lineWidth=1.6+a*2.5;ctx.beginPath();ctx.moveTo(line(y),y);ctx.lineTo(line(yy),yy);ctx.stroke();
+  }
+ }
+}
+function draw(t=performance.now()){
+ const {width:w,height:h}=scene.box;if(!w||!h)return;
+ scene.draw();stripes(w,h,t);
+ for(const o of objects){
+  if(o.y<-60||o.y>h+60)continue;
+  const size=(o.size+o.y/h*44)*1.35,px=laneX(o.lane,o.y,w,h);
+  if(o.kind==='car'||o.kind==='barrier')ctx.drawImage(sprites[o.kind],px-size/2,o.y-size/2,size,size);
+  else{ctx.save();ctx.translate(px,o.y);if(!reducedMotion.matches)ctx.rotate(o.spin*.38);ctx.drawImage(sprites[o.kind],-size/2,-size/2,size,size);ctx.restore();}
+ }
+ const py=h*.83-jump,px=laneX(visualLane,h*.83,w,h);
+ ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,h*.835,25,7,0,0,Math.PI*2);ctx.fill();
+ const sprite=sprites[invincible>0?'rush':'runner'];
+ ctx.drawImage(sprite,px-39,py-(slide?31:78),78,slide?38:88);
+ if(!running){
+  ctx.fillStyle='#03101888';ctx.fillRect(0,h*.33,w,h*.23);
+  ctx.fillStyle='#fff4dd';ctx.font='900 30px system-ui';ctx.textAlign='center';ctx.fillText('MONEY ROAD RUNNER',w/2,h*.44,Math.max(1,w-16));
+  ctx.fillStyle='#f7c948';ctx.font='800 14px system-ui';ctx.fillText(localTarget?`BEAT ${localTarget.toLocaleString()}`:'PRESS START RUN',w/2,h*.5);
+ }
+}
+function act(a:string){if(disposed||!running||paused)return;if(a==='left')lane=Math.max(0,lane-1);if(a==='right')lane=Math.min(2,lane+1);if(a==='jump'&&jump<2&&slide===0)jump=96;if(a==='slide'&&jump<2)slide=520;if(reducedMotion.matches)visualLane=lane;hud(performance.now(),true);}
+function togglePause(){if(disposed||!running)return;paused=!paused;swipe=null;last=0;root.dataset.gameplayActive=String(!paused);$('#pause').textContent=paused?'RESUME':'PAUSE';if(paused){arcade.clearFrame();hud(performance.now(),true);draw(0);}else arcade.frame(loop);}
 function spawnObject(){const r=Math.random(),difficulty=Number($<HTMLSelectElement>('#difficulty').value);const kind:Kind=r<.46?'cash':r<.60?'boost':r<.69?'magnet':r<.83+(difficulty-1)*.03?'barrier':'car';objects.push({lane:Math.floor(Math.random()*3),y:-40,kind,size:22,spin:0})}
-async function startRun(local=false){if(disposed||admitting||running||finishing||!bestRecord.ready())return;reset();localTarget=local?best():0;running=true;paused=false;root.dataset.gameplayActive='true';$('#pause').textContent='PAUSE';$('#log').textContent=local?`Beat ${localTarget.toLocaleString()} points.`:'Run live.';needsFinalScore=false;if(room)void publishScore(0);cloudGame.begin(bestRecord.cloudOwner(),{difficulty:Number($<HTMLSelectElement>('#difficulty').value),mode:room?'online':local?'local':'solo'});}
+async function startRun(local=false){if(disposed||admitting||running||finishing||!bestRecord.ready())return;reset();localTarget=local?best():0;running=true;paused=false;root.dataset.gameplayActive='true';$('#pause').textContent='PAUSE';$('#log').textContent=local?`Beat ${localTarget.toLocaleString()} points.`:'Run live.';needsFinalScore=false;if(room)void publishScore(0);cloudGame.begin(bestRecord.cloudOwner(),{difficulty:Number($<HTMLSelectElement>('#difficulty').value),mode:room?'online':local?'local':'solo'});arcade.frame(loop);}
 function hit(o:ObjectRow){if(o.kind==='cash'){score+=120*combo;combo=Math.min(20,combo+1);rush=Math.min(100,rush+9);cashCount++;return}if(o.kind==='boost'){score+=300*combo;speed=Math.min(23,speed+1.8);rush=Math.min(100,rush+18);combo=Math.min(20,combo+2);return}if(o.kind==='magnet'){magnet=6000;score+=180;return}const safe=o.kind==='car'?jump>40:o.kind==='barrier'?slide>0:false;if(safe){score+=90*combo;combo=Math.min(20,combo+1);return}if(invincible>0)return;lives--;combo=1;rush=Math.max(0,rush-30);speed=Math.max(7,speed-1.4);invincible=1300}
-function loop(t:number){if(disposed)return;const dt=last?Math.max(0,Math.min(34,t-last)):0;last=t;if(running&&!paused){spawn+=dt;distance+=dt*speed*.006;invincible=Math.max(0,invincible-dt);magnet=Math.max(0,magnet-dt);if(rush>=100){invincible=Math.max(invincible,3500);speed=Math.min(24,speed+2);rush=0;$('#log').textContent='RICH RUSH ACTIVATED.'}if(spawn>Math.max(250,820-speed*23)){spawn=0;spawnObject()}jump=Math.max(0,jump-dt*.29);slide=Math.max(0,slide-dt);score+=dt*.02*speed*combo;objects.forEach(o=>{o.y+=speed*dt*.092;o.spin+=dt*.0018;if(magnet>0&&o.kind==='cash'&&o.y>canvas.clientHeight*.25)o.lane=lane});objects=objects.filter(o=>{if(o.y>canvas.clientHeight*.72&&o.y<canvas.clientHeight*.93&&o.lane===lane){hit(o);return false}return o.y<canvas.clientHeight+80});speed=Math.min(23,speed+dt*.00095);if(lives<=0)void finish('crash');hud()}draw(t);arcade.frame(loop)}
-async function finish(result:string){if(disposed||!running||finishing)return;running=false;finishing=true;root.dataset.gameplayActive='false';paused=false;swipe=null;$('#pause').textContent='PAUSE';const final=Math.min(2147483647,Math.floor(score)),duration=Math.max(1,Math.floor((Date.now()-startAt)/1000)),meters=Math.floor(distance),metadata={combo,cash_count:cashCount,distance:meters,difficulty:Number($<HTMLSelectElement>('#difficulty').value)};if(room){needsFinalScore=true;void publishScore(final);}try{bestRecord.record(final);$('#log').textContent=`Run complete — ${final.toLocaleString()} points · ${meters}m.`;const status=await cloudGame.complete(final,room?'online':localTarget?'local':'solo',result,{best:Math.max(best(),final),...metadata},{durationSeconds:duration,metadata});if(disposed)return;$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await leaders();if(!disposed)hud();}finally{finishing=false}}
+function loop(t:number){if(disposed)return;const dt=last?Math.max(0,Math.min(34,t-last)):0;last=t;if(running&&!paused){const h=scene.box.height;visualLane=reducedMotion.matches?lane:visualLane+(lane-visualLane)*Math.min(1,dt/56);spawn+=dt;distance+=dt*speed*.006;invincible=Math.max(0,invincible-dt);magnet=Math.max(0,magnet-dt);if(rush>=100){invincible=Math.max(invincible,3500);speed=Math.min(24,speed+2);rush=0;$('#log').textContent='RICH RUSH ACTIVATED.'}if(spawn>Math.max(250,820-speed*23)){spawn=0;spawnObject()}jump=Math.max(0,jump-dt*.29);slide=Math.max(0,slide-dt);score+=dt*.02*speed*combo;objects.forEach(o=>{o.y+=speed*dt*.092;o.spin+=dt*.0018;if(magnet>0&&o.kind==='cash'&&o.y>h*.25)o.lane=lane});objects=objects.filter(o=>{if(o.y>h*.72&&o.y<h*.93&&o.lane===lane){hit(o);return false}return o.y<h+80});speed=Math.min(23,speed+dt*.00095);if(lives<=0)void finish('crash');hud(t)}draw(t);if(running&&!paused)arcade.frame(loop)}
+async function finish(result:string){if(disposed||!running||finishing)return;running=false;finishing=true;root.dataset.gameplayActive='false';paused=false;swipe=null;arcade.clearFrame();draw(0);$('#pause').textContent='PAUSE';const final=Math.min(2147483647,Math.floor(score)),duration=Math.max(1,Math.floor((Date.now()-startAt)/1000)),meters=Math.floor(distance),metadata={combo,cash_count:cashCount,distance:meters,difficulty:Number($<HTMLSelectElement>('#difficulty').value)};if(room){needsFinalScore=true;void publishScore(final);}try{bestRecord.record(final);hud(performance.now(),true);$('#log').textContent=`Run complete — ${final.toLocaleString()} points · ${meters}m.`;const status=await cloudGame.complete(final,room?'online':localTarget?'local':'solo',result,{best:Math.max(best(),final),...metadata},{durationSeconds:duration,metadata});if(disposed)return;$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await leaders();if(!disposed)hud(performance.now(),true);}finally{finishing=false}}
 async function leaders(){const {data}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',SLUG).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(data||[]).map((v:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(v.display_name||v.username||'Rich Runner')}</span><strong>${Number(v.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="mrr-log">No ranked runs yet.</p>'}
 async function enterRace(action:'create'|'join'){
  if(disposed||admitting)return;
@@ -79,7 +117,7 @@ function showRival(state:unknown){
      if(owner!==user?.id&&Number.isSafeInteger(n)&&n>=0&&n<=2147483647)rival=Math.max(rival,n);
    }
  }
- hud();
+ hud(performance.now(),true);
 }
 
 function watchRoom(race:{id:string;code:string},initial:unknown){
@@ -140,4 +178,4 @@ root.dataset.gameplayActive='false';
 const cleanup=()=>{if(disposed)return;disposed=true;running=false;inputLifecycle.abort();arcade.dispose();delete root.dataset.gameplayActive;room=null;if(channel)void releaseGameRealtimeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-size();hud();arcade.frame(loop);void(async()=>{const restored=await bestRecord.restore();if(disposed)return;hud();if(user&&!restored)$('#log').textContent='Cloud record unconfirmed • local runs only until reload.';await leaders();if(!disposed)draw()})();
+size();hud(performance.now(),true);void(async()=>{const restored=await bestRecord.restore();if(disposed)return;hud(performance.now(),true);if(user&&!restored)$('#log').textContent='Cloud record unconfirmed • local runs only until reload.';await leaders();if(!disposed)draw()})();

@@ -21,6 +21,17 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+   const sceneId=game.slug==='money-road-runner'?'game':game.slug==='dj-radio-run'?'gameCanvas':null;
+   if(sceneId)await p.addInitScript(id=>{
+    window.__arcadePaintCount=0;
+    const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(...args){if(this.canvas.id===id)window.__arcadePaintCount++;return drawImage.apply(this,args);};
+   },sceneId);
+   const paintDelta=()=>p.evaluate(async()=>{
+    const before=window.__arcadePaintCount;
+    for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);
+    return window.__arcadePaintCount-before;
+   });
    const historicalRaw=JSON.stringify({version:1,position:{x:0,y:0,z:-6},completedMissionIds:['enter-emerald-portal','treehouse-return'],bestScore:900,totalDistance:24,totalPlaySeconds:100,updatedAt:'2026-07-15T00:00:00Z'});
    const currentRaw=JSON.stringify({score:88,best:99,xp:100,level:1,mission:2,missionsDone:1,coins:20,portalShards:7,upgrades:[],x:0,y:0});
    if(game.slug==='avatar-free-roam')await p.addInitScript(({historicalRaw,currentRaw})=>{if(!localStorage.getItem('rb.avatar-free-roam.save.v1'))localStorage.setItem('rb.avatar-free-roam.save.v1',historicalRaw);if(!localStorage.getItem('rb-afr-v1'))localStorage.setItem('rb-afr-v1',currentRaw);},{historicalRaw,currentRaw});
@@ -54,6 +65,9 @@ try{
        await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
        const canvas=p.locator('#game');
+       await canvas.and(p.locator('[data-scene-ready="true"]')).waitFor();
+       assert.ok(await paintDelta()>0,'Runner scene must paint during play');
+       assert.ok(await canvas.evaluate(el=>el.width*el.height<=1100000),'Runner pixel budget');
        // A hidden countdown must not paint or intercept the actual touch controls.
        const countdown=p.locator('#countdown');
        assert.equal(await countdown.getAttribute('hidden'),'');
@@ -69,6 +83,7 @@ try{
        await canvas.tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
        await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
        const pausedScore=await p.locator('#score').textContent();
+       assert.equal(await paintDelta(),0,'Runner must skip repainting while paused');
        await p.locator('[data-a="right"]').tap();assert.equal(await canvas.getAttribute('data-lane'),'1');
        assert.equal(await p.locator('#score').textContent(),pausedScore);
        await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
@@ -98,10 +113,16 @@ try{
    }
    if(game.slug==='dj-radio-run'){
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     const stage=p.locator('#gameCanvas[data-scene-ready="true"]');await stage.waitFor();
+     assert.ok(await stage.evaluate(el=>el.width*el.height<=1100000),'DJ stage pixel budget');
      await p.locator('#start').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     assert.ok(await paintDelta()>0,'DJ scene must paint during play');
+     await p.locator('[data-lane="1"]').tap();
+     assert.match(await p.locator('#log').textContent(),/MISS|HIT|DROP/,'touch pad input reached the game');
      await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      const before=await p.locator('#score').textContent();await p.locator('[data-lane="0"]').tap();assert.equal(await p.locator('#score').textContent(),before);
+     assert.equal(await paintDelta(),0,'DJ must skip repainting while paused');
      await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      await p.locator('#reset').click();assert.equal(await p.locator('#lives').textContent(),'3');assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      await p.locator('#end').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
