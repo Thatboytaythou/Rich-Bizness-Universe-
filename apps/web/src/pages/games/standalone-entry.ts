@@ -2,8 +2,6 @@ import {initializeAuth,getAuthSnapshot,subscribeAuth} from '../../core/auth/auth
 import {supabase} from '../../core/supabase/client';
 import {mountOmniMini} from '../../core/navigation/omni-mini';
 
-// Only controllers with explicit, tested activity state receive this navigation.
-const lifecycleGames=new Set(['money-road-runner','crown-connect-four','dj-radio-run']);
 type CleanupWindow=Window&{__rbPageCleanup?:()=>void|Promise<void>};
 
 export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):Promise<boolean>{
@@ -56,10 +54,12 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
      }finally{clearTimeout(timer);}
    }
    root.dataset.rbGameAuth=owner?'account':'guest';
+   // Each controller owns transitions after boot, including any restored match.
+   root.dataset.gameplayActive='false';
    await load();
    if(closed||leaving||(getAuthSnapshot().user?.id??null)!==owner)return false;
    root.dataset.rbGameEntry='mounted';
-   if(lifecycleGames.has(slug))try{mountOmniMini(slug,false,true);}catch(error){console.warn('[Rich Bizness game navigation]',error);}
+   try{mountOmniMini(slug,false,true);}catch(error){console.warn('[Rich Bizness game navigation]',error);}
    return true;
  }catch{
    if(!closed&&!leaving){

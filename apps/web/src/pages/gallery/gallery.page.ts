@@ -46,6 +46,17 @@ export async function mount():Promise<void>{
  print.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();showPrint(currentPrint+(e.key==='ArrowLeft'?-1:1));}};
  if(location.hash==='#originals'){book.open=true;requestAnimationFrame(()=>book.scrollIntoView());}
  const tabs=q<HTMLElement>('#tabs'),stats=q<HTMLElement>('#stats'),grid=q<HTMLElement>('#grid'),status=q<HTMLElement>('#status'),viewer=q<HTMLElement>('#viewer'),viewerMedia=q<HTMLElement>('#viewerMedia'),viewerTitle=q<HTMLElement>('#viewerTitle'),viewerCreator=q<HTMLElement>('#viewerCreator'),viewerType=q<HTMLElement>('#viewerType'),viewerMeta=q<HTMLElement>('#viewerMeta'),comments=q<HTMLElement>('#comments'),form=q<HTMLFormElement>('#commentForm'),input=q<HTMLInputElement>('#commentInput');
+ if(!userId){
+   // The local originals work without reading community posts or personal reactions.
+   book.open=true;
+   q<HTMLElement>('.deep-live').textContent='ORIGINALS';
+   q<HTMLElement>('.deep-actions').innerHTML='<a class="deep-btn primary" data-gallery-login>TAP IN FOR COMMUNITY</a><a class="deep-btn" href="#originals">VIEW ORIGINALS ↓</a>';
+   q<HTMLAnchorElement>('[data-gallery-login]').href='/tap-in.html?next='+encodeURIComponent('/gallery.html'+location.search);
+   q<HTMLElement>('.gallery-hero-copy p').textContent='Browse Rich Bizness Originals. Tap In for community posts, comments and saved art.';
+   tabs.remove();stats.remove();grid.remove();
+   (window as CleanupHost).__rbPageCleanup=()=>{destroyed=true;identity.dispose();if(print.open)print.close();};
+   return;
+ }
  let snapshot:Snapshot={},rows:Row[]=[],active:Row|null=null,lane='all',channel:Channel|null=null,commentChannel:Channel|null=null,interactionChannel:Channel|null=null,loading=false,queued=false,timer=0,statusTimer=0;
  const pending=new Set<string>(),drafts=new Map<string,string>();let conversationEpoch=0;
  const key=(name:string,id:unknown)=>JSON.stringify([name,String(id)]);

@@ -74,7 +74,7 @@ const source=readFileSync('verification/profile-xp/store-integrated.sql','utf8')
 const boundary='CREATE FUNCTION pg_temp.event(';
 assert.equal(source.split(boundary).length,2);
 const fixture=source.split(boundary)[0];
-const setup=fixture.replace('\\ir store-production-functions.sql','\\i /candidate/verification/profile-xp/store-production-functions.sql').replace('\\ir ../../supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql','\\i /candidate/supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql');
+const setup=fixture.replace('\\ir ../stripe-sandbox/pending-refund.sql','\\i /candidate/verification/stripe-sandbox/pending-refund.sql').replace('\\ir store-production-functions.sql','\\i /candidate/verification/profile-xp/store-production-functions.sql').replace('\\ir ../../supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql','\\i /candidate/supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql');
 runSql('CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;');
 runSql(setup);
 const production=readFileSync('verification/profile-xp/store-production-functions.sql','utf8');
@@ -103,5 +103,8 @@ runSql([
  "IF result->>'status' IS DISTINCT FROM 'processed' OR (SELECT count(*) FROM public.store_orders WHERE payment_status='refunded')<>2 OR EXISTS(SELECT 1 FROM public.user_product_unlocks WHERE expires_at IS NULL OR expires_at>now()) OR (SELECT refunded_cents FROM public.rb_stripe_refund_review)<>1500 THEN RAISE EXCEPTION 'Refund projection failed'; END IF;",
  "END $verify$; RESET ROLE;"
 ].join('\n'));
+runSql("SET ROLE service_role; SELECT set_config('request.jwt.claim.role','service_role',false);\n"+
+ readFileSync('verification/stripe-sandbox/check-pending-refund.sql','utf8'));
+console.log('PENDING_REFUND_REVERSAL_PASS');
 console.log('STRIPE_SANDBOX_STORE_SETTLEMENT_PASS: real Checkout events, replay, refund and disposable entitlement reconciliation');
 console.log('Scope: Stripe API evidence and isolated SQL; not a production webhook delivery or Live checkout pass.');

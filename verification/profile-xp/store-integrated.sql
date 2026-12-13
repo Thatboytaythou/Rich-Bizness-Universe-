@@ -37,6 +37,7 @@ DO $$BEGIN
  IF has_function_privilege(current_user,'public.rb_process_stripe_event(jsonb)','execute') OR has_function_privilege(current_user,'public.rb_settle_store_payment(text,text,text,integer,text,jsonb)','execute') THEN RAISE EXCEPTION 'Browser financial access'; END IF;
 END$$;
 RESET ROLE;
+\ir ../stripe-sandbox/pending-refund.sql
 CREATE FUNCTION pg_temp.event(p_id text,p_intent text,p_amount integer,p_currency text) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_object('id',p_id,'type','payment_intent.succeeded','livemode',true,'data',jsonb_build_object('object',jsonb_build_object('id',p_intent,'status','succeeded','amount_received',p_amount,'currency',p_currency,'metadata',jsonb_build_object('checkout_key','rb-store-v2:11111111-1111-4111-8111-111111111111:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'))))
 $$;
@@ -63,6 +64,7 @@ UPDATE public.avatar_inventory SET equipped=true;
 DO $$DECLARE result jsonb; BEGIN
  result:=public.rb_record_stripe_refund('evt_fixture_partial',jsonb_build_object('payment_intent','pi_fixture_payment','id','ch_fixture_payment','amount',1500,'amount_refunded',100,'currency','usd'));
  IF result->>'review_required' IS DISTINCT FROM 'true' OR (SELECT count(*) FROM public.store_orders WHERE payment_status='paid')<>2 THEN RAISE EXCEPTION 'Partial refund handling mismatch'; END IF;
+ IF rb_refund_fixture.reverse_pending('pi_fixture_payment')<>'review' OR (SELECT pending_cents FROM public.creator_available_balances) IS DISTINCT FROM 1275 THEN RAISE EXCEPTION 'Partial refund touched pending credit'; END IF;
  result:=public.rb_record_stripe_refund('evt_fixture_full',jsonb_build_object('payment_intent','pi_fixture_payment','id','ch_fixture_payment','amount',1500,'amount_refunded',1500,'currency','usd'));
  IF (SELECT count(*) FROM public.store_orders WHERE payment_status='refunded' AND order_status='refunded')<>2 OR EXISTS(SELECT FROM public.user_product_unlocks WHERE expires_at IS NULL OR expires_at>now()) OR EXISTS(SELECT FROM public.avatar_inventory WHERE equipped) THEN RAISE EXCEPTION 'Full refund entitlement reconciliation failed'; END IF;
  PERFORM public.rb_record_stripe_refund('evt_fixture_old',jsonb_build_object('payment_intent','pi_fixture_payment','id','ch_fixture_payment','amount',1500,'amount_refunded',100,'currency','usd'));
@@ -70,5 +72,7 @@ DO $$DECLARE result jsonb; BEGIN
  IF public.rb_process_stripe_event(pg_temp.event('evt_fixture_after_refund','pi_fixture_payment',1500,'usd'))->>'status' IS DISTINCT FROM 'failed' THEN RAISE EXCEPTION 'Refunded checkout settled again'; END IF;
  IF (SELECT review_status FROM public.rb_stripe_refund_review) IS DISTINCT FROM 'pending' THEN RAISE EXCEPTION 'Refund review record lost'; END IF;
 END$$;
+\ir ../stripe-sandbox/check-pending-refund.sql
 RESET ROLE;
+\echo PENDING_REFUND_REVERSAL_PASS
 \echo STORE_SETTLEMENT_REFUND_PASS

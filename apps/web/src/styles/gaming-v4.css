@@ -64,3 +64,21 @@
  .gv-shell .gv-command>header{padding:103px 16px 16px;gap:14px;background:linear-gradient(0deg,#040d18 0%,#040d18da 46%,transparent 95%),url('/images/districts/gaming.webp') 70% 60%/cover;align-content:stretch}
  .gv-shell .gv-command>header label{width:100%;min-width:0}
 }
+
+/* Visitors see real games, without placeholder player stats or private panels. */
+.gv-guest :is(.gv-bottom,.gv-metrics,.gv-inspector,.gv-lanes){display:none}
+.gv-guest .gv-card::after{display:none}
+.gv-guest .gv-layout{grid-template-columns:minmax(0,1fr)}
+.gv-guest .gv-card{display:block;text-decoration:none;color:inherit;min-height:0;background:linear-gradient(145deg,#0d2630,#07151c);border-color:#95d8c42e}
+.gv-guest .gv-card:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.gv-guest .gv-card-body :is(small,b){color:var(--green)}
+.gv-guest .gv-card-body p{color:#b8cdd0}
+.gv-guest .gv-player a,.gv-retry{display:inline-grid;place-items:center;color:var(--green);background:#0c2926;border:1px solid #8bf8ca60;border-radius:30px;padding:0 16px;min-height:44px;font-weight:850;text-decoration:none;cursor:pointer}
+.gv-guest #gvTitle{scroll-margin-top:90px}
+.gv-guest .gv-command{margin-top:18px}
+@media(max-width:620px){
+ .gv-guest .gv-hero-visual,.gv-guest .gv-hero-visual .gv-visual{height:180px;min-height:180px}
+ .gv-guest .gv-hero>article{min-height:0}
+ .gv-guest .gv-card-art,.gv-guest .gv-card-art .gv-visual{height:164px;min-height:164px}
+ .gv-guest .gv-player{display:none}
+}

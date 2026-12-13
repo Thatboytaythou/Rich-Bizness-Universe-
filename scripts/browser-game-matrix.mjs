@@ -1,5 +1,6 @@
 // Actual built game surfaces, not just network reachability. No real accounts or network writes.
 import assert from 'node:assert/strict';
+import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync} from 'node:fs';
@@ -14,6 +15,7 @@ let browser;const results=[];
 try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  assert.equal(GAMES.length,28);
+ await testPublicSections(browser,origin);
  for(let start=0;start<GAMES.length;start+=3)await Promise.all(GAMES.slice(start,start+3).map(async game=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];try{
@@ -29,6 +31,11 @@ try{
      assert.equal(await p.locator('#app').getAttribute('data-rb-game-auth'),'guest','offline fixture must boot with confirmed guest identity');
    }
    await p.waitForFunction(()=>document.body.dataset.rbSectionHealth==='release-confirmed',null,{timeout:15000});
+   if(game.slug!=='avatar-free-roam'){
+     await p.locator('#rb-omni-mini').waitFor({state:'visible',timeout:5000});
+     assert.equal(await p.locator('#rb-omni-mini').count(),1);
+     assert.equal(await p.locator('#xp:visible,#level:visible').count(),0,'duplicate local XP or level');
+   }
    if(game.slug==='money-road-runner'||game.slug==='crown-connect-four'){
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      if(game.slug==='money-road-runner'){
@@ -127,6 +134,35 @@ try{
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
      await p.setViewportSize({width:390,height:844});await p.locator('#start').click();await p.locator('#buy1').click();assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);await p.locator('#sell1').click();assert.match(await p.locator('#portfolio').innerText(),/No positions/);await p.locator('#next').click();assert.equal(await p.locator('#day').innerText(),'2');
+   }
+   if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam'].includes(game.slug)){
+     const press=async selector=>p.locator(selector).click({timeout:5000});
+     const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
+     const actions={
+       'rich-chess':['[data-i="52"]','[data-i="36"]'],
+       'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
+       'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
+       'smoke-room-cards':['#deal'],'market-flip':[]
+     };
+     for(const selector of actions[game.slug]??['#start'])await press(selector);
+     // A natural 21 settles immediately. Check the result as well as an active deal.
+     if(game.slug==='smoke-room-cards'&&await p.locator('#app').getAttribute('data-gameplay-active')==='false'){
+       await mini('visible');
+       assert.equal(await p.locator('#playerScore').textContent(),'21');
+     }else{
+       await mini('hidden');
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     }
+     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','smoke-room-cards':'#stand','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign'};
+     const end=endings[game.slug];
+     if(end){
+       await press(end);await mini('visible');
+       if(game.slug==='vault-unlock'){
+         await press(end);
+         assert.equal(await p.locator('#xp').textContent(),'0');
+         assert.equal(await p.evaluate(()=>localStorage.getItem('vu-best')),null);
+       }
+     }
    }
    const evidence=await p.evaluate(()=>({page:document.body.dataset.page,heading:document.querySelector('#app h1')?.textContent,controls:[...document.querySelectorAll('#app button,#app select,#app [role=button]')].filter(x=>x.getBoundingClientRect().width>0).length,canvas:[...document.querySelectorAll('#app canvas')].filter(c=>c.width>0&&c.height>0).length,overflow:document.documentElement.scrollWidth-innerWidth}));
    assert.equal(evidence.page,game.slug,'wrong game owner');assert.ok(evidence.heading?.trim(),'heading missing');assert.ok(evidence.controls>0||evidence.canvas>0,'game surface has no controls or canvas');assert.ok(evidence.overflow<=2,'mobile overflow '+evidence.overflow);assert.deepEqual(errors,[],'uncaught JavaScript error');
