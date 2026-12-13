@@ -61,7 +61,7 @@ export async function mount():Promise<void>{
     signal=>supabase.from('creator_available_balances').select('*').eq('artist_user_id',id).abortSignal(signal).maybeSingle(),
     signal=>supabase.from('music_tracks').select('*').eq('user_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
     signal=>supabase.from('products').select('*').eq('seller_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
-    signal=>supabase.from('live_streams').select('*').eq('creator_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
+    signal=>supabase.from('live_streams').select('id,creator_id,title,status,thumbnail_url,cover_url,viewer_count,created_at').eq('creator_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
     signal=>supabase.from('meta_worlds').select('*').eq('owner_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
     signal=>supabase.from('feed_posts').select('*').eq('user_id',id).order('created_at',{ascending:false}).limit(30).abortSignal(signal),
     signal=>supabase.from('creator_alert_subscriptions').select('id',{count:'exact',head:true}).eq('creator_id',id).eq('is_active',true).abortSignal(signal),

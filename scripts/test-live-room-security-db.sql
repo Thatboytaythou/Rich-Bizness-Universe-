@@ -56,6 +56,35 @@ create table public.live_alert_subscriptions(user_id uuid,creator_id uuid,stream
 grant insert,update,delete on public.live_chat_messages,public.live_reactions,public.live_stream_members to anon,authenticated,service_role;
 \i supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql
 \i supabase/migrations/20261211235349_v1_live_authoritative_rpc_write_boundary.sql
+-- Verify the exact proposed Live stream column correction on disposable PostgreSQL.
+grant select,insert,update on public.live_streams to anon,authenticated,service_role;
+\i verification/live-stream-permissions/permissions.sql
+set role anon;
+select id,status,access_type from public.live_streams limit 0;
+do $privacy_anon$
+begin
+  begin
+    perform total_revenue_cents from public.live_streams limit 0;
+    raise exception 'Anonymous finance read was permitted';
+  exception when insufficient_privilege then null; end;
+end $privacy_anon$;
+reset role;
+set role authenticated;
+select id,status,access_type from public.live_streams limit 0;
+do $privacy_auth$
+begin
+  begin
+    perform creator_amount_cents from public.live_streams limit 0;
+    raise exception 'Authenticated finance read was permitted';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.live_streams set platform_fee_cents=0 where false;
+    raise exception 'Authenticated finance write was permitted';
+  exception when insufficient_privilege then null; end;
+  update public.live_streams set status=status where false;
+  raise notice 'LIVE_STREAM_COLUMN_BOUNDARY_PASS: public catalog, private finance, owner-compatible content update and service settlement grant';
+end $privacy_auth$;
+reset role;
 
 do $tests$
 declare
