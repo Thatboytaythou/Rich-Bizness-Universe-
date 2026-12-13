@@ -215,10 +215,18 @@ begin
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   snapshot:=public.rb_live_snapshot(paid_room);
   if snapshot->'metrics'->>'revenue_currency' is distinct from 'usd'
-     or snapshot->'metrics'->>'revenue_cents' is distinct from '700'
+     or snapshot->'metrics'->>'revenue_cents' is distinct from '1200' -- includes separate settled VIP receipt
      or snapshot->'metrics'->>'tip_cents' is distinct from '200'
      or snapshot->'metrics'->>'purchase_cents' is distinct from '500'
   then raise exception 'Settled USD snapshot mismatch: %', snapshot->'metrics'; end if;
+  -- Refunded VIP revenue must disappear from creator totals, not other room totals.
+  update public.live_stream_purchases set refunded_amount_cents=500 where id=vip_receipt;
+  snapshot:=public.rb_live_snapshot(paid_room);
+  if snapshot->'metrics'->>'revenue_cents' is distinct from '700'
+     or snapshot->'metrics'->>'tip_cents' is distinct from '200'
+     or snapshot->'metrics'->>'purchase_cents' is distinct from '500'
+  then raise exception 'Refunded VIP revenue isolation mismatch: %', snapshot->'metrics'; end if;
+  raise notice 'LIVE_VIP_REVENUE_SCOPE_PASS: owner-wide settled revenue, room totals and refunded VIP exclusion';
   perform set_config('request.jwt.claim.sub','',true);
   snapshot:=public.rb_live_snapshot(free_room);
   if snapshot->'metrics'->>'revenue_cents' is distinct from '0'
