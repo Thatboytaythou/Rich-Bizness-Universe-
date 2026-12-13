@@ -1,0 +1,10 @@
+alter policy creator_available_balances_owner_insert on public.creator_available_balances to service_role with check (true);
+alter policy creator_available_balances_owner_update on public.creator_available_balances to service_role using (true) with check (true);
+alter policy user_levels_owner_insert on public.user_levels to service_role with check (true);
+alter policy user_levels_owner_update on public.user_levels to service_role using (true) with check (true);
+alter policy vip_live_access_auth_insert on public.vip_live_access to service_role with check (true);
+alter policy live_stream_purchases_auth_insert on public.live_stream_purchases to service_role with check (true);
+alter policy live_tips_auth_insert on public.live_tips to service_role with check (true);
+alter policy rich_notifications_auth_insert on public.rich_notifications to service_role with check (true);
+alter policy store_orders_buyer_insert on public.store_orders to service_role with check (true);
+alter policy store_orders_seller_update on public.store_orders to service_role using (true) with check (true);

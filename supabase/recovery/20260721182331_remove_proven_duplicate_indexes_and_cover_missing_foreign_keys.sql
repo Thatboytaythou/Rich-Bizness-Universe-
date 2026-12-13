@@ -1,0 +1,20 @@
+drop index if exists public.dm_reactions_message_idx;
+drop index if exists public.dm_thread_members_user_active_idx;
+drop index if exists public.feed_comments_post_created_gallery_idx;
+drop index if exists public.feed_post_views_post_session_unique;
+drop index if exists public.creator_content_user_created_idx;
+drop index if exists public.game_player_progress_user_played_idx;
+drop index if exists public.games_slug_unique;
+drop index if exists public.live_chat_messages_stream_created_idx;
+drop index if exists public.podcast_likes_episode_user_uidx;
+drop index if exists public.radio_likes_station_user_uidx;
+drop index if exists public.rich_notifications_user_unread_idx;
+drop index if exists public.search_clicks_user_created_at_idx;
+drop index if exists public.search_queries_user_created_at_idx;
+drop index if exists public.sports_reactions_post_user_unique;
+
+create index if not exists creator_dimension_access_approved_by_idx on public.creator_dimension_access(approved_by);
+create index if not exists feed_reposts_user_id_idx on public.feed_reposts(user_id);
+create index if not exists game_save_history_game_id_idx on public.game_save_history(game_id);
+create index if not exists live_member_activity_user_id_idx on public.live_member_activity(user_id);
+create index if not exists radio_comments_user_id_idx on public.radio_comments(user_id);
