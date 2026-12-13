@@ -256,3 +256,18 @@ assert.deepEqual(pacing,{edge:480,interval:32});
 for(let i=128;i<=217;i++)pacing=pacer.update(i*40+1400,10,33);
 assert.deepEqual(pacing,{edge:528,interval:32});
 console.log('Mobile world pacing: resolution steps down before cadence, then cadence recovers first.');
+
+import {livedIdle} from '../apps/web/src/features/avatar/avatar.lived-idle.ts';
+const stationary=joint=>new THREE.QuaternionKeyframeTrack(joint+'.quaternion',[0,1],[0,0,0,1,0,0,0,1]);
+const standing=new THREE.AnimationClip('idle',1,[stationary('Head'),stationary('Spine2'),stationary('LeftClavicle'),stationary('LeftFoot'),stationary('RightHand'),new THREE.VectorKeyframeTrack('Hips.position',[0,1],[0,1,0,0,1,0])]);
+const posed=livedIdle(standing,[],'relaxed');
+for(const [i,t] of posed.tracks.entries()){
+ if(i<3){
+  assert.ok(t.times.length>16);
+  assert.notDeepEqual([...t.values.slice(0,4)],[...t.values.slice(24,28)]);
+  assert.deepEqual([...t.values.slice(0,4)],[...t.values.slice(-4)]);
+  for(let k=0;k<t.values.length;k+=4){const q=new THREE.Quaternion().fromArray(t.values,k);near(q.length(),1);assert.ok(q.angleTo(new THREE.Quaternion())<.15);}
+ }else assert.deepEqual([...t.values],[...standing.tracks[i].values]);
+}
+assert.deepEqual([...standing.tracks[0].times],[0,1]);
+console.log('Directed avatar idle: seamless upper-body variation; fingers, feet and root unchanged.');

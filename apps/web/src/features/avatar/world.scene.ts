@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {regaliaTextile} from './avatar.original.wearables.ts';
+import {paintMoneyRoadSkyline} from './world.money-road-skyline';
 import {sweepWorld} from './world.collision';
 import {DISTRICTS,type District,type WorldAction,type Bounds} from './world.catalog';
 
@@ -41,7 +42,11 @@ export function createDistrictScene(district:District):DistrictScene{
     box(0,1.8,-12,12,3.6,.25,palette.stone);
     // Deep ceiling perimeter closes the sky gap without occluding the follow camera.
     box(0,3.72,-10.8,12,.24,2.4,palette.black);for(const x of [-5.4,5.4])box(x,3.72,-3,1.2,.24,18,palette.black);
-    box(0,1.45,-11.84,6.2,1.8,.09,palette.black);for(const x of [-3.1,3.1])box(x,1.45,-11.75,.06,1.84,.06,palette.brass);
+    const view=document.createElement('canvas');paintMoneyRoadSkyline(view);
+    const viewMap=new THREE.CanvasTexture(view);viewMap.colorSpace=THREE.SRGBColorSpace;
+    const panorama=new THREE.Mesh(new THREE.PlaneGeometry(8.8,2.15),new THREE.MeshBasicMaterial({map:viewMap,toneMapped:false}));
+    panorama.name='rb-money-road-overlook';panorama.position.set(0,1.82,-11.84);group.add(panorama);
+    for(const x of [-4.44,4.44])box(x,1.82,-11.75,.055,2.2,.06,palette.brass);
     box(-6,1.8,-3,.22,3.6,18,palette.stone);box(6,1.8,-3,.22,3.6,18,palette.stone);
     for(let i=0;i<8;i++){box(-5.85,1.9,4-i*2.15,.08,2.7,1.8,palette.glass);box(-5.76,1.9,4-i*2.15,.07,2.8,.05,palette.brass);}
     // Lounge: sofa, cushions, table, media cabinet and textured architectural details.
@@ -59,7 +64,7 @@ export function createDistrictScene(district:District):DistrictScene{
     box(4.7,.47,-10.2,1.3,.94,1.5,palette.black,true);box(4.7,1.3,-10.5,.9,.56,.08,palette.screen);
     for(let i=0;i<7;i++)box(-5.8+i*1.9,.005,-4,1.85,.015,.035,palette.brass);
     for(const x of [-5.4,5.4])for(const z of [-1,-6,-10]){box(x,3.2,z,.13,.12,2.1,palette.brass);const glow=new THREE.Mesh(new THREE.BoxGeometry(.09,.08,1.95),new THREE.MeshBasicMaterial({color:0xffe1a2}));glow.position.set(x,3.11,z);group.add(glow);}
-    const title=sign('RICH BIZNESS / PRIVATE SESSION',5,.7);title.position.set(0,2.7,-11.8);group.add(title);
+    const title=sign('MONEY ROAD / OVERLOOK',3.35,.36);title.position.set(0,3.19,-11.8);group.add(title);
   }else if(district==='creative'){
     plane(0,-5,12,22,palette.black);
     box(0,2,-16,12,4,.25,palette.stone);box(-6,2,-5,.22,4,22,palette.stone);box(6,2,-5,.22,4,22,palette.stone);
