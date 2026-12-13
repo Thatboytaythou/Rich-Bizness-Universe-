@@ -111,6 +111,45 @@ try{
      }
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
    }
+   if(game.slug==='cash-rain-catcher'){
+     const stage=p.locator('#storm[data-scene-ready="true"]');await stage.waitFor();
+     assert.ok(await stage.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Cash Rain playfield fits the opening phone screen and pixel budget');
+     await p.evaluate(()=>{
+       const draw=CanvasRenderingContext2D.prototype.drawImage;
+       CanvasRenderingContext2D.prototype.drawImage=function(...args){
+         if(this.canvas.id==='storm'&&args[0].width===192&&args[0].height===88)window.__cashCatcherX=args[1]+92;
+         return draw.apply(this,args);
+       };
+       // First and subsequent fixture drops are basic cash at the middle of the stage.
+       Math.random=()=>.5;
+     });
+     await p.locator('#start').tap();
+     await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     await p.waitForFunction(()=>window.__cashCatcherX===640);
+     const box=await stage.boundingBox(),client=await ctx.newCDPSession(p);
+     assert.ok(box);
+     const touch=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
+     const y=box.y+box.height*.8;
+     await touch('touchStart',box.x+box.width*.22,y);
+     await p.waitForFunction(()=>window.__cashCatcherX>250&&window.__cashCatcherX<320);
+     await touch('touchMove',box.x+box.width*.78,y);
+     await p.waitForFunction(()=>window.__cashCatcherX>960&&window.__cashCatcherX<1040);
+     await touch('touchMove',2,y);
+     await p.waitForFunction(()=>window.__cashCatcherX===70);
+     await touch('touchCancel',0,0);
+     await p.locator('#roomCode').fill('ABC');
+     await p.locator('#roomCode').press('ArrowRight');
+     assert.equal(await p.evaluate(()=>window.__cashCatcherX),70,'Typing a room code cannot steer');
+     await stage.scrollIntoViewIfNeeded();
+     const newBox=await stage.boundingBox();assert.ok(newBox);
+     await touch('touchStart',newBox.x+newBox.width*.5,newBox.y+newBox.height*.8);
+     await touch('touchEnd',0,0);
+     await p.waitForFunction(()=>Math.abs(window.__cashCatcherX-640)<4);
+     await p.waitForFunction(()=>Number(document.querySelector('#score')?.textContent)>0);
+     await p.locator('#armor').tap();
+     assert.equal(await p.locator('#shield').textContent(),'1');
+     console.log('Cash Rain Catcher actual touch drag, bounds, cancel, room-input isolation, catch scoring and shield PASS');
+   }
    if(game.slug==='dj-radio-run'){
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      const stage=p.locator('#gameCanvas[data-scene-ready="true"]');await stage.waitFor();

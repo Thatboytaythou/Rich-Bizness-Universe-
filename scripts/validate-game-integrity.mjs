@@ -28,7 +28,7 @@ for(const game of GAMES){
 }
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
-assert.deepEqual(cachedScenes.sort(),['dj-radio-run','money-road-runner']);
+assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner']);
 {
  let paints=0,blits=0;const layers=[];
  globalThis.window={devicePixelRatio:4};

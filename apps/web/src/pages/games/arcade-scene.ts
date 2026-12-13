@@ -110,3 +110,58 @@ export function djSprites(){
   c.fillStyle=color;c.fillRect(25,19,78,5);c.fillStyle='#f5fcff';c.fillRect(32,20,64,2);
  }));
 }
+
+/** After-hours Money Road terrace; the middle stays dim for readable targets. */
+export function paintCashRooftop(c:CanvasRenderingContext2D,w:number,h:number){
+ c.fillStyle=band(c,0,h,['#071221','#153339','#172528','#06141b']);c.fillRect(0,0,w,h);
+ glow(c,w*.77,h*.19,w*.48,'#dfaa5652');glow(c,w*.18,h*.37,w*.45,'#37d9a73f');
+ const horizon=h*.64;
+ for(let layer=0;layer<2;layer++)for(let i=0;i<19;i++){
+  const step=w/17,x=(i-1)*step+(layer?step*.35:0),wide=step*(.48+(i*13%7)*.06);
+  const top=horizon-h*(.09+((i*11+layer*7)%17)*.018+(layer?0:.08));
+  c.fillStyle=layer?'#0b1b24':'#17313a';c.fillRect(x,top,wide,horizon-top+2);
+  c.fillStyle=layer?'#92c5aa66':'#b5dfc937';c.fillRect(x,top,wide,1);
+  for(let row=0;top+6+row*8<horizon;row++)for(let col=0;col<3;col++){
+   if((i*3+row+col*4)%7<3)continue;
+   c.fillStyle=(i+row+col)%7?'#78bdab39':'#f4c0799c';c.fillRect(x+wide*(.14+col*.26),top+6+row*8,Math.max(1,wide*.12),1.5);
+  }
+ }
+ const spire=w*.77;
+ poly(c,[spire-w*.026,horizon,spire-w*.02,h*.29,spire-w*.007,h*.25,spire,h*.13,spire+w*.006,h*.25,spire+w*.019,h*.29,spire+w*.028,horizon],band(c,h*.22,h*.42,['#dfb975','#245857','#0a1b25']));
+ c.fillStyle='#ffe0a5';c.fillRect(spire-.7,h*.14,1.4,h*.067);
+ c.fillStyle='#77dfc7';c.fillRect(spire+w*.005,h*.31,1,h*.26);
+ poly(c,[0,h*.67,w,h*.67,w,h,0,h],band(c,h*.67,h*.33,['#314746','#172c31','#0b1921']));
+ for(let i=0;i<14;i++){
+  const bx=i*w/13;c.strokeStyle=i%3?'#94c6a324':'#f0b96945';c.lineWidth=1;c.beginPath();c.moveTo(w*.5+(bx-w*.5)*.56,h*.68);c.lineTo(bx,h);c.stroke();
+ }
+ for(const y of [.72,.8,.92]){c.fillStyle='#b0ead521';c.fillRect(0,h*y,w,1);}
+ c.fillStyle='#1a3237';c.fillRect(0,h*.634,w,h*.033);
+ c.fillStyle='#dfb56f';c.fillRect(0,h*.64,w,Math.max(1,h*.003));
+ for(let i=0;i<=8;i++){c.fillStyle='#69b2a178';c.fillRect(w*i/8,h*.61,Math.max(1,w*.002),h*.06);}
+ for(const x of [w*.065,w*.935]){glow(c,x,h*.708,w*.085,'#fbc87351');c.fillStyle='#ffe3a8';c.fillRect(x-w*.026,h*.696,w*.052,h*.007);}
+}
+export function cashRooftopSprites(){
+ const cash=surface(96,72,c=>{
+  poly(c,[6,27,77,15,90,49,18,61], '#0b191d');
+  poly(c,[6,22,77,10,90,44,18,56],band(c,10,46,['#dbffe7','#5bdda1','#167057']));
+  poly(c,[13,26,73,16,82,40,22,50], '#0e5041');
+  c.fillStyle='#b6fbd2';c.font='900 26px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('$',48,33);
+ });
+ const colors={gold:'#ffcb62',hazard:'#ff6c87',shield:'#76d9ff',magnet:'#e4adff'};
+ const icons={gold:'✦',hazard:'!',shield:'S',magnet:'M'};
+ const tokens=Object.fromEntries((Object.keys(colors) as (keyof typeof colors)[]).map(key=>[key,surface(96,88,c=>{
+  const points=key==='hazard'?[48,6,89,74,7,74]:key==='shield'?[14,13,82,13,77,57,48,81,19,57]:[48,5,79,14,91,43,77,72,48,83,18,72,5,43,17,15];
+  poly(c,points,band(c,5,78,['#fff4d8',colors[key],'#36213c']));
+  c.save();c.translate(48,45);c.scale(.79,.79);c.translate(-48,-45);poly(c,points,'#101d29');c.restore();
+  c.fillStyle=colors[key];c.font='900 39px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(icons[key],48,key==='hazard'?53:45);
+ })])) as Record<keyof typeof colors,HTMLCanvasElement>;
+ const catcher=surface(192,88,c=>{
+  glow(c,96,56,58,'#50eeb377');
+  poly(c,[6,26,34,18,158,18,186,26,171,63,143,76,49,76,21,63],band(c,17,58,['#ffecc7','#d5a052','#4c3432']));
+  poly(c,[14,29,39,22,153,22,178,29,153,45,39,45], '#0b2f30');
+  poly(c,[28,52,47,48,145,48,164,52,146,66,46,66], '#152b2f');
+  poly(c,[43,51,149,51,142,59,50,59], '#63f3b5');
+  c.fillStyle='#f9ffdf';c.fillRect(81,53,30,3);
+ });
+ return {cash,...tokens,catcher};
+}
