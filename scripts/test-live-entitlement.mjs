@@ -9,6 +9,10 @@ assert.equal(await viewerAllowed(db({live_stream_purchases:[receipt]}),stream,'v
 assert.equal(await viewerAllowed(db({live_stream_purchases:[{...receipt,refunded_amount_cents:1}]}),stream,'visitor'),false);
 assert.equal(await viewerAllowed(db({live_stream_purchases:[receipt],rb_stripe_refund_review:[{payment_intent_id:'pi_fixture123',refunded_cents:1}]}),stream,'visitor'),false);
 assert.equal(await viewerAllowed(db({live_stream_purchases:[{...receipt,stripe_payment_intent_id:null}]}),stream,'visitor'),false);
+for(const bad of [{stripe_payment_intent_id:''},{stripe_payment_intent_id:'pi_bad_fixture'},{purchased_at:null},{purchased_at:'not-a-date'}]){
+  assert.equal(await viewerAllowed(db({live_stream_purchases:[{...receipt,...bad}]}),stream,'visitor'),false);
+}
+console.log('LIVE_PAID_RECEIPT_PARITY_PASS: empty/malformed intent and missing/invalid settlement timestamp denied');
 await assert.rejects(()=>viewerAllowed(db({live_stream_purchases:[receipt]},['rb_stripe_refund_review']),stream,'visitor'));
 assert.equal(await viewerAllowed(db({vip_live_access:[{access_status:'active',access_source:'creator',expires_at:'2025-01-01'}]}),{...stream,access_type:'vip'},'visitor',Date.parse('2026-01-01')),false);
 assert.equal(await viewerAllowed(db({vip_live_access:[{access_status:'active',access_source:'creator',expires_at:null}]}),{...stream,access_type:'private'},'visitor'),true);

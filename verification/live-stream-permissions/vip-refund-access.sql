@@ -1,4 +1,4 @@
--- Purchased VIP grants require linked, unrefunded receipts. No row writes.
+-- Paid and purchased VIP grants require valid settled, unrefunded receipts. No row writes.
 begin;
 CREATE OR REPLACE FUNCTION public.rb_live_can_access(p_stream_id uuid, p_user_id uuid DEFAULT auth.uid())
  RETURNS boolean
@@ -56,7 +56,8 @@ begin
           and exists (
             select 1 from public.live_stream_purchases p
             where p.stream_id=s.id and p.user_id=v_user
-              and p.status='paid' and p.stripe_payment_intent_id is not null
+              and p.status='paid' and p.purchased_at is not null
+              and p.stripe_payment_intent_id ~ '^pi_[A-Za-z0-9]+$'
               and coalesce(p.refunded_amount_cents,0)=0
               and not exists (
                 select 1 from public.rb_stripe_refund_review rr

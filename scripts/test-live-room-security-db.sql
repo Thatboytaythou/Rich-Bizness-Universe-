@@ -126,7 +126,13 @@ begin
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Pending purchase granted entry'; end if;
   update public.live_stream_purchases set status='paid' where stream_id=paid_room;
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Unsigned paid receipt granted entry'; end if;
-  update public.live_stream_purchases set stripe_payment_intent_id='pi_test_fixture',purchased_at=now()
+  update public.live_stream_purchases set stripe_payment_intent_id='pi_fixture123' where stream_id=paid_room;
+  if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Paid receipt without settlement timestamp granted entry'; end if;
+  update public.live_stream_purchases set stripe_payment_intent_id='pi_bad_fixture',purchased_at=now() where stream_id=paid_room;
+  if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Malformed Stripe payment intent granted entry'; end if;
+  update public.live_stream_purchases set stripe_payment_intent_id='',purchased_at=now() where stream_id=paid_room;
+  if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Empty Stripe payment intent granted entry'; end if;
+  update public.live_stream_purchases set stripe_payment_intent_id='pi_fixture123',purchased_at=now()
     where stream_id=paid_room;
   if not public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Verified receipt rejected'; end if;
   select last_activity_at into heartbeat_before from public.live_streams where id=paid_room;
@@ -139,10 +145,11 @@ begin
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Refunded receipt granted entry'; end if;
   update public.live_stream_purchases set refunded_amount_cents=0 where stream_id=paid_room;
   insert into public.rb_stripe_refund_review(payment_intent_id,refunded_cents)
-    values('pi_test_fixture',1);
+    values('pi_fixture123',1);
   if public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Refund review granted entry'; end if;
   delete from public.rb_stripe_refund_review;
   if not public.rb_live_can_access(paid_room,viewer_id) then raise exception 'Settled receipt rejected after review clears'; end if;
+  raise notice 'LIVE_PAID_RECEIPT_PARITY_PASS: empty/malformed intent and missing settlement timestamp denied, verified payment and refund review enforced';
 
   if not public.rb_live_can_access(free_room,viewer_id) then raise exception 'Public room unavailable'; end if;
   if public.rb_live_can_access(vip_room,viewer_id) then raise exception 'Unentitled VIP room allowed'; end if;

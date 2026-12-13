@@ -1,6 +1,6 @@
 {
   "source": "recorded production migration history; single-statement SQL hashed as UTF-8 Git blobs",
-  "baseline_commit": "8d7d290933ccd423a62a7f838b7701f218f11ebd",
+  "baseline_commit": "c1da6510a3fd3d47a2ea5c5381d3105b8603f558",
   "total": 327,
   "entries": [
     {
@@ -3424,9 +3424,13 @@
       "sql_md5": "8ae32ac4fec7c9d8abeab1d4bde4ef93",
       "sql_characters": 2841,
       "git_sha": "b6df5c793f08d0ee50792d82c218bf80b3932433",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126220450_rb_world_life_v15.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126220450_rb_world_life_v15.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261126230455",
@@ -3435,9 +3439,13 @@
       "sql_md5": "d9edd67ef55885820c4fc6492b892a74",
       "sql_characters": 1323,
       "git_sha": "4bb8abeddab938db215d880dd9bf06d4f6eb71a4",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126230455_elite_paid_boundary_v24.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126230455_elite_paid_boundary_v24.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261126231143",
@@ -3446,9 +3454,13 @@
       "sql_md5": "1f8f9f7d179d3baca71265637149e6d2",
       "sql_characters": 2100,
       "git_sha": "33a4425447a814bafbe87369e2e5916568e477d8",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126231143_elite_creator_designs_v25.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126231143_elite_creator_designs_v25.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261126233310",
@@ -3457,9 +3469,13 @@
       "sql_md5": "1d0ce2efcbc319fb7f9381beeee37060",
       "sql_characters": 1339,
       "git_sha": "52e2c12292257cdcb021c3e9a1436b6da427e2f6",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126233310_elite_listing_requests_v26.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126233310_elite_listing_requests_v26.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261126233327",
@@ -3468,9 +3484,13 @@
       "sql_md5": "60dd76ebe4f24d60af85347ff66707c5",
       "sql_characters": 1087,
       "git_sha": "bd668d85de624ee7462acbd461948f00dc411080",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126233327_elite_regalia_recipe_v26.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126233327_elite_regalia_recipe_v26.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261126234219",
@@ -3479,9 +3499,13 @@
       "sql_md5": "80c2c728c4eb6d59f4bd4c254ba17827",
       "sql_characters": 1854,
       "git_sha": "09b421023f1ac6e0624b90ccfc21d39d14d456e4",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20261126234219_elite_mantle_paid_products_v27.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20261126234219_elite_mantle_paid_products_v27.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261127114909",
