@@ -77,6 +77,12 @@ try{
        console.log('Money Road Runner actual touch, room-input isolation, pause, resume and end PASS');
      }else{
        assert.equal(await p.locator('#xp').isVisible(),false);
+       await p.locator('[data-col="0"]').tap();
+       await p.waitForFunction(()=>document.querySelectorAll('#board .ccf-disc').length===2&&document.querySelector('#turn')?.textContent==='GOLD CROWN TURN');
+       await p.locator('#undo').tap();
+       assert.equal(await p.locator('#board .ccf-disc').count(),0,'solo undo must remove the human turn and CPU reply');
+       assert.equal(await p.locator('#turn').textContent(),'GOLD CROWN TURN');
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
        await p.locator('[data-mode="local"]').click();
        await p.locator('[data-col="0"]').click();
        await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
@@ -191,6 +197,41 @@ try{
    if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
      const press=async selector=>p.locator(selector).click({timeout:5000});
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
+     if(game.slug==='rich-chess'){
+       await press('[data-mode="local"]');
+       await press('[data-i="52"]');await press('[data-i="36"]');await press('#flip');
+       await p.reload({waitUntil:'domcontentloaded'});
+       await p.waitForFunction(()=>document.querySelector('[data-mode="local"]')?.getAttribute('aria-pressed')==='true');
+       assert.equal(await p.locator('#modeStat').textContent(),'LOCAL');
+       assert.match(await p.locator('#log').textContent(),/BLACK TO MOVE/);
+       assert.equal(await p.locator('#board .rc-square').first().getAttribute('data-i'),'63','flip must survive reloading the local game');
+       await press('#undo');
+       assert.equal(await p.locator('[data-i="52"] [data-kind="p"]').count(),1);
+       await press('[data-mode="solo"]');
+     }
+     if(game.slug==='rich-checkers-elite'){
+       await press('[data-i="40"]');await press('[data-i="33"]');
+       await p.waitForFunction(()=>document.querySelector('#turn')?.textContent==='GOLD TO MOVE');
+       await press('#undo');
+       assert.equal(await p.locator('[data-i="40"] .rce-piece.gold').count(),1,'solo undo must rewind the CPU reply too');
+       await mini('visible');
+       await p.evaluate(()=>{
+         const board=Array(64).fill(null);
+         board[40]={side:'gold',king:false};
+         for(const i of [3,19,33])board[i]={side:'green',king:false};
+         localStorage.setItem('rb-rich-checkers-elite',JSON.stringify({board,mode:'local',turn:'gold',captures:{gold:0,green:0},gameOver:false}));
+       });
+       await p.reload({waitUntil:'domcontentloaded'});
+       await p.locator('[data-i="40"] .rce-piece.gold').waitFor({state:'visible'});
+       await press('[data-i="40"]');await press('[data-i="26"]');
+       assert.equal(await p.locator('#goldCaptures').textContent(),'1');
+       await p.reload({waitUntil:'domcontentloaded'});
+       await p.locator('[data-i="26"][aria-pressed="true"]').waitFor({state:'visible'});
+       await press('[data-i="12"]');
+       assert.equal(await p.locator('#goldCaptures').textContent(),'2');
+       assert.equal(await p.locator('#turn').textContent(),'GREEN TO MOVE');
+       await press('[data-mode="solo"]');
+     }
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
