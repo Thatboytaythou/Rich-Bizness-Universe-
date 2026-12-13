@@ -43,26 +43,7 @@ begin
                             where p.id::text=a.metadata->>'purchase_id'
                               and p.stream_id=s.id and p.user_id=v_user
                               and p.status='paid' and p.purchased_at is not null
-                              and p.stripe_payment_intent_id ~ '^pi_[A-Za-z0-9]+
-        )
-        or (
-          s.access_type='paid'
-          and exists (
-            select 1 from public.live_stream_purchases p
-            where p.stream_id=s.id and p.user_id=v_user
-              and p.status='paid' and p.stripe_payment_intent_id is not null
-              and coalesce(p.refunded_amount_cents,0)=0
-              and not exists (
-                select 1 from public.rb_stripe_refund_review rr
-                where rr.payment_intent_id=p.stripe_payment_intent_id
-                  and coalesce(rr.refunded_cents,0)>0
-              )
-          )
-        )
-      )
-  );
-end;
-$function$;
+                              and p.stripe_payment_intent_id ~ '^pi_[A-Za-z0-9]+$'
                               and coalesce(p.refunded_amount_cents,0)=0
                               and not exists (select 1 from public.rb_stripe_refund_review rr
                                 where rr.payment_intent_id=p.stripe_payment_intent_id
