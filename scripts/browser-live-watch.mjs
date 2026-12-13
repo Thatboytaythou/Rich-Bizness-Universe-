@@ -101,7 +101,7 @@ async function pageFor(kind,signedIn,search=''){
         case 'rb_watch_snapshot':data={items:window.items,comments:[{body:'Member comment'}]};break;
         case 'rb_watch_action':data={active:true};break;
         case 'rb_live_snapshot':data={live:[],metrics:{live_count:3,viewer_count:8,member_count:2}};break;
-        case 'rb_go_live_bootstrap':data={categories:[]};break;
+        case 'rb_go_live_bootstrap':data={categories:[],active_stream:location.hash==='#already-live'?stream:null};break;
         case 'rb_start_live_stream':data={ok:true,stream};break;
         case 'rb_live_action':data=args.p_action==='purchase'?
           {ok:true,requires_payment:true,kind:'purchase',amount_cents:700,currency:'usd',reference_id:'fixture'}:{ok:true};break;
@@ -163,6 +163,23 @@ try{
  assert.deepEqual(await buyer.page.evaluate(()=>window.calls.filter(c=>c.args?.p_action==='purchase').map(c=>c.args.p_payload)),[{quoted_cents:500}]);
  assert.equal(await buy.isEnabled(),true);
  await buyer.close();
+ for(const intent of ['private','premiere']){
+   const setup=await pageFor('live',true,'?studio='+intent),p=setup.page;
+   await p.locator('#goLiveStudio[open]').waitFor();
+   assert.equal(await p.locator('#liveAccess').inputValue(),'private');
+   assert.equal(await p.locator('#liveAccess').isDisabled(),intent==='private');
+   assert.equal(await p.locator('#livePrice').inputValue(),'0');
+   assert.equal(await p.locator('#livePrice').isDisabled(),intent==='private');
+   assert.equal(await p.locator('#liveTitle').inputValue(),'');
+   assert.equal(await p.evaluate(()=>window.calls.some(c=>c.name==='rb_start_live_stream')||window.tracks.length>0),false);
+   await setup.close();
+ }
+ const busy=await pageFor('live',true,'?studio=private#already-live');
+ await busy.page.getByText(/already have a Live room/).waitFor();
+ assert.equal(await busy.page.locator('#goLiveStudio[open]').count(),0);
+ assert.equal(await busy.page.evaluate(()=>window.calls.some(c=>/rb_(start|end)_live_stream/.test(c.name))),false);
+ await busy.close();
+ console.log('CREATOR_LIVE_SETUP_PASS: private and premiere are setup only');
  const host=await pageFor('live',true),h=host.page;
  await h.locator('#goLiveButton').click();
  await h.locator('#liveAccess').selectOption('paid');

@@ -3,6 +3,8 @@ import {secureId,browserSessionId,fetchJsonWithTimeout} from '../../core/lifecyc
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
+import '../creator/creator-layout.css';
+import {entryPath} from '../creator/dimension-routes';
 import './store.css';
 
 type Product={id:string;seller_id:string|null;title:string;description:string|null;category:string|null;product_type:string|null;fulfillment_type:string|null;price_cents:number|null;currency:string|null;image_url:string|null;cover_url:string|null;media_url:string|null;preview_url:string|null;inventory_count:number|null;is_digital:boolean|null;is_local:boolean|null;is_featured:boolean|null;city:string|null;state:string|null;location_label:string|null;views:number|null;likes:number|null;sales_count:number|null;marketing_emoji:string|null;created_at:string|null;seller_name:string|null;seller_avatar_url:string|null;seller_rank:string|null};
@@ -22,6 +24,44 @@ export async function mount():Promise<void>{
  const identity=bindSectionIdentity(root);
  const isCurrent=()=>identity.current()&&!disposed&&root.dataset.pageEpoch===mountEpoch&&root.dataset.pageOwner==='rich-bizness-store-v2';
  const auth=getAuthSnapshot(),user=auth.user,userId=user?.id??null;
+ const params=new URLSearchParams(location.search);
+ if(params.get('view')==='sales'&&!params.has('payment')&&!params.has('checkout')&&!params.has('session_id')){
+   if(!userId){identity.dispose();location.replace('/tap-in.html?next='+encodeURIComponent('/store.html?view=sales'));return;}
+   root.innerHTML=`<main class="dimension-shell"><div class="dimension-wrap seller-orders">
+     <header data-creator-header><a href="${esc(entryPath('dash_businesses'))}" aria-label="Back to Dash Businesses">←</a><h1>Seller orders</h1></header>
+     <nav><a href="/store.html">Open Store</a><button type="button">Refresh orders</button></nav>
+     <p role="status"></p><ol aria-label="Recent sales"></ol>
+   </div></main>`;
+   const status=root.querySelector<HTMLElement>('[role="status"]')!,list=root.querySelector('ol')!;
+   const retry=root.querySelector<HTMLButtonElement>('.seller-orders nav button')!;
+   const controller=new AbortController();
+   const cleanup=()=>{
+     disposed=true;controller.abort();identity.dispose();retry.onclick=null;
+     window.removeEventListener('pagehide',cleanup);
+   };
+   (window as CleanupHost).__rbPageCleanup=cleanup;
+   window.addEventListener('pagehide',cleanup,{once:true});
+   const loadSales=async()=>{
+     if(!isCurrent()||retry.disabled)return;
+     retry.disabled=true;status.textContent='Checking your sales…';list.replaceChildren();
+     try{
+       const {data,error}=await supabase.from('store_orders')
+         .select('id,seller_id,product_name,quantity,payment_status,order_status,created_at')
+         .eq('seller_id',userId).order('created_at',{ascending:false}).limit(20).abortSignal(controller.signal);
+       if(!isCurrent())return;
+       if(error||!Array.isArray(data))throw new Error('Orders unavailable');
+       const sales=data.filter(order=>order.seller_id===userId);
+       status.textContent=sales.length?'Your latest '+sales.length+' seller '+(sales.length===1?'order':'orders'):'No seller orders yet.';
+       list.innerHTML=sales.map(row=>`<li><small>${esc(typeof row.created_at==='string'?new Date(row.created_at).toLocaleDateString():'Date unavailable')} · Qty ${esc(row.quantity)}</small>
+         <strong>${esc(row.product_name||'Store item')}</strong>
+         <span>Payment · ${esc(row.payment_status||'Unknown')}</span>
+         <span>Order · ${esc(row.order_status||'Unknown')}</span></li>`).join('');
+     }catch{if(isCurrent())status.textContent='Could not load your sales. Refresh orders to try again.';}
+     finally{if(isCurrent())retry.disabled=false;}
+   };
+   retry.onclick=loadSales;
+   await loadSales();return;
+ }
  const anonId=browserSessionId('rb_store_anon');
  root.innerHTML=`<main class="store-shell"><div class="store-wrap"><header class="store-head"><a href="/portal.html">←</a><div><p>RICH BIZNESS MARKETPLACE</p><h1>Store</h1></div><button id="cartPill" class="store-cart-pill">CART · 0</button></header><section class="store-network"><a href="/creator.html">CREATOR</a><a href="/creator.html#elite-career">ELITE BUSINESS</a><a href="/upload.html?route=store-product">SELL A DROP</a><a href="/feed.html?section=store">STORE FEED</a><a href="/watch.html?lane=feed">WATCH DROPS</a><a href="/gaming.html">GAME STORE</a><a href="/messages.html">RICH-DM</a><a href="/profile.html${userId?`?id=${encodeURIComponent(userId)}`:''}">PROFILE</a></section><section class="store-hero"><div class="store-hero-copy"><span>CREATOR MARKET</span><h2>Rich <em>Drops.</em></h2><p>Explore original gear and digital releases from creators.</p></div></section><section id="storeMetrics" class="store-metrics"></section><section class="store-toolbar"><input id="searchInput" class="store-search" placeholder="Search products, sellers, categories..."><div id="filters" class="store-filters"></div></section><section id="grid" class="store-grid"></section><p id="status" class="store-status" role="status"></p></div></main><div id="drawer" class="store-drawer"><section class="store-modal"><div id="modalContent"></div></section></div>`;
  const q=<T extends Element>(selector:string)=>root.querySelector<T>(selector)!;

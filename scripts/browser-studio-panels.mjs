@@ -202,7 +202,8 @@ try{
    ['upload','rich-bizness-upload-v3','features/upload',['upload']]
  ]){
    const base='apps/web/src/'+dir+'/';
-   const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+   const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+   const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,name)=>name==='./dimension-routes'?"from '/dimension-routes.js'":"from '/mock'");
    const creator=name==='creator'||name==='creator-dimensions';
    const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"][^'"]+['"]/g,"from '/mock'");
    const css='body{margin:0;background:#030b10;color:#fff;font-family:system-ui}*{box-sizing:border-box}'+(creator?readFileSync('apps/web/src/styles/xp-runtime.css','utf8'):'')+styles.map(f=>readFileSync(base+f+'.css','utf8')).join('\n');
@@ -212,6 +213,7 @@ try{
      const path=new URL(route.request().url()).pathname;
      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
+     if(path==='/dimension-routes.js')return route.fulfill({contentType:'text/javascript',body:dimensionRoutes});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
      if(path==='/images/districts/vault.webp'||path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
@@ -300,6 +302,27 @@ try{
      await page.locator('#dimensionRefresh').click();
      await page.locator('#space-private_world[data-state=revoked]').waitFor();
      assert.equal(await page.locator('.workspace-card').count(),0);
+     const expected={
+       on_the_go:['/on-the-go-dash.html?mode=provider','/on-the-go-dash.html?mode=customer#marketplace','/creator.html?lane=money','/edit-profile.html'],
+       dash_businesses:['/rb-secret-door.html?room=businesses#organization-workspace','/store.html?view=sales','/upload.html?route=store-product','/notifications.html?filter=money'],
+       private_world:['/meta.html','/messages.html','/live.html?studio=private','/avatar.html'],
+       movies:['/watch.html','/live.html?studio=premiere','/upload.html?route=gallery','/notifications.html?filter=media'],
+     };
+     for(const [key,links] of Object.entries(expected)){
+       await page.evaluate(async key=>{
+         window.__rbPageCleanup();history.replaceState(null,'','/?dimension='+key+'&mode=enter');
+         window.noPrice=false;
+         window.access=[{dimension_key:key==='private_world'?'movies':'private_world',id:'other',status:'active'}];
+         await (await import('/app.js')).mount();
+       },key);
+       assert.equal(await page.locator('.workspace-card').count(),0);
+       await page.evaluate(key=>{window.access=[{dimension_key:key,id:key,status:'active'}];},key);
+       await page.locator('#dimensionRefresh').click();
+       await page.locator('.workspace-card').first().waitFor();
+       assert.deepEqual(await page.locator('.workspace-card a').evaluateAll(items=>items.map(el=>el.getAttribute('href'))),links);
+     }
+     assert.equal(await page.evaluate(()=>window.attempts),2);
+     console.log('CREATOR_TOOLS_PASS: 4 independent access checks, 16 destinations');
      console.log('CREATOR_ACCESS_PASS');
    }
    for(const width of [320,390,1024]){

@@ -63,3 +63,14 @@
   .dimension-check {gap:8px}
   .dimension-summary strong {font-size:19px}
 }
+.dimension-hero a[hidden] {display:none}
+#dimensionWorld:not([hidden]) {margin-right:22px;color:var(--studio-gold)}
+.dimension-card[data-space] {--edge:clamp(16px,2.6vw,26px);overflow:hidden;min-width:0}
+.dimension-cover {
+  display:block;object-fit:cover;object-position:50% 43%;
+  width:calc(100% + 2 * var(--edge));max-width:none!important;height:clamp(84px,22vw,145px);
+  margin:calc(-1 * var(--edge)) calc(-1 * var(--edge)) 6px;
+  mask-image:linear-gradient(black 50%,transparent);
+}
+.workspace-card .dimension-kind {text-transform:uppercase}
+.workspace-card .dimension-btn {padding-inline:12px;overflow-wrap:anywhere}

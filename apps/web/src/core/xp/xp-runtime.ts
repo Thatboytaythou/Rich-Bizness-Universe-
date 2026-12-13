@@ -27,7 +27,7 @@ function removeStaleDocks():void{
 }
 
 function placeDock(dock:HTMLElement,section:string):void{
-  if(section==='creator'||section==='creator-dimensions'){
+  if(section==='creator'||section==='creator-dimensions'||section==='secret-world'||section==='on-the-go-dash'||section==='store'){
     const header=document.querySelector('#app [data-creator-header]');
     if(header){
       dock.classList.add('rb-xp-dock--inline');

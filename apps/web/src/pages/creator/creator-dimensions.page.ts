@@ -3,21 +3,39 @@ import { supabase } from '../../core/supabase/client';
 import './creator-layout.css';
 import './creator-dimensions.css';
 
-type DimensionKey = 'on_the_go' | 'dash_businesses' | 'private_world' | 'movies';
+import {dimensions as DETAILS,dimensionKeys as keys,entryPath,worldPath,type DimensionKey} from './dimension-routes';
 type Rule = { route_key:string; route_path:string; entry_cost_cents:number|null; metadata:Record<string,unknown>|null };
 type Access = { id:string; dimension_key:DimensionKey; status:string; fee_cents:number; currency:string; approved_at:string|null; expires_at:string|null; starts_at?:string|null; revoked_at?:string|null; metadata?:{request_history?:Array<{reason?:string}>} };
 type Snapshot = { rules:Rule[]; access:Access[]; profile?:{id?:string} };
 type WorkspaceCard = { eyebrow:string; title:string; body:string; href:string };
 
 const OWNER = 'rich-bizness-creator-dimensions-v3';
-const DETAILS: Record<DimensionKey,{label:string;description:string;cards:WorkspaceCard[]}> = {
-  on_the_go:{label:'On The Go',description:'Manage rides, local deliveries and driver sessions.',cards:[{eyebrow:'DRIVER MODE',title:'Open Driver Sessions',body:'Start or manage mobile earning sessions, availability and service status.',href:'/on-the-go-dash.html?mode=provider'},{eyebrow:'DISPATCH',title:'Pickup + Delivery Board',body:'Connect local delivery, pickup and creator service opportunities.',href:'/on-the-go-dash.html#marketplace'},{eyebrow:'EARNINGS',title:'Mobility Revenue',body:'Review available, pending and paid creator earnings from one place.',href:'/creator.html?lane=money'},{eyebrow:'IDENTITY',title:'Driver Profile',body:'Keep the public profile, avatar and Rich identity connected to every job.',href:'/edit-profile.html'}]},
-  dash_businesses:{label:'Dash Businesses',description:'Run your business, publish services and track orders.',cards:[{eyebrow:'OPERATIONS',title:'Business Command',body:'Control seller identity, service listings and private business operations.',href:'/rb-secret-door.html?room=businesses'},{eyebrow:'ORDERS',title:'Store',body:'Browse products and review your marketplace activity.',href:'/store.html'},{eyebrow:'PUBLISH',title:'Create Business Drop',body:'Launch a new product, service, promotion or seller media package.',href:'/upload.html?route=store'},{eyebrow:'ALERTS',title:'Business Notifications',body:'See seller, order, payout and customer activity alerts.',href:'/notifications.html'}]},
-  private_world:{label:'Private World',description:'Meet members in private rooms and host live events.',cards:[{eyebrow:'WORLD',title:'Enter Meta Universe',body:'Open the connected Meta command center and private world inventory.',href:'/meta.html'},{eyebrow:'COMMUNITY',title:'Private Rich-DM',body:'Message members, create direct conversations and launch calls.',href:'/messages.html'},{eyebrow:'EVENTS',title:'Private Live Events',body:'Launch members-only broadcasts and protected watch experiences.',href:'/live.html'},{eyebrow:'IDENTITY',title:'Avatar Lobby',body:'Enter the 3D avatar lobby connected to the private world identity.',href:'/avatar.html'}]},
-  movies:{label:'Movies',description:'Plan premieres, share releases and host screenings.',cards:[{eyebrow:'SCREEN',title:'Global Entertainment',body:'Browse official movie, television and audio destinations.',href:'/rb-secret-door.html?room=movie-room'},{eyebrow:'PREMIERE',title:'Launch Premiere',body:'Prepare a protected live premiere with chat, reactions and VIP access.',href:'/live.html'},{eyebrow:'RELEASE',title:'Upload Movie Drop',body:'Register a new video, cover, trailer or protected creator release.',href:'/upload.html?route=gallery'},{eyebrow:'AUDIENCE',title:'Cinema Alerts',body:'Review viewer, member, reaction and premiere notifications.',href:'/notifications.html'}]}
+const tools: Record<DimensionKey,WorkspaceCard[]> = {
+  on_the_go:[
+    {eyebrow:'Provider',title:'Driver sessions',body:'Switch to provider mode and choose when to enable location.',href:'/on-the-go-dash.html?mode=provider'},
+    {eyebrow:'Dispatch',title:'Pickup and delivery',body:'Search available services, request a quote and review bookings.',href:'/on-the-go-dash.html?mode=customer#marketplace'},
+    {eyebrow:'Earnings',title:'Creator balances',body:'See your shared wallet and recent Live receipts.',href:'/creator.html?lane=money'},
+    {eyebrow:'Identity',title:'Driver profile',body:'Edit the Rich ID and profile you use across the app.',href:'/edit-profile.html'},
+  ],
+  dash_businesses:[
+    {eyebrow:'Organizations',title:'Business registration',body:'Register a business, manage invitations and view memberships.',href:worldPath('dash_businesses')+'#organization-workspace'},
+    {eyebrow:'Sales',title:'Seller orders',body:'Review your recent sales, payment status and fulfillment.',href:'/store.html?view=sales'},
+    {eyebrow:'Products',title:'Product images',body:'Upload a public product photo to your store.',href:'/upload.html?route=store-product'},
+    {eyebrow:'Alerts',title:'Business notifications',body:'See order, sales and payout alerts.',href:'/notifications.html?filter=money'},
+  ],
+  private_world:[
+    {eyebrow:'Worlds',title:'Meta',body:'Choose a world and view the rooms available to your Rich ID.',href:'/meta.html'},
+    {eyebrow:'Messages',title:'Rich-DM',body:'Open private conversations and calls.',href:'/messages.html'},
+    {eyebrow:'Events',title:'Private Live',body:'Prepare an invitation-only room. Start when you are ready.',href:'/live.html?studio=private'},
+    {eyebrow:'Identity',title:'Avatar Lobby',body:'Visit the 3D lobby with your saved character.',href:'/avatar.html'},
+  ],
+  movies:[
+    {eyebrow:'Screenings',title:'Watch',body:'Open Watch for videos and replays.',href:'/watch.html'},
+    {eyebrow:'Premieres',title:'Set up a premiere',body:'Choose room access in Live before you broadcast.',href:'/live.html?studio=premiere'},
+    {eyebrow:'Promotion',title:'Public trailer',body:'Publish a trailer to the public Gallery. Use footage intended for everyone.',href:'/upload.html?route=gallery'},
+    {eyebrow:'Audience',title:'Media notifications',body:'See video, Watch and Gallery updates.',href:'/notifications.html?filter=media'},
+  ],
 };
-
-const keys=Object.keys(DETAILS) as DimensionKey[];
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 function price(cents:number|null|undefined,currency='usd'){
   if(typeof cents!=='number'||!Number.isSafeInteger(cents)||cents<0)return null;
@@ -59,6 +77,7 @@ export async function mount():Promise<void>{
       <div><span id="dimensionState">Creator access</span>
         <h2 id="dimensionHeroTitle">Beyond the door</h2>
         <p id="dimensionHeroCopy">Each space has its own access request. Check the fee and approval status below.</p>
+        <a id="dimensionWorld" hidden></a>
         <a id="dimensionDirectory" href="/rb-secret-door.html">World directory ↗</a>
       </div>
     </section>
@@ -86,18 +105,24 @@ export async function mount():Promise<void>{
     el('dimensionState').textContent=key?'Access active':'Creator access';
     el('dimensionHeroTitle').textContent=key?DETAILS[key].label:'Beyond the door';
     el('dimensionHeroCopy').textContent=key?DETAILS[key].description:'Each space has its own access request. Check the fee and approval status below.';
+    const world=el('dimensionWorld') as HTMLAnchorElement;
+    world.hidden=key!=='movies';
+    if(key==='movies'){
+      world.href=worldPath(key);
+      world.textContent='Global Entertainment ↗︎';
+    }
     directory.href=key?'/creator-dimensions.html':'/rb-secret-door.html';
     directory.textContent=key?'← All dimensions':'World directory ↗';
   }
   const stat=(title:string,value:string)=>`<article><strong>${esc(value)}</strong><small>${title}</small></article>`;
   function renderWorkspace(key:DimensionKey,access:Access){
-    const detail=DETAILS[key];
+    const detail=DETAILS[key],cards=tools[key];
     setHero(key);
-    summary.innerHTML=stat('Access','Active')+stat('Entry fee',price(access.fee_cents,access.currency)??'Unreported')+stat('Tools',String(detail.cards.length));
-    grid.innerHTML=detail.cards.map(card=>`<article class="dimension-card workspace-card">
+    summary.innerHTML=stat('Access','Active')+stat('Entry fee',price(access.fee_cents,access.currency)??'Unreported')+stat('Tools',String(cards.length));
+    grid.innerHTML=cards.map(card=>`<article class="dimension-card workspace-card" data-space="${key}">
       <span class="dimension-kind">${esc(card.eyebrow)}</span><h3>${esc(card.title)}</h3>
       <p>${esc(card.body)}</p>
-      <a class="dimension-btn primary" href="${esc(card.href)}" aria-label="Open ${esc(card.title)}">Open ↗</a>
+      <a class="dimension-btn primary" href="${esc(card.href)}" aria-label="Open ${esc(card.title)}">Open ${esc(card.title)} →</a>
     </article>`).join('');
     if(!entryAwarded){
       entryAwarded=true;
@@ -120,7 +145,7 @@ export async function mount():Promise<void>{
     const spaces=keys.map(key=>{
       const row=access.find(a=>a.dimension_key===key);
       const rule=rules.find(r=>r.route_key==='dimension_'+key);
-      return {key,row,amount:price(rule?.entry_cost_cents),state:accessState(row,now)};
+      return {key,row,amount:price(rule?.entry_cost_cents),state:rule?accessState(row,now):'unavailable'};
     });
     const count=(value:string)=>String(spaces.filter(space=>space.state===value).length);
     summary.innerHTML=stat('Dimensions',String(spaces.length))+stat('Active',count('active'))+stat('Pending',count('pending'));
@@ -131,11 +156,12 @@ export async function mount():Promise<void>{
       const canApply=amount!==null && (state==='locked'||prior) && row?.status!=='active';
       const fee=active||pending?price(row?.fee_cents,row?.currency):amount;
       const action=active
-        ? `<a class="dimension-btn primary" data-enter="${key}" href="/creator-dimensions.html?dimension=${key}&amp;mode=enter">Enter ${esc(detail.label)} →</a>`
+        ? `<a class="dimension-btn primary" data-enter="${key}" href="${esc(entryPath(key))}">Enter ${esc(detail.label)} →</a>`
         :canApply
           ? `<button type="button" class="dimension-btn" data-request="${key}" aria-label="${prior?'Request again':'Request access'} for ${esc(detail.label)}">${prior?'Request again':'Request access'}</button>`
           : `<span class="dimension-note">${pending?'Awaiting approval':state==='scheduled'?'Opens on your start date':!amount?'Price unavailable':'Access needs review'}</span>`;
-      return `<article class="dimension-card" id="space-${key}" data-state="${esc(state)}" tabindex="-1">
+      return `<article class="dimension-card" id="space-${key}" data-space="${key}" data-state="${esc(state)}" tabindex="-1">
+        <img class="dimension-cover" src="${detail.art}" alt="" decoding="async">
         <div class="dimension-title"><h3>${esc(detail.label)}</h3><span>${esc(label)}</span></div>
         <p>${esc(detail.description)}</p>
         <div class="dimension-meta"><div><small>Entry fee</small><strong>${esc(fee??'Unavailable')}</strong></div>${action}</div>
@@ -145,7 +171,7 @@ export async function mount():Promise<void>{
       const key=keys.find(k=>k===button.dataset.request);
       if(key)button.onclick=()=>void requestAccess(key,button);
     }
-    if(entering)setStatus('You need active access to enter '+DETAILS[entering].label+'.',true);
+    if(entering)setStatus('Access for '+DETAILS[entering].label);
     else if(spaces.some(space=>space.state==='reset'))setStatus('You can apply again for reset spaces.');
     else setStatus('Access checked.');
     if(requested&&firstVisit){
@@ -189,7 +215,7 @@ export async function mount():Promise<void>{
         (snapshot.profile?.id && snapshot.profile.id!==user?.id))throw Error('Access unavailable');
       clearTimeout(expiryTimer);
       const now=Date.now(),row=snapshot.access.find(a=>a.dimension_key===entering);
-      if(entering&&row&&accessState(row,now)==='active')renderWorkspace(entering,row);
+      if(entering&&row&&snapshot.rules.some(r=>r.route_key==='dimension_'+entering)&&accessState(row,now)==='active')renderWorkspace(entering,row);
       else renderGate(snapshot.rules,snapshot.access,now);
       firstVisit=false;
     }catch{

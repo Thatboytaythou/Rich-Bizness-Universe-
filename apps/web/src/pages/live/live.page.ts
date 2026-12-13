@@ -461,21 +461,40 @@ export async function mount(): Promise<void> {
 
   root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach((button)=>button.onclick=()=>{if(!isCurrent())return;lane=button.dataset.lane||'live';root.querySelectorAll('[data-lane]').forEach((node)=>node.classList.toggle('active',node===button));laneTitle.textContent=button.textContent||'WE LIT🔥';const list=rows();const first=userId?list.find(owned)??null:null;roomEpoch++;void disconnectViewer(true,'switch-lane');active=first;chatRows=[];activityRows=[];memberRows=[];tipRows=[];purchaseRows=[];setStreamUrl(first);renderRoom();void refresh();});
   q<HTMLFormElement>('#chatForm').onsubmit=async(event)=>{event.preventDefault();if(!active||!requireUser()||!isCurrent())return;const input=q<HTMLInputElement>('#chatInput');const message=input.value.trim();if(!message)return;const submit=event.submitter as HTMLButtonElement|null;if(submit)submit.disabled=true;const result=await runLiveAction('chat',{message});if(result){input.value='';await refresh();}if(submit)submit.disabled=false;};
-  q<HTMLButtonElement>('#goLiveButton').onclick=()=>{if(requireUser()&&isCurrent())studio.showModal();};
+  const params=new URLSearchParams(location.search);
+  const intent=params.get('studio');
+  const fromCreator=!!userId&&!params.has('stream')&&!params.has('payment')&&(intent==='private'||intent==='premiere');
+  const privateOnly=fromCreator&&intent==='private';
+  const busyElsewhere=()=>!!initialStudio.error||!!activeHostStream?.id||streams.some(item=>owned(item)&&liveNow(item));
+  const openStudio=()=>{
+    if(!requireUser()||!isCurrent())return;
+    if(fromCreator&&!hostRoom&&busyElsewhere()){
+      showActionError(initialStudio.error?'Could not check your current room. Reload before setting up a new Live.':'You already have a Live room. Open Live to manage it before setting up another.');
+      return;
+    }
+    studio.showModal();
+  };
+  q<HTMLButtonElement>('#goLiveButton').onclick=openStudio;
   q<HTMLButtonElement>('#closeStudio').onclick=()=>{if(!hostRoom&&!hostStarting&&!hostEnding)studio.close();};
   studio.addEventListener('cancel',(event)=>{if(hostRoom||hostStarting||hostEnding)event.preventDefault();});
   root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((button)=>button.onclick=()=>{selectedCategory=button.dataset.category||selectedCategory;root.querySelectorAll('[data-category]').forEach((node)=>node.classList.toggle('active',node===button));if(q<HTMLElement>('#previewCategory'))q<HTMLElement>('#previewCategory').textContent=categories.find((item)=>item.slug===selectedCategory)?.slang_label??'BIZNESS PARTY';});
   q<HTMLInputElement>('#liveTitle').addEventListener('input',(event)=>{if(q<HTMLElement>('#previewTitle'))q<HTMLElement>('#previewTitle').textContent=(event.target as HTMLInputElement).value||'Your Live Title';});
   q<HTMLFormElement>('#goLiveForm').onsubmit=async(event)=>{event.preventDefault();if(hostStarting||hostEnding||hostRoom||!requireUser()||!isCurrent())return;
-    const access=q<HTMLSelectElement>('#liveAccess').value;
-    const priceCents=Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100);
+    if(fromCreator&&busyElsewhere()){studioStatus.textContent='Review your current Live room before starting another.';return;}
+    const access=privateOnly?'private':q<HTMLSelectElement>('#liveAccess').value;
+    const priceCents=privateOnly?0:Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100);
     if ((access==='paid' || (access==='vip' && priceCents!==0)) && (!Number.isSafeInteger(priceCents) || priceCents<100 || priceCents>10000000)) {
       studioStatus.textContent='Set a price between $1 and $100,000. For VIP by invitation only, enter $0.';
       studioStatus.dataset.error='true';
       return;
     }
     delete studioStatus.dataset.error;
-    hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:access,p_price_cents:priceCents,p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:false,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){
+    hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:access,p_price_cents:priceCents,p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:false,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}if(fromCreator&&(stream.access_type!==access||(data as Row)?.reused)){
+      hostStarting=false;
+      studioStatus.textContent='Room settings changed. Open Live to review the room before connecting your camera.';
+      return;
+    }
+    activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){
       await stopHost();
       if(!isCurrent())return;
       // Never close a previously running room on another device if reconnect failed.
@@ -509,7 +528,7 @@ export async function mount(): Promise<void> {
   window.addEventListener('pagehide',onPageExit,{once:true});
   window.addEventListener('beforeunload',onPageExit,{once:true});
 
-  const returnParams=new URLSearchParams(location.search);const returnState=returnParams.get('payment'),returnKind=returnParams.get('kind'),returnReference=returnParams.get('reference_id');
+  const returnParams=params;const returnState=returnParams.get('payment'),returnKind=returnParams.get('kind'),returnReference=returnParams.get('reference_id');
   const requested=returnParams.get('stream');
   await refresh(requested);
   if(!isCurrent())return;
@@ -517,6 +536,16 @@ export async function mount(): Promise<void> {
     const row=streams.find((item)=>String(item.id)===requested&&liveNow(item));
     if(row) await open(row);
     else showActionError(userId?'This live room is unavailable.':'Tap In to check access to this room.');
+  } else if(fromCreator) {
+    // Prepare the form only. Creating a room or opening the camera requires explicit submission.
+    const access=q<HTMLSelectElement>('#liveAccess'),price=q<HTMLInputElement>('#livePrice');
+    const title=q<HTMLInputElement>('#liveTitle');
+    access.value='private';access.disabled=privateOnly;
+    price.value='0';price.disabled=privateOnly;
+    title.value='';title.placeholder=privateOnly?'Private room name':'Premiere title';
+    title.dispatchEvent(new Event('input'));
+    studioStatus.textContent=privateOnly?'Private room · Enter a title to get started.':'Premiere · Choose who can watch before you go live.';
+    openStudio();
   } else if(userId) {
     const mine=streams.find((item)=>owned(item)&&liveNow(item))??null;
     active=mine;
