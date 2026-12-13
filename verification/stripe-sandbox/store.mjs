@@ -59,7 +59,7 @@ const intent=await eventFor('payment_intent.succeeded',s.created,o=>o?.id===pi.i
 let ch=await api('/v1/charges/'+pi.latest_charge);assert.equal(ch.livemode,false);assert.equal(ch.payment_intent,pi.id);assert.equal(ch.amount,amount);assert.equal(ch.currency,'usd');
 if(ch.amount_refunded===0){
  const refund=await api('/v1/refunds',new URLSearchParams({payment_intent:pi.id,amount:String(amount)}),'rb-sandbox-refund-'+s.id);
- assert.equal(refund.livemode,false);assert.equal(refund.payment_intent,pi.id);assert.equal(refund.amount,amount);assert.equal(refund.status,'succeeded');
+ assert.equal(refund.object,'refund');assert.match(refund.id,/^re_[A-Za-z0-9_]+$/);assert.equal(refund.payment_intent,pi.id);assert.equal(refund.charge,ch.id);assert.equal(refund.currency,'usd');assert.equal(refund.amount,amount);assert.equal(refund.status,'succeeded'); // Refund objects omit livemode; the test key, session, intent, charge and events enforce the mode boundary.
 }else assert.equal(ch.amount_refunded,amount,'Unexpected partial refund; review sandbox transaction');
 ch=await api('/v1/charges/'+pi.latest_charge);assert.equal(ch.amount_refunded,amount);assert.equal(ch.refunded,true);
 const refunded=await eventFor('charge.refunded',s.created,o=>o?.id===ch.id&&o.payment_intent===pi.id&&o.amount===amount&&o.amount_refunded===amount&&o.currency==='usd');
