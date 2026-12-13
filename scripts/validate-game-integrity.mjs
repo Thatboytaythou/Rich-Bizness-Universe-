@@ -12,14 +12,41 @@ console.log('V1 arcade owner: one animation frame, one heartbeat, escaped text, 
 import {readFileSync} from 'node:fs';
 import {GAMES} from '../packages/config/src/games.ts';
 import {metalSphere,metalPanel,arenaLight} from '../apps/web/src/pages/games/arcade-cinematic.ts';
+import {createArcadeScene} from '../apps/web/src/pages/games/arcade-scene.ts';
 const paintCalls=[];const stops=[];const gradient={addColorStop:(offset,color)=>{assert.ok(offset>=0&&offset<=1);assert.equal(typeof color,'string');stops.push(offset);}};
 const ctx={createRadialGradient:(...v)=>{assert.ok(v.every(Number.isFinite));return gradient;},createLinearGradient:(...v)=>{assert.ok(v.every(Number.isFinite));return gradient;},beginPath:()=>{},arc:(...v)=>{assert.ok(v.every(Number.isFinite));paintCalls.push('arc');},fill:()=>paintCalls.push('fill'),fillRect:(...v)=>{assert.ok(v.every(Number.isFinite));paintCalls.push('rect');}};
 metalSphere(ctx,5,5,3,'#ffd080');metalPanel(ctx,1,1,8,5,'#33bb77');arenaLight(ctx,640,480,'rgba(40,100,90,.2)');const prior=paintCalls.length;metalSphere(ctx,5,5,-1,'#fff');metalPanel(ctx,0,0,0,1,'#fff');arenaLight(ctx,0,1,'#fff');assert.equal(paintCalls.length,prior);assert.ok(stops.length>=10);assert.deepEqual(paintCalls,['arc','fill','rect','rect']);
 const materials=readFileSync('apps/web/src/styles/beyond-cinematic.css','utf8');
-let dom=0,canvas=0;
-for(const game of GAMES){const html=readFileSync('apps/web/'+game.slug+'.html','utf8');const entry=html.match(/src="\/src\/([^"]+\.ts)"/)?.[1];assert.ok(entry,'Missing game entry '+game.slug);const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');if(source.includes('arcade-cinematic'))canvas++;else{assert.ok(materials.includes('data-page="'+game.slug+'"][data-rb-visual]'),'Missing game material '+game.slug);dom++;}}
+let dom=0,canvas=0;const cachedScenes=[];
+for(const game of GAMES){
+ const html=readFileSync('apps/web/'+game.slug+'.html','utf8');const entry=html.match(/src="\/src\/([^"]+\.ts)"/)?.[1];assert.ok(entry,'Missing game entry '+game.slug);
+ const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');
+ if(source.includes('arcade-cinematic'))canvas++;
+ else if(/from ['"]\.\/arcade-scene['"]/.test(source)){
+  assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\(/);cachedScenes.push(game.slug);canvas++;
+ }else{assert.ok(materials.includes('data-page="'+game.slug+'"][data-rb-visual]'),'Missing game material '+game.slug);dom++;}
+}
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
+assert.deepEqual(cachedScenes.sort(),['dj-radio-run','money-road-runner']);
+{
+ let paints=0,blits=0;const layers=[];
+ globalThis.window={devicePixelRatio:4};
+ globalThis.document={createElement(tag){assert.equal(tag,'canvas');const layer={width:0,height:0,getContext:()=>({scale(){}})};layers.push(layer);return layer;}};
+ try{
+  const onscreen={clientWidth:390,clientHeight:700,width:0,height:0,dataset:{}};
+  const target={setTransform(){},drawImage(){blits++;}};
+  const scene=createArcadeScene(onscreen,target,()=>{paints++;},2.5);
+  assert.equal(scene.resize(),true);
+  for(let i=0;i<10;i++){scene.draw();assert.equal(scene.resize(),false);}
+  assert.equal(paints,1,'Repeated frames must reuse the painted layer');assert.equal(blits,10);assert.equal(layers.length,1);
+  assert.ok(onscreen.width*onscreen.height<=1100000);
+  assert.ok(layers[0].width*layers[0].height<=580000);
+  onscreen.clientWidth=740;assert.equal(scene.resize(),true);assert.equal(paints,2,'Resizing must rebuild the correct artwork');
+  assert.ok(onscreen.width*onscreen.height<=1100000);
+ }finally{delete globalThis.window;delete globalThis.document;}
+}
+console.log('Cached arcade scenes verified: one paint per size, reused frames, capped canvases.');
 
 const roomGateway=readFileSync('apps/web/src/pages/games/room-gateway.ts','utf8');assert.match(roomGateway,/runGameRoomAction/);const canonicalRoomRuntime=readFileSync('apps/web/src/pages/games/game-runtime-client.ts','utf8');assert.match(canonicalRoomRuntime,/rb_game_room_action/);assert.match(canonicalRoomRuntime,/game_key!==gameSlug/);for(const slug of ['avatar-free-roam','rich-chess','crown-connect-four','dj-radio-run']){const s=readFileSync('apps/web/src/pages/games/'+slug+'.page.ts','utf8');assert.match(s,/enterGameRoom/);assert.doesNotMatch(s,/\.from\('game_rooms'\)\.insert/);}const roomMigration=readFileSync('supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql','utf8');assert.match(roomMigration,/Room membership required/);assert.match(roomMigration,/pg_advisory_xact_lock/);assert.match(roomMigration,/user_id<>u/);assert.match(readFileSync('apps/web/src/pages/games/avatar-free-roam.page.ts','utf8'),/supabase.channel\('afr-'\+id/);console.log('Evolution multiplayer: four room gateways migrated, canonical ID, bounded peer display, member guard and duplicate-create lock');
 
