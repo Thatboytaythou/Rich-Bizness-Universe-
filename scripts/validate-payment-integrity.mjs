@@ -125,25 +125,27 @@ import {createPrivatePreviewHandler} from '../api/store/private-preview.js';
  console.log('Store private preview: exact verified owner only, no public payload, no mutation or cache.');
 }
 
-import {inspectStoreStripe} from '../api/store/private-preview.js';
+import {inspectStoreStripe,classifyStoreStripeCredential} from '../api/store/private-preview.js';
 {
  const acct='acct_fixture',expected=crypto.createHash('sha256').update(acct).digest('hex');
  const never=async()=>{assert.fail('No request may run for test or missing keys');};
- assert.deepEqual(await inspectStoreStripe('sk_test_fixture',{fetcher:never,expected}),{state:'not_configured'});
+ assert.deepEqual(await inspectStoreStripe('sk_test_fixture',{fetcher:never,expected}),{state:'test_key'});
+ for(const [value,code] of [[null,'missing'],['   ','missing'],['whsec_fixture','webhook_secret'],['pk_live_fixture','publishable'],['sk_live_abc…','incomplete'],['acct_fixture','unrecognized'],['sk_live_short','malformed_live_key']])assert.deepEqual(await inspectStoreStripe(value,{fetcher:never,expected}),{state:code});
+ assert.equal(classifyStoreStripeCredential('rk_live_fixture_fixture1'), 'live_server_key');
  const fetcher=async(url,init)=>{
   assert.equal(url,'https://api.stripe.com/v1/account');assert.equal(init.method,'GET');
-  assert.equal(init.headers.Authorization,'Bearer rk_live_fixture');assert.equal(init.redirect,'error');
+  assert.equal(init.headers.Authorization,'Bearer rk_live_fixture_fixture1');assert.equal(init.redirect,'error');
   return Response.json({object:'account',id:acct,charges_enabled:true,payouts_enabled:false,privacy:'not serialized'});
  };
- const ok=await inspectStoreStripe('rk_live_fixture',{fetcher,expected});
+ const ok=await inspectStoreStripe('rk_live_fixture_fixture1',{fetcher,expected});
  assert.deepEqual(ok,{state:'matched',chargesEnabled:true,payoutsEnabled:false});
- assert.deepEqual(await inspectStoreStripe('rk_live_fixture',{fetcher,expected:'other'}),{state:'different_account'});
- assert.deepEqual(await inspectStoreStripe('rk_live_fixture',{fetcher:async()=>new Response('',{status:403}),expected}),{state:'not_verified'});
+ assert.deepEqual(await inspectStoreStripe('rk_live_fixture_fixture1',{fetcher,expected:'other'}),{state:'different_account'});
+ assert.deepEqual(await inspectStoreStripe('rk_live_fixture_fixture1',{fetcher:async()=>new Response('',{status:403}),expected}),{state:'stripe_permission_denied'});
  const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
  let inspections=0;
  const env={RB_STORE_PREVIEW_OWNER_DIGEST:crypto.createHash('sha256').update(owner).digest('hex')};
- const handler=createPrivatePreviewHandler({env,connect:()=>({url:'https://xfsrqomsiulswbalgknx.supabase.co',pub:'fixture',stripe:'rk_live_fixture'}),verify:async(_url,_key,t)=>t==='owner'?owner:other,
- inspect:async key=>{inspections++;assert.equal(key,'rk_live_fixture');return ok;}});
+ const handler=createPrivatePreviewHandler({env,connect:()=>({url:'https://xfsrqomsiulswbalgknx.supabase.co',pub:'fixture',stripe:'rk_live_fixture_fixture1'}),verify:async(_url,_key,t)=>t==='owner'?owner:other,
+ inspect:async key=>{inspections++;assert.equal(key,'rk_live_fixture_fixture1');return ok;}});
  async function read(token,method='GET'){
   const res={statusCode:0,setHeader(){},end(data){this.payload=JSON.parse(data);}};
   await handler({method,headers:token?{authorization:'Bearer '+token}:{},query:{view:'payment-routing'}},res);

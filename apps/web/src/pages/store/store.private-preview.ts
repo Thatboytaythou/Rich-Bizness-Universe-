@@ -69,10 +69,20 @@ export function mountPrivateStorePreview(root:HTMLElement,userId:string,current:
        :'Matches Rich Bizness LLC, but Stripe did not confirm both charges and payouts are enabled.';
      }else if(routing?.state==='different_account'){
       message.textContent='The Store is configured for a different Stripe account. Keep checkout off.';
-     }else if(routing?.state==='not_configured'){
-      message.textContent='A live Stripe credential is not configured for the Store. Keep checkout off.';
      }else{
-      message.textContent='The account could not be verified. Keep checkout off.';
+      const state:unknown=routing?.state;
+      const messages:Record<string,string>={
+       missing:'This deployed app did not receive the Stripe server key.',
+       webhook_secret:'The app received a webhook signing secret, not a Stripe server key.',
+       publishable:'The app received a publishable key, not a Stripe server key.',
+       test_key:'The app received a test-mode server key, not a live one.',
+       incomplete:'The app received a shortened or masked value instead of a full key.',
+       unrecognized:'The value supplied to the app is not a recognized Stripe server key.',
+       malformed_live_key:'The value looks like a live Stripe key but is incomplete or formatted incorrectly.',
+       stripe_rejected:'Stripe rejected the credentials the Store sent.',
+       stripe_permission_denied:'Stripe would not let this key read the account.',
+      };
+      message.textContent=(typeof state==='string'&&Object.hasOwn(messages,state)?messages[state]:'The account could not be verified.')+' Checkout should stay off.';
      }
     }catch{if(active())message.textContent='Could not check the account. Try again later.';}
     finally{if(active())check.disabled=false;}

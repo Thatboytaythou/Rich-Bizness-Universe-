@@ -25,11 +25,27 @@ export function readStorePreview(raw){
 const STORE_STRIPE_ACCOUNT_DIGEST='a63ea6a23f46486355abf0b6215accfdb363c4fd6bad535ac127764b84cf363c';
 const STRIPE_ACCOUNT='https://api.stripe.com/v1/account';
 
+// Report categories only, never any part of the credential. Do not infer validity
+// from a suffix pattern: Stripe validates actual tokens on the fixed account URL.
+export function classifyStoreStripeCredential(stripe){
+ if(typeof stripe!=='string'||!stripe.trim())return 'missing';
+ if(/^whsec_/.test(stripe))return 'webhook_secret';
+ if(/^pk_(live|test)_/.test(stripe))return 'publishable';
+ if(/^(sk|rk)_test_/.test(stripe))return 'test_key';
+ if(/[.…•*]{3,}|[…]/.test(stripe))return 'incomplete';
+ if(!/^(sk|rk)_live_/.test(stripe))return 'unrecognized';
+ if(!/^(sk|rk)_live_[A-Za-z0-9._~+\/-]{16,}={0,2}$/.test(stripe)||stripe.length>1000)return 'malformed_live_key';
+ return 'live_server_key';
+}
+
 // No calls other than this GET. Never return the account object or log credentials.
 export async function inspectStoreStripe(stripe,{fetcher=fetch,expected=STORE_STRIPE_ACCOUNT_DIGEST}={}){
- if(typeof stripe!=='string'||!(/^(?:sk|rk)_live_[A-Za-z0-9]+$/).test(stripe))return {state:'not_configured'};
+ const quality=classifyStoreStripeCredential(stripe);
+ if(quality!=='live_server_key')return {state:quality};
  try{
   const response=await fetcher(STRIPE_ACCOUNT,{method:'GET',headers:{Authorization:'Bearer '+stripe},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(response.status===401)return {state:'stripe_rejected'};
+  if(response.status===403)return {state:'stripe_permission_denied'};
   if(!response.ok)return {state:'not_verified'};
   const account=await response.json();
   if(account?.object!=='account'||!/^acct_[A-Za-z0-9]+$/.test(account.id??''))return {state:'not_verified'};
