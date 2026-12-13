@@ -1,5 +1,15 @@
--- Paid and purchased VIP grants require valid settled, unrefunded receipts. No row writes.
+-- Function definitions only. Require both reviewed predecessors before replacing either.
 begin;
+do $guard$
+begin
+  if (select md5(prosrc) from pg_proc where oid='public.rb_live_can_access(uuid,uuid)'::regprocedure
+      and prosecdef and provolatile='s') is distinct from '75bc0d95175c122ffdc8588bbe32fba3'
+    or (select md5(prosrc) from pg_proc where oid='public.rb_live_action(text,uuid,jsonb)'::regprocedure
+      and prosecdef and provolatile='v') is distinct from '78fbde088fe44973545884af825eff36' then
+    raise exception 'Live access functions changed. Review the current definitions before applying.';
+  end if;
+end
+$guard$;
 CREATE OR REPLACE FUNCTION public.rb_live_can_access(p_stream_id uuid, p_user_id uuid DEFAULT auth.uid())
  RETURNS boolean
  LANGUAGE plpgsql
@@ -89,6 +99,7 @@ declare
   v_amount integer;
   v_chat_id uuid;
   v_reference_id uuid;
+  v_purchase public.live_stream_purchases%rowtype;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   select * into v_profile from public.profiles where id=v_user;
@@ -155,16 +166,43 @@ begin
   elsif p_action in ('purchase','purchase_access') then
     if v_stream.creator_id=v_user then return jsonb_build_object('ok',true,'already_open',true); end if;
     if v_stream.access_type='private' then raise exception 'Private rooms require an invite.'; end if;
-    if v_stream.access_type not in ('paid','vip') then return jsonb_build_object('ok',true,'already_open',true); end if;
+    if coalesce(v_stream.access_type,'free') in ('free','public') then return jsonb_build_object('ok',true,'already_open',true); end if;
+    if v_stream.access_type not in ('paid','vip') then raise exception 'This room requires an invitation or subscription.'; end if;
     if v_stream.access_type in ('vip','paid') and public.rb_live_can_access(p_stream_id,v_user) then return jsonb_build_object('ok',true,'already_open',true); end if;
-    v_amount:=greatest(0,coalesce(v_stream.price_cents,0));
-    select id into v_reference_id from public.live_stream_purchases where stream_id=p_stream_id and user_id=v_user and status='pending' order by created_at desc limit 1;
-    if v_reference_id is null then
+    if v_stream.status is distinct from 'live' or v_stream.currency is distinct from 'usd'
+       or coalesce(v_stream.price_cents,0) not between 100 and 10000000 then
+      raise exception 'Room checkout is unavailable. No new payment was started.';
+    end if;
+    if exists (select 1 from public.live_stream_bans where stream_id=p_stream_id
+               and banned_user_id=v_user and (expires_at is null or expires_at>now())) then
+      raise exception 'Room access unavailable.';
+    end if;
+    v_amount:=v_stream.price_cents;
+    if p_payload ? 'quoted_cents' and p_payload->'quoted_cents' is distinct from to_jsonb(v_amount) then
+      raise exception 'The room price changed. Refresh before checking out.';
+    end if;
+    -- Production enforces one row per stream and member, including refunded rows.
+    -- The stream lock above serializes requests. Keep every prior receipt intact.
+    select * into v_purchase from public.live_stream_purchases
+      where stream_id=p_stream_id and user_id=v_user for update;
+    if found then
+      if v_purchase.status is distinct from 'pending'
+         or v_purchase.stripe_payment_intent_id is not null
+         or v_purchase.purchased_at is not null or v_purchase.refunded_at is not null
+         or coalesce(v_purchase.refunded_amount_cents,0)<>0 then
+        raise exception 'An earlier payment needs review. No new checkout was started.';
+      end if;
+      if v_purchase.amount_cents is distinct from v_amount or v_purchase.currency is distinct from 'usd'
+         or v_purchase.metadata->>'access_type' is distinct from v_stream.access_type then
+        raise exception 'The room changed since your earlier checkout. No new payment was started.';
+      end if;
+      v_reference_id:=v_purchase.id;
+    else
       insert into public.live_stream_purchases(stream_id,user_id,amount_cents,currency,status,metadata)
       values(p_stream_id,v_user,v_amount,'usd','pending',jsonb_build_object('source','live-action','payment_required',true,'access_type',v_stream.access_type))
       returning id into v_reference_id;
     end if;
-    return jsonb_build_object('ok',true,'requires_payment',v_amount>0,'kind','purchase','reference_id',v_reference_id,'amount_cents',v_amount,'currency','usd');
+    return jsonb_build_object('ok',true,'requires_payment',true,'kind','purchase','reference_id',v_reference_id,'amount_cents',v_amount,'currency','usd');
   elsif p_action='toggle_alert' then
     select exists(select 1 from public.live_alert_subscriptions where user_id=v_user and creator_id=v_stream.creator_id and coalesce(is_active,true)) into v_active;
     if v_active then update public.live_alert_subscriptions set is_active=false where user_id=v_user and creator_id=v_stream.creator_id; v_active:=false;

@@ -21,6 +21,7 @@ create function public.rb_is_admin(integer) returns boolean language sql stable 
 create table public.profiles(id uuid primary key,username text,display_name text);
 create table public.live_streams (
   id uuid primary key,creator_id uuid not null,access_type text,status text not null default 'live',
+  price_cents integer default 0,currency text default 'usd',
   started_at timestamptz default now(),updated_at timestamptz default now(),
   last_activity_at timestamptz default now(),is_chat_enabled boolean default true,
   total_chat_messages integer default 0,total_reactions integer default 0
@@ -30,7 +31,8 @@ create table public.live_stream_bans(stream_id uuid,banned_user_id uuid,expires_
 create table public.vip_live_access(stream_id uuid,user_id uuid,access_status text,expires_at timestamptz,access_source text default 'creator',metadata jsonb default '{}');
 create table public.live_stream_purchases(
   stream_id uuid,user_id uuid,status text,stripe_payment_intent_id text,
-  amount_cents integer,refunded_amount_cents integer
+  amount_cents integer,refunded_amount_cents integer,refunded_at timestamptz,metadata jsonb default '{}',
+  unique(stream_id,user_id)
 );
 create table public.live_tips(stream_id uuid,to_user_id uuid,status text,
   stripe_payment_intent_id text,amount_cents integer);
@@ -269,6 +271,69 @@ begin
   raise notice 'PASS: live owner, public, paid, refunds, bans, VIP, private, denied chat/reactions, host heartbeat isolation, role grants, client table write isolation';
 end
 $tests$;
+
+-- Production allows just one purchase per room and user, even after a refund.
+do $repeat_purchase$
+declare
+  viewer uuid:=gen_random_uuid();
+  room uuid:=gen_random_uuid();
+  reply jsonb;
+  original jsonb;
+  prior_status text;
+begin
+  perform set_config('request.jwt.claim.sub',viewer::text,true);
+  insert into public.profiles(id) values(viewer);
+  insert into public.live_streams(id,creator_id,access_type,price_cents) values(room,gen_random_uuid(),'vip',500);
+  begin
+    perform public.rb_live_action('purchase',room,'{"quoted_cents":300}');
+    raise exception 'Stale displayed price accepted';
+  exception when raise_exception then
+    if sqlerrm not like 'The room price changed.%' then raise; end if;
+  end;
+  if exists(select 1 from public.live_stream_purchases where stream_id=room) then raise exception 'Stale quote created a purchase'; end if;
+  reply:=public.rb_live_action('purchase',room,'{"quoted_cents":500}');
+  if reply->>'requires_payment' is distinct from 'true' or reply->>'reference_id' is null
+     or public.rb_live_action('purchase_access',room) is distinct from reply then
+    raise exception 'Unchanged pending payment did not reuse its reference';
+  end if;
+  update public.live_streams set price_cents=700 where id=room;
+  begin
+    perform public.rb_live_action('purchase',room);
+    raise exception 'Stale pending price accepted';
+  exception when raise_exception then
+    if sqlerrm not like 'The room changed since%' then raise; end if;
+  end;
+  update public.live_streams set price_cents=500 where id=room;
+  update public.live_stream_purchases set stripe_payment_intent_id='pi_previous' where stream_id=room;
+  foreach prior_status in array array['pending','paid','refunded','cancelled','failed'] loop
+    update public.live_stream_purchases set status=prior_status where stream_id=room;
+    select to_jsonb(p) into strict original from public.live_stream_purchases p where stream_id=room;
+    begin
+      perform public.rb_live_action('purchase',room);
+      raise exception 'Ambiguous payment retried';
+    exception when raise_exception then
+      if sqlerrm not like 'An earlier payment needs review.%' then raise; end if;
+    end;
+    if (select to_jsonb(p) from public.live_stream_purchases p where stream_id=room) is distinct from original then
+      raise exception 'Earlier receipt was replaced';
+    end if;
+  end loop;
+  update public.live_stream_purchases set status='paid',purchased_at=now() where stream_id=room;
+  insert into public.vip_live_access(stream_id,user_id,access_status,access_source,metadata)
+    values(room,viewer,'active','purchase',jsonb_build_object('purchase_id',reply->>'reference_id'));
+  if public.rb_live_action('purchase',room)->>'already_open' is distinct from 'true' then
+    raise exception 'Settled active pass sent back to checkout';
+  end if;
+  insert into public.rb_stripe_refund_review values('pi_previous',500);
+  begin
+    perform public.rb_live_action('purchase',room);
+    raise exception 'Refunded linked grant counted as open';
+  exception when raise_exception then
+    if sqlerrm not like 'An earlier payment needs review.%' then raise; end if;
+  end;
+  raise notice 'LIVE_CHECKOUT_REPLAY_PASS: single pending reference, stale prices barred, earlier receipts preserved, linked refunds denied';
+end
+$repeat_purchase$;
 
 -- Run the actual canonical XP migration after Live tests, in the same disposable
 -- fixture only. Minimal schema below exists exclusively for trigger tests.

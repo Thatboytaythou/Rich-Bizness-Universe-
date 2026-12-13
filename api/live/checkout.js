@@ -12,6 +12,16 @@ export function receiptState(row,kind){
  if(row.status==='paid'&&typeof row.stripe_payment_intent_id==='string'&&/^pi_[A-Za-z0-9]+$/.test(row.stripe_payment_intent_id)&&typeof row[kind==='tip'?'paid_at':'purchased_at']==='string'&&Number.isFinite(Date.parse(row[kind==='tip'?'paid_at':'purchased_at'])))return 'paid';
  return row.status==='pending'?'pending':'unconfirmed';
 }
+// A room can change between displaying the price, creating a pending row and
+// returning to Checkout. Only the current server price can authorize a session.
+export function currentRoomPurchase(row,stream){
+ return row.status==='pending' && row.stream_id===stream.id && stream.status==='live'
+   && ['paid','vip'].includes(stream.access_type) && row.metadata?.access_type===stream.access_type
+   && row.currency==='usd' && stream.currency==='usd' && row.amount_cents===stream.price_cents
+   && Number.isSafeInteger(row.amount_cents) && row.amount_cents>=100 && row.amount_cents<=10000000
+   && row.stripe_payment_intent_id==null && row.purchased_at==null && row.refunded_at==null
+   && (row.refunded_amount_cents??0)===0;
+}
 export default async function handler(req,res){
  const creatorRequest=req.method==='GET'&&req.query?.view==='creator_receipts';
  const statusRequest=req.method==='GET'&&(creatorRequest||req.query?.reference_id!==undefined||req.query?.kind!==undefined);
@@ -27,18 +37,24 @@ export default async function handler(req,res){
  if(creatorRequest)return respond(res,200,{ok:true,...await creatorReceipts(admin,u.user.id)});
  const table=kind==='tip'?'live_tips':'live_stream_purchases',owner=kind==='tip'?'from_user_id':'user_id';
  if(statusRequest){const columns=kind==='tip'?'status,stripe_payment_intent_id,paid_at':'status,stripe_payment_intent_id,purchased_at,refunded_amount_cents';const {data:receipt,error}=await admin.from(table).select(columns).eq('id',reference).eq(owner,u.user.id).maybeSingle();if(error||!receipt)return respond(res,404,{ok:false,error:'payment_reference_not_found'});let state=receiptState(receipt,kind);if(state==='paid'){const {data:review,error:reviewError}=await admin.from('rb_stripe_refund_review').select('refunded_cents').eq('payment_intent_id',receipt.stripe_payment_intent_id).maybeSingle();if(reviewError)return respond(res,503,{ok:false,error:'receipt_reconciliation_unavailable'});if(Number(review?.refunded_cents??0)>0)state='refund_review';}return respond(res,200,{ok:true,state});}
- const {data:row,error:rowError}=await admin.from(table).select('id,stream_id,status,amount_cents,currency,stripe_checkout_session_id').eq('id',reference).eq(owner,u.user.id).maybeSingle();
+ const columns='id,stream_id,status,amount_cents,currency,stripe_checkout_session_id'
+   +(kind==='purchase'?',metadata,stripe_payment_intent_id,purchased_at,refunded_at,refunded_amount_cents':'');
+ const {data:row,error:rowError}=await admin.from(table).select(columns).eq('id',reference).eq(owner,u.user.id).maybeSingle();
  if(rowError||!row)return respond(res,404,{ok:false,error:'payment_reference_not_found'});
  if(row.status!=='pending'||row.currency!=='usd')return respond(res,409,{ok:false,error:'payment_not_pending'});
- const {data:stream,error:streamError}=await admin.from('live_streams').select('id,creator_id,status,access_type').eq('id',row.stream_id).maybeSingle();
+ const {data:stream,error:streamError}=await admin.from('live_streams').select('id,creator_id,status,access_type,price_cents,currency').eq('id',row.stream_id).maybeSingle();
  if(streamError||!stream||stream.status!=='live'||stream.creator_id===u.user.id||(kind==='purchase'&&!['paid','vip'].includes(stream.access_type)))return respond(res,409,{ok:false,error:'room_not_available'});
+ if(kind==='purchase'&&!currentRoomPurchase(row,stream))return respond(res,409,{ok:false,error:'room_purchase_changed'});
  const {data:ban,error:banError}=await admin.from('live_stream_bans').select('id').eq('stream_id',stream.id).eq('banned_user_id',u.user.id).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).limit(1);
  if(banError||ban?.length)return respond(res,403,{ok:false,error:'room_access_unavailable'});
  const headers={Authorization:'Bearer '+stripe};let session;
  if(row.stripe_checkout_session_id){const response=await fetch('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(row.stripe_checkout_session_id),{headers});if(!response.ok)return respond(res,502,{ok:false,error:'checkout_lookup_failed'});session=await response.json();}
  else{const fields=checkoutFields(kind,reference,stream.id,Number(row.amount_cents));const response=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{...headers,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'rb-live-v1-'+kind+'-'+reference},body:fields});if(!response.ok)return respond(res,502,{ok:false,error:'stripe_checkout_unavailable'});session=await response.json();
  if(session.livemode!==true||typeof session.id!=='string'||session.metadata?.reference_id!==reference||session.metadata?.live_kind!==kind||session.amount_total!==Number(row.amount_cents)||session.currency!=='usd')return respond(res,502,{ok:false,error:'checkout_mismatch'});
- const {error:saveError}=await admin.from(table).update({stripe_checkout_session_id:session.id}).eq('id',reference).eq(owner,u.user.id).eq('status','pending').is('stripe_checkout_session_id',null);if(saveError)return respond(res,503,{ok:false,error:'checkout_reference_save_failed'});}
+ const {data:saved,error:saveError}=await admin.from(table).update({stripe_checkout_session_id:session.id})
+   .eq('id',reference).eq(owner,u.user.id).eq('status','pending').eq('amount_cents',row.amount_cents)
+   .eq('currency',row.currency).is('stripe_checkout_session_id',null).select('id').maybeSingle();
+ if(saveError||saved?.id!==reference)return respond(res,503,{ok:false,error:'checkout_reference_save_failed'});}
  if(session.livemode!==true||session.status!=='open'||session.metadata?.reference_id!==reference||session.metadata?.live_kind!==kind||session.amount_total!==Number(row.amount_cents)||session.currency!=='usd'||typeof session.url!=='string')return respond(res,409,{ok:false,error:'checkout_no_longer_open'});
  const checkout=new URL(session.url);if(checkout.protocol!=='https:'||checkout.hostname!=='checkout.stripe.com')return respond(res,502,{ok:false,error:'invalid_checkout_url'});
  return respond(res,200,{ok:true,url:checkout.href});

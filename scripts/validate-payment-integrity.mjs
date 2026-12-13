@@ -19,7 +19,20 @@ const boundary=readFileSync('supabase/migrations/20261127124051_v1_verified_xp_p
 
 const authority=readFileSync('supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql','utf8');assert.match(authority,/Server-managed Rich ID field/);assert.match(authority,/verified_full_refund_required/);assert.match(authority,/payment_status='refunded'/);assert.match(authority,/Verified paid entitlement required/);for(const path of ["apps/web/src/core/section-update/runtime.ts","apps/web/src/pages/creator/creator.page.ts","apps/web/src/features/avatar/avatar.elite.services.ts"])assert.doesNotMatch(readFileSync(path,'utf8'),/\.(?:maybeSingle|single)\(\)\.abortSignal\(/);console.log('V1 profile authority, full Store refund and correct query-cancellation order');
 
-import {checkoutFields} from '../api/live/checkout.js';
+import {checkoutFields,currentRoomPurchase} from '../api/live/checkout.js';
+{
+ const room={id:'room',status:'live',access_type:'vip',price_cents:500,currency:'usd'};
+ const pending={stream_id:room.id,status:'pending',amount_cents:500,currency:'usd',metadata:{access_type:'vip'}};
+ assert.equal(currentRoomPurchase(pending,room),true);
+ for (const change of [{price_cents:700},{currency:'eur'},{access_type:'paid'},{status:'ended'},{id:'other'}]) {
+   assert.equal(currentRoomPurchase(pending,{...room,...change}),false);
+ }
+ for (const change of [{status:'paid'},{stripe_payment_intent_id:'pi_previous'},{refunded_amount_cents:1},
+     {refunded_at:'2026-12-01'},{purchased_at:'2026-12-01'},{metadata:{}},{currency:'eur'}]) {
+   assert.equal(currentRoomPurchase({...pending,...change},room),false);
+ }
+ console.log('LIVE_PRICE_SERVER_PASS: current price, room, currency, tier and unprocessed receipt required');
+}
 const ref='12345678-1234-1234-1234-123456789012',stream='87654321-4321-4321-4321-210987654321';const fields=checkoutFields('tip',ref,stream,500);assert.equal(fields.get('line_items[0][price_data][unit_amount]'),'500');assert.equal(fields.get('metadata[reference_id]'),ref);assert.equal(fields.get('payment_intent_data[metadata][reference_id]'),ref);assert.equal(fields.get('payment_intent_data[metadata][live_kind]'),'tip');assert.throws(()=>checkoutFields('tip',ref,stream,-1));assert.throws(()=>checkoutFields('unknown',ref,stream,500));const checkout=readFileSync('api/live/checkout.js','utf8');assert.match(checkout,/auth.auth.getUser/);assert.match(checkout,/eq\(owner,u.user.id\)/);assert.match(checkout,/Idempotency-Key/);assert.match(checkout,/stripe_checkout_session_id/);assert.doesNotMatch(checkout,/rb_settle_live_payment/);console.log('Beyond HD live checkout: verified identity, server-owned price, Stripe metadata, idempotency and webhook-only settlement');
 
 import {recentPaidReceipts} from '../apps/web/src/pages/live/live.receipts.ts';

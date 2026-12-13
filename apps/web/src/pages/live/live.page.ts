@@ -143,7 +143,7 @@ export async function mount(): Promise<void> {
     <section class="media-ultimate__section"><header><div><h3 id="laneTitle">WE LIT🔥</h3><p>LiveKit rooms, reactions, chat, member activity, VIP access and creator earnings—one live broadcast owner.</p></div><div class="live-command-actions"><a class="media-ultimate__btn" href="/upload.html?route=live-thumbnail">THUMBNAIL</a><a class="media-ultimate__btn" href="/creator.html">CREATOR</a><button id="goLiveButton" class="live-studio-launch" type="button">GO LIVE 🔴</button></div></header><div id="liveGrid" class="media-ultimate__grid"></div></section>
     <section class="media-ultimate__split live-command-split"><article class="media-ultimate__panel"><header><h4>ROOM INTELLIGENCE</h4></header><div id="liveDetail" class="media-ultimate__list"></div><div id="liveActivity" class="live-activity-rail"></div></article><article class="media-ultimate__panel"><header><h4>RICH LIVE CHAT</h4></header><div id="liveChat" class="media-ultimate__chat"><div class="media-ultimate__empty">Pop in a room.</div></div><form id="chatForm" class="media-ultimate__form"><input id="chatInput" maxlength="800" placeholder="Say that shyt..." ${user?'':'disabled'}><button class="media-ultimate__btn primary">${user?'DROP IT':'TAP IN'}</button></form></article></section>
   </div>
-  <dialog id="goLiveStudio" class="live-studio"><div class="live-studio__shell"><section id="studioPreview" class="live-studio__preview"><div class="live-studio__preview-empty"><strong>PREVIEW CAM</strong><p>Pick your lane, check the camera, then light this shyt up.</p></div><div class="live-studio__preview-overlay"><small id="previewCategory">${esc(categories.find((category)=>category.slug===selectedCategory)?.slang_label ?? 'FAMILY BIZNESS')}</small><h3 id="previewTitle">${esc(activeHostStream?.title ?? 'Your Live Title')}</h3></div></section><aside class="live-studio__panel"><header class="live-studio__top"><div><p>RICH BIZNESS LLC</p><h2>GO LIVE 🔴</h2></div><button id="closeStudio" class="live-studio__close" type="button">×</button></header><form id="goLiveForm" class="live-studio__form"><label>WHAT WE CALLIN’ THIS LIVE?<input id="liveTitle" maxlength="120" required value="${esc(activeHostStream?.title ?? 'Family Bizness')}"></label><label>WHAT’S THE MOVE?<textarea id="liveDescription" maxlength="1200">${esc(activeHostStream?.description ?? '')}</textarea></label><label>PICK YOUR LIVE LANE<div class="live-category-grid">${categories.map((category)=>`<button class="live-category ${category.slug===selectedCategory?'active':''}" type="button" data-category="${esc(category.slug)}" style="background-image:url('${esc(safeMedia(category.hero_asset_url))}')"><span>${esc(category.icon)}</span><strong>${esc(category.slang_label)}</strong><small>${esc(category.label)}</small></button>`).join('')}</div></label><div class="live-studio__toggles"><label>ROOM ACCESS<select id="liveAccess"><option value="free">FREE ROOM</option><option value="vip">VIP ROOM</option><option value="paid">PAID ROOM</option><option value="private">PRIVATE</option></select></label><label>PRICE<input id="livePrice" type="number" min="0" step="1" value="0"></label></div><div class="live-studio__toggles"><label class="live-studio__toggle"><input id="liveChatEnabled" type="checkbox" checked> LIVE CHAT</label><label class="live-studio__toggle"><input id="liveCohostEnabled" type="checkbox" checked> CO-HOST</label><label class="live-studio__toggle"><input id="liveRecordingEnabled" type="checkbox" aria-describedby="copyStatus"> DEVICE COPY</label><label class="live-studio__toggle"><input id="liveCaptionsEnabled" type="checkbox"> CAPTIONS</label></div><div class="live-copy">
+  <dialog id="goLiveStudio" class="live-studio"><div class="live-studio__shell"><section id="studioPreview" class="live-studio__preview"><div class="live-studio__preview-empty"><strong>PREVIEW CAM</strong><p>Pick your lane, check the camera, then light this shyt up.</p></div><div class="live-studio__preview-overlay"><small id="previewCategory">${esc(categories.find((category)=>category.slug===selectedCategory)?.slang_label ?? 'FAMILY BIZNESS')}</small><h3 id="previewTitle">${esc(activeHostStream?.title ?? 'Your Live Title')}</h3></div></section><aside class="live-studio__panel"><header class="live-studio__top"><div><p>RICH BIZNESS LLC</p><h2>GO LIVE 🔴</h2></div><button id="closeStudio" class="live-studio__close" type="button">×</button></header><form id="goLiveForm" class="live-studio__form"><label>WHAT WE CALLIN’ THIS LIVE?<input id="liveTitle" maxlength="120" required value="${esc(activeHostStream?.title ?? 'Family Bizness')}"></label><label>WHAT’S THE MOVE?<textarea id="liveDescription" maxlength="1200">${esc(activeHostStream?.description ?? '')}</textarea></label><label>PICK YOUR LIVE LANE<div class="live-category-grid">${categories.map((category)=>`<button class="live-category ${category.slug===selectedCategory?'active':''}" type="button" data-category="${esc(category.slug)}" style="background-image:url('${esc(safeMedia(category.hero_asset_url))}')"><span>${esc(category.icon)}</span><strong>${esc(category.slang_label)}</strong><small>${esc(category.label)}</small></button>`).join('')}</div></label><div class="live-studio__toggles"><label>ROOM ACCESS<select id="liveAccess"><option value="free">FREE ROOM</option><option value="vip">VIP ROOM</option><option value="paid">PAID ROOM</option><option value="private">PRIVATE</option></select></label><label>PRICE<input id="livePrice" type="number" min="0" max="100000" step="0.01" value="0"></label></div><div class="live-studio__toggles"><label class="live-studio__toggle"><input id="liveChatEnabled" type="checkbox" checked> LIVE CHAT</label><label class="live-studio__toggle"><input id="liveCohostEnabled" type="checkbox" checked> CO-HOST</label><label class="live-studio__toggle"><input id="liveRecordingEnabled" type="checkbox" aria-describedby="copyStatus"> DEVICE COPY</label><label class="live-studio__toggle"><input id="liveCaptionsEnabled" type="checkbox"> CAPTIONS</label></div><div class="live-copy">
       <p id="copyStatus" role="status"></p>
       <div class="copy-actions">
         <button id="stopCopy" type="button" hidden>Stop recording</button>
@@ -194,13 +194,51 @@ export async function mount(): Promise<void> {
     }
   };
 
-  const openPayment=async(result:Row,streamId:string)=>{if(!isCurrent()||active?.id!==streamId)return;if(result.requires_payment!==true){checkoutNotice='No new checkout required. Refreshing room access.';await refresh();return;}try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)throw Error('Tap In again before payment.');const response=await fetch('/api/live/checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({kind:result.kind,reference_id:result.reference_id})});const checkout=await response.json();if(!response.ok||checkout.ok!==true)throw Error('Payment checkout could not open. No payment has been confirmed.');const url=new URL(String(checkout.url));if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw Error('Invalid checkout address.');if(isCurrent()&&active?.id===streamId){checkoutNotice='Redirecting to Stripe. Payment is not yet confirmed.';location.assign(url.href);}}catch(e){checkoutNotice='Checkout unavailable. No payment confirmed.';showActionError(e instanceof Error?e.message:'Payment checkout unavailable');}};
+  const openPayment = async (result:Row, streamId:string, quote?:number) => {
+    const inRoom = () => isCurrent() && active?.id===streamId;
+    if (!inRoom()) return;
+    if (result.already_open===true) {
+      checkoutNotice='You already have access. Refreshing the room.';
+      await refresh();
+      return;
+    }
+    try {
+      if (result.requires_payment!==true || !result.reference_id) throw Error('Checkout is unavailable for this room.');
+      if (quote!==undefined && (result.kind!=='purchase' || result.amount_cents!==quote || result.currency!=='usd' || active?.price_cents!==quote)) {
+        throw Error('The room price changed. Refresh before checking out.');
+      }
+      const {data}=await supabase.auth.getSession();
+      const token=data.session?.access_token;
+      if (!token || data.session?.user.id!==userId) throw Error('Tap In again before payment.');
+      if (!inRoom()) return;
+      const response=await fetch('/api/live/checkout',{
+        method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({kind:result.kind,reference_id:result.reference_id})
+      });
+      const checkout=await response.json();
+      if (!response.ok || checkout.ok!==true) {
+        if (checkout.error==='room_purchase_changed') throw Error('This room or its receipt changed. Refresh to check access.');
+        throw Error('Checkout could not open. Check your receipt before trying again.');
+      }
+      const url=new URL(String(checkout.url));
+      if (url.protocol!=='https:' || url.hostname!=='checkout.stripe.com') throw Error('Invalid checkout address.');
+      if (inRoom()) {
+        checkoutNotice='Redirecting to Stripe. Payment is not yet confirmed.';
+        location.assign(url.href);
+      }
+    } catch(e) {
+      if (!inRoom()) return;
+      checkoutNotice=e instanceof Error?e.message:'Payment checkout unavailable.';
+      showActionError(checkoutNotice);
+    }
+  };
   const owned = (stream: Row) => Boolean(userId && String(stream.creator_id) === String(userId));
   const rows = () => streams.filter((stream)=> lane === 'live' ? liveNow(stream) : lane === 'upcoming' ? owned(stream) && ['draft','scheduled','upcoming','ready'].includes(String(stream.status).toLowerCase()) : (owned(stream)||liveNow(stream)) && (Boolean(stream.is_vip_enabled) || ['vip','paid'].includes(String(stream.access_type))));
   const renderCard = (row: Row) => `<article class="media-ultimate__card" data-id="${esc(row.id)}"><img src="${esc(safeMedia(row.thumbnail_url || row.cover_url) || '/images/live/categories/family-bizness.svg')}" alt=""><div class="media-ultimate__card-body"><h4>${esc(row.title || 'Family Bizness')}</h4><p>${esc(row.description || row.display_room_name || row.category || 'Bizness Party')}</p><div class="media-ultimate__meta"><span>${liveNow(row)?'● LIVE':lane.toUpperCase()}</span><span>${Number(row.viewer_count ?? row.view_count ?? 0).toLocaleString()} watching</span></div></div></article>`;
   const hero = (row: Row) => {
     const poster=safeMedia(row.cover_url||row.thumbnail_url)||'/images/districts/live.webp';
-    const gated=['vip','paid'].includes(String(row.access_type));
+    const gated=['vip','paid'].includes(String(row.access_type)) && liveNow(row)
+      && row.currency==='usd' && Number.isSafeInteger(row.price_cents) && row.price_cents>=100 && row.price_cents<=10000000;
     const host=owned(row);
     return `<img class="media-ultimate__hero-media" src="${esc(poster)}" alt=""><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">● WE LIT🔥 · ${esc(row.display_room_name||row.category||'FAMILY BIZNESS')}</span><h2>${esc(row.title||'Family Bizness')}</h2><p>${esc(row.description||'Pop in and see what type time the Rich Bizness universe on.')}</p><div class="media-ultimate__actions"><button id="popInBtn" class="media-ultimate__btn primary">${host?'OPEN MY ROOM':user?'POP IN':'TAP IN TO POP IN'}</button>${gated&&!host?`<button id="buyAccessBtn" class="media-ultimate__btn">UNLOCK ${money(row.price_cents??0)}</button>`:''}${!host&&liveNow(row)?'<label class="live-gift-select">Creator gift <select id="giftAmount" aria-label="Gift amount in US dollars"><option value="100">Spark · $1</option><option value="500" selected>Gold · $5</option><option value="1000">Crown · $10</option><option value="2500">Legacy · $25</option><option value="custom">Custom tip</option></select></label><button id="tipBtn" class="media-ultimate__btn">SEND GIFT / TIP</button>':''}<button id="reactBtn" class="media-ultimate__btn">💨 REACT</button><button id="alertBtn" class="media-ultimate__btn">${alerts.has(String(row.creator_id))?'🔔 LOCKED IN':'🔔 STAY LOCKED'}</button><button id="shareBtn" class="media-ultimate__btn">↗ SHARE</button></div><div id="viewerStage" class="live-viewer-stage"></div></div>`;
   };
@@ -227,7 +265,22 @@ export async function mount(): Promise<void> {
     chatEl.innerHTML=chatRows.length?chatRows.map((row)=>`<article><p>${esc(row.message)}</p><small>${esc(row.display_name||row.username||'Rich Member')}</small>${active&&owned(active)&&!row.is_pinned?`<button data-pin-message="${esc(row.id)}">PIN</button>`:''}</article>`).join(''):'<div class="media-ultimate__empty">Start the room conversation.</div>';
     activityEl.innerHTML=activityRows.slice(0,8).map((row)=>`<span>${esc(row.activity_type||'activity')} · ${esc(row.display_name||row.username||'Rich Member')}</span>`).join('');
     q<HTMLButtonElement>('#popInBtn')?.addEventListener('click',()=>{if(viewerRoom&&viewerJoinedStreamId===String(active?.id)){void disconnectViewer(true,'viewer-left').finally(()=>{if(isCurrent())renderRoom();});}else if(active)void popIn(active);});
-    q<HTMLButtonElement>('#buyAccessBtn')?.addEventListener('click',async()=>{if(!active||!requireUser())return;if(checkoutBusy)return;const streamId=active.id;const button=q<HTMLButtonElement>('#buyAccessBtn');if(!button||button.disabled)return;checkoutBusy=true;checkoutNotice='Opening secure checkout…';button.disabled=true;try{const result=await runLiveAction('purchase',{});if(result)await openPayment(result,streamId);}finally{checkoutBusy=false;if(isCurrent())root.querySelectorAll<HTMLButtonElement>('#buyAccessBtn,#tipBtn').forEach(b=>b.disabled=false);}});
+    q<HTMLButtonElement>('#buyAccessBtn')?.addEventListener('click',async()=>{
+      if (!active || !requireUser() || checkoutBusy || actionBusy) return;
+      const {id:streamId, price_cents:quote}=active;
+      const button=q<HTMLButtonElement>('#buyAccessBtn');
+      if (!button || button.disabled) return;
+      checkoutBusy=true;
+      checkoutNotice='';
+      button.disabled=true;
+      try {
+        const result=await runLiveAction('purchase',{quoted_cents:quote});
+        if (result) await openPayment(result,streamId,quote);
+      } finally {
+        checkoutBusy=false;
+        if (isCurrent()) root.querySelectorAll<HTMLButtonElement>('#buyAccessBtn,#tipBtn').forEach(b=>b.disabled=false);
+      }
+    });
     q<HTMLButtonElement>('#tipBtn')?.addEventListener('click',async()=>{if(!requireUser()||!active)return;if(checkoutBusy)return;const streamId=active.id;const choice=q<HTMLSelectElement>('#giftAmount')?.value??'custom';let cents=Number(choice);if(choice==='custom'){const raw=prompt('Tip amount in USD (1–1000, paid through Stripe)','5');if(raw===null||!/^\d{1,5}(\.\d{1,2})?$/.test(raw.trim()))return;cents=Math.round(Number(raw)*100);}else if(![100,500,1000,2500].includes(cents))return;if(!Number.isSafeInteger(cents)||cents<100||cents>100000)return;if(!confirm('Confirm '+money(cents)+' one-time gift/tip via Stripe Checkout? No subscription.'))return;if(!isCurrent()||active?.id!==streamId)return;const button=q<HTMLButtonElement>('#tipBtn');if(!button||button.disabled)return;checkoutBusy=true;checkoutNotice='Opening secure checkout…';button.disabled=true;try{const result=await runLiveAction('tip',{amount_cents:cents});if(result&&isCurrent()&&active?.id===streamId)await openPayment(result,streamId);}finally{checkoutBusy=false;if(isCurrent())root.querySelectorAll<HTMLButtonElement>('#buyAccessBtn,#tipBtn').forEach(b=>b.disabled=false);}});
     q<HTMLButtonElement>('#reactBtn')?.addEventListener('click',async()=>{const result=await runLiveAction('reaction',{reaction:'💨'});if(result)burst('💨');});
     q<HTMLButtonElement>('#alertBtn')?.addEventListener('click',async()=>{const result=await runLiveAction('toggle_alert',{});if(result){const creator=String(active!.creator_id);if(result.active)alerts.add(creator);else alerts.delete(creator);renderRoom();}});
@@ -251,7 +304,10 @@ export async function mount(): Promise<void> {
     if (!active && userId) active=streams.find((row)=>owned(row)&&liveNow(row))??null;
   };
 
-  const refresh = async () => {
+  // The catalog contains public rooms and the host's own rooms. A signed-in
+  // viewer following a shared link or returning from Stripe needs only the
+  // listing for that one room. Admission still requires the RPC and LiveKit.
+  const refresh = async (linkedId?:string|null) => {
     if (!isCurrent()) return;
     if(snapshotBusy){snapshotQueued=true;return;}
     snapshotBusy=true;
@@ -262,7 +318,25 @@ export async function mount(): Promise<void> {
       const {data,error}=await supabase.rpc('rb_live_snapshot',{p_stream_id:streamId});
       if(!isCurrent()||epoch!==snapshotEpoch)break;
       if((active?.id??null)!==streamId){snapshotQueued=true;continue;}
-      if(error){showActionError(error.message);}else{applySnapshot(data);if(viewerJoinedStreamId&&!streams.some(row=>String(row.id)===viewerJoinedStreamId&&liveNow(row))){roomEpoch++;await disconnectViewer(true,'stream-unavailable');}renderRoom();}
+      if (error) { showActionError(error.message); continue; }
+      const snap=(data??{}) as Row;
+      const target=streamId??linkedId;
+      if (userId && target && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(target)
+          && !snap.live?.some((row:Row)=>row.id===target)) {
+        const listing=await supabase.from('live_streams')
+          .select('id,creator_id,title,status,access_type,price_cents,currency')
+          .eq('id',target).eq('status','live').in('access_type',['paid','vip']).maybeSingle();
+        if (!isCurrent() || epoch!==snapshotEpoch) break;
+        if ((active?.id??null)!==streamId) { snapshotQueued=true; continue; }
+        const room=listing.data;
+        if (!listing.error && room && room.id===target && liveNow(room) &&
+            (room.access_type==='paid' || room.access_type==='vip')) {
+          snap.live=[...(snap.live??[]),room];
+        }
+      }
+      applySnapshot(snap);
+      if(viewerJoinedStreamId&&!streams.some(row=>String(row.id)===viewerJoinedStreamId&&liveNow(row))){roomEpoch++;await disconnectViewer(true,'stream-unavailable');}
+      renderRoom();
     }while(snapshotQueued&&isCurrent());}catch{if(isCurrent())showActionError('Live network is temporarily unavailable. Retry when connected.');}finally{snapshotBusy=false;}
   };
 
@@ -392,7 +466,16 @@ export async function mount(): Promise<void> {
   studio.addEventListener('cancel',(event)=>{if(hostRoom||hostStarting||hostEnding)event.preventDefault();});
   root.querySelectorAll<HTMLButtonElement>('[data-category]').forEach((button)=>button.onclick=()=>{selectedCategory=button.dataset.category||selectedCategory;root.querySelectorAll('[data-category]').forEach((node)=>node.classList.toggle('active',node===button));if(q<HTMLElement>('#previewCategory'))q<HTMLElement>('#previewCategory').textContent=categories.find((item)=>item.slug===selectedCategory)?.slang_label??'BIZNESS PARTY';});
   q<HTMLInputElement>('#liveTitle').addEventListener('input',(event)=>{if(q<HTMLElement>('#previewTitle'))q<HTMLElement>('#previewTitle').textContent=(event.target as HTMLInputElement).value||'Your Live Title';});
-  q<HTMLFormElement>('#goLiveForm').onsubmit=async(event)=>{event.preventDefault();if(hostStarting||hostEnding||hostRoom||!requireUser()||!isCurrent())return;hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:q<HTMLSelectElement>('#liveAccess').value,p_price_cents:Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100),p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:false,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){
+  q<HTMLFormElement>('#goLiveForm').onsubmit=async(event)=>{event.preventDefault();if(hostStarting||hostEnding||hostRoom||!requireUser()||!isCurrent())return;
+    const access=q<HTMLSelectElement>('#liveAccess').value;
+    const priceCents=Math.round(Number(q<HTMLInputElement>('#livePrice').value||0)*100);
+    if ((access==='paid' || (access==='vip' && priceCents!==0)) && (!Number.isSafeInteger(priceCents) || priceCents<100 || priceCents>10000000)) {
+      studioStatus.textContent='Set a price between $1 and $100,000. For VIP by invitation only, enter $0.';
+      studioStatus.dataset.error='true';
+      return;
+    }
+    delete studioStatus.dataset.error;
+    hostStarting=true;startButton.disabled=true;studioStatus.textContent='GETTIN’ THE BIZNESS PARTY RIGHT...';const title=q<HTMLInputElement>('#liveTitle').value.trim();if(!title){hostStarting=false;startButton.disabled=false;studioStatus.textContent='NAME THE LIVE FIRST.';return;}const {data,error}=await supabase.rpc('rb_start_live_stream',{p_title:title,p_description:q<HTMLTextAreaElement>('#liveDescription').value.trim()||null,p_category:selectedCategory,p_access_type:access,p_price_cents:priceCents,p_thumbnail_url:null,p_cover_url:null,p_is_chat_enabled:q<HTMLInputElement>('#liveChatEnabled').checked,p_is_cohost_enabled:q<HTMLInputElement>('#liveCohostEnabled').checked,p_recording_enabled:false,p_transcription_enabled:q<HTMLInputElement>('#liveCaptionsEnabled').checked});if(error){hostStarting=false;startButton.disabled=false;studioStatus.textContent=error.message;studioStatus.dataset.error='true';return;}if(!isCurrent())return;const stream=(data as Row|null)?.stream as Row|undefined;if(!stream?.id){hostStarting=false;startButton.disabled=false;studioStatus.textContent='Live session response incomplete';return;}activeHostStream=stream;active=stream;try{await connectHost(stream);await refresh();}catch(connectError){
       await stopHost();
       if(!isCurrent())return;
       // Never close a previously running room on another device if reconnect failed.
@@ -427,12 +510,13 @@ export async function mount(): Promise<void> {
   window.addEventListener('beforeunload',onPageExit,{once:true});
 
   const returnParams=new URLSearchParams(location.search);const returnState=returnParams.get('payment'),returnKind=returnParams.get('kind'),returnReference=returnParams.get('reference_id');
-  await refresh();
+  const requested=returnParams.get('stream');
+  await refresh(requested);
   if(!isCurrent())return;
-  const requested=new URLSearchParams(location.search).get('stream');
   if(requested){
     const row=streams.find((item)=>String(item.id)===requested&&liveNow(item));
     if(row) await open(row);
+    else showActionError(userId?'This live room is unavailable.':'Tap In to check access to this room.');
   } else if(userId) {
     const mine=streams.find((item)=>owned(item)&&liveNow(item))??null;
     active=mine;

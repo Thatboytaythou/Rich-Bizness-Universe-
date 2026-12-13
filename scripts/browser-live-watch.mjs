@@ -72,7 +72,17 @@ async function pageFor(kind,signedIn,search=''){
       async upload(path,file,options){window.transfers.push({bucket,path,bytes:file.size,upsert:options.upsert});return {error:null};},
       getPublicUrl(path){return {data:{publicUrl:'https://offline.invalid/'+bucket+'/'+path}};}
     };}},
-    from(table){return {async insert(payload){window.calls.push({name:table,args:payload});return {error:null};}};},
+    from(table){
+      if(table==='live_streams'){
+        const filters={};
+        return {select(fields){filters.fields=fields;return this;},eq(k,v){filters[k]=v;return this;},in(k,v){filters[k]=v;return this;},
+          async maybeSingle(){
+            window.calls.push({name:table,args:filters});
+            return {data:{id:'11111111-2222-4333-8444-555555555555',creator_id:'other',status:'live',currency:'usd',access_type:'vip',price_cents:500},error:null};
+          }};
+      }
+      return {async insert(payload){window.calls.push({name:table,args:payload});return {error:null};}};
+    },
     rpc(name,args){
       window.calls.push({name,args});
       const stream={id:'room',creator_id:'host',status:'live',livekit_room_name:'fixture'};
@@ -93,7 +103,8 @@ async function pageFor(kind,signedIn,search=''){
         case 'rb_live_snapshot':data={live:[],metrics:{live_count:3,viewer_count:8,member_count:2}};break;
         case 'rb_go_live_bootstrap':data={categories:[]};break;
         case 'rb_start_live_stream':data={ok:true,stream};break;
-        case 'rb_live_action':data={ok:true};break;
+        case 'rb_live_action':data=args.p_action==='purchase'?
+          {ok:true,requires_payment:true,kind:'purchase',amount_cents:700,currency:'usd',reference_id:'fixture'}:{ok:true};break;
         case 'rb_end_live_stream':data={ok:true,stream,recording:{id:'one',status:'processing'}};break;
         default: throw Error('Unexpected RPC '+name);
       }
@@ -135,8 +146,32 @@ try{
  assert.ok(await member.page.locator('#watchComments').innerText().then(x=>x.includes('Member comment')));
  assert.deepEqual(await member.page.evaluate(()=>window.calls.map(x=>x.name)),['rb_watch_snapshot','rb_watch_snapshot','rb_watch_action']);
  await member.close();
+ const roomId='11111111-2222-4333-8444-555555555555';
+ const visitor=await pageFor('live',false,'?stream='+roomId);
+ assert.equal(await visitor.page.locator('#buyAccessBtn').count(),0);
+ assert.equal(await visitor.page.evaluate(()=>window.calls.some(c=>c.name==='live_streams')),false);
+ await visitor.close();
+ const buyer=await pageFor('live',true,'?stream='+roomId);
+ const listings=await buyer.page.evaluate(()=>window.calls.filter(c=>c.name==='live_streams'));
+ assert.ok(listings.length>0);
+ for(const {args} of listings) assert.deepEqual(args,{fields:'id,creator_id,title,status,access_type,price_cents,currency',
+   id:roomId,status:'live',access_type:['paid','vip']});
+ const buy=buyer.page.locator('#buyAccessBtn');
+ assert.match(await buy.innerText(),/5\.00/);
+ await buy.click();
+ await buyer.page.getByText('The room price changed. Refresh before checking out.',{exact:true}).waitFor();
+ assert.deepEqual(await buyer.page.evaluate(()=>window.calls.filter(c=>c.args?.p_action==='purchase').map(c=>c.args.p_payload)),[{quoted_cents:500}]);
+ assert.equal(await buy.isEnabled(),true);
+ await buyer.close();
  const host=await pageFor('live',true),h=host.page;
  await h.locator('#goLiveButton').click();
+ await h.locator('#liveAccess').selectOption('paid');
+ await h.locator('#livePrice').fill('0');
+ await h.locator('#startLiveButton').click();
+ await h.getByText(/Set a price between/).waitFor();
+ assert.equal(await h.evaluate(()=>window.calls.some(c=>c.name==='rb_start_live_stream')),false);
+ await h.locator('#liveAccess').selectOption('free');
+ console.log('LIVE_PRICE_BROWSER_PASS: no checkout on price change, no paid stream at zero, host can select free');
  assert.equal(await h.locator('#liveRecordingEnabled').isChecked(),false);
  await h.locator('#liveRecordingEnabled').check();
  await h.locator('#startLiveButton').click();
