@@ -1,0 +1,1 @@
+alter view public.active_brand_assets set (security_invoker = true);

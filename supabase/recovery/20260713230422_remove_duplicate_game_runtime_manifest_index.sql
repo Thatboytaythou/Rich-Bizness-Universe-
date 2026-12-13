@@ -1,0 +1,1 @@
+drop index if exists public.game_runtime_manifests_game_version_uidx;

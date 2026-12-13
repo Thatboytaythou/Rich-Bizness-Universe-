@@ -1,0 +1,2 @@
+grant execute on function public.rb_award_xp(text,text,text,uuid,integer) to postgres;
+comment on function public.rb_award_xp(text,text,text,uuid,integer) is 'Server-side XP award helper. Not executable by anon or authenticated; callable by trusted SECURITY DEFINER functions and service_role.';

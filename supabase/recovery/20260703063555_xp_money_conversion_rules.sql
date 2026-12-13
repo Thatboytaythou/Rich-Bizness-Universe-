@@ -1,0 +1,3 @@
+insert into public.rb_personality_settings(setting_key, setting_value, is_active)
+values ('xp_money_conversion', '{"xp_to_cents":1,"display":"1 XP = $0.01","wallet_field":"profiles.balance_cents","points_field":"profiles.rich_points","level_field":"profiles.rich_level"}'::jsonb, true)
+on conflict (setting_key) do update set setting_value = excluded.setting_value, is_active = true, updated_at = now();

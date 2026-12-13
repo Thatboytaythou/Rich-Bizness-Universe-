@@ -1,0 +1,1 @@
+create view public.active_brand_assets as select asset_key, title, asset_type, section, public_path, alt_text, is_default, sort_order, metadata from public.brand_assets where is_active = true;

@@ -1,0 +1,1 @@
+drop policy if exists live_view_sessions_public_insert on public.live_view_sessions;

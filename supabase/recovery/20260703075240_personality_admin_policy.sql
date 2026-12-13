@@ -1,0 +1,2 @@
+drop policy if exists rb_personality_settings_admin_all on public.rb_personality_settings;
+create policy rb_personality_settings_admin_all on public.rb_personality_settings for all using (public.rb_is_admin(3)) with check (public.rb_is_admin(3));

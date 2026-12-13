@@ -1,0 +1,5 @@
+insert into public.storage_bucket_routes (route_key,section,bucket,target_table,target_column,media_type,max_file_size_mb,is_public,requires_auth,processing_type,metadata)
+values
+('music','music','music-audio','music_tracks','audio_url','audio',300,true,true,'metadata','{"cover_bucket":"music-covers"}'::jsonb),
+('podcast','podcast','podcast-audio','podcast_episodes','audio_url','audio',300,true,true,'metadata','{"cover_bucket":"podcast-covers"}'::jsonb)
+on conflict (route_key) do update set section=excluded.section,bucket=excluded.bucket,target_table=excluded.target_table,target_column=excluded.target_column,media_type=excluded.media_type,max_file_size_mb=excluded.max_file_size_mb,is_public=excluded.is_public,requires_auth=excluded.requires_auth,processing_type=excluded.processing_type,metadata=excluded.metadata,updated_at=now();

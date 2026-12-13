@@ -1,0 +1,10 @@
+revoke execute on function public.handle_new_user() from anon, authenticated;
+revoke execute on function public.rb_apply_personality_to_dm_thread() from anon;
+revoke execute on function public.rb_apply_personality_to_live_stream() from anon;
+revoke execute on function public.rb_apply_personality_to_profile() from anon;
+revoke execute on function public.rb_award_xp(text,text,text,uuid,integer) from anon;
+revoke execute on function public.rb_is_admin(integer) from anon;
+revoke execute on function public.rb_is_dm_thread_member(uuid) from anon;
+revoke execute on function public.rb_personality(text) from anon;
+revoke execute on function public.rb_sync_meta_avatar_to_profile() from anon;
+revoke execute on function public.save_meta_avatar(text,text,text,text,text,text,text,integer,integer,jsonb) from anon;

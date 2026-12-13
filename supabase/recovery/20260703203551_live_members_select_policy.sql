@@ -1,0 +1,2 @@
+drop policy if exists live_stream_members_select_authenticated on public.live_stream_members;
+create policy live_stream_members_select_authenticated on public.live_stream_members for select to authenticated using (true);

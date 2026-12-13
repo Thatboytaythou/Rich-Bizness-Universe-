@@ -1,0 +1,2 @@
+drop policy if exists live_view_sessions_insert_own on public.live_view_sessions;
+create policy live_view_sessions_insert_own on public.live_view_sessions for insert to authenticated with check (user_id = auth.uid());

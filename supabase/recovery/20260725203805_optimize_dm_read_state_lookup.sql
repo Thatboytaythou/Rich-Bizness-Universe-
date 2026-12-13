@@ -1,0 +1,1 @@
+create index if not exists dm_message_reads_thread_user_idx on public.dm_message_reads (thread_id, user_id, read_at desc);

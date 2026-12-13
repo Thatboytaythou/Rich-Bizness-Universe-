@@ -1,0 +1,2 @@
+drop trigger if exists touch_creator_available_balances_updated_at on public.creator_available_balances;
+drop trigger if exists touch_creator_page_settings_updated_at on public.creator_page_settings;

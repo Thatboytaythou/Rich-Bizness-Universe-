@@ -1,0 +1,1 @@
+create policy followers_read_policy on public.followers for select using (true);
