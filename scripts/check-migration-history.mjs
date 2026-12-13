@@ -50,6 +50,17 @@ for (const [version, e] of remote) {
   else archiveMissing.push(version);
 }
 for (const version of active.keys()) if (!remote.has(version)) activeOnly.push(version);
+// An exact historical blob may be installed under a different version.
+// Never treat a matching name as evidence of identical SQL or authorize replay.
+const activeOnlyDisposition = activeOnly.map(version => {
+  const file = active.get(version);
+  const name = file.name.slice(15, -4);
+  const exactInstalledVersions = [...remote.values()].filter(e => e.git_sha === file.hash).map(e => e.version);
+  const sameNameVersions = [...remote.values()].filter(e => e.name === name).map(e => e.version);
+  return { version, file: file.name, exactInstalledVersions, sameNameVersions,
+    classification: exactInstalledVersions.length ? 'exact_timestamp_alias' :
+      sameNameVersions.length ? 'name_only_requires_review' : 'unmatched_requires_review' };
+});
 const parity = remoteOnly.length === 0 && activeOnly.length === 0 && activeDifferent.length === 0;
 const report = {
   scope: 'local Git files against recorded ledger inventory; not a live database check',
@@ -57,6 +68,7 @@ const report = {
   ledgerVersions: remote.size, activeFiles: active.size,
   activeVersionMatches, activeExact, archiveExact,
   remoteOnly, activeOnly, activeDifferent, archiveMissing, archiveCorrupt,
+  activeOnlyDisposition,
   activeDirectoryParity: parity,
   deploymentAuthorized: false
 };

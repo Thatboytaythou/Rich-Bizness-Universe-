@@ -1,6 +1,6 @@
 {
   "source": "recorded production migration history; single-statement SQL hashed as UTF-8 Git blobs",
-  "baseline_commit": "ea833656d809bbb273e5bd06a28a26a44204a4d5",
+  "baseline_commit": "22eaeac126a845adf0b0ec3a805053ad708c94f9",
   "total": 327,
   "entries": [
     {
@@ -663,9 +663,17 @@
       "sql_md5": "16edd425e5a1cea2a173ec65b16797f3",
       "sql_characters": 2864,
       "git_sha": "817bfdf2dc6b9cd49abe249a462428acd7df0149",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260704052352_universe_auth_realtime_storage_repair.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260704052352_universe_auth_realtime_storage_repair.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260704052703",
@@ -693,9 +701,17 @@
       "sql_md5": "eb12598c228ce351964b5e9965e86ec2",
       "sql_characters": 2971,
       "git_sha": "531ffa3c7fc94822d7ca463cb072f2cb22253baa",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260704171552_rich_universe_shell_storage_realtime_v2.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260704171552_rich_universe_shell_storage_realtime_v2.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260705193245",
@@ -954,9 +970,17 @@
       "sql_md5": "695777aad85cb8f61ed67434e2f7e6cb",
       "sql_characters": 2919,
       "git_sha": "c020093fb4c1ee883507a23fc4f0062e290c4cb7",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260710232202_build_creator_hub_owner.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260710232202_build_creator_hub_owner.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260710232415",
@@ -1642,9 +1666,17 @@
       "sql_md5": "82b48870ffa60df5efa5c4fff5628f79",
       "sql_characters": 4806,
       "git_sha": "b35e22a21ae921e9e59b466577159470bae83943",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260713170516_install_protected_xp_processor.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260713170516_install_protected_xp_processor.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260713170532",
@@ -1762,9 +1794,17 @@
       "sql_md5": "cdd9d0fed52ffe9ba9d83404fb40b856",
       "sql_characters": 2772,
       "git_sha": "b1c022d0a9dcac511a493412d0eb61ae924a4bf9",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260713210804_register_avatar_free_roam_runtime_foundation.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260713210804_register_avatar_free_roam_runtime_foundation.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260713212309",
@@ -1792,9 +1832,17 @@
       "sql_md5": "c26bef9c90f30b594360d473780c92e0",
       "sql_characters": 3006,
       "git_sha": "71541ba8dda1956934ada95479f7302cda2e78a8",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260713212631_upgrade_avatar_free_roam_runtime_alpha.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260713212631_upgrade_avatar_free_roam_runtime_alpha.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260713230422",
@@ -1822,9 +1870,17 @@
       "sql_md5": "e7120a9daf77d379a7b6cf78108d4515",
       "sql_characters": 3241,
       "git_sha": "94c76f8a695e74e8fbf67c2630b9d50575ab5a70",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260713230850_align_full_web_route_registry.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260713230850_align_full_web_route_registry.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260713231551",
@@ -2755,9 +2811,17 @@
       "sql_md5": "c2bea25eb267d90985d6db5111c0a526",
       "sql_characters": 2298,
       "git_sha": "73d1fc72537d4b71c3d9280980e6b634b777c6b2",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260715020924_balance_game_genres_and_activate_aura_shinobi_clash_v2.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715020924_balance_game_genres_and_activate_aura_shinobi_clash_v2.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260715023712",
@@ -3001,9 +3065,17 @@
       "sql_md5": "1a861b389e70ee3598371c719d0b1d54",
       "sql_characters": 2654,
       "git_sha": "b9ade9b90c170306a7c0ae0cc00b1d5ebc564b48",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260715072908_register_gym_grind_reps_runtime_corrected.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715072908_register_gym_grind_reps_runtime_corrected.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260715074459",
@@ -3300,9 +3372,17 @@
       "sql_md5": "c713e923fe3ef5c7d0b80f20cdae1341",
       "sql_characters": 4394,
       "git_sha": "602ea0d9c8d821b2d8a9fc86e8b0c866ca4a3e6a",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260716080358_repair_xp_queue_award_state.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260716080358_repair_xp_queue_award_state.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260716083630",
@@ -3341,9 +3421,17 @@
       "sql_md5": "002ddc043d55377aac0e2b6efa04ea0b",
       "sql_characters": 4085,
       "git_sha": "232c0cf9a7b0e9129c59f7542fec9a865bd9755e",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260717193400_harden_avatar_studio_preset_contract.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260717193400_harden_avatar_studio_preset_contract.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260717210850",
@@ -3352,9 +3440,17 @@
       "sql_md5": "507aaab980678258b7bd1a8c85f0abd9",
       "sql_characters": 3438,
       "git_sha": "df2bcabfeeb7d8acdaabb19439298546a47468c7",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260717210850_harden_meta_room_chat_and_world_visits.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260717210850_harden_meta_room_chat_and_world_visits.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260717225743",
@@ -3385,9 +3481,17 @@
       "sql_md5": "5a273b8d2b41f62fad878e21bd0cb2e7",
       "sql_characters": 3489,
       "git_sha": "d7fa91aac4c02b9fdee0bf329940e56fe7e2445c",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260718010805_harden_notifications_inbox.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260718010805_harden_notifications_inbox.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260718012433",
@@ -3437,9 +3541,17 @@
       "sql_md5": "547bc22142856e9b083faf6cbe2d4926",
       "sql_characters": 3135,
       "git_sha": "508e00474d5589f4f8b76d86222e30378daa6f0c",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260718014423_add_atomic_admin_actions.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260718014423_add_atomic_admin_actions.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260718024331",
@@ -3681,9 +3793,17 @@
       "sql_md5": "0ae5ecdaa0d484bc63141a0b21cecf24",
       "sql_characters": 3873,
       "git_sha": "340e818351b2f4eef5554253af55f1ccebf259a7",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260721180933_lock_down_exposed_mutation_and_private_rpc_permissions.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260721180933_lock_down_exposed_mutation_and_private_rpc_permissions.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260721182331",
@@ -3711,9 +3831,17 @@
       "sql_md5": "e533a0ef3a2f688c77fa1b73deb51726",
       "sql_characters": 3977,
       "git_sha": "3aab0d2d70aae6c81e804c4707a21ba7b30d8bbe",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260722001505_consolidate_overlapping_rls_and_cache_auth_identity.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260722001505_consolidate_overlapping_rls_and_cache_auth_identity.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260722225749",
@@ -3760,9 +3888,17 @@
       "sql_md5": "96255a31600e5fa4575ae2fe20966512",
       "sql_characters": 3032,
       "git_sha": "f02f3891169f808910f48dcb31c6e857123a5e32",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260723000646_boost_followed_creators_in_feed_ranking.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260723000646_boost_followed_creators_in_feed_ranking.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260723030555",
@@ -3815,9 +3951,17 @@
       "sql_md5": "c68381cf90e32769c481ed932f85f0ca",
       "sql_characters": 4109,
       "git_sha": "a3efa6d1e15a305013d6480a4c821f2a1377318d",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260723043226_sync_processed_upload_metadata_to_destinations.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260723043226_sync_processed_upload_metadata_to_destinations.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260723054604",
@@ -3867,9 +4011,17 @@
       "sql_md5": "b1db5f36d212e062bf752e8a3b574330",
       "sql_characters": 2816,
       "git_sha": "b72bb4af94f0058dcc2b4a7a0a220f9e00ca6d93",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260724151302_strengthen_route_registry_and_identity_xp.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260724151302_strengthen_route_registry_and_identity_xp.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260724165842",
@@ -3878,9 +4030,17 @@
       "sql_md5": "9420cdbbe2fa8aa2e922202631f45f5f",
       "sql_characters": 3147,
       "git_sha": "64de159fdfad6ed287a03b4d1ff38df1bdcb9e5f",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260724165842_harden_schema_storage_and_rpc_access.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260724165842_harden_schema_storage_and_rpc_access.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260724165913",
@@ -4166,9 +4326,17 @@
       "sql_md5": "a2184dee3a93fe906f13ac5cc4fc1c84",
       "sql_characters": 2706,
       "git_sha": "41ad4ce9cae2ae19afd18c5cb64528f8355f685e",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260731214058_bind_front_half_xp_events.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260731214058_bind_front_half_xp_events.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260731221649",
@@ -4253,9 +4421,17 @@
       "sql_md5": "55129cd6437786029538554139849f93",
       "sql_characters": 3414,
       "git_sha": "4078960360025ddeaca929ec2333fe165e4b97ea",
-      "matching_version_paths": [],
-      "exact_content_paths": [],
-      "status": "not_archived"
+      "matching_version_paths": [
+        "supabase/recovery/20260731222900_add_store_checkout_contract.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260731222900_add_store_checkout_contract.sql"
+      ],
+      "status": "exact_git_blob_match",
+      "recovery_evidence": {
+        "source": "reviewed historical migration from production ledger",
+        "comparison": "exact SQL bytes; historical archive only; never execute as part of deployment"
+      }
     },
     {
       "version": "20260731224023",
