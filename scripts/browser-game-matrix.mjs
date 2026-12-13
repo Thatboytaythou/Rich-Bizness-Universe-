@@ -111,6 +111,39 @@ try{
      }
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
    }
+   if(game.slug==='rich-court-king'){
+     const court=p.locator('#court[data-scene-ready="true"]');await court.waitFor();
+     assert.ok(await court.evaluate(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Court fits the opening phone screen and stays under the pixel cap');
+     const shot=p.locator('[data-act="shoot"]'),feedback=p.locator('#shotFeedback');
+     const meter=p.locator('#meterText');
+     await p.evaluate(()=>{Math.random=()=>.99;});
+     await p.locator('#start').tap();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     await shot.scrollIntoViewIfNeeded();
+     const box=await shot.boundingBox();assert.ok(box);
+     const client=await ctx.newCDPSession(p);
+     const touch=(type,x=box.x+box.width/2,y=box.y+box.height/2)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
+     await touch('touchStart');await touch('touchCancel');
+     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent?.startsWith('Shot canceled'));
+     assert.equal(await p.locator('#pScore').textContent(),'0','cancel must never shoot');
+     await touch('touchStart');await touch('touchEnd');
+     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Early release · Miss');
+     await touch('touchStart');
+     await p.waitForFunction(()=>parseFloat(document.querySelector('#meter').style.left)>88);
+     await touch('touchEnd');
+     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Late release · Miss');
+     await p.locator('#start').tap(); // Return the defender to midcourt.
+     await touch('touchStart');
+     await touch('touchMove',box.x+box.width/2,box.y-18); // Captured; leaving the button must not release.
+     await p.waitForFunction(()=>document.querySelector('#meterText')?.textContent==='RELEASE NOW');
+     await touch('touchEnd');
+     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Green release · +3 points');
+     assert.equal(await p.locator('#pScore').textContent(),'3');
+     assert.equal(await meter.textContent(),'SHOT METER READY');
+     await p.locator('#roomCode').fill('ABC');
+     await p.locator('#roomCode').press('Space');
+     assert.equal(await meter.textContent(),'SHOT METER READY','typing in the room field must not charge a shot');
+     console.log('Rich Court King actual touch: cancel, early/late, off-button capture, green make, and room-input isolation PASS');
+   }
    if(game.slug==='portal-dash'){
      const arena=p.locator('#arena[data-scene-ready="true"]');await arena.waitFor();
      assert.ok(await arena.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Portal Dash must fit the opening phone screen and pixel budget');

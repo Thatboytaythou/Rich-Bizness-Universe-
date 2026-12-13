@@ -10,6 +10,17 @@ const arcade=createArcadeLifecycle();arcade.frame(()=>{});arcade.frame(()=>{});a
 console.log('V1 arcade owner: one animation frame, one heartbeat, escaped text, idempotent exit cleanup');
 
 import {readFileSync} from 'node:fs';
+import {shotPower,shotTarget,judgeCourtShot} from '../apps/web/src/pages/games/rich-court-shot.ts';
+assert.equal(shotPower(800),76);
+assert.equal(shotTarget(421,true),70);
+assert.equal(shotTarget(420,true),76);
+assert.deepEqual(judgeCourtShot(76,76,false,false),{timing:'green',chance:1});
+assert.equal(judgeCourtShot(70,76,false,false).timing,'green');
+assert.equal(judgeCourtShot(69.9,76,false,false).timing,'early');
+assert.equal(judgeCourtShot(82.1,76,false,false).timing,'late');
+assert.equal(judgeCourtShot(76,76,true,false).chance,.78);
+console.log('Rich Court timing: wall-clock meter, range upgrade, green window, and honest feedback verified.');
+
 import {GAMES} from '../packages/config/src/games.ts';
 import {metalSphere,metalPanel,arenaLight} from '../apps/web/src/pages/games/arcade-cinematic.ts';
 import {createArcadeScene} from '../apps/web/src/pages/games/arcade-scene.ts';
@@ -28,7 +39,7 @@ for(const game of GAMES){
 }
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
-assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner','portal-dash']);
+assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner','portal-dash','rich-court-king']);
 {
  let paints=0,blits=0;const layers=[];
  globalThis.window={devicePixelRatio:4};
