@@ -36,6 +36,17 @@ try{
      assert.equal(await p.locator('#rb-omni-mini').count(),1);
      assert.equal(await p.locator('#xp:visible,#level:visible').count(),0,'duplicate local XP or level');
    }
+   if(['rich-chess','rich-checkers-elite','crown-connect-four'].includes(game.slug)){
+     await p.locator('.court-ready #board').waitFor({state:'visible',timeout:6000});
+     assert.ok(await p.locator('#board').evaluate(el=>{
+       const rect=el.getBoundingClientRect();
+       return rect.top>=0 && rect.bottom<=innerHeight && rect.width>=innerWidth*.85;
+     }),game.slug+' board must fit on the opening phone screen');
+     if(game.slug==='rich-chess'){
+       assert.equal(await p.locator('#board [data-kind]').count(),32);
+       assert.equal(await p.locator('#board [data-kind]').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).backgroundPosition)).size),12);
+     }
+   }
    if(game.slug==='money-road-runner'||game.slug==='crown-connect-four'){
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      if(game.slug==='money-road-runner'){
@@ -71,6 +82,9 @@ try{
        await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        await p.locator('#board .ccf-disc').first().waitFor({state:'visible'});
        await p.waitForFunction(()=>document.querySelector('#turn')?.textContent==='GREEN EMPIRE TURN');
+       await p.locator('.ccf-cell').nth(3).tap();
+       await p.locator('.ccf-cell').nth(38).locator('.ccf-disc.p2').waitFor({state:'visible'});
+       await p.waitForFunction(()=>document.querySelector('#turn')?.textContent==='GOLD CROWN TURN');
        await p.locator('#resign').click();
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      }
