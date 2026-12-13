@@ -69,3 +69,31 @@ assert.match(canonicalXp,/preferred\.metadata->>'owner'='front-half'/,'Duplicate
 assert.match(canonicalXp,/jsonb_object_keys\(coalesce\(binding_record\.conditions/,'XP bindings must enforce supported conditions');
 assert.match(canonicalXp,/begin;[\s\S]*commit;/,'Existing-function changes must be transactional');
 console.log('V1 canonical XP projection: Profile/Avatar sync, award, queue and reconciliation use single authority');
+
+import {authorizeStoreDownload,PRIVATE_BUCKET,LINK_SECONDS} from '../api/store/download.js';
+{
+ const owner='11111111-1111-4111-8111-111111111111',order='22222222-2222-4222-8222-222222222222',product='33333333-3333-4333-8333-333333333333';
+ const origin='https://store-download-fixture.invalid',filename='Money-Road-Wallpaper-Pack.zip',object_name=product+'/'+filename;
+ const calls=[];let paid=true,otherOrigin=false,mapped={filename,object_name};
+ const io={
+  async verify(token){calls.push('verify');return token==='valid'?owner:null;},
+  async resolve(buyer,id){calls.push('resolve');assert.equal(buyer,owner);assert.equal(id,order);return paid?mapped:null;},
+  async sign(object,file){calls.push('sign');assert.equal(object,object_name);assert.equal(file,filename);return (otherOrigin?'https://invalid.example':origin)+'/storage/v1/object/sign/'+PRIVATE_BUCKET+'/'+object+'?token=isolated&download='+file;}
+ };
+ assert.equal((await authorizeStoreDownload(io,'',order,origin)).status,401);
+ assert.equal((await authorizeStoreDownload(io,'valid','wrong',origin)).status,400);
+ assert.deepEqual(calls,[]);
+ assert.equal((await authorizeStoreDownload(io,'invalid',order,origin)).status,401);
+ assert.deepEqual(calls.splice(0),['verify']);
+ paid=false;assert.equal((await authorizeStoreDownload(io,'valid',order,origin)).status,404);
+ assert.deepEqual(calls.splice(0),['verify','resolve']);
+ paid=true;const accepted=await authorizeStoreDownload(io,'valid',order,origin);
+ assert.equal(accepted.status,200);assert.equal(accepted.expiresIn,LINK_SECONDS);assert.equal(accepted.filename,filename);
+ assert.deepEqual(calls.splice(0),['verify','resolve','sign']);
+ otherOrigin=true;
+ await assert.rejects(authorizeStoreDownload(io,'valid',order,origin),/invalid_download_destination/);
+ calls.splice(0);mapped={filename,object_name:product+'/../'+filename};
+ await assert.rejects(authorizeStoreDownload(io,'valid',order,origin),/invalid_download_mapping/);
+ assert.deepEqual(calls,['verify','resolve']);
+ console.log('Store private downloads: verified session and paid-order mapping before a short-lived private link.');
+}
