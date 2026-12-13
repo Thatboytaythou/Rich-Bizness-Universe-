@@ -76,3 +76,4 @@ END$$;
 RESET ROLE;
 \echo PENDING_REFUND_REVERSAL_PASS
 \echo STORE_SETTLEMENT_REFUND_PASS
+\ir store-wallpaper-tax.sql

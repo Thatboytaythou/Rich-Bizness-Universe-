@@ -15,6 +15,26 @@ assert.throws(()=>stripeSessionDestination({...session,livemode:false},owner,key
 assert.throws(()=>stripeSessionDestination({...session,amount_total:501},owner,key,500));
 assert.equal(stripeSessionDestination({...session,payment_status:'paid'},owner,key,500),null);
 const fields=stripeStoreFields(owner,key,500);assert.equal(fields.get('metadata[checkout_key]'),key);assert.equal(fields.get('payment_intent_data[metadata][checkout_key]'),key);assert.equal(fields.get('line_items[0][price_data][unit_amount]'),'500');
+const wallpaper='12345678-1234-4234-8234-123456789016';
+const taxedFields=stripeStoreFields(owner,key,299,wallpaper);
+assert.equal(fields.get('automatic_tax[enabled]'),null);
+assert.equal(taxedFields.get('automatic_tax[enabled]'),'true');
+assert.equal(taxedFields.get('line_items[0][price_data][product_data][tax_code]'),'txcd_10501000');
+assert.equal(taxedFields.get('line_items[0][price_data][tax_behavior]'),'exclusive');
+assert.equal(taxedFields.get('payment_intent_data[metadata][rb_store_tax]'),'wallpaper-exclusive-v1');
+const taxed={...session,amount_subtotal:299,amount_total:320,automatic_tax:{enabled:true,status:'complete'},
+ metadata:{...session.metadata,rb_store_tax:'wallpaper-exclusive-v1',rb_store_tax_product:wallpaper},
+ total_details:{amount_tax:21,amount_shipping:0,amount_discount:0}};
+assert.equal(stripeSessionDestination(taxed,owner,key,299,wallpaper),session.url);
+const waitingForAddress={...taxed,amount_total:299,automatic_tax:{enabled:true,status:'requires_location_inputs'},total_details:{...taxed.total_details,amount_tax:0}};
+assert.equal(stripeSessionDestination(waitingForAddress,owner,key,299,wallpaper),session.url);
+assert.throws(()=>stripeSessionDestination({...taxed,amount_total:321},owner,key,299,wallpaper));
+assert.throws(()=>stripeSessionDestination({...taxed,amount_subtotal:298},owner,key,299,wallpaper));
+assert.throws(()=>stripeSessionDestination({...taxed,total_details:{...taxed.total_details,amount_shipping:1}},owner,key,299,wallpaper));
+assert.throws(()=>stripeSessionDestination({...taxed,total_details:{...taxed.total_details,amount_discount:1}},owner,key,299,wallpaper));
+assert.throws(()=>stripeSessionDestination({...taxed,automatic_tax:{enabled:true,status:'failed'}},owner,key,299,wallpaper));
+assert.throws(()=>stripeSessionDestination(taxed,owner,key,299,other));
+assert.throws(()=>stripeSessionDestination(taxed,owner,key,299));
 let rows=[],calls=[];
 const io={ready:async()=>true,orders:async()=>rows,eligibleCart:async()=>true,reserveOrders:async()=>{calls.push('reserve');rows=[{...row}]},hasRefund:async()=>false,getSession:async()=>{calls.push('retrieve');return session},createSession:async(f,k)=>{assert.equal(k,key);calls.push('stripe');return session},attachSession:async()=>{rows=rows.map(r=>({...r,stripe_checkout_session_id:session.id}));calls.push('attach');return true}};
 assert.equal((await runStoreCheckout({...io,ready:async()=>false},owner,nonce,now)).state,'not_started');assert.deepEqual(calls,[]);
@@ -23,6 +43,12 @@ assert.equal((await runStoreCheckout(io,owner,nonce,now)).state,'redirect');asse
 assert.equal((await runStoreCheckout(io,owner,nonce,now)).state,'redirect');assert.deepEqual(calls,['retrieve','attach']);calls=[];
 rows=[{...row,created_at:new Date(now-21*3600000).toISOString()}];assert.equal((await runStoreCheckout(io,owner,nonce,now)).state,'review_required');assert.deepEqual(calls,[]);
 rows=[{...row,payment_status:'paid',stripe_payment_intent_id:'pi_verified'}];assert.equal((await runStoreCheckout(io,owner,nonce,now)).state,'paid');assert.equal((await runStoreCheckout({...io,hasRefund:async()=>true},owner,nonce,now)).state,'refund_review');assert.deepEqual(calls,[]);
+rows=[{...row,amount_total:299,product_id:other,quantity:1}];
+assert.equal((await runStoreCheckout({...io,taxProduct:wallpaper},owner,nonce,now)).state,'review_required');assert.deepEqual(calls,[]);
+rows=[{...row,amount_total:299,product_id:wallpaper,quantity:1}];
+assert.equal((await runStoreCheckout({...io,taxProduct:wallpaper,createSession:async(f)=>{
+ assert.equal(f.get('line_items[0][price_data][unit_amount]'),'299'); return waitingForAddress;
+}},owner,nonce,now)).state,'redirect');
 assert.equal(BUCKETS.podcastVideo,'podcast-video');assert.equal(uploadBucketMode('podcast-video',true),'public');assert.equal(uploadBucketMode('store-digital',false),'private');assert.equal(uploadBucketMode('store-digital',true),null);assert.equal(uploadBucketMode('Avatars',true),null);assert.equal(uploadBucketMode('avatars',false),null);
 console.log('Store V2 isolated checkout: disabled/unsupported cart, owner binding, server amount, Stripe metadata, retry reuse, old pending review, verified receipt and refund gates; canonical upload visibility passed.');
 
