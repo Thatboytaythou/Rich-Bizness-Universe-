@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <linearGradient id="metal" x2=".7" y2="1">
+      <stop stop-color="#fffad6"/><stop offset=".32" stop-color="#ffcf69"/><stop offset=".48" stop-color="#fff9cb"/><stop offset=".8" stop-color="#ce8831"/><stop offset="1" stop-color="#ffe594"/>
+    </linearGradient>
+  </defs>
+  <g stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <symbol id="aura-shinobi-clash" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M64 14 75 45 111 32 89 64 111 96 75 83 64 114 53 83 17 96 39 64 17 32 53 45Z M64 49 79 64 64 79 49 64Z"/>
+    </symbol>
+    <symbol id="avatar-free-roam" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M19 104 47 40 64 71 80 48 111 104Z M37 65 48 74 55 65 M65 32a12 12 0 1 0 24 0a12 12 0 1 0-24 0"/>
+    </symbol>
+    <symbol id="bizness-party-room" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M19 106 39 43 86 90Z M35 60 68 93 M28 80 49 97 M55 45Q69 32 58 20 M80 65Q101 67 107 50 M72 54 96 26 M30 24h6 M94 82h9"/>
+    </symbol>
+    <symbol id="boss-walk-battle" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M21 100 39 69 52 75 61 91 82 102 82 110H25Z M51 50 62 18 92 27 85 54 107 68V78H73L68 62Z M33 93 41 96 M70 40 86 44"/>
+    </symbol>
+    <symbol id="cash-rain-catcher" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 55 91 30 108 78 37 103Z M35 62 44 59 M84 75 93 72 M53 67a11 13 0 1 0 22 0a11 13 0 1 0-22 0 M23 22v15 M45 16v12 M95 95v13"/>
+    </symbol>
+    <symbol id="crown-connect-four" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 52 18 25 43 38 64 16 85 38 110 25 104 52Z M18 65H110V105H18Z M28 85a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M48 85a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M68 85a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M88 85a6 6 0 1 0 12 0a6 6 0 1 0-12 0"/>
+    </symbol>
+    <symbol id="diamond-bat-flip" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M16 102 43 74 87 21Q107 9 108 34L52 83 25 111Z M14 99 28 113 M76 88a16 16 0 1 0 32 0a16 16 0 1 0-32 0 M83 76Q95 86 83 100"/>
+    </symbol>
+    <symbol id="dj-radio-run" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M19 76V60a45 45 0 0 1 90 0V76 M19 62H34V95H19Z M94 62H109V95H94Z M42 78a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M60 78h8 M87 45 69 72"/>
+    </symbol>
+    <symbol id="empire-builder" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M15 104H113 M22 104V55H47V104 M47 104V30H81V104 M81 104V68H106V104 M64 30V14 M60 46h8 M60 61h8 M60 76h8"/>
+    </symbol>
+    <symbol id="golf-green-gold" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M61 89V15L104 33 61 46 M48 75C4 83 18 108 66 108S122 80 75 75 M32 58a8 8 0 1 0 16 0a8 8 0 1 0-16 0"/>
+    </symbol>
+    <symbol id="gym-grind-reps" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M12 64H116 M19 42H32V86H19Z M32 31H46V97H32Z M82 31H96V97H82Z M96 42H109V86H96Z"/>
+    </symbol>
+    <symbol id="hero-villain-showdown" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M13 45 31 21H97L115 45 64 107Z M73 28 45 67H65L55 90 88 51H66Z"/>
+    </symbol>
+    <symbol id="market-flip" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M20 24V102H108 M33 72 53 52 71 68 106 28 M82 28H106V50 M37 86h6 M59 86h6 M81 86h6"/>
+    </symbol>
+    <symbol id="money-road-runner" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M15 102 53 33H75L113 102Z M64 47v10 M64 71v18 M24 38A40 40 0 0 1 104 38"/>
+    </symbol>
+    <symbol id="portal-dash" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M46 34A39 52 0 1 1 46 94 M59 41A23 32 0 1 1 59 87 M14 64H77L62 49 M77 64 62 79 M28 50H39 M28 78H39"/>
+    </symbol>
+    <symbol id="portal-room-rush" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M22 104H107 M32 104V26H93V104 M32 26 71 40V110L32 104 M57 72h2 M10 55H21 M5 70H21"/>
+    </symbol>
+    <symbol id="rich-checkers-elite" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M23 41C23 13 105 13 105 41S23 69 23 41Z M23 41V85C23 113 105 113 105 85V41 M23 63C23 91 105 91 105 63 M48 37 55 46H73L80 37 68 40 64 33 60 40Z"/>
+    </symbol>
+    <symbol id="rich-chess" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke="#ffe7a0" stroke-width="2" fill="url(#metal)" d="M25 112L30 103H99L104 112Z M34 97C32 80 64 74 58 51L31 67 19 56 43 27 40 11 55 20 67 10 66 20C94 24 111 53 96 97Z"/>
+      <path stroke="#092a2a" stroke-width="3" d="M46 36l6-2M27 55l2-2M41 93Q83 66 65 37Q96 55 80 93 M73 30Q101 47 91 78"/>
+    </symbol>
+    <symbol id="rich-color-clash" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M25 38 63 17 96 38 61 60Z M25 38V79L61 103 96 79V38 M61 60V103 M8 45V89L45 114 M80 111 111 88V55"/>
+    </symbol>
+    <symbol id="rich-court-king" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M24 70a40 40 0 1 0 80 0a40 40 0 1 0-80 0 M24 70H104 M64 30V110 M36 42Q69 70 36 98 M92 42Q59 70 92 98 M42 21 64 11 86 21"/>
+    </symbol>
+    <symbol id="rich-samurais-son-ninja" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M19 47Q64 8 109 47L97 83 64 108 31 83Z M19 47 64 59 109 47 M38 58 54 70H39Z M90 58 74 70H89Z M51 85 64 76 77 85 M33 32 20 14 M95 32 108 14"/>
+    </symbol>
+    <symbol id="rich-spades-royale" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M64 16C52 39 20 48 25 72Q31 94 56 81L46 106H82L72 81Q97 94 103 72C108 48 76 39 64 16Z"/>
+    </symbol>
+    <symbol id="smoke-burst-arena" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M66 11 76 44 102 30 89 57 116 69 87 77 98 103 71 88 55 115 49 86 19 99 36 70 9 57 42 50 31 24 56 40Z M52 64 65 50 77 64 65 78Z"/>
+    </symbol>
+    <symbol id="smoke-city-hustle" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M16 98H112 M24 98V66H41V98 M41 98V48H64V98 M64 98V63H81V98 M81 98V36H101V98 M50 37Q30 20 58 17 M68 44Q49 29 76 23"/>
+    </symbol>
+    <symbol id="smoke-room-cards" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M21 38 46 31 58 88 34 94Z M62 36 105 43 94 104 51 97Z M79 53 89 72 74 85 66 68Z M63 24Q52 12 72 10"/>
+    </symbol>
+    <symbol id="studio-showdown" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M46 58V35a18 18 0 0 1 36 0V58a18 18 0 0 1-36 0 M32 54a32 32 0 0 0 64 0 M64 86V108 M46 108H82 M46 39H57 M46 52H57 M71 39H82 M71 52H82"/>
+    </symbol>
+    <symbol id="treehouse-ride" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M18 61 64 20 110 61 M33 50V88H95V50 M55 88V60H73V88 M19 88H109 M49 88V111 M79 88V111 M49 100H79"/>
+    </symbol>
+    <symbol id="vault-unlock" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M18 21H110V107H18Z M35 64a29 29 0 1 0 58 0a29 29 0 1 0-58 0 M55 64a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M64 55V35 M56 69 39 79 M72 69 89 79"/>
+    </symbol>
+  </g>
+</svg>

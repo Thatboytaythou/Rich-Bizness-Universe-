@@ -82,3 +82,41 @@
  .gv-guest .gv-card-art,.gv-guest .gv-card-art .gv-visual{height:164px;min-height:164px}
  .gv-guest .gv-player{display:none}
 }
+
+.gv-switch{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:10px;pointer-events:none;z-index:4}
+.gv-switch button{pointer-events:auto;border:1px solid #fae4a54f;border-radius:50%;width:44px;height:44px;background:#041118dc;color:#ffe5a7;font:28px/1 Georgia;cursor:pointer}
+.gv-switch button:hover,.gv-switch button:focus-visible{background:#245147;outline:2px solid var(--gold)}
+.gv-switch span{position:absolute;top:12px;left:12px;padding:6px 9px;background:#03111ddb;border-radius:20px;font:700 11px monospace;color:#ffebbb}
+.gv-shell .gv-command>header{background:#0a1921;padding:12px;gap:10px;min-height:0}
+.gv-shell .gv-hero>article,.gv-shell .gv-hero-visual{min-height:0}
+.gv-hero-visual .gv-visual{min-height:345px}
+.gv-shell .gv-hero .gv-hero-copy{align-content:center;background:linear-gradient(140deg,#102a30,#06111c)}
+.gv-shell .gv-hero-copy h2{font-family:Georgia,serif}
+.gv-shell .gv-hero-visual .game-poster{background-position:center 40%}
+.gv-grid .gv-card[role=button]:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.gv-grid .gv-empty{grid-column:1/-1}
+#gvHero,#gvInspector{scroll-margin-top:76px}
+@media(max-width:900px){
+ .gv-shell .gv-hero-visual,.gv-shell .gv-hero-visual .gv-visual{height:clamp(172px,49vw,260px);min-height:0}
+ .gv-shell .gv-hero .gv-hero-copy{padding:16px;gap:10px}
+ .gv-shell .gv-hero-copy h2{margin:0;font-size:clamp(32px,9vw,48px)}
+ .gv-shell .gv-hero-copy .gv-actions,.gv-shell .gv-hero-copy .gv-hero-stats{margin:0}
+ .gv-shell .gv-hero-copy p{font-size:14px;line-height:1.4}
+ .gv-shell .gv-command>header small,.gv-guest #gvCopy{display:none}
+ .gv-shell .gv-command>header h2{margin:0;font-size:24px}
+ .gv-shell .gv-grid:has(.game-poster){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .gv-shell .gv-card:has(.game-poster){min-height:0;border-radius:16px}
+ .gv-shell .gv-card-art,.gv-shell .gv-card-art .gv-visual{height:clamp(104px,30vw,185px);min-height:0}
+ .gv-shell .gv-card-body{padding:12px 10px}
+ .gv-shell .gv-card-body h3{font-size:17px;line-height:1.15;overflow-wrap:anywhere}
+ .gv-shell .gv-card:has(.game-poster) :is(p,em),.gv-shell .gv-card:has(.game-poster)::after{display:none}
+ .gv-shell .gv-card-body footer{flex-wrap:wrap;overflow-wrap:anywhere;gap:5px}
+}
+.gv-shell .gv-network a{display:grid;place-items:center;min-height:44px}
+.gv-shell .gv-actions .primary{background:linear-gradient(110deg,#baffe4,#54e4b9);color:#062721}
+.gv-shell .gv-actions a,.gv-shell .gv-actions button{min-height:44px}
+@media(max-width:620px){
+ .gv-shell .gv-network{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 1.4fr;gap:4px;padding:4px}
+ .gv-shell .gv-network a{padding:0 2px;min-width:0;font-size:clamp(9px,2.55vw,11px);white-space:normal;text-align:center}
+ .gv-shell .gv-categories button.active{background:#10382e;color:#adffe0;border-color:#51d6a3}
+}

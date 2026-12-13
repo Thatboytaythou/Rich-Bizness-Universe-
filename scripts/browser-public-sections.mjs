@@ -41,6 +41,15 @@ export async function testPublicSections(browser,origin){
    assert.deepEqual(await page.locator('#gvGrid a').evaluateAll(links=>links.map(a=>new URL(a.href).searchParams.get('next'))),GAMES.map(game=>game.route));
    assert.ok(reads.some(r=>r.method==='GET'&&r.active==='eq.true'&&r.fields.includes('slug')&&!r.fields.includes('*')),JSON.stringify(reads));
    await checkWidth();
+   await page.waitForFunction(()=>{const art=[...document.querySelectorAll('#gvGrid use')];return art.length===28&&art.every(el=>el.getBBox().width>0)});
+   assert.deepEqual(await page.locator('#gvGrid use').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),GAMES.map(g=>'/images/arcade.svg#'+g.slug));
+   for(const [step,game] of [[-1,GAMES.at(-1)],[1,GAMES[0]],[1,GAMES[1]]]){
+    await page.locator('[data-step="'+step+'"]').click();
+    assert.equal(await page.locator('#gvHero h2').innerText(),game.title);
+    assert.equal(new URL(page.url()).searchParams.get('game'),game.slug);
+    assert.equal(await page.locator('#gvHero .primary').evaluate(a=>new URL(a.href).searchParams.get('next')),game.route);
+    await checkWidth();
+   }
    await page.locator('#gvSearch').fill('chess');
    assert.equal(await page.locator('#gvGrid a').count(),1);
    await checkReturn('#gvGrid a','/rich-chess');
@@ -62,5 +71,45 @@ export async function testPublicSections(browser,origin){
    assert.deepEqual(privateCalls,[]);assert.deepEqual(errors,[]);
    console.log('PUBLIC_SECTIONS_PASS',width,'28 canonical game links, retry, 17 originals, sports lane, Tap In return, no private requests');
   }finally{await ctx.close();}
+  await checkMemberSelection(browser,origin,width,games);
  }
+}
+
+// A filtered list must never rebind the hero button to the first matching card.
+async function checkMemberSelection(browser,origin,width,games){
+ const ctx=await browser.newContext({viewport:{width,height:844},hasTouch:width===390,isMobile:width===390});
+ try{
+  const user={id:'11111111-1111-4111-8111-111111111111',role:'authenticated',aud:'authenticated',user_metadata:{},app_metadata:{provider:'email'}};
+  await ctx.addInitScript(data=>localStorage.setItem('rich-bizness-auth',JSON.stringify(data)),{
+   user,access_token:'local-fixture',refresh_token:'local-fixture',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600
+  });
+  const launches=[];
+  await ctx.routeWebSocket(/.*/,ws=>ws.close());
+  await ctx.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===origin)return route.continue();
+   if(!/^\/(auth|rest)\/v1\//.test(url.pathname))return route.abort();
+   const name=url.pathname.split('/').pop();
+   if(name==='rb_game_action'&&route.request().method()==='POST')launches.push(route.request().postDataJSON().p_game_slug);
+   const json=({user,profiles:{id:user.id},rb_gaming_snapshot:{games},rb_game_action:{}})[name]??[];
+   return route.fulfill({headers:{'access-control-allow-origin':'*'},json});
+  });
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(origin+'/gaming.html?game=rich-chess');
+  await page.locator('#gvGrid [data-id]').first().waitFor();
+  await page.locator('#gvSearch').fill('chess');
+  await page.locator('[data-step="1"]').click();
+  await page.locator('[data-lane=rooms]').click();
+  await page.locator('[data-lane=games]').click();
+  assert.equal(await page.locator('#gvHero h2').innerText(),games[1].title);
+  // Return no session key so the fixture stays on the catalog.
+  for(const selector of ['#gvHero .primary','#gvInspector [data-launch-game]']){
+   if(selector.startsWith('#gvInspector'))await page.locator('#gvGrid [data-id]').press('Enter');
+   await page.locator(selector).click();
+   await page.waitForFunction(()=>document.querySelector('#gvStatus').textContent.includes('MISSING SESSION KEY'));
+  }
+  assert.deepEqual(launches,[games[1].slug,'rich-chess']);
+  console.log('MEMBER_GAME_SELECTION_PASS',width);
+ }finally{await ctx.close()}
 }

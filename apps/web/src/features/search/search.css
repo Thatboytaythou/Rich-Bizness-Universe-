@@ -2,3 +2,18 @@
 .search-media .game-art{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 105%,color-mix(in srgb,var(--accent) 44%,transparent),transparent 58%),linear-gradient(140deg,#020c16ab,var(--shade)),url('/images/districts/gaming.webp') center/cover;color:var(--accent)}
 .game-art span{display:grid;place-items:center;width:76px;aspect-ratio:1;border-radius:50%;border:1px solid currentColor;background:linear-gradient(140deg,#ffffff26,#040a15c9);box-shadow:inset 0 0 0 5px #06110d99,0 8px 20px #0008;text-shadow:0 2px 4px #000,0 0 18px currentColor}
 .search-state button{min-height:44px;background:#bcf9ca;color:#061911;border:0;border-radius:22px;padding:0 24px;font-weight:700;cursor:pointer}
+
+.search-directory summary{cursor:pointer;color:#ffe0a1;font-weight:700;padding:14px 8px;font-size:14px}
+.search-wrap .search-meta{margin-top:0;scroll-margin-top:76px}
+.search-wrap .search-chip{min-height:44px}
+.search-card--gaming .search-media{min-height:110px}
+.search-card--gaming .game-poster{container-type:size}
+.search-card--gaming .game-poster::before{height:min(76cqw,76cqh)}
+@media(max-width:640px){
+ .search-command .search-command-copy{display:none}
+ .search-wrap .search-command{display:block;padding:0;border:0}
+ .search-box #searchInput{font-size:16px}
+ .search-card--gaming .search-body h2{font:700 19px/1.12 Georgia,serif;color:#ffedcc}
+ .search-grid>.search-card--gaming{grid-template-columns:34% minmax(0,1fr)}
+}
+.search-box #searchInput::placeholder{color:#adc4bb;opacity:1}

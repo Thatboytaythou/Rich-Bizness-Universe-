@@ -54,7 +54,10 @@ try{
  {
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const source=ts.transpileModule(readFileSync('apps/web/src/features/search/search.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+  const poster=ts.transpileModule(readFileSync('apps/web/src/features/game-poster.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/^import .*$/gm,'');
   const fixture=`
+   const GAMES=[{slug:'rich-chess',route:'/rich-chess'}];
+   ${poster}
    export const getAuthSnapshot=()=>({ready:true,user:{id:'fixture'}});
    export const subscribeAuth=fn=>{fn(getAuthSnapshot());return ()=>{}};
    export const publicDiscovery=()=>{throw Error('unexpected guest')};
@@ -83,6 +86,7 @@ try{
   const input=page.locator('#searchInput');
   await input.fill('chess');
   await page.waitForFunction(()=>location.search.includes('q=chess'));
+  assert.equal(await page.locator('[data-game-art] use').first().getAttribute('href'),'/images/arcade.svg#rich-chess');
   assert.equal(await page.locator('[data-game-art] span').first().textContent(),'♛');
   assert.equal(await page.locator('#results .search-card').first().getAttribute('href'),'/gaming.html?game=rich-chess');
   assert.deepEqual(await page.evaluate(()=>window.actions),[]);

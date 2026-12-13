@@ -1,0 +1,28 @@
+.game-poster{
+  --scene:url('/images/districts/gaming.webp');
+  --light:#1fdbb260;
+  position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;
+  background:linear-gradient(0deg,#03111beb,transparent 60%),radial-gradient(ellipse,var(--light),#030a1999 75%),var(--scene) center/cover;
+}
+.game-poster:is([data-world*=studio],[data-world*=radio],[data-world*=party]){
+  --scene:url('/images/districts/vinyl.webp');--light:#ff7a336e;
+}
+.game-poster:is([data-world*=court],[data-world*=golf],[data-world*=gym],[data-world*=bat]){
+  --scene:url('/images/districts/sports-hero.webp');--light:#14c8ff66;
+}
+.game-poster:is([data-world*=aura],[data-world*=portal],[data-world*=avatar],[data-world*=hero],[data-world*=treehouse]){
+  --scene:url('/images/districts/meta-hero.webp');--light:#9752ff80;
+}
+.game-poster:is([data-world*=chess],[data-world*=spades],[data-world*=vault],[data-world*=cash],[data-world*=empire]){
+  --scene:url('/images/districts/vault.webp');--light:#ffc96259;
+}
+.game-poster svg{
+  width:78%;height:78%;position:absolute;inset:11%;color:#ffda82;
+  filter:drop-shadow(0 3px 1px #271404) drop-shadow(0 0 12px #010907);
+}
+.game-poster::before{
+  content:"";height:77%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#133f40ef,#020d18ed 68%);
+  border:1px solid #fedc8bba;outline:1px dashed #fedc8b85;outline-offset:5px;
+  box-shadow:inset 0 0 0 4px #091910,inset 0 0 0 5px #e9ce8238,0 8px 26px #0009;
+}
+.gv-visual .game-poster~:is(i,span),.game-art .game-poster~span{display:none}
