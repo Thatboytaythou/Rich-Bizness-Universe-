@@ -111,6 +111,47 @@ try{
      }
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
    }
+   if(game.slug==='portal-dash'){
+     const arena=p.locator('#arena[data-scene-ready="true"]');await arena.waitFor();
+     assert.ok(await arena.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Portal Dash must fit the opening phone screen and pixel budget');
+     await p.evaluate(()=>{
+       const draw=CanvasRenderingContext2D.prototype.drawImage;
+       CanvasRenderingContext2D.prototype.drawImage=function(...args){
+         if(this.canvas.id==='arena'&&args[0].width===96&&args[0].height===64)window.__dashShip={x:args[1]+40,y:args[2]+26};
+         return draw.apply(this,args);
+       };
+       Math.random=()=>.5; // The first gate and fixture hazards line up down the center.
+     });
+     await p.locator('#start').tap();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     const box=await arena.boundingBox();assert.ok(box);
+     const client=await ctx.newCDPSession(p);
+     const touch=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
+     const y=box.y+box.height*.5;
+     await p.waitForFunction(()=>window.__dashShip?.x===180);
+     await touch('touchStart',box.x+box.width*.22,y);
+     await p.waitForTimeout(55);
+     assert.equal((await p.evaluate(()=>window.__dashShip)).x,180,'Touch-down must not teleport the ship');
+     await touch('touchMove',box.x+box.width*.42,y+box.height*.16);
+     await p.waitForFunction(()=>window.__dashShip.x>350&&window.__dashShip.y>455);
+     await touch('touchCancel',0,0);
+     const parked=await p.evaluate(()=>window.__dashShip);
+     await p.waitForTimeout(55);
+     assert.deepEqual(await p.evaluate(()=>window.__dashShip),parked,'Canceled gestures must not keep steering');
+     await p.locator('#roomCode').fill('ABCD');
+     await p.locator('#roomCode').press('ArrowRight');await p.waitForTimeout(35);
+     assert.deepEqual(await p.evaluate(()=>window.__dashShip),parked,'Typing in the room field must not steer');
+     await p.locator('#start').tap();
+     await p.locator('[data-act="burst"]').tap();
+     assert.equal(await p.locator('#scoreHud').textContent(),'SCORE 700','one touch fires exactly one burst');
+     await arena.scrollIntoViewIfNeeded();
+     const b=await arena.boundingBox();assert.ok(b);
+     await touch('touchStart',b.x+b.width*.07,b.y+b.height*.5);
+     await touch('touchMove',b.x+b.width*.79,b.y+b.height*.5);
+     await p.waitForFunction(()=>document.querySelector('#gateHud')?.textContent==='GATE 2 / 12');
+     await touch('touchEnd',0,0);
+     assert.ok(await p.locator('#scoreHud').evaluate(el=>Number(el.textContent?.split(' ')[1])>700));
+     console.log('Portal Dash actual touch, no-teleport, cancel, room-input isolation, burst and portal chain PASS');
+   }
    if(game.slug==='cash-rain-catcher'){
      const stage=p.locator('#storm[data-scene-ready="true"]');await stage.waitFor();
      assert.ok(await stage.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Cash Rain playfield fits the opening phone screen and pixel budget');

@@ -22,13 +22,13 @@ for(const game of GAMES){
  const html=readFileSync('apps/web/'+game.slug+'.html','utf8');const entry=html.match(/src="\/src\/([^"]+\.ts)"/)?.[1];assert.ok(entry,'Missing game entry '+game.slug);
  const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');
  if(source.includes('arcade-cinematic'))canvas++;
- else if(/from ['"]\.\/arcade-scene['"]/.test(source)){
+ else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
   assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\(/);cachedScenes.push(game.slug);canvas++;
  }else{assert.ok(materials.includes('data-page="'+game.slug+'"][data-rb-visual]'),'Missing game material '+game.slug);dom++;}
 }
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
-assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner']);
+assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner','portal-dash']);
 {
  let paints=0,blits=0;const layers=[];
  globalThis.window={devicePixelRatio:4};
