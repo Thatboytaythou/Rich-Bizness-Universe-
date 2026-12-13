@@ -1,6 +1,6 @@
 {
-  "source": "recorded production migration history",
-  "baseline_commit": "74cb825b7706f46e364a0cac047cecc27c415785",
+  "source": "recorded production migration history; single-statement SQL hashed as UTF-8 Git blobs",
+  "baseline_commit": "8d7d290933ccd423a62a7f838b7701f218f11ebd",
   "total": 327,
   "entries": [
     {
@@ -9,10 +9,14 @@
       "statement_count": 1,
       "sql_md5": "7912b89848cc426d1bc5869555d070d1",
       "sql_characters": 340,
+      "git_sha": "8b47999ad9a6fd0b69816f0db24136b5dbb10182",
       "matching_version_paths": [
         "supabase/recovery/20260624042016_enable_missing_realtime_tables.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260624042016_enable_missing_realtime_tables.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260624182117",
@@ -20,7 +24,9 @@
       "statement_count": 1,
       "sql_md5": "c2ae1b697b4e0d6f7c9e776f055d5f97",
       "sql_characters": 6108,
+      "git_sha": "84bb0077a8143ee6c905d470628a8176d8f69a0d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -29,10 +35,14 @@
       "statement_count": 1,
       "sql_md5": "c7f65df8ae6942606b8b5665df1d0a2a",
       "sql_characters": 1521,
+      "git_sha": "09d19779f0bf39e8ae8faff7ab2d5e736c8a8097",
       "matching_version_paths": [
         "supabase/recovery/20260624182408_fix_public_triggers_and_profile_defaults.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260624182408_fix_public_triggers_and_profile_defaults.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260624183554",
@@ -40,10 +50,14 @@
       "statement_count": 1,
       "sql_md5": "91eaaa2a9a9aa3f2fa27e53658ab3689",
       "sql_characters": 6346,
+      "git_sha": "2a604531bc4b341604005f93cc08e3f026207efb",
       "matching_version_paths": [
         "supabase/recovery/20260624183554_add_missing_core_app_tables_and_realtime.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260624183554_add_missing_core_app_tables_and_realtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260624183634",
@@ -51,10 +65,14 @@
       "statement_count": 1,
       "sql_md5": "4f66f12805d6112e96db457a1b293693",
       "sql_characters": 720,
+      "git_sha": "f4de8820b1bd1ee610896f6bffb8e8d1337e1e7c",
       "matching_version_paths": [
         "supabase/recovery/20260624183634_add_legacy_storage_bucket_aliases.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260624183634_add_legacy_storage_bucket_aliases.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260625022824",
@@ -62,10 +80,14 @@
       "statement_count": 1,
       "sql_md5": "94813458e5aef390495a164eb5e7171c",
       "sql_characters": 4907,
+      "git_sha": "7a5df1c53554b97b0bdbb5c4b3a05a5d241d368a",
       "matching_version_paths": [
         "supabase/recovery/20260625022824_fix_avatar_save_rpc_and_profile_sync.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260625022824_fix_avatar_save_rpc_and_profile_sync.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260625070059",
@@ -73,10 +95,14 @@
       "statement_count": 1,
       "sql_md5": "5eb087bbd24f7d3a96c6530c81cfe3ad",
       "sql_characters": 2438,
+      "git_sha": "1b3ce07a03fdec41daa521354f175b6ebf3fd808",
       "matching_version_paths": [
         "supabase/recovery/20260625070059_repair_rls_gaming_notifications_economy.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260625070059_repair_rls_gaming_notifications_economy.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260626060642",
@@ -84,7 +110,9 @@
       "statement_count": 1,
       "sql_md5": "b2335c31e4551ce714aa74c2efa33ca8",
       "sql_characters": 1363,
+      "git_sha": "5d7d3ffc192fe03cf502231b6d4e9ef38d3baa95",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -93,10 +121,14 @@
       "statement_count": 1,
       "sql_md5": "944ff6fe7bc16d11b262030771ba16c5",
       "sql_characters": 1208,
+      "git_sha": "ca4ea161f9e9bdd1cba1aa1a2259d455be480f11",
       "matching_version_paths": [
         "supabase/recovery/20260627054304_restore_upload_payload_compatibility.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260627054304_restore_upload_payload_compatibility.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260702193043",
@@ -104,10 +136,14 @@
       "statement_count": 1,
       "sql_md5": "64b2ba009d20c2042c4f058b48ab062c",
       "sql_characters": 2053,
+      "git_sha": "7a23705c8f97bfbb39e45ddb9241b3120d199299",
       "matching_version_paths": [
         "supabase/recovery/20260702193043_fix_recursive_rls_admin_dm.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260702193043_fix_recursive_rls_admin_dm.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260703023314",
@@ -115,10 +151,14 @@
       "statement_count": 1,
       "sql_md5": "ab904fc044eb5eef17e48bee2a519216",
       "sql_characters": 5277,
+      "git_sha": "b6f45a2c7b1a81d42cd4b46eeffc3eecb2f9baaa",
       "matching_version_paths": [
         "supabase/recovery/20260703023314_add_xp_award_engine.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260703023314_add_xp_award_engine.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260703025924",
@@ -126,10 +166,14 @@
       "statement_count": 1,
       "sql_md5": "3ecc10dc79af5742e034063b656f52ae",
       "sql_characters": 1405,
+      "git_sha": "1dfe48491ce1d490f9f14a4b95cb2c708534d0da",
       "matching_version_paths": [
         "supabase/recovery/20260703025924_tune_xp_events_action_only.sql"
       ],
-      "status": "reviewed_exact_archive"
+      "exact_content_paths": [
+        "supabase/recovery/20260703025924_tune_xp_events_action_only.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260703040739",
@@ -137,7 +181,9 @@
       "statement_count": 1,
       "sql_md5": "ee1f312ac5af4b5b0ef422d4d319e7f9",
       "sql_characters": 6682,
+      "git_sha": "f34c42a2596f9be5a309ef89bb4f7c6714719864",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -146,7 +192,9 @@
       "statement_count": 1,
       "sql_md5": "f3a18dedf22e1b53125ea1820a797c23",
       "sql_characters": 8658,
+      "git_sha": "d2869d0ef38f42882383497ba0256e85f7b28f30",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -155,7 +203,9 @@
       "statement_count": 1,
       "sql_md5": "d8e25d4953eb876fab6eb699c408c4e3",
       "sql_characters": 3965,
+      "git_sha": "ff6882bc3b8999b916be788e9831707f0a817f9a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -164,7 +214,9 @@
       "statement_count": 1,
       "sql_md5": "77dadc7dca71fd1dc62a926c0e3e9599",
       "sql_characters": 1183,
+      "git_sha": "3b6c068c1a656142e4ef49ed8a72166abec7d7f4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -173,7 +225,9 @@
       "statement_count": 1,
       "sql_md5": "1e526ba97a0ea0df5395e1585bf77c1e",
       "sql_characters": 543,
+      "git_sha": "f1443f1fa4922b9f8f3e1311163d6dac0ad3155b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -182,7 +236,9 @@
       "statement_count": 1,
       "sql_md5": "a4f29417c47726157bbbdda5cad0be52",
       "sql_characters": 403,
+      "git_sha": "6750199a5bb4a6e11bc9f1b184095eeec20e4007",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -191,7 +247,9 @@
       "statement_count": 1,
       "sql_md5": "d2642c60d893f8364d98b1ff96c0377e",
       "sql_characters": 442,
+      "git_sha": "81e407a558c8b2a6b6f738573ac8f383944456b5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -200,7 +258,9 @@
       "statement_count": 1,
       "sql_md5": "3879813cd1fb1b34369223e9c385d7c9",
       "sql_characters": 377,
+      "git_sha": "314cbceda99981723eee569817f3d020e5991303",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -209,7 +269,9 @@
       "statement_count": 1,
       "sql_md5": "69d2ea4a7281e36d9145cc116689d9f7",
       "sql_characters": 475,
+      "git_sha": "4aa30025f0abacdc91d1a93a293b40e10727e6ba",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -218,7 +280,9 @@
       "statement_count": 1,
       "sql_md5": "f8fbd7393f515468d8b492bb79e86577",
       "sql_characters": 297,
+      "git_sha": "8f8c770ae56f1a0f7a67925fd73cb5b28744d8b7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -227,7 +291,9 @@
       "statement_count": 1,
       "sql_md5": "55137c2c7d0f1234b66b114398af4423",
       "sql_characters": 246,
+      "git_sha": "6b4cbcb8a7d7ceaa40b2f9872cbf00fb4f080cd9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -236,7 +302,9 @@
       "statement_count": 1,
       "sql_md5": "ff024b0236e27bf45969f1ed16950b56",
       "sql_characters": 80,
+      "git_sha": "2d930e360123c39a4b015032b3793777330fbd97",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -245,7 +313,9 @@
       "statement_count": 1,
       "sql_md5": "6f07a57c15ac31197392fa9537862dce",
       "sql_characters": 47,
+      "git_sha": "ee261807fbd13d4bfd096f1c5eb97f555aecce00",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -254,7 +324,9 @@
       "statement_count": 1,
       "sql_md5": "c158a235ac58112d64b5100a13964817",
       "sql_characters": 192,
+      "git_sha": "f0a53997d96954a0059fee0023ce29eebb5ed029",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -263,7 +335,9 @@
       "statement_count": 1,
       "sql_md5": "2933e91d5735d8fcc66e4db0c57a67e3",
       "sql_characters": 68,
+      "git_sha": "c785f3e253c4be1274065f779dba0aff508666c1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -272,7 +346,9 @@
       "statement_count": 1,
       "sql_md5": "9bf989e02ed027428491919f2a5f5dd8",
       "sql_characters": 810,
+      "git_sha": "e189c56d028f03afa677f6f98ee3bc29581f2c9c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -281,7 +357,9 @@
       "statement_count": 1,
       "sql_md5": "6a507b4fe16035e8cc81e5771529a154",
       "sql_characters": 142,
+      "git_sha": "31826f70115fba908557cba5753d853f1ed3c84e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -290,7 +368,9 @@
       "statement_count": 1,
       "sql_md5": "1ffdede739a7b9db1fde1bbd77f4a77c",
       "sql_characters": 346,
+      "git_sha": "6424e614b5db91a2d1d28c8d00d986d62def7642",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -299,7 +379,9 @@
       "statement_count": 1,
       "sql_md5": "7964ab1f6867f8b31353f6b37acd1b40",
       "sql_characters": 303,
+      "git_sha": "bb73a196884f17e3a3c27cb61407e29323c32c04",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -308,7 +390,9 @@
       "statement_count": 1,
       "sql_md5": "c1a51b02ba11e0677264c1485ae7876d",
       "sql_characters": 537,
+      "git_sha": "e02b383a5dfb864c00973c26b6dc2bee56b074ef",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -317,7 +401,9 @@
       "statement_count": 1,
       "sql_md5": "b20541a43446b197952fd8b9da242dfd",
       "sql_characters": 605,
+      "git_sha": "9bca0aa3f14ebaa1f4516349630682e039203be0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -326,7 +412,9 @@
       "statement_count": 1,
       "sql_md5": "6ca7c6f58bed25522e452276479876b0",
       "sql_characters": 157,
+      "git_sha": "7c4cdafe7c08284e15abf4bb0211c3fed7bb881c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -335,7 +423,9 @@
       "statement_count": 1,
       "sql_md5": "5aa59aab63da3d148b8809a60498fa17",
       "sql_characters": 425,
+      "git_sha": "a00c93589c3f2136e31a7de143544379f7dcbe7c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -344,7 +434,9 @@
       "statement_count": 1,
       "sql_md5": "477578d2d254d61d08f59d6262b26cb1",
       "sql_characters": 220,
+      "git_sha": "f4934d90813f6400c95e50c60ee121f1394671c2",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -353,7 +445,9 @@
       "statement_count": 1,
       "sql_md5": "08523a54df52548fa6bbf5722d48d9dc",
       "sql_characters": 217,
+      "git_sha": "1c55f064c151ca82df1fdba9d5bb959509a93bf7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -362,7 +456,9 @@
       "statement_count": 1,
       "sql_md5": "4de0c6d10ccf33dc7d21013122f23eb6",
       "sql_characters": 655,
+      "git_sha": "e481fd04a7e7d799fdfc48fe12f8f0866852967c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -371,7 +467,9 @@
       "statement_count": 1,
       "sql_md5": "33fb888a61a157665cd545221fc48eb0",
       "sql_characters": 681,
+      "git_sha": "07f3ec1fc4c97669e19e12601e960871f8f74a8c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -380,7 +478,9 @@
       "statement_count": 1,
       "sql_md5": "16edd425e5a1cea2a173ec65b16797f3",
       "sql_characters": 2864,
+      "git_sha": "817bfdf2dc6b9cd49abe249a462428acd7df0149",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -389,7 +489,9 @@
       "statement_count": 1,
       "sql_md5": "4af4054e08067f665a9f6b6e7ffde00d",
       "sql_characters": 84,
+      "git_sha": "ee516470e0ab59066ed36d896dee9c06b40e3e3f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -398,7 +500,9 @@
       "statement_count": 1,
       "sql_md5": "eb12598c228ce351964b5e9965e86ec2",
       "sql_characters": 2971,
+      "git_sha": "531ffa3c7fc94822d7ca463cb072f2cb22253baa",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -407,7 +511,9 @@
       "statement_count": 1,
       "sql_md5": "ceb55b01d106bacce9057c91d6a1c3d5",
       "sql_characters": 466,
+      "git_sha": "e419e2b3667102a99c00001a2d61561300b7d3c1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -416,7 +522,9 @@
       "statement_count": 1,
       "sql_md5": "19e40bea4ecd3494cb11b9ed12191b11",
       "sql_characters": 216,
+      "git_sha": "16170b8fef5fbd547ec949c12ada5245407853bc",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -425,7 +533,9 @@
       "statement_count": 1,
       "sql_md5": "16d426fd7f03ce482188f65e6e847446",
       "sql_characters": 1521,
+      "git_sha": "ad49064ebdc6360e0ad4142cc3f6432cb0cfea30",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -434,7 +544,9 @@
       "statement_count": 1,
       "sql_md5": "aa1ae02873270ddefd9bf3ee08ceca50",
       "sql_characters": 2197,
+      "git_sha": "eb238bf9f73a1986d6e5cbc85cb0bb825a736f2d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -443,7 +555,9 @@
       "statement_count": 1,
       "sql_md5": "1df3e643a7e40e98e992b8e7d73ab27b",
       "sql_characters": 3766,
+      "git_sha": "b853d8fac09309d3464d86a541d18f754cd108fe",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -452,7 +566,9 @@
       "statement_count": 1,
       "sql_md5": "ebad561418d9169ce25384b29f400cba",
       "sql_characters": 8119,
+      "git_sha": "5d89dd61c4c31aee501818951acbfb1151a4eb65",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -461,7 +577,9 @@
       "statement_count": 1,
       "sql_md5": "251763f1116c93485143965469ed6852",
       "sql_characters": 1392,
+      "git_sha": "ce79fa7de4b7cd123335f811bac74b8e35b1e04f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -470,7 +588,9 @@
       "statement_count": 1,
       "sql_md5": "1a26ca9b7cc2ce1992be83311c52c8cf",
       "sql_characters": 847,
+      "git_sha": "a92bd2b67683dbf94a38ba86943fd25b8765a200",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -479,7 +599,9 @@
       "statement_count": 1,
       "sql_md5": "414f9a60e5179cd5d63293bf00bfa92e",
       "sql_characters": 334,
+      "git_sha": "dad1bc9ab48fb3829af094dd44f56632fa48d238",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -488,7 +610,9 @@
       "statement_count": 1,
       "sql_md5": "f75397ad7a1ebb15a08ec786dd757179",
       "sql_characters": 1463,
+      "git_sha": "18c4cd0dcd0988d23168aaf67173cec126cf6008",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -497,7 +621,9 @@
       "statement_count": 1,
       "sql_md5": "ad19e4b3e0ffdbf9e92819666b8fc8ed",
       "sql_characters": 503,
+      "git_sha": "7f2247b2a5f05b49ad87e95af8ff2f9e4f834997",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -506,7 +632,9 @@
       "statement_count": 1,
       "sql_md5": "ea61b6180a229dda2bbbff7b85aff4b5",
       "sql_characters": 2379,
+      "git_sha": "0a02d6fa0683cbfa37d8823981266cb3c603edad",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -515,7 +643,9 @@
       "statement_count": 1,
       "sql_md5": "10e394856ec9ae3f2acc0712d841ed49",
       "sql_characters": 2066,
+      "git_sha": "5f909e0251f772e18d6b640a923c2b1226be01cd",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -524,7 +654,9 @@
       "statement_count": 1,
       "sql_md5": "c7089ecb856dc018a57744da383420e9",
       "sql_characters": 1396,
+      "git_sha": "63d0af01b228c5969218d1db206d0695e38d249f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -533,7 +665,9 @@
       "statement_count": 1,
       "sql_md5": "695777aad85cb8f61ed67434e2f7e6cb",
       "sql_characters": 2919,
+      "git_sha": "c020093fb4c1ee883507a23fc4f0062e290c4cb7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -542,7 +676,9 @@
       "statement_count": 1,
       "sql_md5": "3f0d03df344af8fdac12b2f4e9f4a835",
       "sql_characters": 6744,
+      "git_sha": "ba018e7e9c55781f5526034dbfb2c1608f6db45e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -551,7 +687,9 @@
       "statement_count": 1,
       "sql_md5": "bd25801a480bc58d5ed7d5f1945ee96d",
       "sql_characters": 2075,
+      "git_sha": "5e4f11a026db881e9bf559efcab7f0127c2623e6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -560,7 +698,9 @@
       "statement_count": 1,
       "sql_md5": "fc8a3ad378216c9de7c2b6e9cc59167b",
       "sql_characters": 322,
+      "git_sha": "027c35908994516c1a3041e5c80f0a76625575b8",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -569,7 +709,9 @@
       "statement_count": 1,
       "sql_md5": "3c26d2a6e91c997cf991f3b7bbdd43e0",
       "sql_characters": 458,
+      "git_sha": "113acc6d593eb5b9dd396a1943c521a60a87ad9f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -578,7 +720,9 @@
       "statement_count": 1,
       "sql_md5": "08d988d9a5533f871454d6375fe84963",
       "sql_characters": 462,
+      "git_sha": "0b2a5d9d0153c2f10618552f545317e6965bc52a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -587,7 +731,9 @@
       "statement_count": 1,
       "sql_md5": "7da25794aa9b98c5dcff62222b0aa4cb",
       "sql_characters": 1633,
+      "git_sha": "418b82af3bf31faa8e0095e80597562a811ab33c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -596,7 +742,9 @@
       "statement_count": 1,
       "sql_md5": "7ce662b5095747c5a7b9dc00c1ef9632",
       "sql_characters": 841,
+      "git_sha": "defd1ebccf653648ca83dcab4a40bea65b390ce6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -605,7 +753,9 @@
       "statement_count": 1,
       "sql_md5": "b79968a7a6a19c5ffdd6b56461dfc814",
       "sql_characters": 1400,
+      "git_sha": "aaff6238eee02f06dcddd77c3bfcd6094e221309",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -614,7 +764,9 @@
       "statement_count": 1,
       "sql_md5": "8cffb550371f92d8883c328168710a88",
       "sql_characters": 563,
+      "git_sha": "ef20de1b7fb66736511d9ed1e59e3f9ea0c90b8a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -623,7 +775,9 @@
       "statement_count": 1,
       "sql_md5": "bf1023957c58a49aa5271775f72130ac",
       "sql_characters": 1166,
+      "git_sha": "56cef81d77a0edb2480f99d6bec055186276aad0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -632,7 +786,9 @@
       "statement_count": 1,
       "sql_md5": "bbf0700bd4449204b33cc221fe806b57",
       "sql_characters": 1433,
+      "git_sha": "30d7001bc2b1ade63d62b871d877523266af424a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -641,7 +797,9 @@
       "statement_count": 1,
       "sql_md5": "9ff7ea6b30c6e314163924b6daa32cb9",
       "sql_characters": 690,
+      "git_sha": "91563861f45434174f4efe338de9e578a0fb79fe",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -650,7 +808,9 @@
       "statement_count": 1,
       "sql_md5": "167f4d044120cf11fe2910bb6fc7506a",
       "sql_characters": 516,
+      "git_sha": "2c652a31d42c010e444c61dd977fae09877d6647",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -659,7 +819,9 @@
       "statement_count": 1,
       "sql_md5": "a6a0c22d714dafb08beb8c30689df326",
       "sql_characters": 869,
+      "git_sha": "ddfb78766bc432b64c255b7ae0c4f780d19c8085",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -668,7 +830,9 @@
       "statement_count": 1,
       "sql_md5": "192734d790f60bc67174f8dabb9801f3",
       "sql_characters": 2430,
+      "git_sha": "1a879266bc9beeb54d8cf6bb984671660d5d92d0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -677,7 +841,9 @@
       "statement_count": 1,
       "sql_md5": "dc60d191453594b1bc29a124411dce11",
       "sql_characters": 704,
+      "git_sha": "cc107550d64d6746f074b839fdfc43143e7a32c8",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -686,7 +852,9 @@
       "statement_count": 1,
       "sql_md5": "26f47a26d7fbee3e4f4a7185e48b3fcc",
       "sql_characters": 1845,
+      "git_sha": "37a528c0e5860511e87a197616397c2b3d5b5d46",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -695,7 +863,9 @@
       "statement_count": 1,
       "sql_md5": "90b1ca3d7a72c95d5b45207e3610575a",
       "sql_characters": 1451,
+      "git_sha": "d92942b7e3a5eefae485f4d5dc6cfd7cdc91d089",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -704,7 +874,9 @@
       "statement_count": 1,
       "sql_md5": "3e3db1822df8c9a7cc54f9c32d39d59a",
       "sql_characters": 6879,
+      "git_sha": "5caaefc93beeb2d088cf8f8ae2bfd578bf1e6e7a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -713,7 +885,9 @@
       "statement_count": 1,
       "sql_md5": "33170491e8567c961d93b5e33e13d07d",
       "sql_characters": 4678,
+      "git_sha": "6c903027c6387fdb48e4613c17a4dd4a518238e3",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -722,7 +896,9 @@
       "statement_count": 1,
       "sql_md5": "7311f030478626f9581d46683df69221",
       "sql_characters": 4605,
+      "git_sha": "04418a5b150c71b91a2e05a80f6e5cc5fed7f9bb",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -731,7 +907,9 @@
       "statement_count": 1,
       "sql_md5": "aaca5449edda04205dc8e3a1e14bb257",
       "sql_characters": 1491,
+      "git_sha": "39dd798e47cab60cc83367f971e5630b86669473",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -740,7 +918,9 @@
       "statement_count": 1,
       "sql_md5": "aba57ed636a3cdf7422c0da46125bb4e",
       "sql_characters": 725,
+      "git_sha": "ba09ceb0059c205047f69ef5ea21b631380215ae",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -749,7 +929,9 @@
       "statement_count": 1,
       "sql_md5": "e03e8640b82a36a0d4b670342d99f0c3",
       "sql_characters": 669,
+      "git_sha": "4cf220d105a7cbc993e89743066aee716f40d417",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -758,7 +940,9 @@
       "statement_count": 1,
       "sql_md5": "45d458de07083ee45c037f94409beeee",
       "sql_characters": 1238,
+      "git_sha": "5c3451fc1735c23c970897c09c05f9f9e452cb12",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -767,7 +951,9 @@
       "statement_count": 1,
       "sql_md5": "045eb9df9a5d35edbeffa03e6e16a1dd",
       "sql_characters": 1170,
+      "git_sha": "77debdd86b93780f73fd9ea5d0e94e95e6474e4f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -776,7 +962,9 @@
       "statement_count": 1,
       "sql_md5": "ab8637ca28629df961c07ab63186c89b",
       "sql_characters": 1118,
+      "git_sha": "4e4137153abba3f0013e1f080e268311d262c637",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -785,7 +973,9 @@
       "statement_count": 1,
       "sql_md5": "2adb1d6286384a573bcfd5e93b02944d",
       "sql_characters": 1116,
+      "git_sha": "cd85d374230e1c41aa30282c895e6c860b4ee029",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -794,7 +984,9 @@
       "statement_count": 1,
       "sql_md5": "2df15eb14bdba2f9b5f9ccb1831ebc75",
       "sql_characters": 2283,
+      "git_sha": "4fdbeb76b6eec1ca51d6df32e8f8fe494d761f82",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -803,7 +995,9 @@
       "statement_count": 1,
       "sql_md5": "ce70441dbb3e083badc6a1e628b22e35",
       "sql_characters": 1502,
+      "git_sha": "f0eb36a114d9a58cbe96b485b774e49ad4befad7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -812,7 +1006,9 @@
       "statement_count": 1,
       "sql_md5": "628c2decc71045168c4dea153a08252a",
       "sql_characters": 1000,
+      "git_sha": "02f3e25f063a0f0589bf2ecd9d50e2198bd3dd94",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -821,7 +1017,9 @@
       "statement_count": 1,
       "sql_md5": "ff502e977cf4e2b761840a99d455f3c1",
       "sql_characters": 11377,
+      "git_sha": "6e16b8f3f8bdfebc19b6dd17d1efcec0fae02956",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -830,7 +1028,9 @@
       "statement_count": 1,
       "sql_md5": "2a33e425e3296c78696d569a632d3fed",
       "sql_characters": 5724,
+      "git_sha": "bab5baac722a46917d8df9c727a6c15e2797d3bc",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -839,7 +1039,9 @@
       "statement_count": 1,
       "sql_md5": "6c2410a639949c0c11d924060dcee548",
       "sql_characters": 5757,
+      "git_sha": "c37054dcc839cee7c62434e56ef649a4f72aff27",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -848,7 +1050,9 @@
       "statement_count": 1,
       "sql_md5": "9e8ec1d02d5843b079e4a1336c3035e8",
       "sql_characters": 4243,
+      "git_sha": "4be6a31630ccc3022a43d6bc9363265f23448ccd",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -857,7 +1061,9 @@
       "statement_count": 1,
       "sql_md5": "de2e680d1ec0bcb8a4938e3c1de1fdbd",
       "sql_characters": 1087,
+      "git_sha": "0d3c7646254cecc1fb267001f8a7b4ab3827d80d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -866,7 +1072,9 @@
       "statement_count": 1,
       "sql_md5": "9f3b9cbcb32052baa899ee479346c744",
       "sql_characters": 1204,
+      "git_sha": "fedc56cc04d2af468ff08437bf41458315624b0b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -875,7 +1083,9 @@
       "statement_count": 1,
       "sql_md5": "a6608dff0bf8c679269095092458d82d",
       "sql_characters": 696,
+      "git_sha": "51dc2f92260064e318d7a37bcc80c181afdda84f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -884,7 +1094,9 @@
       "statement_count": 1,
       "sql_md5": "3de03d2f95cb6c32ff0f7e54976b298e",
       "sql_characters": 322,
+      "git_sha": "04dc49fc5888a9d23b9b3dafa5c4aea4ddc4ad7f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -893,7 +1105,9 @@
       "statement_count": 1,
       "sql_md5": "82b48870ffa60df5efa5c4fff5628f79",
       "sql_characters": 4806,
+      "git_sha": "b35e22a21ae921e9e59b466577159470bae83943",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -902,7 +1116,9 @@
       "statement_count": 1,
       "sql_md5": "811d6dc6dd051ea0cfccb37dce118ddc",
       "sql_characters": 611,
+      "git_sha": "39cc00874ebac7a844edfd8ecd2f79b79ddffa38",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -911,7 +1127,9 @@
       "statement_count": 1,
       "sql_md5": "fdf0b74d5310db2b15e475e669ac12a3",
       "sql_characters": 199,
+      "git_sha": "2eac9af076a77fa9830e9410b913f219023679f5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -920,7 +1138,9 @@
       "statement_count": 1,
       "sql_md5": "dabf9aa90139f40017ff272d3bd4f3d6",
       "sql_characters": 221,
+      "git_sha": "bffd2fc7eadd29cb4199af4d4476173264e52ed5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -929,7 +1149,9 @@
       "statement_count": 1,
       "sql_md5": "e074d4b966d086515584f938bdc7b970",
       "sql_characters": 4128,
+      "git_sha": "a65e0981b18d032814c98177cfd82e041d3eef96",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -938,7 +1160,9 @@
       "statement_count": 1,
       "sql_md5": "859b51883c59c85bf6fd08b98bcaf534",
       "sql_characters": 8024,
+      "git_sha": "2019e7aa014ae55535f2dfa31200243133b6c485",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -947,7 +1171,9 @@
       "statement_count": 1,
       "sql_md5": "5d4af51a2e70b9355dd0ad6b4e7fff6e",
       "sql_characters": 4844,
+      "git_sha": "ebb62b72df276aaba1243232f629b9f04eacc769",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -956,7 +1182,9 @@
       "statement_count": 1,
       "sql_md5": "9449da04c3cf72f85482a81402986092",
       "sql_characters": 1138,
+      "git_sha": "446113501bae57d2b2deea64588431327f6563cf",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -965,7 +1193,9 @@
       "statement_count": 1,
       "sql_md5": "cdd9d0fed52ffe9ba9d83404fb40b856",
       "sql_characters": 2772,
+      "git_sha": "b1c022d0a9dcac511a493412d0eb61ae924a4bf9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -974,7 +1204,9 @@
       "statement_count": 1,
       "sql_md5": "1fb248ddadac88cebb777761e483bce0",
       "sql_characters": 1176,
+      "git_sha": "ab373870594118929009e88099f5e69cfc9c7ab4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -983,7 +1215,9 @@
       "statement_count": 1,
       "sql_md5": "c26bef9c90f30b594360d473780c92e0",
       "sql_characters": 3006,
+      "git_sha": "71541ba8dda1956934ada95479f7302cda2e78a8",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -992,7 +1226,9 @@
       "statement_count": 1,
       "sql_md5": "b6ffc1e7f170eae776a86d19fc260955",
       "sql_characters": 69,
+      "git_sha": "60c1a8fb3422963f2275f7f20e80ea98ae818770",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1001,7 +1237,9 @@
       "statement_count": 1,
       "sql_md5": "e7120a9daf77d379a7b6cf78108d4515",
       "sql_characters": 3241,
+      "git_sha": "94c76f8a695e74e8fbf67c2630b9d50575ab5a70",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1010,7 +1248,9 @@
       "statement_count": 1,
       "sql_md5": "2e3ed44ffaf3bcd9590b27ff10737bdc",
       "sql_characters": 360,
+      "git_sha": "8411d2ff436213a395a9894a614c6159b94bf8c6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1019,10 +1259,12 @@
       "statement_count": 1,
       "sql_md5": "973064290fcd4d435976b11d26c8c0d6",
       "sql_characters": 3397,
+      "git_sha": "efdee5a6f938e0b32f84b65f6d20e232d6297c36",
       "matching_version_paths": [
         "supabase/migrations/20260713233327_livekit_room_authorization.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260713234015",
@@ -1030,7 +1272,9 @@
       "statement_count": 1,
       "sql_md5": "712b16425c00cf306836545825f28304",
       "sql_characters": 1182,
+      "git_sha": "65c7a64d3befe1fa81156b6cbd4389f5fde740bf",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1039,7 +1283,9 @@
       "statement_count": 1,
       "sql_md5": "44209b5006cb445efd938707239d64c3",
       "sql_characters": 2896,
+      "git_sha": "2f9723e2e4499f3f06172e742d1b23217af065c9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1048,8 +1294,14 @@
       "statement_count": 1,
       "sql_md5": "b9212b56158a14acdfb74a72caf40a0d",
       "sql_characters": 4069,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "c3cc80f91d2ef8c908bf221cb1701f1370b1cdce",
+      "matching_version_paths": [
+        "supabase/recovery/20260714000809_advanced_upload_router_security.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714000809_advanced_upload_router_security.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714000942",
@@ -1057,8 +1309,14 @@
       "statement_count": 1,
       "sql_md5": "ec8453378f04e7fba03db099cc2a8fe9",
       "sql_characters": 658,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "b13eb1dcd62fbe72691217608c4a37d6123d256d",
+      "matching_version_paths": [
+        "supabase/recovery/20260714000942_lock_down_security_definer_functions.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714000942_lock_down_security_definer_functions.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714001328",
@@ -1066,7 +1324,9 @@
       "statement_count": 1,
       "sql_md5": "447c2604753fae9700b7ac8b8e1f505c",
       "sql_characters": 7466,
+      "git_sha": "023016f2a66095e7cd06651026f262a1d83685f0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1075,7 +1335,9 @@
       "statement_count": 1,
       "sql_md5": "b7691cf6ed6b198cfc8f35e1451886ad",
       "sql_characters": 6340,
+      "git_sha": "af912281ebb1a6c314f63344501099dd0ae0ba97",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1084,7 +1346,9 @@
       "statement_count": 1,
       "sql_md5": "7188c32fdd710fbf52aabac8ad5adf88",
       "sql_characters": 4751,
+      "git_sha": "3ab0ca6178d74c7dab17fec9f66a7d2b5454d658",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1093,7 +1357,9 @@
       "statement_count": 1,
       "sql_md5": "9c054c76770778d092bf191687961820",
       "sql_characters": 6474,
+      "git_sha": "8a03d569d8e6a57e36b1e3da5f710558de5b2339",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1102,7 +1368,9 @@
       "statement_count": 1,
       "sql_md5": "d4c4682adc7fbb1a342639fb8eaf484f",
       "sql_characters": 4607,
+      "git_sha": "108bbab12e2c78cdd49e0d0903cf1655773a552c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1111,8 +1379,14 @@
       "statement_count": 1,
       "sql_md5": "c72888b1b0b86f7cc0ee5551c5b4debe",
       "sql_characters": 735,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "0a7c557e48ab4065b195f1d5120d2e6c085a7264",
+      "matching_version_paths": [
+        "supabase/recovery/20260714003953_seed_meta_portal_rooms.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714003953_seed_meta_portal_rooms.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714004953",
@@ -1120,7 +1394,9 @@
       "statement_count": 1,
       "sql_md5": "632cd505c9194b14a04eaca093b9b2d1",
       "sql_characters": 7835,
+      "git_sha": "185e6cc811b849a761bac0d5c049b05939199b11",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1129,8 +1405,14 @@
       "statement_count": 1,
       "sql_md5": "08a076240e02e71273bb9052fe57e8a5",
       "sql_characters": 1458,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "7c576992da71b8fc6e26ae6da3c47683f77d242a",
+      "matching_version_paths": [
+        "supabase/recovery/20260714010127_lock_auth_profile_level_foundation.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714010127_lock_auth_profile_level_foundation.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714011006",
@@ -1138,7 +1420,9 @@
       "statement_count": 1,
       "sql_md5": "8dd1bc645dfbd77e651a8c919ad7ecfa",
       "sql_characters": 4637,
+      "git_sha": "5cb7727c7f604a3518875292d44f8081445819bf",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1147,10 +1431,12 @@
       "statement_count": 1,
       "sql_md5": "09294e1303f7fc85ca749de80b07d81e",
       "sql_characters": 6236,
+      "git_sha": "6d89913e625fe40f61c1820fbb2b0ef995941cbd",
       "matching_version_paths": [
         "supabase/migrations/20260714012816_full_xp_runtime_and_schema_parity.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260714012945",
@@ -1158,7 +1444,9 @@
       "statement_count": 1,
       "sql_md5": "ac0119a931d44bb53c63c63b7186399c",
       "sql_characters": 3929,
+      "git_sha": "32a5295e47a5b904012d6e2b4092abd79bfbe9c9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1167,8 +1455,14 @@
       "statement_count": 1,
       "sql_md5": "176baab851d0b49025b8bf1fdce2c94b",
       "sql_characters": 4166,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "9990d088cd0da136539aa4166d12b620f7cf984c",
+      "matching_version_paths": [
+        "supabase/recovery/20260714013545_complete_xp_identity_sync_and_rewards.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714013545_complete_xp_identity_sync_and_rewards.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714013618",
@@ -1176,8 +1470,14 @@
       "statement_count": 1,
       "sql_md5": "273b9c12eb25ebc296f1d5b6b8016a15",
       "sql_characters": 1642,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "585e2d1ef57feaffb0b9fd2f02d45c97777b185c",
+      "matching_version_paths": [
+        "supabase/recovery/20260714013618_close_public_rpc_execution_gaps.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714013618_close_public_rpc_execution_gaps.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714014305",
@@ -1185,7 +1485,9 @@
       "statement_count": 1,
       "sql_md5": "9c59ff318e4c78012be139246dc00ee3",
       "sql_characters": 7233,
+      "git_sha": "ff0454a4f9451d97fa6018e3c595f03fc635ca9e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1194,7 +1496,9 @@
       "statement_count": 1,
       "sql_md5": "6dd0a693dfd029cea523bf53e4f606e7",
       "sql_characters": 9657,
+      "git_sha": "da2d85069b58e134bdeab189560abd329110938b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1203,8 +1507,14 @@
       "statement_count": 1,
       "sql_md5": "f8e4520a1f098778025d3e003bd1aaac",
       "sql_characters": 3861,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "25af9592d5d840ca7c76acef0bfcd3568aa11d4f",
+      "matching_version_paths": [
+        "supabase/recovery/20260714020454_meta_universe_control_snapshot.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714020454_meta_universe_control_snapshot.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714020853",
@@ -1212,10 +1522,12 @@
       "statement_count": 1,
       "sql_md5": "078d62459860e33da047246cd54c4b99",
       "sql_characters": 2434,
+      "git_sha": "acee91750f26ddb85618d8ff417caea05577cbe3",
       "matching_version_paths": [
         "supabase/migrations/20260714020853_portal_motion_universe_snapshot.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260714022703",
@@ -1223,7 +1535,9 @@
       "statement_count": 1,
       "sql_md5": "1f7005bf356a146a4aa371324eede5c6",
       "sql_characters": 4464,
+      "git_sha": "18b829f9354b4a770469986c1c74654cdf989d90",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1232,8 +1546,14 @@
       "statement_count": 1,
       "sql_md5": "5db679ae90b4f25eb034ed7ef25e9d6f",
       "sql_characters": 4955,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "113a1dcb5a9154810c8d1de3eb7519eebdd3494b",
+      "matching_version_paths": [
+        "supabase/recovery/20260714022956_add_portal_elite_snapshot.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714022956_add_portal_elite_snapshot.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714023614",
@@ -1241,7 +1561,9 @@
       "statement_count": 1,
       "sql_md5": "6b8b00eb3ad156c7f67d53be0dfb22e3",
       "sql_characters": 6469,
+      "git_sha": "e518a5949114569ac3bc82650f5cbce0f6944d6c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1250,8 +1572,14 @@
       "statement_count": 1,
       "sql_md5": "a88478d9a6c387147a73be185f81be58",
       "sql_characters": 3853,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "9d5d24a1fbf5f5a8d396caa24f14c50ddb33829e",
+      "matching_version_paths": [
+        "supabase/recovery/20260714024634_deep_live_watch_podcast_universe.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714024634_deep_live_watch_podcast_universe.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714025651",
@@ -1259,7 +1587,9 @@
       "statement_count": 1,
       "sql_md5": "7ee7b4ff389f746983733bd5f205e9f8",
       "sql_characters": 10243,
+      "git_sha": "37b9922aef66e59913fea2a8e4813672a5ca8b88",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1268,8 +1598,14 @@
       "statement_count": 1,
       "sql_md5": "a2153115080d63e8a6f42ceca76b2049",
       "sql_characters": 4583,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "a2963a6d77690bf4cdb80910357348aabbbeaf0b",
+      "matching_version_paths": [
+        "supabase/recovery/20260714031100_fix_live_duplicates_auth_and_language_contract.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714031100_fix_live_duplicates_auth_and_language_contract.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714034052",
@@ -1277,7 +1613,9 @@
       "statement_count": 1,
       "sql_md5": "67902960eb7d7d01d55b396febdce558",
       "sql_characters": 6605,
+      "git_sha": "0f147108401b3028c50243bc417e25916e03582e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1286,10 +1624,14 @@
       "statement_count": 1,
       "sql_md5": "a836b7738e78fdc961fa3af69ea79f41",
       "sql_characters": 1169,
+      "git_sha": "a2942b2f490084612a489d74dc0b22d4f985633c",
       "matching_version_paths": [
         "supabase/migrations/20260714035037_fix_live_mobile_camera_and_stale_rooms.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20260714035037_fix_live_mobile_camera_and_stale_rooms.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714040523",
@@ -1297,8 +1639,14 @@
       "statement_count": 1,
       "sql_md5": "7599e2060b624877bfb10a92506c9fed",
       "sql_characters": 5643,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "73b6ce47598547b6ab929398eeaaa811cc1e40ca",
+      "matching_version_paths": [
+        "supabase/recovery/20260714040523_separate_live_active_and_archive_states.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260714040523_separate_live_active_and_archive_states.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714043356",
@@ -1306,7 +1654,9 @@
       "statement_count": 1,
       "sql_md5": "b7e63fc9e976cccbcf28516e6d9807b3",
       "sql_characters": 3432,
+      "git_sha": "44946f791b40c496844d25eb75699da233c9f036",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1315,10 +1665,14 @@
       "statement_count": 1,
       "sql_md5": "6d42be37e6302e936ea80d57b83a3f79",
       "sql_characters": 1652,
+      "git_sha": "9f435da5cd4cad0e160bb2231ce5f2e9a79b3a1b",
       "matching_version_paths": [
         "supabase/migrations/20260714043458_lock_sensitive_rpc_execution_roles.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20260714043458_lock_sensitive_rpc_execution_roles.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260714043545",
@@ -1326,7 +1680,9 @@
       "statement_count": 1,
       "sql_md5": "7834c3ff5130c73bcad7f7894a76a446",
       "sql_characters": 5341,
+      "git_sha": "de194bfe227df808a41e550e757d07e15960302c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1335,7 +1691,9 @@
       "statement_count": 1,
       "sql_md5": "24036b37ecf966e6f66fd17b2b5e7d03",
       "sql_characters": 285,
+      "git_sha": "f0bf410704d1982505ac84e6a2e8a314ccf5be34",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1344,7 +1702,9 @@
       "statement_count": 1,
       "sql_md5": "cf4c6a0d4a58c79d2883f42d34556229",
       "sql_characters": 950,
+      "git_sha": "d33dfe7e48b5a9d79a385fd03e2ac8b9f77d57ff",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1353,7 +1713,9 @@
       "statement_count": 1,
       "sql_md5": "133df045b5eae395f1191b65c891396f",
       "sql_characters": 666,
+      "git_sha": "7d080668db2d0613634b727df55ba95d20872507",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1362,7 +1724,9 @@
       "statement_count": 1,
       "sql_md5": "efb580967393552361e63c2b01a548f2",
       "sql_characters": 674,
+      "git_sha": "eb8cd35d9aee7e7ecdfea2ec758e5fc2af484d19",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1371,7 +1735,9 @@
       "statement_count": 1,
       "sql_md5": "0ad6a12c36c5c0cea63dfa2fcece5757",
       "sql_characters": 497,
+      "git_sha": "45173ab9479b0d173c906ddfb1221a4bcba9e05d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1380,7 +1746,9 @@
       "statement_count": 1,
       "sql_md5": "c6abf94cafcbf33b4af4af9c618a4122",
       "sql_characters": 4336,
+      "git_sha": "6f1a89184b1bc7a189b49bcdf84b78ef7db5f946",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1389,7 +1757,9 @@
       "statement_count": 1,
       "sql_md5": "df9ee46f3cb31f7dda128c9ef4b59877",
       "sql_characters": 4154,
+      "git_sha": "5a8ccdbea1b18a9dcc512b074b4d8f2631807313",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1398,7 +1768,9 @@
       "statement_count": 1,
       "sql_md5": "d9f3a5d1f9c26caaa4cf888aaf0578c6",
       "sql_characters": 6297,
+      "git_sha": "bae437a41d6f2ea9c39d07b0a0484859a4edd302",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1407,7 +1779,9 @@
       "statement_count": 1,
       "sql_md5": "48a5fc93c24175221906bbab91039db3",
       "sql_characters": 4434,
+      "git_sha": "025493b6f70ad367d1e4fd64f5ca938fc773d2c9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1416,7 +1790,9 @@
       "statement_count": 1,
       "sql_md5": "99929433110d9d94549077bb1b945212",
       "sql_characters": 299,
+      "git_sha": "4554f3405592b6b68c852afce286d17da067a127",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1425,7 +1801,9 @@
       "statement_count": 1,
       "sql_md5": "60177fe2f395a5a30ab922de6cd00183",
       "sql_characters": 2673,
+      "git_sha": "994fc7160678efbfa4b7c207973611d4535a58b2",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1434,7 +1812,9 @@
       "statement_count": 1,
       "sql_md5": "7bf84acc69c32f008f30791b9b68908e",
       "sql_characters": 115,
+      "git_sha": "d72c4aa1b5fb989bdfa91679d6f5e770ef969bfb",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1443,8 +1823,14 @@
       "statement_count": 1,
       "sql_md5": "e5f1c5e6bf853b12229a8616faddd17e",
       "sql_characters": 2541,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "9a71c3c309b5389ff64b84d1bdc6bd713c4db178",
+      "matching_version_paths": [
+        "supabase/recovery/20260715000746_activate_smoke_room_cards_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715000746_activate_smoke_room_cards_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715002216",
@@ -1452,7 +1838,9 @@
       "statement_count": 1,
       "sql_md5": "50cb28c6f3575ed43a3539ef00262e10",
       "sql_characters": 3061,
+      "git_sha": "fd5527b3f94f9fcc97b77464a68b4e58da6da723",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1461,8 +1849,14 @@
       "statement_count": 1,
       "sql_md5": "9c661cdf7278fa1745a80beea656ba52",
       "sql_characters": 2404,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "4e22883d256d0f56cb36794523aa645278450ace",
+      "matching_version_paths": [
+        "supabase/recovery/20260715003953_activate_money_road_runner_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715003953_activate_money_road_runner_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715013140",
@@ -1470,8 +1864,14 @@
       "statement_count": 1,
       "sql_md5": "413b2542594fc09891a5002db0cec312",
       "sql_characters": 3093,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "e44a9fe762590fbb56ace7d397b6ec2f22266abb",
+      "matching_version_paths": [
+        "supabase/recovery/20260715013140_replace_runner_and_tap_with_fighters_and_activate_samurai.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715013140_replace_runner_and_tap_with_fighters_and_activate_samurai.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715020924",
@@ -1479,7 +1879,9 @@
       "statement_count": 1,
       "sql_md5": "c2bea25eb267d90985d6db5111c0a526",
       "sql_characters": 2298,
+      "git_sha": "73d1fc72537d4b71c3d9280980e6b634b777c6b2",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1488,7 +1890,9 @@
       "statement_count": 1,
       "sql_md5": "d76f8fae3b789269ff9802f4a2190956",
       "sql_characters": 2970,
+      "git_sha": "9ff5d97cb2800ec1426c33cb7e0b54dbcb23f776",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1497,8 +1901,14 @@
       "statement_count": 1,
       "sql_md5": "a98977f0ccf7d797a2da6e23b615112e",
       "sql_characters": 3805,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "c2c063c30dca0476cafe01d494426d6fd4f0bc1e",
+      "matching_version_paths": [
+        "supabase/recovery/20260715024811_activate_smoke_burst_arena_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715024811_activate_smoke_burst_arena_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715025553",
@@ -1506,7 +1916,9 @@
       "statement_count": 1,
       "sql_md5": "b42ebcb699d2f54781fe763dabc0b8a5",
       "sql_characters": 2883,
+      "git_sha": "5a4fb93932fc5817e12c4d87be74e153c60ffa54",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1515,8 +1927,14 @@
       "statement_count": 1,
       "sql_md5": "061f041f3467b3221fe18e1043c85a14",
       "sql_characters": 3109,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "339caf1ef000da63c2c00aeac088ed1652793fa7",
+      "matching_version_paths": [
+        "supabase/recovery/20260715032431_activate_empire_builder_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715032431_activate_empire_builder_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715034059",
@@ -1524,7 +1942,9 @@
       "statement_count": 1,
       "sql_md5": "2ece672587b62a2d59a72e22ad607f1d",
       "sql_characters": 2925,
+      "git_sha": "b2b6ff3aa13f856474af1d436c9f57f0ac8bfdd9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1533,7 +1953,9 @@
       "statement_count": 1,
       "sql_md5": "4c47d280b20e56b303a114bb8bc63a65",
       "sql_characters": 2585,
+      "git_sha": "a10550599cae87e3aad25e7f424d32e21e985dd7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1542,7 +1964,9 @@
       "statement_count": 1,
       "sql_md5": "beca31a6955fb6747878def9ff4b9186",
       "sql_characters": 3028,
+      "git_sha": "ed3345998f3c7bbee83292131f2542c19c64941c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1551,8 +1975,14 @@
       "statement_count": 1,
       "sql_md5": "22ca132917255c8ab64cc0faa254f9e8",
       "sql_characters": 2531,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "620665f42ec85f4b2675e9d7aed8914b169d38bd",
+      "matching_version_paths": [
+        "supabase/recovery/20260715050121_complete_smoke_city_hustle_runtime_v2.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715050121_complete_smoke_city_hustle_runtime_v2.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715051554",
@@ -1560,7 +1990,9 @@
       "statement_count": 1,
       "sql_md5": "d6b2f311fb5621de170272354d9a4c20",
       "sql_characters": 2472,
+      "git_sha": "c0e8aa86e22754b33cec049b31162f82c82a2ef1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1569,8 +2001,14 @@
       "statement_count": 1,
       "sql_md5": "40d24323edc314f828691013c015dea3",
       "sql_characters": 2367,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "a31f0d04b4033df7740ae5bcc468abf00f969906",
+      "matching_version_paths": [
+        "supabase/recovery/20260715054148_register_studio_showdown_runtime_corrected.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715054148_register_studio_showdown_runtime_corrected.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715061511",
@@ -1578,8 +2016,14 @@
       "statement_count": 1,
       "sql_md5": "b0bc38b1084cb00253986f4c298c5643",
       "sql_characters": 2409,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "12e7826770402736d3f293a41ac83ac08dbfcceb",
+      "matching_version_paths": [
+        "supabase/recovery/20260715061511_register_rich_court_king_runtime_corrected.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715061511_register_rich_court_king_runtime_corrected.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715070416",
@@ -1587,7 +2031,9 @@
       "statement_count": 1,
       "sql_md5": "0382ee005addc637559096ed2b1e9b11",
       "sql_characters": 2455,
+      "git_sha": "c6e9dc6c5c05f9e12859869622e7c83bda12b8d5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1596,8 +2042,14 @@
       "statement_count": 1,
       "sql_md5": "2df7f0206e1d434c8807b136bca169d6",
       "sql_characters": 2903,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "740ae9b28d26bf4993368f872b5b1953a864d3ba",
+      "matching_version_paths": [
+        "supabase/recovery/20260715071905_register_golf_green_gold_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715071905_register_golf_green_gold_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715072908",
@@ -1605,7 +2057,9 @@
       "statement_count": 1,
       "sql_md5": "1a861b389e70ee3598371c719d0b1d54",
       "sql_characters": 2654,
+      "git_sha": "b9ade9b90c170306a7c0ae0cc00b1d5ebc564b48",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1614,8 +2068,14 @@
       "statement_count": 1,
       "sql_md5": "862ab29b92deaf850fbda1cc736467b0",
       "sql_characters": 2578,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "58584cb5b8c197ce0c67aef323d80f81995d31e0",
+      "matching_version_paths": [
+        "supabase/recovery/20260715074459_activate_cash_rain_catcher_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715074459_activate_cash_rain_catcher_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715143133",
@@ -1623,7 +2083,9 @@
       "statement_count": 1,
       "sql_md5": "1867cd89173f4cff845c19014c0fbc00",
       "sql_characters": 2829,
+      "git_sha": "14478496af5a74c6cc90560905f7a7f691a8aab5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1632,8 +2094,14 @@
       "statement_count": 1,
       "sql_md5": "78011aff32c8592e6bc9777791d63e5a",
       "sql_characters": 3205,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "a3031752c72b8fc429db034d80ebd85676015c62",
+      "matching_version_paths": [
+        "supabase/recovery/20260715144559_activate_bizness_party_room_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715144559_activate_bizness_party_room_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715150023",
@@ -1641,7 +2109,9 @@
       "statement_count": 1,
       "sql_md5": "2b22182a82ff1f8b83f29d758efc4830",
       "sql_characters": 3945,
+      "git_sha": "b18d26a524df3c4807053b9adf1e79d1b496eee4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1650,7 +2120,9 @@
       "statement_count": 1,
       "sql_md5": "368ccd0472649893860b439666ec3e2b",
       "sql_characters": 2742,
+      "git_sha": "c3cddeb599331783de7c50cb4063f4d3d69269e5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1659,10 +2131,12 @@
       "statement_count": 1,
       "sql_md5": "5e35b24231724c051732e39ff71840aa",
       "sql_characters": 1610,
+      "git_sha": "6186f9a51d9d1caa6b425819f643e59856aebca4",
       "matching_version_paths": [
         "supabase/migrations/20260715151826_activate_rich_spades_royale_runtime.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260715152822",
@@ -1670,8 +2144,14 @@
       "statement_count": 1,
       "sql_md5": "b6864de3b3272874fab9848373bb1764",
       "sql_characters": 2473,
-      "matching_version_paths": [],
-      "status": "not_archived"
+      "git_sha": "2c75e838b2ffd29e7360b34707171d939c2f5fc8",
+      "matching_version_paths": [
+        "supabase/recovery/20260715152822_activate_rich_checkers_elite_runtime.sql"
+      ],
+      "exact_content_paths": [
+        "supabase/recovery/20260715152822_activate_rich_checkers_elite_runtime.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20260715153906",
@@ -1679,7 +2159,9 @@
       "statement_count": 1,
       "sql_md5": "fbdb3d388b363be6a8a2077f568a8134",
       "sql_characters": 2833,
+      "git_sha": "1886b43ca037137e49cd75fee04ee6449d7e2cbd",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1688,7 +2170,9 @@
       "statement_count": 1,
       "sql_md5": "a8201ae28b0712a41b114ddbdd208df6",
       "sql_characters": 631,
+      "git_sha": "307e4dff971bcd3de50521c11ec09ffce877284c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1697,7 +2181,9 @@
       "statement_count": 1,
       "sql_md5": "a09e188926e9e10dbc79af4d422d0ee5",
       "sql_characters": 242,
+      "git_sha": "b33684fd430da58cf315f1c535e08a8d056881ac",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1706,10 +2192,12 @@
       "statement_count": 1,
       "sql_md5": "ac6e15994d116683796bd40ead74d469",
       "sql_characters": 1276,
+      "git_sha": "b3ce26c1cdb701157910bc0b6ce4c6aa53a84ede",
       "matching_version_paths": [
         "supabase/migrations/20260715173316_normalize_route_registry_canonical_owners.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260715175242",
@@ -1717,7 +2205,9 @@
       "statement_count": 1,
       "sql_md5": "807d5d5c2c428f4855ed285e1dc806e1",
       "sql_characters": 4489,
+      "git_sha": "623e409921efe5d1d30054225933e72792562ca7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1726,7 +2216,9 @@
       "statement_count": 1,
       "sql_md5": "17fa8b79fc7ad9a403c2066c9646fc0e",
       "sql_characters": 231,
+      "git_sha": "9983133f6809f7435a2bcec7c81835b877b5f6f4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1735,7 +2227,9 @@
       "statement_count": 1,
       "sql_md5": "7178bd0fd0ab44ec1fa3318064fc764b",
       "sql_characters": 252,
+      "git_sha": "a78bfa3a04c14b7987d6fd52c2cde10e1944742e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1744,7 +2238,9 @@
       "statement_count": 1,
       "sql_md5": "6f57599b240169cf8946dd61cabda62f",
       "sql_characters": 615,
+      "git_sha": "9d46fcd5469ab6b1efc8f92740f479f87a8cb4cd",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1753,7 +2249,9 @@
       "statement_count": 1,
       "sql_md5": "1799d0b0b4dbed02587629e3f40b5165",
       "sql_characters": 5059,
+      "git_sha": "020e0eac0fa65c0646c8cc62be6662ef1b6cadd5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1762,7 +2260,9 @@
       "statement_count": 1,
       "sql_md5": "c713e923fe3ef5c7d0b80f20cdae1341",
       "sql_characters": 4394,
+      "git_sha": "602ea0d9c8d821b2d8a9fc86e8b0c866ca4a3e6a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1771,7 +2271,9 @@
       "statement_count": 1,
       "sql_md5": "1d89834d1be90484ab70218da783a36f",
       "sql_characters": 5221,
+      "git_sha": "1eca63c00a5d2a5109d59dc32bb1a2ee6e80efc4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1780,7 +2282,9 @@
       "statement_count": 1,
       "sql_md5": "fa1073f87425bfd5403374684a95d975",
       "sql_characters": 1136,
+      "git_sha": "8b312a221cc6cb691de2be43345dac1d29e87dfa",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1789,7 +2293,9 @@
       "statement_count": 1,
       "sql_md5": "002ddc043d55377aac0e2b6efa04ea0b",
       "sql_characters": 4085,
+      "git_sha": "232c0cf9a7b0e9129c59f7542fec9a865bd9755e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1798,7 +2304,9 @@
       "statement_count": 1,
       "sql_md5": "507aaab980678258b7bd1a8c85f0abd9",
       "sql_characters": 3438,
+      "git_sha": "df2bcabfeeb7d8acdaabb19439298546a47468c7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1807,7 +2315,9 @@
       "statement_count": 1,
       "sql_md5": "3650b2b3cb131ba287b68cd8a223c8bb",
       "sql_characters": 5568,
+      "git_sha": "95139cbbf6fbc7f075caf002755ff4daa97baf89",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1816,7 +2326,9 @@
       "statement_count": 1,
       "sql_md5": "73117514358bc86bd2154c1b2972a3e1",
       "sql_characters": 6057,
+      "git_sha": "bd0a933ade41b7577b4867652fa58108d647839b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1825,7 +2337,9 @@
       "statement_count": 1,
       "sql_md5": "5a273b8d2b41f62fad878e21bd0cb2e7",
       "sql_characters": 3489,
+      "git_sha": "d7fa91aac4c02b9fdee0bf329940e56fe7e2445c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1834,7 +2348,9 @@
       "statement_count": 1,
       "sql_md5": "baaaed9a9d56bfbd243ad155316b9471",
       "sql_characters": 9500,
+      "git_sha": "077e4dce6e7a8c7db15e256820b23157d693bd15",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1843,7 +2359,9 @@
       "statement_count": 1,
       "sql_md5": "d8c588ed6d7bf952bf84af46a53c9a1d",
       "sql_characters": 2025,
+      "git_sha": "7c060247f9161cb3f2dcba6bd6909c81e173e3c5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1852,7 +2370,9 @@
       "statement_count": 1,
       "sql_md5": "ef0360f45369d33a2e9ae88e2e7ff8b2",
       "sql_characters": 4124,
+      "git_sha": "fba8ffdf364cce7f5a00088ee2538ac7cc79e7ab",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1861,7 +2381,9 @@
       "statement_count": 1,
       "sql_md5": "547bc22142856e9b083faf6cbe2d4926",
       "sql_characters": 3135,
+      "git_sha": "508e00474d5589f4f8b76d86222e30378daa6f0c",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1870,7 +2392,9 @@
       "statement_count": 1,
       "sql_md5": "65a24d13c4be807d921ad71bb1e9d84c",
       "sql_characters": 6515,
+      "git_sha": "814d0ecee0e38061100bc3250795c7dc1ab36c16",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1879,7 +2403,9 @@
       "statement_count": 1,
       "sql_md5": "7604ae76a760b40f3be37d37400f0bec",
       "sql_characters": 5178,
+      "git_sha": "32a9c0c1428d9470cdcca25e38ed803d51d26ba0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1888,7 +2414,9 @@
       "statement_count": 1,
       "sql_md5": "14c02065d20677b3ac45ba04f0d46a96",
       "sql_characters": 6793,
+      "git_sha": "6311993987942c90657bea9daad30549f49c87ce",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1897,7 +2425,9 @@
       "statement_count": 1,
       "sql_md5": "0f449f59ea666687af183e2b83710178",
       "sql_characters": 6788,
+      "git_sha": "cc453b762094f42921883a1cfb128e026f4483c4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1906,7 +2436,9 @@
       "statement_count": 1,
       "sql_md5": "a67f46c2aa64a9a96cdae04770ff7134",
       "sql_characters": 6350,
+      "git_sha": "87c8d588b30401ff70ccb564030a899fde21f971",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1915,7 +2447,9 @@
       "statement_count": 1,
       "sql_md5": "6a3557cfe99d6e8aabe71236b634f6ec",
       "sql_characters": 8348,
+      "git_sha": "c010b5c306ce5ade65cf2b7fac70b8ab74389f6e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1924,7 +2458,9 @@
       "statement_count": 1,
       "sql_md5": "29848d47abc0db80577105432c42b01e",
       "sql_characters": 16430,
+      "git_sha": "638c84e29bdfa27f7dc28017fcfea7647c51012e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1933,7 +2469,9 @@
       "statement_count": 1,
       "sql_md5": "0d12b461ee7dbced466a9698ad298156",
       "sql_characters": 8020,
+      "git_sha": "0ca90703ba2f95f5800be2cfce9f4929c93681aa",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1942,7 +2480,9 @@
       "statement_count": 1,
       "sql_md5": "130c371102a752a470b3f1e14a9892a4",
       "sql_characters": 9031,
+      "git_sha": "55aec7fd6ce70b5638601172b06a6bba0f5aec24",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1951,7 +2491,9 @@
       "statement_count": 1,
       "sql_md5": "6412ca5d3b2b875784eab55f785cc37c",
       "sql_characters": 7535,
+      "git_sha": "06846aa18f5a768454494bd0c39611aa4764a292",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1960,7 +2502,9 @@
       "statement_count": 1,
       "sql_md5": "ecb70427b986040d4f14a898a3576a8d",
       "sql_characters": 10288,
+      "git_sha": "294044097f3a0b8f8f2b53a0878d940419832137",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1969,7 +2513,9 @@
       "statement_count": 1,
       "sql_md5": "155bce74cfa6598335d786fc758f50c0",
       "sql_characters": 7439,
+      "git_sha": "0420f5422fb1106ae4f5c41b597b65dc25eafc65",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1978,7 +2524,9 @@
       "statement_count": 1,
       "sql_md5": "b363b8bbb24d7e3964aeb75cad030898",
       "sql_characters": 421,
+      "git_sha": "32abde25422aa6d279b2f3f7574d502c2b4b20ac",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1987,7 +2535,9 @@
       "statement_count": 1,
       "sql_md5": "5ea17369beac8dc83ed74c51e8ad0ab7",
       "sql_characters": 6474,
+      "git_sha": "daa6adde5a75bf3877159df438bfd618a8cf0549",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -1996,7 +2546,9 @@
       "statement_count": 1,
       "sql_md5": "d76022a651e2b6772c4307b69b396473",
       "sql_characters": 5388,
+      "git_sha": "9fa5de2ec44fcf88a493d0f019911bd23b907fd3",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2005,7 +2557,9 @@
       "statement_count": 1,
       "sql_md5": "0e1a67b0b534ae81a9251c9b428cf0b5",
       "sql_characters": 8967,
+      "git_sha": "f99a132817e71ea60e20957757e348e10e88855b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2014,7 +2568,9 @@
       "statement_count": 1,
       "sql_md5": "9f02b5c057c41c503821f45192abc2ae",
       "sql_characters": 6165,
+      "git_sha": "5e92ffc938f3c9620a45c59f37542fe78e3051a1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2023,7 +2579,9 @@
       "statement_count": 1,
       "sql_md5": "b3a83f9a3cba4f94d8096963fbb0e399",
       "sql_characters": 1357,
+      "git_sha": "93bf74de137622639426181a02326783c7b79fc2",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2032,7 +2590,9 @@
       "statement_count": 1,
       "sql_md5": "3636888e60d5bb0725441f6d630c789d",
       "sql_characters": 338,
+      "git_sha": "a2a6c2994522e39133b13657cf52158d1666ff24",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2041,7 +2601,9 @@
       "statement_count": 1,
       "sql_md5": "0ae5ecdaa0d484bc63141a0b21cecf24",
       "sql_characters": 3873,
+      "git_sha": "340e818351b2f4eef5554253af55f1ccebf259a7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2050,7 +2612,9 @@
       "statement_count": 1,
       "sql_md5": "32bab10f20beafc4c1bc7e9e75843d62",
       "sql_characters": 1353,
+      "git_sha": "8bf2e3bb8413913a96ef3dae7dbb20f37e65a042",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2059,7 +2623,9 @@
       "statement_count": 1,
       "sql_md5": "e533a0ef3a2f688c77fa1b73deb51726",
       "sql_characters": 3977,
+      "git_sha": "3aab0d2d70aae6c81e804c4707a21ba7b30d8bbe",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2068,7 +2634,9 @@
       "statement_count": 1,
       "sql_md5": "d0e8330601052b64d0daa91037b5e75c",
       "sql_characters": 847,
+      "git_sha": "907d6c4f1da5a04b64ca83cb8832e54245a82d44",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2077,7 +2645,9 @@
       "statement_count": 1,
       "sql_md5": "0182662d6ccefbea37ea6c8837ecf749",
       "sql_characters": 2184,
+      "git_sha": "dd63d52f872bdbd7086f8438f2652a112705d54f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2086,7 +2656,9 @@
       "statement_count": 1,
       "sql_md5": "96255a31600e5fa4575ae2fe20966512",
       "sql_characters": 3032,
+      "git_sha": "f02f3891169f808910f48dcb31c6e857123a5e32",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2095,7 +2667,9 @@
       "statement_count": 1,
       "sql_md5": "663eb78033a95f565cd017d553fdf6e3",
       "sql_characters": 6384,
+      "git_sha": "5db479bce3a0622957201d1b9ea49ffeb834d2d6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2104,7 +2678,9 @@
       "statement_count": 1,
       "sql_md5": "834fa29ddf181950d9e6ae9883b5ffea",
       "sql_characters": 14133,
+      "git_sha": "4cc5d0bd34e82d907a21fe390cfa5872cce5294e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2113,7 +2689,9 @@
       "statement_count": 1,
       "sql_md5": "4693c45b86bb4441e90191749326c02b",
       "sql_characters": 6417,
+      "git_sha": "6ae11afa1f157abf6c9f2c0fa1241fda6e144312",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2122,7 +2700,9 @@
       "statement_count": 1,
       "sql_md5": "719a3ec0c4e1e46e3736a14bbd7d22f9",
       "sql_characters": 4867,
+      "git_sha": "ffd1ec798098950895900fb4200fc267ff08c45f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2131,7 +2711,9 @@
       "statement_count": 1,
       "sql_md5": "c68381cf90e32769c481ed932f85f0ca",
       "sql_characters": 4109,
+      "git_sha": "a3efa6d1e15a305013d6480a4c821f2a1377318d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2140,7 +2722,9 @@
       "statement_count": 1,
       "sql_md5": "5af07863e7f44ec57151a819b0c1d7f0",
       "sql_characters": 7928,
+      "git_sha": "2649d2ca65f5fb216f0fe035e33742c9e1627d20",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2149,7 +2733,9 @@
       "statement_count": 1,
       "sql_md5": "ea279d91bdc215b782beca47f9c03fe3",
       "sql_characters": 9183,
+      "git_sha": "5c21a2931a409dd085559ad2cf93b6ed981b589a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2158,7 +2744,9 @@
       "statement_count": 1,
       "sql_md5": "4bfd67a38dc53ca5abde2f7d5990bceb",
       "sql_characters": 635,
+      "git_sha": "56cc45924ee4f95fc59953e9ee50613229a404c9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2167,7 +2755,9 @@
       "statement_count": 1,
       "sql_md5": "b1db5f36d212e062bf752e8a3b574330",
       "sql_characters": 2816,
+      "git_sha": "b72bb4af94f0058dcc2b4a7a0a220f9e00ca6d93",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2176,7 +2766,9 @@
       "statement_count": 1,
       "sql_md5": "9420cdbbe2fa8aa2e922202631f45f5f",
       "sql_characters": 3147,
+      "git_sha": "64de159fdfad6ed287a03b4d1ff38df1bdcb9e5f",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2185,7 +2777,9 @@
       "statement_count": 1,
       "sql_md5": "f323f388336776c95bc43b969f1c70a2",
       "sql_characters": 2525,
+      "git_sha": "b9fe3c6d9991eab3fac1e79f8424fbec3c4117ec",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2194,7 +2788,9 @@
       "statement_count": 1,
       "sql_md5": "b4695b8cc7474a8f73801f432ff78d76",
       "sql_characters": 539,
+      "git_sha": "633f12ddf60a7fc63751f2aee00dc546e93f7f8b",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2203,7 +2799,9 @@
       "statement_count": 1,
       "sql_md5": "0fd4e4a71f01e26d129c7d712d20d510",
       "sql_characters": 122,
+      "git_sha": "37f551f365fc0d0152db7306977cf437f2125433",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2212,7 +2810,9 @@
       "statement_count": 1,
       "sql_md5": "28905fd41d3447c2b714334f3047d7a4",
       "sql_characters": 1232,
+      "git_sha": "b7d109894aba7e0d599adf15ef6f4f920109f502",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2221,7 +2821,9 @@
       "statement_count": 1,
       "sql_md5": "d3f3ca4dc2eb0e598002d7c68f56725f",
       "sql_characters": 439,
+      "git_sha": "a04ccad501994491580dc4936bbe5024a97ad7f6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2230,7 +2832,9 @@
       "statement_count": 1,
       "sql_md5": "0bc05349f6f2425a473125680f4cb513",
       "sql_characters": 505,
+      "git_sha": "2766b44ad687ae0fc554ee111cd30a7c3ec35bc6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2239,7 +2843,9 @@
       "statement_count": 1,
       "sql_md5": "c64a8526a2f8e2b04bacd8c0ec989e7c",
       "sql_characters": 240,
+      "git_sha": "c7de87378f9ef43ca5c18bd28a1b1266e62ef217",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2248,7 +2854,9 @@
       "statement_count": 1,
       "sql_md5": "d13811e35ecb48c9b8058f993a754d32",
       "sql_characters": 2561,
+      "git_sha": "0ea7d07ec766deeb0a6116aae48e65b63f92e357",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2257,7 +2865,9 @@
       "statement_count": 1,
       "sql_md5": "34b719323f6bd28b40e3b1c33b70dcbf",
       "sql_characters": 13423,
+      "git_sha": "6aa2052c98455a1af3b44d721ba5cfb6101f1569",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2266,7 +2876,9 @@
       "statement_count": 1,
       "sql_md5": "74914876fe462d4c26c6aa8782ff3df6",
       "sql_characters": 130,
+      "git_sha": "a8fb869725219f23751bd19a888096182938f64d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2275,7 +2887,9 @@
       "statement_count": 1,
       "sql_md5": "172fbfeee67baba940e3fab5eb2cbe4f",
       "sql_characters": 1663,
+      "git_sha": "7715c3a13dd560acd2a005c925e2da237c6fc2d5",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2284,7 +2898,9 @@
       "statement_count": 1,
       "sql_md5": "c0d9fd32238c5bad410d8db7a5fbd922",
       "sql_characters": 428,
+      "git_sha": "d10d3428f53bcdaceef6c1302de347c286d9df54",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2293,7 +2909,9 @@
       "statement_count": 1,
       "sql_md5": "a58e482185c2bf30ccc50bcd5b5d45a2",
       "sql_characters": 1682,
+      "git_sha": "fb74cb40351f21ff67ea6ebdf46bd7d7dfb5fff1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2302,7 +2920,9 @@
       "statement_count": 1,
       "sql_md5": "6ab1fe8345cc762c366d77deed095478",
       "sql_characters": 823,
+      "git_sha": "52787a9533fc1a42f3624a59589327cf42e93b39",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2311,7 +2931,9 @@
       "statement_count": 1,
       "sql_md5": "250feb2f695e161bcf59e23de1addbf0",
       "sql_characters": 735,
+      "git_sha": "2efadadb046a2e8b0d55cbdb95ef3757468ec229",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2320,7 +2942,9 @@
       "statement_count": 1,
       "sql_md5": "a2184dee3a93fe906f13ac5cc4fc1c84",
       "sql_characters": 2706,
+      "git_sha": "41ad4ce9cae2ae19afd18c5cb64528f8355f685e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2329,7 +2953,9 @@
       "statement_count": 1,
       "sql_md5": "976071f65348726ce1ca457689a4301f",
       "sql_characters": 398,
+      "git_sha": "87d36c44aab9b755b707d4abe123195e91dfc40e",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2338,7 +2964,9 @@
       "statement_count": 1,
       "sql_md5": "0deba171f9b1055041dcdb9d8cda53ae",
       "sql_characters": 453,
+      "git_sha": "c6f089ccedd09a1abf145862e413b86e0c7862b4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2347,7 +2975,9 @@
       "statement_count": 1,
       "sql_md5": "968a82a097bc0df690c5cdad7405077f",
       "sql_characters": 943,
+      "git_sha": "0b64d52982290f17ee03a749e23c17a93d53129d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2356,7 +2986,9 @@
       "statement_count": 1,
       "sql_md5": "7e61323829ae641a0a7e7ffe4ececcbc",
       "sql_characters": 295,
+      "git_sha": "de5164535137d1f39c6a9fb617ca69f8ef18b817",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2365,7 +2997,9 @@
       "statement_count": 1,
       "sql_md5": "55129cd6437786029538554139849f93",
       "sql_characters": 3414,
+      "git_sha": "4078960360025ddeaca929ec2333fe165e4b97ea",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2374,7 +3008,9 @@
       "statement_count": 1,
       "sql_md5": "e835d869b88a4e7ab8b65dc1f29b734f",
       "sql_characters": 5650,
+      "git_sha": "6f17d0af4ce2fc9772ce586f6600271b2ceccce0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2383,7 +3019,9 @@
       "statement_count": 1,
       "sql_md5": "0783dc894acfa4d2b045d86fc55c78ba",
       "sql_characters": 419,
+      "git_sha": "3d10b1b307449ea7e8d5a86e351e97b01a2b7475",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2392,7 +3030,9 @@
       "statement_count": 1,
       "sql_md5": "32c39be97a04ba3ceb71ffa1ceb2128f",
       "sql_characters": 316,
+      "git_sha": "376205379068e589c5cfc7b2ed5cfd52d7d92165",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2401,7 +3041,9 @@
       "statement_count": 1,
       "sql_md5": "7e565f9bd526dbda698aa22b1d3ee2c2",
       "sql_characters": 1899,
+      "git_sha": "73e9ee2570615da5ceac1209ad57122d3a0bff95",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2410,7 +3052,9 @@
       "statement_count": 1,
       "sql_md5": "200bcfb87db64c41cee0a42a995be5c7",
       "sql_characters": 667,
+      "git_sha": "2c47d937da1d434b2f5d31b9aaf6a8b7fd3b73e9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2419,7 +3063,9 @@
       "statement_count": 1,
       "sql_md5": "ddd6c4862c43a114aaa9d3d42d0840ca",
       "sql_characters": 1463,
+      "git_sha": "f796552798ad7e7ed62124946d7a7c733cc0cac6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2428,7 +3074,9 @@
       "statement_count": 1,
       "sql_md5": "9c6117b67b8297c65040f7bf83172590",
       "sql_characters": 1416,
+      "git_sha": "7d5f33f136dd89372a9578a645760efa37790e68",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2437,7 +3085,9 @@
       "statement_count": 1,
       "sql_md5": "46a8c955985d68d42761804c23bc0cb0",
       "sql_characters": 368,
+      "git_sha": "f9d02c33aeccf277953536b9f47750fcfd1dfe62",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2446,7 +3096,9 @@
       "statement_count": 1,
       "sql_md5": "cbec10cfdcca05fcfa542ede168f7492",
       "sql_characters": 383,
+      "git_sha": "d3a60a8bd407fd3987f19f5132deec841aa88cff",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2455,7 +3107,9 @@
       "statement_count": 1,
       "sql_md5": "b0c5a62215cbe711e760453fb2c0c7c0",
       "sql_characters": 3606,
+      "git_sha": "cb60c84751eff08fb5ac5dce1684877fc8da5fb3",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2464,7 +3118,9 @@
       "statement_count": 1,
       "sql_md5": "c5c247089789d1fc897108058163569a",
       "sql_characters": 4290,
+      "git_sha": "bb5a01290a134777e801ff9b8c3496c74eeb5c53",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2473,7 +3129,9 @@
       "statement_count": 1,
       "sql_md5": "e29c14ce5f6d10a64246879fab86aab1",
       "sql_characters": 4001,
+      "git_sha": "459953420bd8f45980487beefb75ed2fece552c4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2482,7 +3140,9 @@
       "statement_count": 1,
       "sql_md5": "a574b5d3e0ed331ae27cfbf91ab7137c",
       "sql_characters": 9592,
+      "git_sha": "478c0e7193c03cb9780438de1d7cec9cc338c86d",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2491,7 +3151,9 @@
       "statement_count": 1,
       "sql_md5": "1e232921b0de799cce0fa33bd64c1210",
       "sql_characters": 8102,
+      "git_sha": "a314b9a02b850d0007254bfb8d36f89141f1f36a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2500,7 +3162,9 @@
       "statement_count": 1,
       "sql_md5": "e92d92e5f7447e86982234fe9cdead68",
       "sql_characters": 10242,
+      "git_sha": "990d718bb58a33978578d4543dda9f8c7924148a",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2509,7 +3173,9 @@
       "statement_count": 1,
       "sql_md5": "32ad1e17264d5f62406d0f835fd9f192",
       "sql_characters": 814,
+      "git_sha": "d5037fca5ec7882c67eef53e485243aae4ae1d43",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2518,7 +3184,9 @@
       "statement_count": 1,
       "sql_md5": "4e440a7a9e52340b0748fd004f311ef0",
       "sql_characters": 3086,
+      "git_sha": "7750601f5ff948012b9570dd54b4208143c0f833",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2527,7 +3195,9 @@
       "statement_count": 1,
       "sql_md5": "fa674d9630fb80ba90ed18858faa1c9f",
       "sql_characters": 5425,
+      "git_sha": "0c50cd9d7293fdc5e94c8b08d9630e5e7f722af8",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2536,7 +3206,9 @@
       "statement_count": 1,
       "sql_md5": "7708d3dac57cb43fe026a158422397e7",
       "sql_characters": 3866,
+      "git_sha": "8733bcb4550e3c5e28d6acbedcdfc622d7dea770",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2545,7 +3217,9 @@
       "statement_count": 1,
       "sql_md5": "10d3f065668113a386541aefc3978666",
       "sql_characters": 321,
+      "git_sha": "3f329b47497990ffbfdf7bf1df6dba8d966c1515",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2554,7 +3228,9 @@
       "statement_count": 1,
       "sql_md5": "addc6a38c03e4b6fdb0965d5ead1d538",
       "sql_characters": 8136,
+      "git_sha": "7e6fb76e9d2ea109d10aa7bc18381fced8906644",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2563,7 +3239,9 @@
       "statement_count": 1,
       "sql_md5": "10b3f7f330efe2e90befd798d7d3847b",
       "sql_characters": 745,
+      "git_sha": "b2d7273f6f08c85e42429c7cc35b445de6d6d1fa",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2572,7 +3250,9 @@
       "statement_count": 1,
       "sql_md5": "e1c87f380ef338c60f4d188fe860d7c4",
       "sql_characters": 284,
+      "git_sha": "744d8bd074c36b709688688c8951230f6404cee0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2581,7 +3261,9 @@
       "statement_count": 1,
       "sql_md5": "61e48992c66b5a378476807edf77f2cd",
       "sql_characters": 7485,
+      "git_sha": "54c014723f4ad93daea9ec1a3f4739c84ef95fd3",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2590,7 +3272,9 @@
       "statement_count": 1,
       "sql_md5": "3aaf6eef0c75dda6c9dbe445b23d0680",
       "sql_characters": 86,
+      "git_sha": "06024e2b9cf64e6ac737c0f0b268fe2b26920039",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2599,7 +3283,9 @@
       "statement_count": 1,
       "sql_md5": "83583b8af24c81025b667909515a688f",
       "sql_characters": 4042,
+      "git_sha": "5d07ee46fefa7ad03472f4ad062bf8419a2f1228",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2608,7 +3294,9 @@
       "statement_count": 1,
       "sql_md5": "2277a1ba585d1a59e30ecd3bb4b40f8e",
       "sql_characters": 169,
+      "git_sha": "8f080053caa357b359e28c7b63cdd05d7e0eb331",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2617,7 +3305,9 @@
       "statement_count": 1,
       "sql_md5": "20f09644a9065ad894d4cd7d292f8bf3",
       "sql_characters": 427,
+      "git_sha": "2a9a5f7f4b0959dcb0f2c3d1bee781fc36ef2ae9",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2626,7 +3316,9 @@
       "statement_count": 1,
       "sql_md5": "17d07f01d54ab6427f806e0f51bfab84",
       "sql_characters": 6516,
+      "git_sha": "0e5356f7de37429ed3cc4df777b7ebaf5711a0d1",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2635,7 +3327,9 @@
       "statement_count": 1,
       "sql_md5": "c20a564f55630a2471bc35230274e68e",
       "sql_characters": 4791,
+      "git_sha": "bf9009c6fb0cdee2c603e6ed82168ad50d1c9788",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2644,7 +3338,9 @@
       "statement_count": 1,
       "sql_md5": "e7fb5f1c7af4fde22e11078220ae84dc",
       "sql_characters": 164,
+      "git_sha": "521ab14d69c97926bd6e07f679fa38617dd2cfa0",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2653,7 +3349,9 @@
       "statement_count": 1,
       "sql_md5": "d5d14cc2d88f8a1f2044e3a4ebf5020e",
       "sql_characters": 9810,
+      "git_sha": "779a3b155a8222b6f005abb9e9eff3766c5ec2d7",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2662,7 +3360,9 @@
       "statement_count": 1,
       "sql_md5": "46704fa7b3ffbe06ea158b1b8ea64134",
       "sql_characters": 10542,
+      "git_sha": "094d6b66a1149566b396a235964795125a30d9ec",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2671,10 +3371,12 @@
       "statement_count": 1,
       "sql_md5": "eff01106e2d7d64aad20d7893d1b85ec",
       "sql_characters": 440,
+      "git_sha": "a9f1c2584cfe01f74bc8ffa1ccf95120577f5ae1",
       "matching_version_paths": [
         "supabase/migrations/20260901055651_fix_live_member_activity_end_type.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260902010556",
@@ -2682,10 +3384,12 @@
       "statement_count": 1,
       "sql_md5": "ad06a2d151f8e2cf1f37775185434785",
       "sql_characters": 119,
+      "git_sha": "f0927c7ab7da58162ca507cc5f58dadd22c24c33",
       "matching_version_paths": [
         "supabase/migrations/20260902010556_refresh_search_rpc_schema.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260902010640",
@@ -2693,10 +3397,12 @@
       "statement_count": 1,
       "sql_md5": "9d5f71391aff8833c529cc41a25246fd",
       "sql_characters": 267,
+      "git_sha": "3633934ce9065b409fb6d6251e46ccccffc7b28c",
       "matching_version_paths": [
         "supabase/migrations/20260902010640_fix_search_rpc_extension_path.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20260903095015",
@@ -2704,10 +3410,12 @@
       "statement_count": 1,
       "sql_md5": "4c67b5970a0645e424ce60c161938f33",
       "sql_characters": 56,
+      "git_sha": "b08540960c6c1e6aab1ed2b9e237ed819750b9f9",
       "matching_version_paths": [
         "supabase/migrations/20260903095015_remove_redundant_watch_likes_index.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20261126220450",
@@ -2715,7 +3423,9 @@
       "statement_count": 1,
       "sql_md5": "8ae32ac4fec7c9d8abeab1d4bde4ef93",
       "sql_characters": 2841,
+      "git_sha": "b6df5c793f08d0ee50792d82c218bf80b3932433",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2724,7 +3434,9 @@
       "statement_count": 1,
       "sql_md5": "d9edd67ef55885820c4fc6492b892a74",
       "sql_characters": 1323,
+      "git_sha": "4bb8abeddab938db215d880dd9bf06d4f6eb71a4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2733,7 +3445,9 @@
       "statement_count": 1,
       "sql_md5": "1f8f9f7d179d3baca71265637149e6d2",
       "sql_characters": 2100,
+      "git_sha": "33a4425447a814bafbe87369e2e5916568e477d8",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2742,7 +3456,9 @@
       "statement_count": 1,
       "sql_md5": "1d0ce2efcbc319fb7f9381beeee37060",
       "sql_characters": 1339,
+      "git_sha": "52e2c12292257cdcb021c3e9a1436b6da427e2f6",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2751,7 +3467,9 @@
       "statement_count": 1,
       "sql_md5": "60dd76ebe4f24d60af85347ff66707c5",
       "sql_characters": 1087,
+      "git_sha": "bd668d85de624ee7462acbd461948f00dc411080",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2760,7 +3478,9 @@
       "statement_count": 1,
       "sql_md5": "80c2c728c4eb6d59f4bd4c254ba17827",
       "sql_characters": 1854,
+      "git_sha": "09b421023f1ac6e0624b90ccfc21d39d14d456e4",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2769,10 +3489,12 @@
       "statement_count": 1,
       "sql_md5": "1ad9af025c559d33acbf85ca957f2483",
       "sql_characters": 5087,
+      "git_sha": "3f540a120a1544b7dd116ae0567da2e13b93db08",
       "matching_version_paths": [
         "supabase/migrations/20261127114909_v1_elite_career_capability_layer.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20261127121151",
@@ -2780,10 +3502,14 @@
       "statement_count": 1,
       "sql_md5": "bbc783c12e361c0d1814a2a0fe248a31",
       "sql_characters": 22455,
+      "git_sha": "55538f80005c17a3ff30a4b54c6ef00c97c015ea",
       "matching_version_paths": [
         "supabase/migrations/20261127121151_v1_atomic_stripe_and_xp_integrity.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261127121151_v1_atomic_stripe_and_xp_integrity.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261127124051",
@@ -2791,10 +3517,14 @@
       "statement_count": 1,
       "sql_md5": "5382e5480bd1ea3e44aa480b91a57ea3",
       "sql_characters": 38476,
+      "git_sha": "b6347e41b81363ab52a3beaf6edeee76ac5ed253",
       "matching_version_paths": [
         "supabase/migrations/20261127124051_v1_verified_xp_paid_inventory_and_refund_review.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261127124051_v1_verified_xp_paid_inventory_and_refund_review.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128011207",
@@ -2802,10 +3532,14 @@
       "statement_count": 1,
       "sql_md5": "5a800121670f3ca31181a8e20f38583e",
       "sql_characters": 16102,
+      "git_sha": "b4ff240eeec5116ef884ecafcca76862d2ff400c",
       "matching_version_paths": [
         "supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128011207_v1_profile_authority_full_store_refund.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128013608",
@@ -2813,10 +3547,14 @@
       "statement_count": 1,
       "sql_md5": "ec7141cff6ee747af585d4ce2463410b",
       "sql_characters": 12108,
+      "git_sha": "a8f66406f3f8ae11efc086c499db7b3b44ff8ea6",
       "matching_version_paths": [
         "supabase/migrations/20261128013608_v1_live_watch_read_boundaries.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128013608_v1_live_watch_read_boundaries.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128013720",
@@ -2824,10 +3562,14 @@
       "statement_count": 1,
       "sql_md5": "a1a2053decf715ee94228cdc156057cd",
       "sql_characters": 3385,
+      "git_sha": "ab5ffbe6080541faf3878a31d65c86ee4e6d917a",
       "matching_version_paths": [
         "supabase/migrations/20261128013720_v1_media_policy_role_isolation.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128013720_v1_media_policy_role_isolation.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128013740",
@@ -2835,10 +3577,14 @@
       "statement_count": 1,
       "sql_md5": "429349d8024667b4aa9c97393d09aa19",
       "sql_characters": 1808,
+      "git_sha": "a1ddd278b22a65bc1158d54ff7b9aaecba6d2bfd",
       "matching_version_paths": [
         "supabase/migrations/20261128013740_v1_media_policy_private_access_helper.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128013740_v1_media_policy_private_access_helper.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128014456",
@@ -2846,10 +3592,14 @@
       "statement_count": 1,
       "sql_md5": "313a45d7ad3b262815ca9a05196b5a3b",
       "sql_characters": 20144,
+      "git_sha": "879c6a7c487b27f1e3f6c5d08d7d91840f7adfc4",
       "matching_version_paths": [
         "supabase/migrations/20261128014456_v1_search_visibility_and_trending_privacy.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128014456_v1_search_visibility_and_trending_privacy.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128015123",
@@ -2857,10 +3607,14 @@
       "statement_count": 1,
       "sql_md5": "ac1a8c97b2654148d2bbe77f3a334f7f",
       "sql_characters": 8771,
+      "git_sha": "69fa8ae8b57d5aaa4d9ea559d3efe247b21a1677",
       "matching_version_paths": [
         "supabase/migrations/20261128015123_v1_game_session_and_score_constraint_integrity.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128015123_v1_game_session_and_score_constraint_integrity.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128020506",
@@ -2868,10 +3622,14 @@
       "statement_count": 1,
       "sql_md5": "e82ed1af2553d03b0aa2e0bf360e07cb",
       "sql_characters": 19091,
+      "git_sha": "6d4b42be0dad8ee4ff3d1d22cb2947c109390640",
       "matching_version_paths": [
         "supabase/migrations/20261128020506_v1_canonical_game_xp_and_stale_session_reconciliation.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128020506_v1_canonical_game_xp_and_stale_session_reconciliation.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128020559",
@@ -2879,10 +3637,14 @@
       "statement_count": 1,
       "sql_md5": "d7e5034b4e04187623d931b30508f1e3",
       "sql_characters": 4962,
+      "git_sha": "d08ee9205083677f75ea67d46c33dcc7d52deb0e",
       "matching_version_paths": [
         "supabase/migrations/20261128020559_v1_correct_activity_predicate_precedence.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128020559_v1_correct_activity_predicate_precedence.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128021152",
@@ -2890,10 +3652,14 @@
       "statement_count": 1,
       "sql_md5": "835004cac1e1d446b2334f5506ed1559",
       "sql_characters": 4390,
+      "git_sha": "066865376b8ba0ecbba8cee9edf1010fe632f420",
       "matching_version_paths": [
         "supabase/migrations/20261128021152_v1_store_catalog_integrity_and_retired_xp_queue.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128021152_v1_store_catalog_integrity_and_retired_xp_queue.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128021246",
@@ -2901,10 +3667,14 @@
       "statement_count": 1,
       "sql_md5": "e037699181568fe3a3fdd39fdf9c3295",
       "sql_characters": 3938,
+      "git_sha": "1eb622f469b7534b5fa01f509e5b4d12d72331db",
       "matching_version_paths": [
         "supabase/migrations/20261128021246_v1_store_order_schema_alignment.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128021246_v1_store_order_schema_alignment.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261128031745",
@@ -2912,10 +3682,14 @@
       "statement_count": 1,
       "sql_md5": "06f04a5289eab468491d2294e2b4ee6a",
       "sql_characters": 4475,
+      "git_sha": "06a970e11b354d6eb5771c19c5a4cc2ba6492239",
       "matching_version_paths": [
         "supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261128031745_v1_evolution_room_membership_guard.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261209232455",
@@ -2923,10 +3697,14 @@
       "statement_count": 1,
       "sql_md5": "bdf9bc1adda41609628ec54a50cbfaa7",
       "sql_characters": 926,
+      "git_sha": "9d215bc717cff248cfcf12cf84b1d5893c0601bd",
       "matching_version_paths": [
         "supabase/migrations/20261209232455_v1_public_truncate_privilege_boundary.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261209232455_v1_public_truncate_privilege_boundary.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261211235349",
@@ -2934,10 +3712,12 @@
       "statement_count": 1,
       "sql_md5": "701405821ee33a83195332d2160433c1",
       "sql_characters": 669,
+      "git_sha": "c34b04ac516427ccaa1171d10be91cc126e56f67",
       "matching_version_paths": [
         "supabase/migrations/20261211235349_v1_live_authoritative_rpc_write_boundary.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20261212000858",
@@ -2945,10 +3725,12 @@
       "statement_count": 1,
       "sql_md5": "60002cbd228373d14bc207d2c20da177",
       "sql_characters": 2489,
+      "git_sha": "97131fb4d596aab1a94cfad0d546ed1396a4f819",
       "matching_version_paths": [
         "supabase/migrations/20261212000858_v1_store_checkout_v2_guard.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [],
+      "status": "version_present_content_differs"
     },
     {
       "version": "20261212135629",
@@ -2956,7 +3738,9 @@
       "statement_count": 1,
       "sql_md5": "c58efbcbd9a2b7df63373cf93a2ab641",
       "sql_characters": 6789,
+      "git_sha": "60ab7669fa2b8a1888dc9e0946804d2a73ebdfeb",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2965,7 +3749,9 @@
       "statement_count": 1,
       "sql_md5": "d644df9d6ee64dd3a7968a26b5cfe6a2",
       "sql_characters": 7523,
+      "git_sha": "dec702e4a1c2b1c03100f53eabcd6b637bc78c38",
       "matching_version_paths": [],
+      "exact_content_paths": [],
       "status": "not_archived"
     },
     {
@@ -2974,10 +3760,14 @@
       "statement_count": 1,
       "sql_md5": "e0d92d55d196f2082f3b2490125c2f55",
       "sql_characters": 6480,
+      "git_sha": "99e67d1b3d6abb0d70970aa120aea46533b372c7",
       "matching_version_paths": [
         "supabase/migrations/20261212233845_rb_dash_listings_bookings_and_approved_quotes.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/migrations/20261212233845_rb_dash_listings_bookings_and_approved_quotes.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261213004859",
@@ -2985,10 +3775,14 @@
       "statement_count": 1,
       "sql_md5": "a960a344c3018fe959546a89b88e0527",
       "sql_characters": 38972,
+      "git_sha": "d26317c8cefd038920595f8c9910135535555a52",
       "matching_version_paths": [
         "supabase/recovery/20261213004859_v1_recover_verified_canonical_xp_and_live_contracts.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/recovery/20261213004859_v1_recover_verified_canonical_xp_and_live_contracts.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261213005959",
@@ -2996,10 +3790,14 @@
       "statement_count": 1,
       "sql_md5": "c595f158ef5363e83237b5124ffcc956",
       "sql_characters": 3041,
+      "git_sha": "c6c20a3ba3e6ae5c9eb0313a9e9af2c668174d54",
       "matching_version_paths": [
         "supabase/recovery/20261213005959_v1_live_financial_write_boundary.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/recovery/20261213005959_v1_live_financial_write_boundary.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261213010515",
@@ -3007,10 +3805,14 @@
       "statement_count": 1,
       "sql_md5": "6359303eed7d0b8c1417d5d32723ca24",
       "sql_characters": 19172,
+      "git_sha": "221d7dc415defe885a9e90c2e03c28e130a25456",
       "matching_version_paths": [
         "supabase/recovery/20261213010515_v1_recover_academy_verified_certificate_xp.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/recovery/20261213010515_v1_recover_academy_verified_certificate_xp.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261213011235",
@@ -3018,10 +3820,14 @@
       "statement_count": 1,
       "sql_md5": "43152d8d2529c030192ab7a77dd8445f",
       "sql_characters": 31703,
+      "git_sha": "4ba2e54f107164bd592c7cbcd1e779b2a23bc3ed",
       "matching_version_paths": [
         "supabase/recovery/20261213011235_v1_recover_private_messages_and_classroom_contracts.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/recovery/20261213011235_v1_recover_private_messages_and_classroom_contracts.sql"
+      ],
+      "status": "exact_git_blob_match"
     },
     {
       "version": "20261213012701",
@@ -3029,10 +3835,14 @@
       "statement_count": 1,
       "sql_md5": "767ee3e1a8fff342ae32bca007aa0031",
       "sql_characters": 7931,
+      "git_sha": "fcd08386c5dae5c3655746df913204c01626f465",
       "matching_version_paths": [
         "supabase/recovery/20261213012701_v1_recover_verified_runner_room_scores.sql"
       ],
-      "status": "version_present_content_not_reverified"
+      "exact_content_paths": [
+        "supabase/recovery/20261213012701_v1_recover_verified_runner_room_scores.sql"
+      ],
+      "status": "exact_git_blob_match"
     }
   ]
 }
