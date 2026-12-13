@@ -135,25 +135,58 @@ try{
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
      await p.setViewportSize({width:390,height:844});await p.locator('#start').click();await p.locator('#buy1').click();assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);await p.locator('#sell1').click();assert.match(await p.locator('#portfolio').innerText(),/No positions/);await p.locator('#next').click();assert.equal(await p.locator('#day').innerText(),'2');
    }
-   if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam'].includes(game.slug)){
+   if(game.slug==='smoke-room-cards'){
+     const mini=p.locator('#rb-omni-mini'),stand=p.locator('#stand'),deal=p.locator('#deal');
+     const active=()=>p.locator('#app').getAttribute('data-gameplay-active');
+     const forceHand=async natural=>{
+       // Override only the next offline fixture deal, never production randomness.
+       // Fisher–Yates: swap the last slot with the clubs Ace for A+Q, or
+       // leave slots in place for K+Q. Both leave the dealer a 20.
+       await deal.evaluate((button,ace)=>{
+         button.addEventListener('click',()=>{
+           const random=Math.random;let first=true;
+           const fixtureRandom=()=>{const draw=ace&&first?39.5/52:.999999;first=false;return draw;};
+           Math.random=fixtureRandom;
+           const restore=()=>{if(Math.random===fixtureRandom)Math.random=random;};
+           // A trusted browser click may run microtasks between listeners.
+           // Restore after the controller's click listener, not in a microtask.
+           button.addEventListener('click',restore,{once:true});
+           setTimeout(restore,0);
+         },{capture:true,once:true});
+       },natural);
+       await deal.click({timeout:5000});
+     };
+     await forceHand(true);
+     assert.equal(await p.locator('#playerScore').textContent(),'21','natural 21 fixture');
+     assert.equal(await active(),'false','natural hand must settle without Stand');
+     assert.equal(await stand.isEnabled(),false);
+     assert.equal(await p.locator('#dealerScore').textContent(),'20','settled hand reveals the dealer');
+     await mini.waitFor({state:'visible',timeout:3500});
+     await forceHand(false);
+     assert.equal(await p.locator('#playerScore').textContent(),'20','ordinary hand fixture');
+     assert.equal(await active(),'true');
+     await mini.waitFor({state:'hidden',timeout:3500});
+     assert.equal(await stand.isEnabled(),true);
+     await stand.click({timeout:5000});
+     assert.equal(await active(),'false','Stand must settle the ordinary hand');
+     assert.equal(await p.locator('#dealerScore').textContent(),'20');
+     assert.equal(await stand.isEnabled(),false);
+     await mini.waitFor({state:'visible',timeout:3500});
+     console.log('Smoke Room Cards PASS: natural 21 auto-settlement and ordinary Stand both restore Mini Omni.');
+   }
+   if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
      const press=async selector=>p.locator(selector).click({timeout:5000});
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
        'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
-       'smoke-room-cards':['#deal'],'market-flip':[]
+       'market-flip':[]
      };
      for(const selector of actions[game.slug]??['#start'])await press(selector);
-     // A natural 21 settles immediately. Check the result as well as an active deal.
-     if(game.slug==='smoke-room-cards'&&await p.locator('#app').getAttribute('data-gameplay-active')==='false'){
-       await mini('visible');
-       assert.equal(await p.locator('#playerScore').textContent(),'21');
-     }else{
-       await mini('hidden');
-       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
-     }
-     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','smoke-room-cards':'#stand','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign'};
+     await mini('hidden');
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign'};
      const end=endings[game.slug];
      if(end){
        await press(end);await mini('visible');
