@@ -1,0 +1,44 @@
+insert into public.game_categories(slug, title, description, icon, sort_order, is_active, metadata)
+values
+  ('arcade', 'Arcade', 'Fast Rich Bizness mini games', '🎮', 10, true, '{"theme":"green-gold"}'::jsonb),
+  ('racing', 'Racing', 'Smoke road racing and ride games', '🏎️', 20, true, '{"theme":"smoke-road"}'::jsonb),
+  ('sports', 'Sports', 'Court, field, gym, golf, and fan games', '🏆', 30, true, '{"theme":"arena"}'::jsonb),
+  ('strategy', 'Strategy', 'Chess, empire, and business strategy', '♟️', 40, true, '{"theme":"boss-moves"}'::jsonb),
+  ('fighting', 'Fighting', 'Hero/villain battles and boss fights', '🥊', 50, true, '{"theme":"villain-hero"}'::jsonb),
+  ('meta', 'Meta Worlds', 'Avatar free roam and portal games', '◇', 60, true, '{"theme":"portal"}'::jsonb),
+  ('music', 'Music Games', 'Beat, DJ, radio, and studio games', '🎧', 70, true, '{"theme":"studio"}'::jsonb),
+  ('party', 'Party', 'Multiplayer rooms and smoke lounge games', '💨', 80, true, '{"theme":"smoke-cloud"}'::jsonb)
+on conflict (slug) do update
+set title = excluded.title, description = excluded.description, icon = excluded.icon, sort_order = excluded.sort_order, is_active = true, metadata = excluded.metadata, updated_at = now();
+
+insert into public.games(category_id, slug, title, description, game_type, platform_type, play_url, stream_url, cover_url, thumbnail_url, logo_url, trailer_url, developer_name, rating, is_active, is_featured, is_tournament_enabled, is_cash_enabled, is_stream_enabled, is_meta_enabled, total_plays, high_score, active_players, color_theme, visual_style, metadata)
+select c.id, g.slug, g.title, g.description, g.game_type, 'web', g.play_url, g.stream_url, null, null, null, null, 'Rich Bizness', 'everyone', true, g.is_featured, g.tournament, g.cash, true, g.meta_enabled, 0, 0, 0, g.color_theme, g.visual_style, g.metadata
+from (values
+  ('arcade','smoke-tap','Smoke Tap','Tap the smoke bursts, chain combos, and stack Rich Points.','arcade','/gaming.html?game=smoke-tap',null,true,false,true,true,'neon','cinematic','{"controls":"tap","xp_event":"game_move","difficulty":"easy"}'::jsonb),
+  ('arcade','cash-rain-catcher','Cash Rain Catcher','Catch falling cash, dodge broke clouds, and run up the score.','arcade','/gaming.html?game=cash-rain-catcher',null,true,false,true,true,'green-gold','arcade-glow','{"controls":"drag","xp_event":"game_score_submit"}'::jsonb),
+  ('arcade','portal-dash','Portal Dash','Jump through Rich Bizness portals before the timer burns out.','arcade','/gaming.html?game=portal-dash',null,true,false,true,true,'green-gold','portal-runner','{"controls":"tap","meta_link":true}'::jsonb),
+  ('racing','money-road-racer','Money Road Racer','Ride the money road through smoke clouds and neon city traffic.','racing','/gaming.html?game=money-road-racer',null,true,true,true,true,'green-gold','3d-road','{"controls":"swipe","vehicle":"rich-ride"}'::jsonb),
+  ('racing','smoke-cloud-drift','Smoke Cloud Drift','Drift through green-gold corners and hit boost zones.','racing','/gaming.html?game=smoke-cloud-drift',null,false,true,true,true,'neon','drift','{"controls":"tilt","boost":"smoke"}'::jsonb),
+  ('sports','rich-court-king','Rich Court King','Basketball shots, streaks, and arena takeover.','sports','/gaming.html?game=rich-court-king',null,true,true,true,true,'orange','arena','{"sport":"basketball","mode":"streak"}'::jsonb),
+  ('sports','diamond-bat-flip','Diamond Bat Flip','Baseball timing game with clip-worthy home runs.','sports','/gaming.html?game=diamond-bat-flip',null,false,true,true,true,'gold','stadium','{"sport":"baseball","mode":"timing"}'::jsonb),
+  ('sports','golf-green-gold','Golf Green Gold','Mini golf on floating Rich Bizness greens.','sports','/gaming.html?game=golf-green-gold',null,false,true,true,true,'green-gold','mini-golf','{"sport":"golf","mode":"precision"}'::jsonb),
+  ('sports','gym-grind-reps','Gym Grind Reps','Tap reps, build stamina, and unlock gym rank titles.','sports','/gaming.html?game=gym-grind-reps',null,false,false,true,true,'green','gym','{"sport":"gym","mode":"reps"}'::jsonb),
+  ('strategy','rich-chess-boss','Rich Chess Boss','Smoke-cloud chess with boss move highlights.','strategy','/gaming.html?game=rich-chess-boss',null,true,true,true,true,'green-gold','boardroom','{"pieces":"rb","mode":"strategy"}'::jsonb),
+  ('strategy','empire-builder','Empire Builder','Build businesses, stack balance, upgrade your empire.','strategy','/gaming.html?game=empire-builder',null,true,true,true,true,'gold','tycoon','{"economy":true,"store_link":true}'::jsonb),
+  ('fighting','hero-villain-showdown','Hero Villain Showdown','Anime hero/villain boss fight with smoke burst specials.','fighting','/gaming.html?game=hero-villain-showdown',null,true,true,true,true,'purple-gold','anime-battle','{"modes":["hero","villain"],"special":"smoke-burst"}'::jsonb),
+  ('fighting','boss-walk-battle','Boss Walk Battle','Walk into the room, charge aura, and battle the boss.','fighting','/gaming.html?game=boss-walk-battle',null,false,true,true,true,'green-gold','street-boss','{"motion":"boss-walk","avatar_link":true}'::jsonb),
+  ('meta','avatar-free-roam','Avatar Free Roam','Move your avatar through portals, rooms, live TV, and games.','simulation','/meta.html',null,true,false,true,true,'green-gold','free-roam','{"uses":"meta_avatars.position","world":"portal"}'::jsonb),
+  ('meta','portal-room-rush','Portal Room Rush','Race between meta rooms and collect portal energy.','simulation','/gaming.html?game=portal-room-rush',null,false,true,true,true,'green-gold','portal-room','{"rooms":true,"meta_link":true}'::jsonb),
+  ('music','beat-smoke-studio','Beat Smoke Studio','Hit beat pads, make loops, and trigger studio smoke FX.','arcade','/gaming.html?game=beat-smoke-studio',null,true,false,true,true,'cyan','studio','{"audio":true,"music_link":true}'::jsonb),
+  ('music','dj-radio-run','DJ Radio Run','Keep the radio live by matching waves and drops.','arcade','/gaming.html?game=dj-radio-run',null,false,false,true,true,'cyan','radio','{"radio_link":true,"waveform":true}'::jsonb),
+  ('party','bizness-party-room','Bizness Party Room','Multiplayer party room linked to We Fire TV.','party','/gaming.html?game=bizness-party-room','/live.html',true,true,true,true,'green-gold','party-room','{"livekit":"Bizness Party","watch":"WE FIRE TV"}'::jsonb),
+  ('party','smoke-room-cards','Smoke Room Cards','Fast party card game for lounge rooms and DMs.','party','/gaming.html?game=smoke-room-cards',null,false,true,true,true,'green','cards','{"dm_link":true,"reaction":"smoke"}'::jsonb),
+  ('arcade','rich-runner','Rich Runner','Side-scroll through the city collecting coins and avoiding lag.','arcade','/gaming.html?game=rich-runner',null,false,false,true,true,'green-gold','runner','{"controls":"jump","speed":"fast"}'::jsonb),
+  ('arcade','vault-unlock','Vault Unlock','Crack the Rich vault pattern before time runs out.','arcade','/gaming.html?game=vault-unlock',null,false,false,true,true,'gold','puzzle','{"mode":"pattern","reward":"unlock"}'::jsonb),
+  ('strategy','market-flip','Market Flip','Buy low, sell high, and flip digital drops.','strategy','/gaming.html?game=market-flip',null,false,true,true,true,'gold','market','{"store_link":true,"economy":true}'::jsonb),
+  ('fighting','smoke-burst-arena','Smoke Burst Arena','Charge aura, dodge, strike, and unleash smoke burst finishers.','fighting','/gaming.html?game=smoke-burst-arena',null,true,true,true,true,'green-gold','arena-fight','{"special":"smoke-burst","pvp":true}'::jsonb),
+  ('racing','treehouse-ride','Treehouse Ride','Ride up the money road to the Rich Bizness treehouse.','racing','/gaming.html?game=treehouse-ride',null,true,false,true,true,'green-gold','treehouse','{"route":"money-road","destination":"treehouse"}'::jsonb)
+) as g(category_slug, slug, title, description, game_type, play_url, stream_url, is_featured, tournament, cash, meta_enabled, color_theme, visual_style, metadata)
+join public.game_categories c on c.slug = g.category_slug
+on conflict (slug) do update
+set category_id = excluded.category_id, title = excluded.title, description = excluded.description, game_type = excluded.game_type, platform_type = excluded.platform_type, play_url = excluded.play_url, stream_url = excluded.stream_url, developer_name = 'Rich Bizness', rating = 'everyone', is_active = true, is_featured = excluded.is_featured, is_tournament_enabled = excluded.is_tournament_enabled, is_cash_enabled = excluded.is_cash_enabled, is_stream_enabled = true, is_meta_enabled = excluded.is_meta_enabled, color_theme = excluded.color_theme, visual_style = excluded.visual_style, metadata = excluded.metadata, updated_at = now();

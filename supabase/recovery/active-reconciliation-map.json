@@ -1,0 +1,1076 @@
+{
+  "baseline_commit": "4460b0309a06c44be281106d3fefd37431887be7",
+  "ledger_count": 327,
+  "active_count": 102,
+  "active_only": [
+    {
+      "path": "supabase/migrations/20260713234000_allow_portal_favorite_section.sql",
+      "git_sha": "3f5c3a65517a9ad1691a84f0b6d5341a80e7d3e1",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260713231551"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260713234500_communications_realtime_indexes.sql",
+      "git_sha": "800b232adc2a72595a2f5bed4980744093a818fe",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260713234015"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260713235500_premium_communications_core.sql",
+      "git_sha": "2476b3cca405a5a917952de3446f9ccb28a5afaa",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260713235517"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714000500_advanced_upload_router_security.sql",
+      "git_sha": "c3cc80f91d2ef8c908bf221cb1701f1370b1cdce",
+      "exact_installed_versions": [
+        "20260714000809"
+      ],
+      "same_name_versions": [
+        "20260714000809"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714001000_lock_down_security_definer_functions.sql",
+      "git_sha": "b13eb1dcd62fbe72691217608c4a37d6123d256d",
+      "exact_installed_versions": [
+        "20260714000942"
+      ],
+      "same_name_versions": [
+        "20260714000942"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714002000_global_search_discovery_core.sql",
+      "git_sha": "813c7f2626afdc64a0f975c641c21d4db2cef899",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714001328"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714003000_premium_watch_universe.sql",
+      "git_sha": "1f167c5398b280ee90f18ed93b6dd28a812edd98",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714002609"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714003400_elite_avatar_engine_runtime_v3.sql",
+      "git_sha": "4c62de67634a10f0f08cc83bfe7ee5f064187ff2",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714003419"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714004000_premium_avatar_studio_core.sql",
+      "git_sha": "b37b0ceceb715541eec50cf18a483a1f4c8792c1",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714003034"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714004500_elite_meta_world_hub.sql",
+      "git_sha": "59b30980212cf8c752b3621b71f4488d172e9b39",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714003830"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714004600_seed_meta_portal_rooms.sql",
+      "git_sha": "0a7c557e48ab4065b195f1d5120d2e6c085a7264",
+      "exact_installed_versions": [
+        "20260714003953"
+      ],
+      "same_name_versions": [
+        "20260714003953"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714010000_elite_store_commerce_runtime.sql",
+      "git_sha": "53e1d7b8b881adf6ba430e10379d0afde3fbda69",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714004953"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714010200_lock_auth_profile_level_foundation.sql",
+      "git_sha": "7c576992da71b8fc6e26ae6da3c47683f77d242a",
+      "exact_installed_versions": [
+        "20260714010127"
+      ],
+      "same_name_versions": [
+        "20260714010127"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714011500_deep_core_security_and_feed_runtime.sql",
+      "git_sha": "f88036d6ff8a095deeadfc213cec3e153fd0b7ab",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714011006"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714013500_enforce_xp_cooldowns_and_daily_limits.sql",
+      "git_sha": "0f9ea7d0a0d93cba7b43859e0f6b00a0d87ee0a5",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714012945"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714014500_complete_xp_identity_sync_and_rewards.sql",
+      "git_sha": "9990d088cd0da136539aa4166d12b620f7cf984c",
+      "exact_installed_versions": [
+        "20260714013545"
+      ],
+      "same_name_versions": [
+        "20260714013545"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714015000_close_public_rpc_execution_gaps.sql",
+      "git_sha": "585e2d1ef57feaffb0b9fd2f02d45c97777b185c",
+      "exact_installed_versions": [
+        "20260714013618"
+      ],
+      "same_name_versions": [
+        "20260714013618"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714020500_avatar_character_universe_runtime.sql",
+      "git_sha": "3038526d5de43fa272ae6e6df0698e6ffabed329",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714014305"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714021500_meta_universe_control_snapshot.sql",
+      "git_sha": "25af9592d5d840ca7c76acef0bfcd3568aa11d4f",
+      "exact_installed_versions": [
+        "20260714020454"
+      ],
+      "same_name_versions": [
+        "20260714020454"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714023000_profile_universe_command_center.sql",
+      "git_sha": "a9879037d5c0a9764d5294fc638db40872c324c9",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714015538"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714023500_add_portal_elite_snapshot.sql",
+      "git_sha": "113a1dcb5a9154810c8d1de3eb7519eebdd3494b",
+      "exact_installed_versions": [
+        "20260714022956"
+      ],
+      "same_name_versions": [
+        "20260714022956"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714024500_rebuild_media_live_gaming_universe.sql",
+      "git_sha": "46b3e72faf0d4b59eb4413b0e2641e1b3212e785",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714023614"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714030500_restore_go_live_categories_auth_and_brand_language.sql",
+      "git_sha": "ef62985b97051b3d8748f2c11696899996d62ba3",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714025651"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714031500_deep_live_watch_podcast_universe.sql",
+      "git_sha": "9d5d24a1fbf5f5a8d396caa24f14c50ddb33829e",
+      "exact_installed_versions": [
+        "20260714024634"
+      ],
+      "same_name_versions": [
+        "20260714024634"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714033000_fix_live_duplicates_auth_and_language_contract.sql",
+      "git_sha": "a2963a6d77690bf4cdb80910357348aabbbeaf0b",
+      "exact_installed_versions": [
+        "20260714031100"
+      ],
+      "same_name_versions": [
+        "20260714031100"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714034500_fix_live_auth_dedupe_and_category_assets.sql",
+      "git_sha": "790ad0f4216adbf87fcd164dfca28d4218164bd9",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714034052"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714041000_system_hardening_policy_and_index_cleanup.sql",
+      "git_sha": "2b7f1ac611a6a4299fbdb8b675664d7b3c5be554",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714043356"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714041500_lock_live_membership_rpcs_to_authenticated.sql",
+      "git_sha": "2edf7317eff4d8eaee2e58f5b343d733b9ecd2dd",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714044133"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714042000_separate_live_active_and_archive_states.sql",
+      "git_sha": "73b6ce47598547b6ab929398eeaaa811cc1e40ca",
+      "exact_installed_versions": [
+        "20260714040523"
+      ],
+      "same_name_versions": [
+        "20260714040523"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714161200_revoke_anonymous_tracking_rpc_execution.sql",
+      "git_sha": "ba63e5afd63f71152eea0de94675bcd7f7527e88",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714172102"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714162000_remove_public_tracking_rpc_execute.sql",
+      "git_sha": "6ff2b0b7ad350a1ef076e07474914085718b7d40",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714172138"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714163000_register_podcast_and_radio_routes.sql",
+      "git_sha": "84e8073a165a707c85fe823b3bc7d1085ce4f7f7",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714161342"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714173500_repair_portal_background_asset.sql",
+      "git_sha": "d7a96eee95769c57b83fad2645074df019913e9a",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714173321"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714182500_secure_rich_dm_profile_discovery.sql",
+      "git_sha": "8b5edee0f0debe9699201a353146ba51edb65d29",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714203253"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714184500_repair_avatar_studio_repeat_saves.sql",
+      "git_sha": "2627ab1828e806db6ad7fa9ecf37d5ba9ca42b46",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714181955"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714192000_harden_upload_route_contract.sql",
+      "git_sha": "a192c0e0f5fb82153c8eb94d7a5122255f641f16",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714210353"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714195500_repair_global_search_routes_and_privacy.sql",
+      "git_sha": "1e23e1c9cfabb69c8bc47b397cbc156f5f0c67ee",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714205140"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714233000_canonicalize_portal_to_index.sql",
+      "git_sha": "b81d9dfbc3a3b7bf8e98cf5aa6e87ab88c7d2a42",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714232323"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260714235500_fix_rich_chess_canonical_route.sql",
+      "git_sha": "6ae6970e6cf8564cfe743f4762ad44249a427de8",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260714235506"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715000500_activate_smoke_room_cards_runtime.sql",
+      "git_sha": "9a71c3c309b5389ff64b84d1bdc6bd713c4db178",
+      "exact_installed_versions": [
+        "20260715000746"
+      ],
+      "same_name_versions": [
+        "20260715000746"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715001500_activate_dj_radio_run_runtime.sql",
+      "git_sha": "eeb872affacba68141a4b0ef83655a129ebe159a",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715002216"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715003500_activate_money_road_runner_runtime.sql",
+      "git_sha": "4e22883d256d0f56cb36794523aa645278450ace",
+      "exact_installed_versions": [
+        "20260715003953"
+      ],
+      "same_name_versions": [
+        "20260715003953"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715012000_replace_runner_and_tap_with_fighters_and_activate_samurai.sql",
+      "git_sha": "e44a9fe762590fbb56ace7d397b6ec2f22266abb",
+      "exact_installed_versions": [
+        "20260715013140"
+      ],
+      "same_name_versions": [
+        "20260715013140"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715020852_balance_game_genres_and_activate_aura_shinobi_clash.sql",
+      "git_sha": "fd97bd7184f11f293ea7ba43ae2846736ddc8862",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715023637_activate_boss_walk_battle_runtime_v2.sql",
+      "git_sha": "999d9021ee126a118bf6510d094fb06755d34cb6",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715023712"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715025000_activate_smoke_burst_arena_runtime.sql",
+      "git_sha": "c2c063c30dca0476cafe01d494426d6fd4f0bc1e",
+      "exact_installed_versions": [
+        "20260715024811"
+      ],
+      "same_name_versions": [
+        "20260715024811"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715030000_activate_hero_villain_showdown_runtime.sql",
+      "git_sha": "8d6bec5abbc2042d90ea6a80a9c9f5232a6ded61",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715025553"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715031000_activate_empire_builder_runtime.sql",
+      "git_sha": "339caf1ef000da63c2c00aeac088ed1652793fa7",
+      "exact_installed_versions": [
+        "20260715032431"
+      ],
+      "same_name_versions": [
+        "20260715032431"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715034000_register_market_flip_runtime.sql",
+      "git_sha": "d0381604fd67ec790afccc911f2cf7cdca75c976",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715034059"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715040200_activate_vault_unlock_runtime.sql",
+      "git_sha": "3eac447b9d6ae002539ad32c6b6729784608c281",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715034809"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715040500_activate_portal_room_rush_runtime.sql",
+      "git_sha": "32c364e97239bded103d795ac6cf23c77e2292c7",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715043510"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715050000_activate_avatar_free_roam_runtime.sql",
+      "git_sha": "6f0b4b2b17ac949e0708ad6bd02a3353b7ad710b",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715050035_complete_smoke_city_hustle_runtime.sql",
+      "git_sha": "620665f42ec85f4b2675e9d7aed8914b169d38bd",
+      "exact_installed_versions": [
+        "20260715050121"
+      ],
+      "same_name_versions": [],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715052000_activate_treehouse_ride_runtime.sql",
+      "git_sha": "3f4a31681d5a86d46d6df8d6c55e3162e3ebd5aa",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715051554"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715053000_register_studio_showdown_runtime.sql",
+      "git_sha": "a31f0d04b4033df7740ae5bcc468abf00f969906",
+      "exact_installed_versions": [
+        "20260715054148"
+      ],
+      "same_name_versions": [],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715060000_register_rich_court_king_runtime.sql",
+      "git_sha": "12e7826770402736d3f293a41ac83ac08dbfcceb",
+      "exact_installed_versions": [
+        "20260715061511"
+      ],
+      "same_name_versions": [],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715062000_register_diamond_bat_flip_runtime.sql",
+      "git_sha": "87947659c22f13e121537ae1052540c007f636fa",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715070416"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715072000_register_golf_green_gold_runtime.sql",
+      "git_sha": "740ae9b28d26bf4993368f872b5b1953a864d3ba",
+      "exact_installed_versions": [
+        "20260715071905"
+      ],
+      "same_name_versions": [
+        "20260715071905"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715072900_register_gym_grind_reps_runtime.sql",
+      "git_sha": "e7c8c97f3c58ec3e772bb9a9a415393ed44dfaaf",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715074000_activate_cash_rain_catcher_runtime.sql",
+      "git_sha": "58584cb5b8c197ce0c67aef323d80f81995d31e0",
+      "exact_installed_versions": [
+        "20260715074459"
+      ],
+      "same_name_versions": [
+        "20260715074459"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715080000_activate_portal_dash_runtime.sql",
+      "git_sha": "6b57e48c456b2028bc3cc6526168d4f196f0dd3c",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715143133"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715145500_activate_bizness_party_room_runtime.sql",
+      "git_sha": "a3031752c72b8fc429db034d80ebd85676015c62",
+      "exact_installed_versions": [
+        "20260715144559"
+      ],
+      "same_name_versions": [
+        "20260715144559"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715152000_add_four_elite_table_games_and_color_clash.sql",
+      "git_sha": "4c217306e22777637adf102d524d1b0a5d5ffc4c",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715153000_activate_rich_checkers_elite_runtime.sql",
+      "git_sha": "2c75e838b2ffd29e7360b34707171d939c2f5fc8",
+      "exact_installed_versions": [
+        "20260715152822"
+      ],
+      "same_name_versions": [
+        "20260715152822"
+      ],
+      "classification": "exact_timestamp_alias",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715154000_complete_crown_connect_four_runtime.sql",
+      "git_sha": "5af86fd39cfaa0d4c88f7fbfa676303ec5be8060",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715153906"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715164500_remove_duplicate_store_seller_upload_route.sql",
+      "git_sha": "7dd70f6e4e693ad1551dca9bb54bf60290bfc96f",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715165516"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715170500_remove_obsolete_avatar_free_roam_manifests.sql",
+      "git_sha": "363513130922d23c430255baa0f14042a52b2426",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715170800"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715173000_align_profile_route_with_public_identity_access.sql",
+      "git_sha": "821628c5932070902e87c67eb24cdc6aa4da4418",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715200331"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715173500_normalize_edit_profile_route_key.sql",
+      "git_sha": "4ef43871d87ee10a154f027edb7d04c86622b9a3",
+      "exact_installed_versions": [],
+      "same_name_versions": [
+        "20260715182425"
+      ],
+      "classification": "name_only_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20260715175200_expand_elite_avatar_character_options.sql",
+      "git_sha": "b883f9463c7e2dbf4100cb7552eda1db8a5aef11",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20261129125800_v1_canonical_xp_projection_fix.sql",
+      "git_sha": "8df0b6712f85a5e9b33289ea273453968fea566f",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20261130105700_v1_live_room_access_and_settled_metrics.sql",
+      "git_sha": "a180ab6329adc4b30f0fe6a9bb04b24779919f3b",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    },
+    {
+      "path": "supabase/migrations/20261202000100_v1_runner_room_scores.sql",
+      "git_sha": "a88d61b0d706ba3c069928e59ccf6dd89e82f9b3",
+      "exact_installed_versions": [],
+      "same_name_versions": [],
+      "classification": "unmatched_requires_review",
+      "disposition": "hold_no_replay"
+    }
+  ],
+  "remote_only": [
+    "20260624042016",
+    "20260624182117",
+    "20260624182408",
+    "20260624183554",
+    "20260624183634",
+    "20260625022824",
+    "20260625070059",
+    "20260626060642",
+    "20260627054304",
+    "20260702193043",
+    "20260703023314",
+    "20260703025924",
+    "20260703040739",
+    "20260703041358",
+    "20260703043946",
+    "20260703045633",
+    "20260703054136",
+    "20260703063555",
+    "20260703065242",
+    "20260703065736",
+    "20260703074900",
+    "20260703075231",
+    "20260703075240",
+    "20260703075255",
+    "20260703075840",
+    "20260703075907",
+    "20260703075917",
+    "20260703075935",
+    "20260703075942",
+    "20260703085839",
+    "20260703203339",
+    "20260703203349",
+    "20260703203405",
+    "20260703203445",
+    "20260703203501",
+    "20260703203551",
+    "20260703203712",
+    "20260703205236",
+    "20260703222404",
+    "20260704052352",
+    "20260704052703",
+    "20260704171552",
+    "20260705193245",
+    "20260706002000",
+    "20260710053106",
+    "20260710060431",
+    "20260710085108",
+    "20260710085256",
+    "20260710091456",
+    "20260710093011",
+    "20260710174715",
+    "20260710215929",
+    "20260710220616",
+    "20260710220747",
+    "20260710221158",
+    "20260710225425",
+    "20260710232202",
+    "20260710232415",
+    "20260710232514",
+    "20260711003500",
+    "20260711004254",
+    "20260712054902",
+    "20260712062408",
+    "20260713015126",
+    "20260713020539",
+    "20260713021342",
+    "20260713022147",
+    "20260713024123",
+    "20260713034736",
+    "20260713035247",
+    "20260713040025",
+    "20260713040619",
+    "20260713041438",
+    "20260713043333",
+    "20260713044333",
+    "20260713044726",
+    "20260713050328",
+    "20260713051202",
+    "20260713051650",
+    "20260713053104",
+    "20260713055912",
+    "20260713061518",
+    "20260713062428",
+    "20260713063020",
+    "20260713063559",
+    "20260713064525",
+    "20260713071328",
+    "20260713072334",
+    "20260713165026",
+    "20260713165052",
+    "20260713165124",
+    "20260713165144",
+    "20260713170332",
+    "20260713170345",
+    "20260713170358",
+    "20260713170450",
+    "20260713170516",
+    "20260713170532",
+    "20260713170544",
+    "20260713170556",
+    "20260713170646",
+    "20260713172001",
+    "20260713172045",
+    "20260713201603",
+    "20260713210804",
+    "20260713212309",
+    "20260713212631",
+    "20260713230422",
+    "20260713230850",
+    "20260713231551",
+    "20260713234015",
+    "20260713235517",
+    "20260714000809",
+    "20260714000942",
+    "20260714001328",
+    "20260714002609",
+    "20260714003034",
+    "20260714003419",
+    "20260714003830",
+    "20260714003953",
+    "20260714004953",
+    "20260714010127",
+    "20260714011006",
+    "20260714012945",
+    "20260714013545",
+    "20260714013618",
+    "20260714014305",
+    "20260714015538",
+    "20260714020454",
+    "20260714022703",
+    "20260714022956",
+    "20260714023614",
+    "20260714024634",
+    "20260714025651",
+    "20260714031100",
+    "20260714034052",
+    "20260714040523",
+    "20260714043356",
+    "20260714043545",
+    "20260714044133",
+    "20260714161342",
+    "20260714172102",
+    "20260714172138",
+    "20260714173321",
+    "20260714181955",
+    "20260714203253",
+    "20260714205140",
+    "20260714210353",
+    "20260714232323",
+    "20260714234719",
+    "20260714235506",
+    "20260715000746",
+    "20260715002216",
+    "20260715003953",
+    "20260715013140",
+    "20260715020924",
+    "20260715023712",
+    "20260715024811",
+    "20260715025553",
+    "20260715032431",
+    "20260715034059",
+    "20260715034809",
+    "20260715043510",
+    "20260715050121",
+    "20260715051554",
+    "20260715054148",
+    "20260715061511",
+    "20260715070416",
+    "20260715071905",
+    "20260715072908",
+    "20260715074459",
+    "20260715143133",
+    "20260715144559",
+    "20260715150023",
+    "20260715150703",
+    "20260715152822",
+    "20260715153906",
+    "20260715165516",
+    "20260715170800",
+    "20260715175242",
+    "20260715182425",
+    "20260715200331",
+    "20260715203528",
+    "20260716041742",
+    "20260716080358",
+    "20260716083630",
+    "20260717060100",
+    "20260717193400",
+    "20260717210850",
+    "20260717225743",
+    "20260717230252",
+    "20260718010805",
+    "20260718012433",
+    "20260718012448",
+    "20260718014406",
+    "20260718014423",
+    "20260718024331",
+    "20260718030329",
+    "20260718041415",
+    "20260718042320",
+    "20260718043148",
+    "20260718060816",
+    "20260718074813",
+    "20260718142940",
+    "20260718150858",
+    "20260718154654",
+    "20260718181128",
+    "20260718183929",
+    "20260718195635",
+    "20260721164352",
+    "20260721164607",
+    "20260721172212",
+    "20260721173202",
+    "20260721174208",
+    "20260721175452",
+    "20260721180933",
+    "20260721182331",
+    "20260722001505",
+    "20260722225749",
+    "20260723000337",
+    "20260723000646",
+    "20260723030555",
+    "20260723041403",
+    "20260723042031",
+    "20260723042835",
+    "20260723043226",
+    "20260723054604",
+    "20260723163754",
+    "20260724021531",
+    "20260724151302",
+    "20260724165842",
+    "20260724165913",
+    "20260724221101",
+    "20260725203805",
+    "20260725215218",
+    "20260725222559",
+    "20260725223032",
+    "20260725223920",
+    "20260726032034",
+    "20260727133735",
+    "20260727134136",
+    "20260727141613",
+    "20260727205708",
+    "20260727205754",
+    "20260729232259",
+    "20260729232447",
+    "20260731214058",
+    "20260731221649",
+    "20260731221721",
+    "20260731221845",
+    "20260731222226",
+    "20260731222900",
+    "20260731224023",
+    "20260731224037",
+    "20260801170406",
+    "20260801174311",
+    "20260801174346",
+    "20260804000055",
+    "20260804030859",
+    "20260804033600",
+    "20260804191652",
+    "20260804201424",
+    "20260807165406",
+    "20260807170121",
+    "20260807173202",
+    "20260807194605",
+    "20260809162341",
+    "20260810060507",
+    "20260810063431",
+    "20260810071708",
+    "20260810144201",
+    "20260810144439",
+    "20260819213456",
+    "20260819213731",
+    "20260820170214",
+    "20260901011909",
+    "20260901011925",
+    "20260901012308",
+    "20260901012608",
+    "20260901050630",
+    "20260901050715",
+    "20260901051305",
+    "20260901051317",
+    "20260901051501",
+    "20260901051546",
+    "20261126220450",
+    "20261126230455",
+    "20261126231143",
+    "20261126233310",
+    "20261126233327",
+    "20261126234219",
+    "20261212135629",
+    "20261212135729",
+    "20261213004859",
+    "20261213005959",
+    "20261213010515",
+    "20261213011235",
+    "20261213012701"
+  ],
+  "same_version_different": [
+    "20260713233327",
+    "20260714012816",
+    "20260714020853",
+    "20260715151826",
+    "20260715173316",
+    "20260901055651",
+    "20260902010556",
+    "20260902010640",
+    "20260903095015",
+    "20261127114909",
+    "20261211235349",
+    "20261212000858"
+  ],
+  "production_migration_authorized": false
+}
