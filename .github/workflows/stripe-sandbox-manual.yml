@@ -1,0 +1,48 @@
+name: Rich Bizness manual Stripe sandbox
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Prepare a sandbox Checkout or verify an already completed test session
+        required: true
+        type: choice
+        options: [prepare, verify]
+      session_id:
+        description: cs_test_ session ID (required for verify)
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  stripe-sandbox:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: stripe-sandbox
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install reviewed application dependencies without secrets
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check sandbox script
+        run: node --check verification/stripe-sandbox/store.mjs
+      - name: Manual test-mode transport and disposable settlement
+        env:
+          RB_STRIPE_SANDBOX_KEY: ${{ secrets.RB_STRIPE_SANDBOX_KEY }}
+          RB_SANDBOX_ACTION: ${{ inputs.action }}
+          RB_SANDBOX_SESSION_ID: ${{ inputs.session_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RB_SANDBOX_ACTION" = verify ]; then
+            docker pull postgres:17
+            cid=$(docker run --rm -d --network none -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=rb_store_integrated_fixture -v "$PWD:/candidate:ro" postgres:17)
+            trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+            for i in $(seq 1 60); do docker exec "$cid" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d rb_store_integrated_fixture' && break; sleep 1; done
+            export RB_SANDBOX_CONTAINER="$cid"
+          fi
+          node verification/stripe-sandbox/store.mjs

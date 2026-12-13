@@ -1,0 +1,6 @@
+# Manual Stripe sandbox verification
+This workflow is not deployed and never runs on a push. It needs a **test-mode** Stripe secret or restricted key in the GitHub `stripe-sandbox` environment, named `RB_STRIPE_SANDBOX_KEY`, with permission to create/retrieve Checkout Sessions, retrieve PaymentIntents/Charges/Events and create Refunds. Restrict the environment to main. Never use a live key, production database credentials or customer data.
+
+Run **Rich Bizness manual Stripe sandbox** on main with action `prepare`. Open the test-only URL shown in the job and complete the $15 synthetic order using Stripe's test card 4242 4242 4242 4242 (future expiration and test CVC). No money moves. Then run with action `verify` and its `cs_test_` session ID. The workflow retrieves actual test events, refunds the synthetic payment, and checks replay, seller split, and entitlement reconciliation in a networkless PostgreSQL container. Production guards remain unchanged, and the actual test event's mode is never rewritten.
+
+Success is `STRIPE_SANDBOX_STORE_SETTLEMENT_PASS`. This is Store sandbox transport and isolated database settlement, not hosted production webhook delivery or Live payment verification. Do not promote solely on this result. No real tax settings are changed; synthetic Checkout uses fixed USD pricing only.
