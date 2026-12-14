@@ -348,6 +348,41 @@ try{
  assert.ok(await u.locator('#uploadButton').isDisabled());
  assert.equal(await u.evaluate(()=>window.transfers.length),3);
  await upload.close();
+ const trimmed = await pageFor('upload',true,'?route=feed');
+ const editor = trimmed.page;
+ await editor.locator('#fileInput').setInputFiles(file);
+ await editor.waitForFunction(()=>!document.querySelector('#trimEnd').disabled);
+ assert.equal(await editor.locator('#clipEditor').isVisible(),true);
+ const sendHandle=async (id,value)=>editor.locator(id).evaluate((input,next)=>{
+   input.value=next; input.dispatchEvent(new Event('input',{bubbles:true}));
+ },value);
+ await sendHandle('#trimEnd','0.8');
+ await sendHandle('#trimStart','0.2');
+ assert.equal(await editor.locator('#uploadButton').isDisabled(),true,'unapplied trim cannot publish the original');
+ await editor.locator('#trimApply').click();
+ await editor.getByText('Trim applied. Preview this cut before publishing.').waitFor({timeout:25000});
+ assert.deepEqual(await editor.evaluate(()=>window.transfers),[]);
+ const cut = await editor.locator('#preview video').evaluate(async video=>{
+   if (video.readyState<1) await new Promise((resolve,reject)=>{
+     video.addEventListener('loadedmetadata',resolve,{once:true});
+     video.addEventListener('error',reject,{once:true});
+   });
+   const blob=await (await fetch(video.src)).blob();
+   return {duration:video.duration,bytes:blob.size,mime:blob.type,width:video.videoWidth};
+ });
+ assert.ok(Math.abs(0.6-cut.duration)<0.15,JSON.stringify(cut));
+ assert.equal(cut.width,160);
+ assert.ok(await editor.locator('#trimOriginal').isVisible());
+ editor.once('dialog',dialog=>dialog.dismiss());
+ await editor.locator('#uploadButton').click();
+ assert.deepEqual(await editor.evaluate(()=>window.transfers),[]);
+ editor.once('dialog',dialog=>dialog.accept());
+ await editor.locator('#uploadButton').click();
+ await editor.getByText('Published to the public feed.').waitFor();
+ assert.deepEqual(await editor.evaluate(()=>window.transfers.map(x=>x.bytes)),[cut.bytes]);
+ assert.equal(await editor.evaluate(()=>window.calls.find(x=>x.name==='rb_register_upload').args.p_mime_type),cut.mime);
+ await trimmed.close();
+ console.log('UPLOAD_TRIM_PASS: local export duration, original retained, explicit confirm and exact cut uploaded only to mocks');
  const missing=await pageFor('upload',true,'?route=missing-destination');
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');
  assert.ok(await missing.page.locator('#fileInput').isDisabled());

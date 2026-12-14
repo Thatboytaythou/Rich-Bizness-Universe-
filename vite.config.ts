@@ -45,6 +45,7 @@ const vendorChunk = (id: string): string | undefined => {
   }
   if (id.includes('/@livekit/')) return 'vendor-livekit-shared';
   if (id.includes('/ara3d/')) return 'vendor-character-hd';
+  if (id.includes('/mediabunny/')) return 'vendor-clip-editor';
   if (id.includes('/three/')) {if(id.includes('/examples/jsm/'))return 'vendor-three-addons';if(id.includes('/build/three.core.js'))return 'vendor-three-core';return 'vendor-three';}
   if (id.includes('/@supabase/realtime-js/')) return 'vendor-supabase-realtime';
   if (id.includes('/@supabase/postgrest-js/')) return 'vendor-supabase-postgrest';

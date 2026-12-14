@@ -15,3 +15,16 @@
 #app .upload-shell :is(input,textarea,select){font-size:16px;color:white;background:#06141e;border-color:#91c9db55}
 #app .upload-shell :is(#pickFile,.upload-button:not(:disabled)){border-radius:22px;background:linear-gradient(120deg,#abffe0,#58e7b8);color:#041e20;min-height:44px}
 @media(max-width:520px){#app .route-rail .route-rail-head{min-height:145px;padding:18px 14px}#app .upload-head{gap:6px}#app .upload-brand h1{font-size:24px}}
+
+.clip-editor[hidden]{display:none!important}
+.clip-editor{margin:12px 0;padding:14px;border:1px solid #82efbf55;border-radius:16px;background:#0b2521;color:#e5fff5;display:grid;gap:10px}
+.clip-editor h3,.clip-editor p{margin:0}
+.clip-editor p,.clip-editor label{font-size:.88rem}
+.clip-editor label{display:grid;grid-template-columns:3rem minmax(0,1fr);align-items:center;min-height:44px;gap:8px}
+.clip-editor input[type=range]{margin:0;width:100%;min-height:44px;padding:0;accent-color:#9cf6bd;cursor:pointer}
+.clip-actions{display:flex;flex-wrap:wrap;gap:8px}
+.clip-actions button{min-height:44px;padding:8px 12px;border:1px solid #82efbf80;border-radius:10px;background:#112c25;color:#e5fff5;font:inherit;cursor:pointer}
+.clip-actions button:disabled{opacity:.5;cursor:default}
+.clip-actions button[hidden]{display:none}
+.clip-actions #trimApply{background:#9cf6bd;color:#082019;font-weight:700}
+.clip-editor a{color:#a9eacc}
