@@ -7,3 +7,13 @@
 .live-copy button,.live-copy a {display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border:1px solid #8bffc34d;background:#113421;border-radius:12px;min-height:44px;font:inherit;color:#f3fff8;text-decoration:none}
 .live-copy #saveCopy {color:#061408;background:#9cf6bd;font-weight:750}
 .live-copy #clearCopy {background:transparent}
+
+.live-copy{margin-bottom:14px}
+.live-copy h3{margin:0;font-size:.95rem;color:#f1ffe9}
+.live-copy[data-copy-state=finishing]{border-color:#f4c96d;background:#211c10}
+.live-copy[data-copy-state=ready]{border-color:#9cf6bd;box-shadow:inset 0 0 0 1px #9cf6bd45}
+.live-copy #saveCopy{flex:1 0 100%;min-height:50px;font-size:.98rem}
+.live-copy #confirmSavedCopy{background:#193b2d;border-color:#97d2a8}
+.live-copy :is(a,button):focus-visible{outline:2px solid #d9ffcb;outline-offset:2px}
+.live-copy #deviceCopyPlayback{width:100%;height:auto;max-height:35svh;display:block;object-fit:contain;background:#020604;border-radius:10px}
+.live-copy #deviceCopyPlaybackNotice:empty{display:none}

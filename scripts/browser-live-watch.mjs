@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {build} from 'esbuild';
+import {hostMicOptions} from '../apps/web/src/pages/live/device-mic.ts';
+
+assert.deepEqual(hostMicOptions(false,false),{echoCancellation:true,noiseSuppression:true,autoGainControl:true});
+assert.deepEqual(hostMicOptions(true,true),{echoCancellation:true,noiseSuppression:true,autoGainControl:true});
+assert.deepEqual(hostMicOptions(true,false),{echoCancellation:false,noiseSuppression:false,autoGainControl:true});
 
 const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const browser=await chromium.launch({headless:true,
@@ -35,7 +40,8 @@ export async function createLocalVideoTrack(){
   }
   draw();return local(track);
 }
-export async function createLocalAudioTrack(){
+export async function createLocalAudioTrack(options){
+  window.hostMicCapture={options,sessionType:navigator.audioSession?.type};
   const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination();
   const oscillator=ctx.createOscillator();oscillator.connect(dest);oscillator.start();
   return local(dest.stream.getAudioTracks()[0]);
@@ -66,6 +72,15 @@ async function pageFor(kind,signedIn,search=''){
    window.items=[replay,replay,{...replay,source_id:'two',media_url:'/media/two.webm'},
      {...replay,source_id:'bad',media_url:'javascript:void(0)'},{...replay,source_id:'empty',media_url:' '}];
    window.calls=[];window.tracks=[];
+   const audioHints=[];
+   let audioType='auto';
+   Object.defineProperty(navigator,'audioSession',{configurable:true,value:{get type(){return audioType;},set type(type){audioHints.push(type);audioType=type;}}});
+   window.audioHints=audioHints;
+   Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>files?.length===1});
+   Object.defineProperty(navigator,'share',{configurable:true,value:async({files})=>{
+     const [file]=files;
+     window.sharedFile={name:file.name,size:file.size,type:file.type,activated:navigator.userActivation.isActive};
+   }});
    window.transfers=[];
    window.db={
     storage:{from(bucket){return {
@@ -123,6 +138,7 @@ async function pageFor(kind,signedIn,search=''){
      ? Promise.resolve(Response.json({ok:true,role:'host',url:'wss://offline.invalid',token:'fixture',roomName:'fixture'}))
      : fetch(url,opts);
  },signedIn);
+ if(kind==='live')await page.addStyleTag({path:'apps/web/src/styles/live-studio.css'});
  await page.addScriptTag({content:output.outputFiles[0].text});
  await page.evaluate(()=>window.appModule.mount());
  return {page,async close(){await page.evaluate(()=>window.__rbPageCleanup());await page.close();assert.deepEqual(unexpected,[]);}};
@@ -190,12 +206,64 @@ try{
  await h.locator('#liveAccess').selectOption('free');
  console.log('LIVE_PRICE_BROWSER_PASS: no checkout on price change, no paid stream at zero, host can select free');
  assert.equal(await h.locator('#liveRecordingEnabled').isChecked(),false);
+ await h.locator('#liveCohostEnabled').uncheck();
  await h.locator('#liveRecordingEnabled').check();
  await h.locator('#startLiveButton').click();
  await h.locator('#stopCopy').waitFor();
+ assert.deepEqual(await h.evaluate(()=>window.hostMicCapture),{options:{echoCancellation:false,noiseSuppression:false,autoGainControl:true},sessionType:'play-and-record'});
+ assert.equal(await h.locator('#playCopy').isVisible(),false,'no playback can feed into a live microphone');
  await h.evaluate(()=>window.beat());
  await h.waitForFunction(()=>window.tracks.length===2 && document.querySelector('#hostVideoMount video').currentTime>0.6);
+ // Hold the real recorder's stop callback briefly so we can inspect finalization.
+ await h.evaluate(()=>{
+   const desc=Object.getOwnPropertyDescriptor(MediaRecorder.prototype,'onstop');
+   const sessionStop=MediaRecorder.prototype.stop;
+   MediaRecorder.prototype.stop=function(){
+     const finish=desc?.get?.call(this);
+     if(finish)desc.set.call(this,event=>setTimeout(()=>finish.call(this,event),300));
+     return sessionStop.call(this);
+   };
+ });
  await h.locator('#endLive').click();
+ await h.locator('#deviceCopy[data-copy-state="finishing"]').waitFor();
+ assert.equal(await h.locator('#saveCopy').isVisible(),false);
+ await h.locator('#saveCopy').waitFor();
+ assert.equal(await h.locator('#deviceCopy').getAttribute('data-copy-state'),'ready');
+ assert.equal(await h.locator('#confirmSavedCopy').isVisible(),false);
+ assert.equal(await h.evaluate(()=>document.activeElement?.id),'saveCopy');
+ // A canceled departure must not destroy the pending copy or the studio.
+ h.once('dialog',dialog=>dialog.dismiss());
+ await h.locator('#closeStudio').click();
+ assert.equal(await h.locator('#goLiveStudio').evaluate(el=>el.open),true);
+ assert.ok(await h.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});return !window.dispatchEvent(e);}));
+ h.once('dialog',dialog=>dialog.accept());
+ await h.locator('#closeStudio').click();
+ assert.equal(await h.locator('#goLiveStudio').evaluate(el=>el.open),false);
+ h.once('dialog',dialog=>dialog.dismiss());
+ await h.locator('.live-network-rail a[href="/watch.html"]').click();
+ assert.ok(h.url().includes('/live.html'),'an unsaved copy blocks a canceled in-app departure');
+ await h.locator('#goLiveButton').click();
+ await h.locator('#saveCopy').waitFor();
+ assert.deepEqual(await h.evaluate(()=>window.audioHints),['play-and-record','auto']);
+ await h.locator('#playCopy').tap();
+ await h.waitForFunction(()=>{const v=document.querySelector('#deviceCopyPlayback');return v?.videoWidth===160&&!v.paused;});
+ await h.locator('#shareCopy').tap();
+ const shared=await h.evaluate(()=>window.sharedFile);
+ assert.match(shared.name,/\.(webm|mp4)$/);assert.ok(shared.size>500);assert.equal(shared.activated,true);
+ assert.deepEqual(await h.evaluate(()=>window.transfers),[]);
+ const downloadPromise=h.waitForEvent('download');
+ await h.locator('#saveCopy').tap();
+ const download=await downloadPromise;
+ assert.match(download.suggestedFilename(),/\.(webm|mp4)$/);
+ assert.equal(await download.failure(),null);
+ await h.locator('#confirmSavedCopy').waitFor();
+ assert.equal(await h.locator('#deviceCopy').getAttribute('data-copy-state'),'ready','a download request never claims the user saved it');
+ await h.locator('#confirmSavedCopy').tap();
+ assert.equal(await h.locator('#deviceCopy').getAttribute('data-copy-state'),'saved');
+ assert.equal(await h.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});return !window.dispatchEvent(e);}),false);
+ await h.locator('#closeStudio').tap();
+ assert.equal(await h.locator('#goLiveStudio').evaluate(el=>el.open),false);
+ await h.locator('#goLiveButton').click();
  await h.locator('#saveCopy').waitFor();
  assert.equal(await h.locator('#uploadCopy').isVisible(),true);
  assert.ok(h.url().includes('/live.html'));
@@ -264,6 +332,7 @@ try{
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');
  assert.ok(await missing.page.locator('#fileInput').isDisabled());
  await missing.close();
+ console.log('HOST_LOCAL_DOWNLOAD_PASS: finalizing and ready states, actual file download, canceled close preserves copy, confirmation clears guard.');
  console.log('HOST_UPLOAD_PASS: decoded copy, cancel without transfer, explicit public post, owner-scoped path, private file, missing destination, uncertain receipt.');
  console.log('LIVE_WATCH_PASS: guest feed, member snapshot, replay selection, refresh stability, host heartbeat, opt-in local video and audio capture, decoded video, no upload.');
 }finally{await browser.close();}
