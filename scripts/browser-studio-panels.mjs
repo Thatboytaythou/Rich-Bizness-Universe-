@@ -209,7 +209,10 @@ try{
  ]){
    const base='apps/web/src/'+dir+'/';
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-   const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,name)=>name==='./dimension-routes'?"from '/dimension-routes.js'":"from '/mock'");
+   // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
+   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js'};
+   const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
    const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"][^'"]+['"]/g,"from '/mock'");
    const css='body{margin:0;background:#030b10;color:#fff;font-family:system-ui}*{box-sizing:border-box}'+(creator?readFileSync('apps/web/src/styles/xp-runtime.css','utf8'):'')+styles.map(f=>readFileSync(base+f+'.css','utf8')).join('\n');
@@ -220,6 +223,7 @@ try{
      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
      if(path==='/dimension-routes.js')return route.fulfill({contentType:'text/javascript',body:dimensionRoutes});
+     if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
      if(path==='/images/districts/vault.webp'||path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
