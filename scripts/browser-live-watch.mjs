@@ -148,6 +148,15 @@ try{
  const p=guest.page;
  assert.equal(await p.locator('#watchRail [data-key]').count(),2);
  assert.equal(await p.locator('#watchPlayer').getAttribute('src'),'https://offline.invalid/media/two.webm');
+ await p.getByText('This replay couldn’t play.',{exact:false}).waitFor();
+ assert.equal(await p.locator('#watchPlayBtn').innerText(),'Retry video');
+ assert.equal(await p.locator('#watchPlayer').evaluate(video=>video.controls),false);
+ // A tiny synthetic VP8 video lets the real player recover from the offline error.
+ const retryMedia=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJdEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggJH7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIPUgItI7tvK+cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIPUgItI7tvK9nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1QJ7ngQCjvYEAAIAQAwCdASogACAAAEcIhYWIhYSIAgICdaoD+AP6AghZDL0A/v1u8//itYdZxf+K3//TZPFXjP/piwCjlYEAZACxAQAFEKwAGAAYWC/0AAhwAKOVgQDIALEBAAUQrAAYABhYL/QACHAAo5WBASwAsQEABRCsABgAGFgv9AAIcACjlYEBkACxAQAFEKwAGAAYWC/0AAhwABxTu2uRu4+zgQC3iveBAfGCAaPwgQM=','base64');
+ await p.route('**/media/two.webm',route=>route.fulfill({contentType:'video/webm',body:retryMedia}));
+ await p.locator('#watchPlayBtn').click();
+ await p.waitForFunction(()=>{ const v=document.querySelector('#watchPlayer'); return v?.controls && v.videoWidth===32 && !v.paused; });
+ assert.equal(await p.locator('#watchPlaybackStatus').innerText(),'');
  await p.locator('#watchRail [data-key]').first().click();
  await p.waitForFunction(()=>document.querySelector('#watchPlayer')?.src.endsWith('one.webm'));
  await p.evaluate(()=>{window.player=document.querySelector('#watchPlayer');window.refresh();});
@@ -157,6 +166,17 @@ try{
  const guestRPC=await p.evaluate(()=>window.calls.map(x=>x.name));
  assert.ok(guestRPC.length>=3 && guestRPC.every(x=>x==='rb_watch_feed'));
  await guest.close();
+ const missingReplay=await pageFor('watch',false,'?lane=live&type=live_recording&id=empty');
+ await missingReplay.page.getByText('This Live replay isn’t available to play.',{exact:false}).waitFor();
+ assert.equal(await missingReplay.page.locator('#watchPlayer, #watchPlayBtn').count(),0);
+ assert.equal(await missingReplay.page.locator('#watchRail [data-key]').count(),2);
+ await missingReplay.page.evaluate(()=>{window.items=[];window.refresh();});
+ await missingReplay.page.getByText('No playable Live replays listed.').waitFor();
+ await missingReplay.page.locator('[data-lane="live"]').click();
+ await missingReplay.page.getByText('No Live replays to play yet.').waitFor();
+ assert.equal(await missingReplay.page.locator('#watchPlayer, #watchPlayBtn').count(),0);
+ await missingReplay.close();
+ console.log('WATCH_AVAILABILITY_PASS: missing, empty, and playback failure states');
  const member=await pageFor('watch',true);
  await member.page.locator('#watchSaveBtn').click();
  assert.ok(await member.page.locator('#watchComments').innerText().then(x=>x.includes('Member comment')));

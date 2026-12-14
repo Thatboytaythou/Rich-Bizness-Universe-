@@ -11,3 +11,6 @@
 #app .watch-universe #watchHero>.media-ultimate__hero-copy{background:linear-gradient(120deg,#13283b,#091221);border-color:#b0d3ff25}
 .watch-universe .media-ultimate__head{background:linear-gradient(100deg,#071721f5,#15172bf2);border-color:#ccd7ff33}
 .watch-universe .media-ultimate__head h1{letter-spacing:-.052em;color:#fff5e5}
+
+.watch-playback-status:empty{display:none}
+.watch-playback-status:not(:empty){color:#ffe7a8}

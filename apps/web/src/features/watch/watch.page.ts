@@ -139,6 +139,12 @@ export async function mount(): Promise<void> {
         ? items
         : items.filter((item) => String(item.section) === lane);
 
+  const emptyLane = () => lane === 'live'
+    ? '<div class="media-ultimate__empty" role="status"><strong>No Live replays to play yet.</strong><p>Only published replays with a video appear here. Clips saved on your device stay there unless you share them.</p></div>'
+    : '<div class="media-ultimate__empty" role="status">Nothing in this lane yet.</div>';
+
+  const unavailable = (isReplay: boolean) => `<div class="media-ultimate__empty" role="status">${isReplay ? 'This Live replay isn’t available to play.' : 'This video isn’t available to play.'} Choose another video below.</div>`;
+
   const card = (item: Row) => `<article class="media-ultimate__card" data-key="${esc(itemKey(item))}"><img src="${esc(safeUrl(item.thumbnail_url) || '/images/districts/watch.webp')}" alt=""><div class="watch-progress"><span style="width:${progressPercent(progress.get(itemKey(item)))}%"></span></div><div class="media-ultimate__card-body"><h4>${esc(item.title || 'Rich Cinema')}</h4><p>${esc(item.creator_name || 'Rich Creator')} · ${Number(item.view_count ?? 0).toLocaleString()} views</p><div class="media-ultimate__meta"><span>${esc((item.section || 'WATCH').toUpperCase())}</span><span>${progress.get(itemKey(item))?.completed ? 'COMPLETED' : `${progressPercent(progress.get(itemKey(item)))}%`}</span></div></div></article>`;
 
   const bind = (host: HTMLElement) => host.querySelectorAll<HTMLElement>('[data-key]').forEach((element) => {
@@ -172,7 +178,7 @@ export async function mount(): Promise<void> {
   const render = () => {
     if (!isCurrent()) return;
     const rows = visible();
-    rail.innerHTML = rows.map(card).join('') || '<div class="media-ultimate__empty">Nothing in this lane yet.</div>';
+    rail.innerHTML = rows.map(card).join('') || (lane === 'live' ? '<div class="media-ultimate__empty">No playable Live replays listed.</div>' : emptyLane());
     bind(rail);
     const basis = active?.section ? items.filter((item) => item.section === active!.section && itemKey(item) !== itemKey(active!)) : items.filter((item) => !active || itemKey(item) !== itemKey(active));
     recs.innerHTML = basis.slice(0, 8).map(card).join('') || '<div class="media-ultimate__empty">Recommendations build as you watch.</div>';
@@ -243,7 +249,7 @@ export async function mount(): Promise<void> {
         if(!isCurrent()||epoch!==requestEpoch)return;if(error){active=null;heroEl.innerHTML='<div class="media-ultimate__empty">Video connection unavailable. Select a video to retry.</div>';return;}
         apply(data);
         const updated = items.find(candidate => itemKey(candidate) === itemKey(item));
-        if (!active || !updated) {heroEl.innerHTML='<div class="media-ultimate__empty">Video unavailable.</div>';render();return;}
+        if (!active || !updated) {heroEl.innerHTML=unavailable(item.source_type === 'live_recording');detail.replaceChildren();render();return;}
         active = item = updated;
       }
       if (!isCurrent()) return;
@@ -260,10 +266,32 @@ export async function mount(): Promise<void> {
         player.addEventListener('pause', () => { if (isCurrent() && mountedPlayer === player) void sync(true); });
         player.addEventListener('ended', () => { if (isCurrent() && mountedPlayer === player) void sync(true); });
         player.addEventListener('stalled', () => { if (isCurrent()&&player===mountedPlayer&&!detail.querySelector('.watch-warning')) detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">STREAM STALLED — waiting for playback…</div>'); });
-        player.addEventListener('error', () => { if (isCurrent()&&player===mountedPlayer){const warning=detail.querySelector('.watch-warning');if(warning)warning.textContent='This media source is unavailable.';else detail.insertAdjacentHTML('afterbegin', '<div class="media-ultimate__empty watch-warning">This media source is unavailable.</div>');} });
+        const playbackStatus = q<HTMLElement>('#watchPlaybackStatus');
+        const playButton = q<HTMLButtonElement>('#watchPlayBtn');
+        const markPlaybackError = () => {
+          if (!isCurrent() || player !== mountedPlayer) return;
+          mountedPlayer.controls = false;
+          detail.querySelector('.watch-warning')?.remove();
+          playbackStatus.textContent = item.source_type === 'live_recording'
+            ? 'This replay couldn’t play. Try again or choose another video.'
+            : 'This video couldn’t play. Try again or choose another video.';
+          playButton.textContent = 'Retry video';
+        };
+        mountedPlayer.addEventListener('error', markPlaybackError);
+        mountedPlayer.addEventListener('loadeddata', () => {
+          if (!isCurrent() || player !== mountedPlayer) return;
+          mountedPlayer.controls = true;
+          playbackStatus.textContent = '';
+          playButton.textContent = '▶ WATCH NOW';
+        });
+        playButton.addEventListener('click', () => {
+          if (!isCurrent() || player !== mountedPlayer) return;
+          if (mountedPlayer.error || playbackStatus.textContent) mountedPlayer.load();
+          void mountedPlayer.play().catch(() => { if (mountedPlayer.error) markPlaybackError(); });
+        });
+        if (mountedPlayer.error) markPlaybackError();
         if (userId) progressTimer = window.setInterval(() => { if (isCurrent()) void sync(false); }, 15000);
       }
-      q<HTMLButtonElement>('#watchPlayBtn')?.addEventListener('click', () => { if (isCurrent()) void player?.play().catch(() => undefined); });
       q<HTMLButtonElement>('#watchLikeBtn')?.addEventListener('click', async () => { if (!isCurrent() || !requireUser() ||pendingActions.has('like')) return; pendingActions.add('like');try{const { data, error } = await action('toggle_like', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) liked.add(itemKey(item)); else liked.delete(itemKey(item)); const button=q<HTMLButtonElement>('#watchLikeBtn');if(button){button.textContent=liked.has(itemKey(item))?'♥ LIKED':'♡ LIKE';button.setAttribute('aria-pressed',String(liked.has(itemKey(item))));} }}finally{pendingActions.delete('like');} });
       q<HTMLButtonElement>('#watchSaveBtn')?.addEventListener('click', async () => { if (!isCurrent() || !requireUser() ||pendingActions.has('save')) return; pendingActions.add('save');try{const { data, error } = await action('toggle_save', item); if (!error && isCurrent()&&active===item) { if ((data as Row)?.active) saved.add(itemKey(item)); else saved.delete(itemKey(item)); metrics.saved_count = saved.size; renderMetrics(); render(); const button=q<HTMLButtonElement>('#watchSaveBtn');if(button){button.textContent=saved.has(itemKey(item))?'✓ MY LIST':'+ MY LIST';button.setAttribute('aria-pressed',String(saved.has(itemKey(item))));} }}finally{pendingActions.delete('save');} });
       render();
@@ -291,7 +319,7 @@ export async function mount(): Promise<void> {
       if (error) throw error;
       if (!isCurrent() || epoch !== requestEpoch) return;
       apply(data);
-      if(!active&&player){await teardown(false);if(!isCurrent()||epoch!==requestEpoch)return;heroEl.innerHTML='<div class="media-ultimate__empty">Video no longer available.</div>';}
+      if(!active&&player){await teardown(false);if(!isCurrent()||epoch!==requestEpoch)return;heroEl.innerHTML=unavailable(selected?.source_type === 'live_recording');detail.replaceChildren();}
       renderMetrics();
       render();
       if (awaitingEntry) {
@@ -300,8 +328,8 @@ export async function mount(): Promise<void> {
           : visible()[0];
         if (entry) await open(entry, false);
         else heroEl.innerHTML = hasReplayLink
-          ? '<div class="media-ultimate__empty" role="status">This video is unavailable. Choose another video or check back later.</div>'
-          : '<div class="media-ultimate__empty">No finished video is ready yet.</div>';
+          ? unavailable(replayType === 'live_recording')
+          : lane === 'live' ? emptyLane() : '<div class="media-ultimate__empty">No finished video is ready yet.</div>';
       }
     } catch (error) {
       if (!isCurrent() || epoch !== requestEpoch) return;
@@ -338,7 +366,7 @@ export async function mount(): Promise<void> {
         interactionChannel = null;
         setWatchUrl(null);
         renderComments();
-        heroEl.innerHTML = '<div class="media-ultimate__empty">Nothing in this lane yet.</div>';
+        heroEl.innerHTML = emptyLane();
       });
     };
   });
@@ -403,5 +431,5 @@ export async function mount(): Promise<void> {
 function hero(item: Row, isLiked: boolean, isSaved: boolean, signedIn: boolean) {
   const poster = safeUrl(item.thumbnail_url) || '/images/districts/watch.webp';
   const media = safeUrl(item.media_url);
-  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button><button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a></div></div>`;
+  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><p id="watchPlaybackStatus" class="watch-playback-status" role="status"></p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button><button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a></div></div>`;
 }
