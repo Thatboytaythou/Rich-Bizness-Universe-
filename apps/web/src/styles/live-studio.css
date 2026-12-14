@@ -6,6 +6,8 @@
 .live-copy [hidden] {display:none!important}
 .live-copy button,.live-copy a {display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border:1px solid #8bffc34d;background:#113421;border-radius:12px;min-height:44px;font:inherit;color:#f3fff8;text-decoration:none}
 .live-copy #saveCopy {color:#061408;background:#9cf6bd;font-weight:750}
+.live-copy #uploadCopy {flex:1 0 100%;box-sizing:border-box;flex-direction:column;gap:2px;text-align:center;background:transparent;border-color:#97d2a8}
+.live-copy #uploadCopyHint {color:#d8f5e7;font-size:.76rem}
 .live-copy #clearCopy {background:transparent}
 
 .live-copy{margin-bottom:14px}
