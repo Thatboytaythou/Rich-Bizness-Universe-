@@ -106,6 +106,7 @@ async function pageFor(kind,signedIn,search=''){
         case 'rb_upload_snapshot':
           data={routes:[{section:'live',route_key:'live-recording',bucket:'live-recordings',is_public:true},
             {section:'feed',route_key:'feed',bucket:'general-uploads',is_public:true},
+            {section:'gallery',route_key:'gallery',bucket:'gallery-media',is_public:true},
             {section:'store',route_key:'store-digital',bucket:'store-digital',is_public:false}]};
           break;
         case 'rb_register_upload':
@@ -383,6 +384,88 @@ try{
  assert.equal(await editor.evaluate(()=>window.calls.find(x=>x.name==='rb_register_upload').args.p_mime_type),cut.mime);
  await trimmed.close();
  console.log('UPLOAD_TRIM_PASS: local export duration, original retained, explicit confirm and exact cut uploaded only to mocks');
+ const joined = await pageFor('upload',true,'?route=gallery');
+ const j=joined.page;
+ // Deterministic three-color, three-tone source and a decoder independent of the editor.
+ const kit=await build({stdin:{contents:'export {Output,Input,BlobSource,ALL_FORMATS,CanvasSource,CanvasSink,AudioBufferSource,AudioBufferSink,BufferTarget,WebMOutputFormat} from "mediabunny";',resolveDir:process.cwd()},bundle:true,write:false,format:'iife',globalName:'splitKit'});
+ await j.evaluate(code=>{ (0,eval)(code); },kit.outputFiles[0].text);
+ const source=await j.evaluate(async()=>{
+   const {Output,CanvasSource,AudioBufferSource,BufferTarget,WebMOutputFormat}=window.splitKit;
+   const target=new BufferTarget(), out=new Output({format:new WebMOutputFormat(),target});
+   const canvas=Object.assign(document.createElement('canvas'),{width:160,height:120}),ctx=canvas.getContext('2d');
+   const video=new CanvasSource(canvas,{codec:'vp8',bitrate:200_000}), audio=new AudioBufferSource({codec:'opus',bitrate:64_000});
+   out.addVideoTrack(video);out.addAudioTrack(audio);
+   await out.start();
+   await Promise.all([
+     (async()=>{for(let i=0;i<72;i++){
+       ctx.fillStyle=['red','green','blue'][Math.floor(i/24)];
+       ctx.fillRect(0,0,160,120);
+       await video.add(i/24,1/24);
+     } video.close();})(),
+     (async()=>{for(const Hz of [440,880,1320]){
+       const b=new AudioBuffer({length:48000,numberOfChannels:1,sampleRate:48000});
+       const data=b.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=.4*Math.sin(2*Math.PI*Hz*i/48000);
+       await audio.add(b);
+     } audio.close();})()
+   ]);
+   await out.finalize();return Array.from(new Uint8Array(target.buffer));
+ });
+ await j.locator('#fileInput').setInputFiles({name:'three-segments.webm',mimeType:'video/webm',buffer:Buffer.from(source)});
+ await j.waitForFunction(()=>document.querySelector('#clipCursor')?.disabled===false);
+ const seekSplit=async value=>{
+   await j.locator('#clipCursor').evaluate((input,next)=>{input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));},value);
+   await j.getByRole('button',{name:'Split here'}).click();
+ };
+ await seekSplit('1');
+ await seekSplit('2');
+ const middle=j.locator('[data-clip-part="1"]');
+ await middle.click();
+ await j.getByRole('button',{name:'Delete selected'}).click();
+ assert.equal(await j.locator('[data-clip-part]').count(),2);
+ assert.equal(await j.locator('#uploadButton').isDisabled(),true);
+ await j.getByRole('button',{name:'Undo',exact:true}).click();
+ assert.equal(await j.locator('[data-clip-part]').count(),3);
+ await middle.click();
+ await j.getByRole('button',{name:'Delete selected'}).click();
+ await j.getByRole('button',{name:'Preview selection'}).click();
+ await j.waitForFunction(()=>document.querySelector('#preview video').currentTime>=2,{},{timeout:10000});
+ await j.getByRole('button',{name:'Apply edits'}).click();
+ await j.getByText('Trim applied. Preview this cut before publishing.').waitFor({timeout:25000});
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ const joinedMedia=await j.evaluate(async()=>{
+   const {Input,BlobSource,ALL_FORMATS,CanvasSink,AudioBufferSink}=window.splitKit;
+   const file=await (await fetch(document.querySelector('#preview video').src)).blob();
+   const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+   try{
+     const duration=await input.computeDuration();
+     const video=new CanvasSink(await input.getPrimaryVideoTrack());
+     const audio=new AudioBufferSink(await input.getPrimaryAudioTrack());
+     const red=Array.from((await video.getCanvas(.4)).canvas.getContext('2d').getImageData(80,60,1,1).data);
+     const blue=Array.from((await video.getCanvas(1.4)).canvas.getContext('2d').getImageData(80,60,1,1).data);
+     const peak=async t=>{
+       const {buffer}=await audio.getBuffer(t),data=buffer.getChannelData(0);
+       return [440,880,1320].map(hz=>{
+         let x=0,y=0;for(let i=0;i<data.length;i++){
+           const angle=2*Math.PI*hz*i/buffer.sampleRate;
+           x+=data[i]*Math.sin(angle);y+=data[i]*Math.cos(angle);
+         }
+         return Math.hypot(x,y);
+       });
+     };
+     return {duration,red,blue,first:await peak(.4),last:await peak(1.4)};
+   }finally{input.dispose();}
+ });
+ assert.ok(Math.abs(joinedMedia.duration-2)<.12,JSON.stringify(joinedMedia));
+ assert.ok(joinedMedia.red[0]>190&&joinedMedia.red[2]<40);
+ assert.ok(joinedMedia.blue[2]>190&&joinedMedia.blue[0]<40);
+ assert.ok(joinedMedia.first[0]>Math.max(joinedMedia.first[1],joinedMedia.first[2])*3&&joinedMedia.first[0]>5);
+ assert.ok(joinedMedia.last[2]>Math.max(joinedMedia.last[0],joinedMedia.last[1])*3&&joinedMedia.last[2]>5);
+ await j.getByRole('button',{name:'Restore original'}).click();
+ await j.getByText('Original restored. Nothing has been posted.').waitFor();
+ assert.equal(await j.locator('#trimOriginal').count(),0);
+ await joined.close();
+ console.log('UPLOAD_SPLIT_PASS: gallery gaps removed, undo and original restore, exact colors and tones retained, no upload');
+
  const missing=await pageFor('upload',true,'?route=missing-destination');
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');
  assert.ok(await missing.page.locator('#fileInput').isDisabled());

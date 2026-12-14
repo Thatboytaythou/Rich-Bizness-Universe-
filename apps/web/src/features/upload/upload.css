@@ -28,3 +28,7 @@
 .clip-actions button[hidden]{display:none}
 .clip-actions #trimApply{background:#9cf6bd;color:#082019;font-weight:700}
 .clip-editor a{color:#a9eacc}
+.clip-timeline{display:grid;gap:8px;padding:10px;background:#061914;border:1px solid #82efbf45;border-radius:12px;min-width:0}
+.clip-editor .clip-timeline label{grid-template-columns:4.5rem minmax(0,1fr)}
+.clip-timeline button[aria-pressed=true]{background:#21513d;outline:2px solid #9cf6bd;outline-offset:-2px}
+.clip-timeline #clipDelete:not(:disabled){border-color:#f4a79c;color:#ffcec6}
