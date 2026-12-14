@@ -120,3 +120,30 @@
  .gv-shell .gv-network a{padding:0 2px;min-width:0;font-size:clamp(9px,2.55vw,11px);white-space:normal;text-align:center}
  .gv-shell .gv-categories button.active{background:#10382e;color:#adffe0;border-color:#51d6a3}
 }
+
+/* A compact rail above the existing hero; the complete catalog below is unchanged. */
+.gv-upgraded{min-width:0;margin:12px 0 14px;padding:12px;border:1px solid #3c795e;border-radius:20px;background:linear-gradient(145deg,#112b28,#091717)}
+.gv-upgraded[hidden]{display:none}
+.gv-upgraded>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.gv-upgraded>header small{color:#a4d5bb;letter-spacing:.12em;font-size:.63rem;font-weight:800}
+.gv-upgraded h2{margin:1px 0 0;color:#f9e4b9;font-size:clamp(1.28rem,3vw,1.85rem);line-height:1.05}
+.gv-upgraded>header>a{display:inline-flex;gap:5px;align-items:center;min-height:44px;padding:0 7px;color:#a4f5da;font-weight:800;font-size:.78rem;white-space:nowrap}
+.gv-upgraded-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.gv-upgrade-card{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:4px 8px;min-width:0;padding:8px;border:1px solid #336451;border-radius:13px;background:#102721}
+.gv-upgrade-art{position:relative;width:48px;aspect-ratio:1;overflow:hidden;border-radius:8px;background:#09201c}
+.gv-upgrade-art .game-poster{inset:0;width:100%;height:100%}
+.gv-upgrade-copy{min-width:0}
+.gv-upgrade-card h3{margin:0;color:#fff1d0;font-size:.83rem;line-height:1.12;overflow-wrap:anywhere}
+.gv-upgrade-card p{margin:3px 0 0;color:#b5d8ca;font-size:.66rem;line-height:1.26}
+.gv-upgrade-play{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:1px solid #4a9b80;border-radius:9px;background:#194238;color:#c3ffe9;font-size:.8rem;font-weight:850;text-decoration:none}
+.gv-upgrade-play:is(:hover,:focus-visible){background:#256150;color:#fff;outline:2px solid #c3ffe9;outline-offset:-2px}
+@media(max-width:980px){
+ .gv-upgraded-list{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(150px,41vw,205px);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:inline proximity;padding:0 1px 5px;scrollbar-color:#59a68a transparent;scrollbar-width:thin}
+ .gv-upgrade-card{scroll-snap-align:start}
+}
+@media(max-width:560px){
+ .gv-upgraded{padding:8px;margin:8px 0 10px;border-radius:15px}
+ .gv-upgrade-card{grid-template-columns:39px minmax(0,1fr);gap:4px 6px;padding:6px}
+ .gv-upgrade-art{width:39px}
+ .gv-upgraded>header{margin-bottom:4px}
+}
