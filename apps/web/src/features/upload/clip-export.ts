@@ -1,4 +1,5 @@
-import type { ClipRange } from "./clip-editor";
+import type { CaptionCue, ClipRange } from "./clip-editor";
+import { drawCaption } from "./clip-caption-paint";
 import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, CanvasSink, CanvasSource, canEncodeAudio, canEncodeVideo, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, QUALITY_HIGH, WebMOutputFormat } from 'mediabunny';
 
 export async function readClipDuration(file: File, signal: AbortSignal): Promise<number> {
@@ -46,9 +47,9 @@ export async function exportClip(file: File, start: number, end: number, signal:
 
 // Export gaps as one contiguous timeline. Decode only retained ranges, keeping
 // the source orientation and copying audio to sample-accurate destination offsets.
-export async function exportJoinedClip(file: File, ranges: readonly ClipRange[], signal: AbortSignal, progress: (value: number) => void): Promise<File> {
+export async function exportJoinedClip(file: File, ranges: readonly ClipRange[], signal: AbortSignal, progress: (value: number) => void, captions: readonly CaptionCue[] = [], flip = false): Promise<File> {
   const total = ranges.reduce((n, part) => n + part.end - part.start, 0);
-  if (ranges.length < 2 || ranges.length > 16 || !Number.isFinite(total) || total < 0.5 || total > 60.001 ||
+  if (ranges.length < (captions.length || flip ? 1 : 2) || ranges.length > 16 || !Number.isFinite(total) || total < 0.5 || total > 60.001 ||
       ranges.some(({ start, end }, i) => !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || (start < (ranges[i - 1]?.end ?? 0)))) {
     throw new Error('Choose valid segments totaling 60 seconds or less.');
   }
@@ -99,7 +100,16 @@ export async function exportJoinedClip(file: File, ranges: readonly ClipRange[],
             for await (const decoded of sink.canvasesAtTimestamps(timestamps)) {
               work.signal.throwIfAborted();
               if (!decoded) throw new Error('A kept segment has no readable frames.');
-              ctx.drawImage(decoded.canvas, 0, 0);
+              if (flip) {
+                ctx.save();
+                ctx.translate(width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(decoded.canvas, 0, 0);
+                ctx.restore();
+              } else ctx.drawImage(decoded.canvas, 0, 0);
+              const timestamp = offset + i / fps;
+              const cue = captions.find(cue => timestamp >= cue.start && timestamp < cue.end);
+              if (cue) drawCaption(ctx, width, height, cue.text);
               await frames.add(offset + i / fps, Math.min(1 / fps, length - i / fps));
               progress(Math.min(0.99, (offset + ++i / fps) / total));
             }
@@ -151,7 +161,7 @@ export async function exportJoinedClip(file: File, ranges: readonly ClipRange[],
         if (!target.buffer?.byteLength) throw new Error('Couldn’t make a playable edit.');
         progress(1);
         const extension = mp4 ? 'mp4' : 'webm';
-        return new File([target.buffer], file.name.replace(/\.[^.]+$/, '') + '-edited.' + extension, { type: 'video/' + extension });
+        return new File([target.buffer], file.name.replace(/\.[^.]+$/, '') + (captions.length ? '-captioned.' : '-edited.') + extension, { type: 'video/' + extension });
       } catch {
         await output.cancel().catch(() => undefined);
         signal.throwIfAborted();

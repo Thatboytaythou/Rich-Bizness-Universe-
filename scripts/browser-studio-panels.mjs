@@ -211,7 +211,8 @@ try{
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
    const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js'};
-   const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
+   const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
    const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"][^'"]+['"]/g,"from '/mock'");
@@ -224,6 +225,7 @@ try{
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
      if(path==='/dimension-routes.js')return route.fulfill({contentType:'text/javascript',body:dimensionRoutes});
      if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
+     if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
      if(path==='/images/districts/vault.webp'||path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});

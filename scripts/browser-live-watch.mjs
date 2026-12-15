@@ -36,6 +36,7 @@ export async function createLocalVideoTrack(){
   function draw(){
     if(track.readyState==='ended')return;
     ctx.fillStyle='rgb(20,180,65)';ctx.fillRect(0,0,160,120);
+    ctx.fillStyle='white';ctx.fillRect(12,18,20,20);
     ctx.fillStyle='black';ctx.fillRect(n++%150,0,2,2);requestAnimationFrame(draw);
   }
   draw();return local(track);
@@ -235,6 +236,14 @@ try{
  assert.equal(await h.locator('#playCopy').isVisible(),false,'no playback can feed into a live microphone');
  await h.evaluate(()=>window.beat());
  await h.waitForFunction(()=>window.tracks.length===2 && document.querySelector('#hostVideoMount video').currentTime>0.6);
+ const mirrorControl=h.getByRole('button',{name:'Mirror selfie preview'});
+ assert.equal(await mirrorControl.getAttribute('aria-pressed'),'true');
+ assert.equal(await h.locator('#hostVideoMount video').evaluate(v=>v.style.transform),'scaleX(-1)');
+ await mirrorControl.tap();
+ assert.equal(await mirrorControl.getAttribute('aria-pressed'),'false');
+ assert.equal(await h.locator('#hostVideoMount video').evaluate(v=>v.style.transform),'');
+ await mirrorControl.tap();
+ assert.equal(await mirrorControl.getAttribute('aria-pressed'),'true');
  // Hold the real recorder's stop callback briefly so we can inspect finalization.
  await h.evaluate(()=>{
    const desc=Object.getOwnPropertyDescriptor(MediaRecorder.prototype,'onstop');
@@ -295,9 +304,13 @@ try{
    const decoded=new Promise((resolve,reject)=>{video.onloadeddata=()=>resolve(video.videoWidth);video.onerror=()=>reject(Error('Unplayable video'));});
    video.muted=true;video.src=a.href;await video.play();
    const file=await response.blob();
-   return {width:await decoded,bytes:file.size,mime:file.type,content:Array.from(new Uint8Array(await file.arrayBuffer())),tracks:window.tracks.map(t=>t.readyState),
+   const area=Object.assign(document.createElement('canvas'),{width:160,height:120}),ctx=area.getContext('2d');
+   ctx.drawImage(video,0,0);
+   const left=ctx.getImageData(22,28,1,1).data[0],right=ctx.getImageData(138,28,1,1).data[0];
+   return {left,right,width:await decoded,bytes:file.size,mime:file.type,content:Array.from(new Uint8Array(await file.arrayBuffer())),tracks:window.tracks.map(t=>t.readyState),
      calls:window.calls,filename:a.download};
  });
+ assert.ok(evidence.left>180&&evidence.right<80,'mirror preview must not flip the recorded track');
  assert.equal(evidence.width,160);assert.ok(evidence.bytes>500);assert.match(evidence.filename,/\.(webm|mp4)$/);
  assert.deepEqual(evidence.tracks,['ended','ended']);
  assert.equal(evidence.calls.find(x=>x.name==='rb_start_live_stream').args.p_recording_enabled,false);
@@ -400,6 +413,7 @@ try{
      (async()=>{for(let i=0;i<72;i++){
        ctx.fillStyle=['red','green','blue'][Math.floor(i/24)];
        ctx.fillRect(0,0,160,120);
+       ctx.fillStyle='white';ctx.fillRect(12,10,24,18); // Marker stays on the source's left.
        await video.add(i/24,1/24);
      } video.close();})(),
      (async()=>{for(const Hz of [440,880,1320]){
@@ -463,8 +477,79 @@ try{
  await j.getByRole('button',{name:'Restore original'}).click();
  await j.getByText('Original restored. Nothing has been posted.').waitFor();
  assert.equal(await j.locator('#trimOriginal').count(),0);
- await joined.close();
  console.log('UPLOAD_SPLIT_PASS: gallery gaps removed, undo and original restore, exact colors and tones retained, no upload');
+ // This uses the same local Camera-style file again after restoring the source.
+ const btn=name=>j.getByRole('button',{name,exact:true});
+ const fields=async (text,start,end)=>{
+   await j.locator('#captionText').fill(text);
+   await j.locator('#captionStart').fill(start);
+   await j.locator('#captionEnd').fill(end);
+ };
+ await btn('Add caption').click();
+ await fields('First phrase','0.2','0.8');
+ await btn('Save caption').click();
+ assert.equal(await j.locator('#uploadButton').isDisabled(),true);
+ await btn('Add caption').click();
+ await fields('Last phrase','0.6','2.8');
+ await btn('Save caption').click();
+ await j.getByText('These times overlap another caption. Adjust the start or end.').waitFor();
+ await fields('Last phrase','2.2','2.8');
+ await btn('Save caption').click();
+ await btn('Apply captions').click();
+ await j.getByText('Captions applied. Play the video before publishing.').waitFor({timeout:25000});
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ const proof=await j.evaluate(async ()=>{
+   const {Input,BlobSource,ALL_FORMATS,CanvasSink,AudioBufferSink}=window.splitKit;
+   const blob=await (await fetch(document.querySelector('#preview video').src)).blob();
+   const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
+   try{
+     const video=new CanvasSink(await input.getPrimaryVideoTrack());
+     const audio=new AudioBufferSink(await input.getPrimaryAudioTrack());
+     const white=async time=>{
+       const {canvas}=await video.getCanvas(time);
+       const {data}=canvas.getContext('2d').getImageData(0,72,160,43);
+       let count=0;for (let i=0;i<data.length;i+=4) if(Math.min(data[i],data[i+1],data[i+2])>175) count++;
+       return count;
+     };
+     const {buffer}=await audio.getBuffer(.4);
+     const level=buffer.getChannelData(0).reduce((n,x)=>n+x*x,0)/buffer.length;
+     const {canvas}=await video.getCanvas(.4),ctx=canvas.getContext('2d');
+     const left=Array.from(ctx.getImageData(24,18,1,1).data),right=Array.from(ctx.getImageData(136,18,1,1).data);
+     return {first:await white(.4),gap:await white(1.4),last:await white(2.4),level,left,right};
+   } finally { input.dispose(); }
+ });
+ assert.ok(proof.first>25&&proof.last>25&&proof.gap<4&&proof.level>.005,JSON.stringify(proof));
+ assert.ok(proof.left.slice(0,3).every(x=>x>180)&&proof.right[1]<70,'caption export must not mirror the source');
+ await btn('Edit captions').click();
+ await j.locator('#captionList button').first().click();
+ assert.equal(await j.locator('#captionText').inputValue(),'First phrase');
+ await fields('Corrected first phrase','0.2','0.8');
+ await btn('Save caption').click();
+ assert.match(await j.locator('#captionList button').first().innerText(),/Corrected first phrase/);
+ assert.ok(await j.locator('#uploadButton').isDisabled());
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ await j.locator('#fileInput').setInputFiles({name:'original-again.webm',mimeType:'video/webm',buffer:Buffer.from(source)});
+ await j.waitForFunction(()=>document.querySelector('#clipFlip')?.disabled===false);
+ await btn('Flip left/right').click();
+ assert.equal(await j.locator('#preview video').evaluate(v=>v.style.transform),'scaleX(-1)');
+ assert.ok(await j.locator('#uploadButton').isDisabled());
+ await btn('Apply edits').click();
+ await j.getByText('Direction corrected. Play the video before publishing.').waitFor({timeout:25000});
+ assert.equal(await j.locator('#preview video').evaluate(v=>v.style.transform),'');
+ const flipped=await j.evaluate(async()=>{
+   const {Input,BlobSource,ALL_FORMATS,CanvasSink}=window.splitKit;
+   const source=await (await fetch(document.querySelector('#preview video').src)).blob();
+   const input=new Input({source:new BlobSource(source),formats:ALL_FORMATS});
+   try {
+     const {canvas}=await new CanvasSink(await input.getPrimaryVideoTrack()).getCanvas(.4),ctx=canvas.getContext('2d');
+     return {left:ctx.getImageData(24,18,1,1).data[1],right:ctx.getImageData(136,18,1,1).data[1],audio:!!await input.getPrimaryAudioTrack()};
+   }finally{input.dispose();}
+ });
+ assert.ok(flipped.left<70&&flipped.right>180&&flipped.audio,JSON.stringify(flipped));
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ console.log('CAMERA_DIRECTION_PASS: preview toggle leaves saved Live camera raw; Upload only flips on explicit apply');
+ await joined.close();
+ console.log('UPLOAD_CAPTIONS_PASS: timed text is rendered only inside cues, original sound kept, and applied captions remain editable before posting');
 
  const missing=await pageFor('upload',true,'?route=missing-destination');
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');

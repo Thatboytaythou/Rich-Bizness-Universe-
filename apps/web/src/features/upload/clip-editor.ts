@@ -1,4 +1,8 @@
+import { drawCaption } from './clip-caption-paint';
+
 export type ClipRange = { start: number; end: number };
+export type CaptionCue = ClipRange & { text: string };
+export type CaptionDraft = { source: File; cues: CaptionCue[]; baked: boolean };
 
 const maxSeconds = 60;
 const minimum = 0.5;
@@ -7,7 +11,8 @@ const stamp = (t: number) => { const tenths = Math.round(t * 10); return Math.fl
 export function mountClipEditor(
   panel: HTMLElement, video: HTMLVideoElement, file: File, original: File | null,
   onBlock: (value: boolean) => void,
-  onReplace: (file: File, original: File | null) => boolean,
+  onReplace: (file: File, original: File | null, draft?: CaptionDraft, edit?: "flip") => boolean,
+  draft?: CaptionDraft,
 ): () => void {
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -19,10 +24,19 @@ export function mountClipEditor(
   const durationKept = () => ranges().reduce((total, part) => total + part.end - part.start, 0);
   const stopPreview = () => { cancelAnimationFrame(frame); previewRanges = []; video.pause(); };
   const remember = () => { history.push({ segments, active, cursor }); };
-  let duration = 0, start = 0, end = 0, busy = false;
+  let duration = 0, start = 0, end = 0, busy = false, flip = false;
   panel.hidden = false;
+  if (draft?.baked) {
+    panel.innerHTML = '<h3>Captions applied</h3><p>Play it back before posting. You can still change the captions.</p><div class="clip-actions"><button type="button" id="captionReopen">Edit captions</button><button type="button" id="captionRemoveAll">Remove captions</button>' +
+      (original ? '<button type="button" id="trimOriginal">Restore original</button>' : '') + '</div>';
+    panel.querySelector('#captionReopen')?.addEventListener('click', () => onReplace(draft.source, original, { ...draft, baked: false }), { signal });
+    panel.querySelector('#captionRemoveAll')?.addEventListener('click', () => onReplace(draft.source, original === draft.source ? null : original), { signal });
+    panel.querySelector('#trimOriginal')?.addEventListener('click', () => { if (original) onReplace(original, null); }, { signal });
+    onBlock(false);
+    return () => { lifetime.abort(); panel.hidden = true; panel.replaceChildren(); };
+  }
   panel.innerHTML = `<h3>Edit video</h3><p>Trim the ends or split and delete a section. Editing stays on this device.</p>
-    <p id="trimRange"></p>
+    <fieldset id="clipCutControls" class="clip-cut-controls"><legend class="clip-sr">Trim and split tools</legend><p id="trimRange"></p>
     <label><span>Start</span><input id="trimStart" type="range" min="0" max="0" step="0.1" value="0" disabled></label>
     <label><span>End</span><input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" disabled></label>
     <section class="clip-timeline" aria-label="Split and delete timeline">
@@ -37,8 +51,25 @@ export function mountClipEditor(
     </section>
     <div class="clip-actions">
       <button id="trimPreview" type="button" disabled>Preview selection</button>
+      <button id="clipFlip" type="button" aria-pressed="false" disabled>Flip left/right</button>
       <button id="trimApply" type="button" disabled>Apply trim</button>
       <button id="trimReset" type="button" hidden>Reset selection</button>
+    </div></fieldset>
+    <section id="captionTools" class="clip-timeline" aria-label="Captions">
+      <h3>Captions</h3>
+      <p>Type your captions and choose when each appears. Applied captions stay visible on the video, even with the sound off.</p>
+      <p id="captionStatus" role="status"></p>
+      <div id="captionList" class="clip-actions" aria-label="Saved captions"></div>
+      <div class="clip-actions"><button type="button" id="captionAdd" disabled>Add caption</button><button type="button" id="captionApply" disabled>Apply captions</button></div>
+      <fieldset id="captionForm" class="caption-form" hidden>
+        <legend>Caption details</legend>
+        <label>Words <textarea id="captionText" maxlength="84" rows="2" required></textarea></label>
+        <label>Start (seconds) <input id="captionStart" type="number" inputmode="decimal" step="0.1" min="0"></label>
+        <label>End (seconds) <input id="captionEnd" type="number" inputmode="decimal" step="0.1" min="0"></label>
+        <div class="clip-actions"><button type="button" id="captionSave">Save caption</button><button type="button" id="captionCancel">Cancel</button><button type="button" id="captionDelete" hidden>Delete caption</button></div>
+      </fieldset>
+    </section>
+    <div class="clip-actions">
       <button id="trimCancel" type="button" hidden>Cancel export</button>
       ${original ? '<button id="trimOriginal" type="button">Restore original</button>' : ''}
     </div>
@@ -47,13 +78,50 @@ export function mountClipEditor(
   const q = <T extends HTMLElement>(id: string) => panel.querySelector<T>('#' + id)!;
   const from = q<HTMLInputElement>('trimStart'), to = q<HTMLInputElement>('trimEnd');
   const apply = q<HTMLButtonElement>('trimApply'), preview = q<HTMLButtonElement>('trimPreview');
+  const flipButton = q<HTMLButtonElement>('clipFlip');
   const reset = q<HTMLButtonElement>('trimReset'), cancel = q<HTMLButtonElement>('trimCancel'), restore = q<HTMLButtonElement>('trimOriginal');
   const status = q('trimStatus'), range = q('trimRange');
   const playhead = q<HTMLInputElement>('clipCursor'), parts = q('clipParts');
   const split = q<HTMLButtonElement>('clipSplit'), remove = q<HTMLButtonElement>('clipDelete'), undo = q<HTMLButtonElement>('clipUndo');
   const supported = typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined';
-  const changed = () => duration > 0 && durationKept() < duration - 0.001;
+  const changed = () => duration > 0 && (flip || durationKept() < duration - 0.001);
   const minPiece = 0.2;
+  let cues = draft?.cues.map(cue => ({ ...cue })) ?? [];
+  let editing: number | null = null;
+  const captionForm = q<HTMLFieldSetElement>('captionForm'), captionList = q('captionList');
+  const captionStatus = q('captionStatus');
+  const captionStart = q<HTMLInputElement>('captionStart'), captionEnd = q<HTMLInputElement>('captionEnd');
+  const captionText = q<HTMLTextAreaElement>('captionText');
+  const captionAdd = q<HTMLButtonElement>('captionAdd'), captionApply = q<HTMLButtonElement>('captionApply');
+  const captionDelete = q<HTMLButtonElement>('captionDelete');
+  const cuts = q<HTMLFieldSetElement>('clipCutControls');
+  const overlay = document.createElement('canvas');
+  overlay.className = 'caption-overlay';
+  overlay.hidden = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  if (video.parentElement) video.after(overlay);
+  const paint = () => {
+    const cue = cues.find(part => video.currentTime >= part.start && video.currentTime < part.end);
+    const w = video.videoWidth, h = video.videoHeight, parent = overlay.parentElement;
+    overlay.hidden = !cue || !w || !h || !parent;
+    if (!cue || !w || !h || !parent) return;
+    const vr = video.getBoundingClientRect(), pr = parent.getBoundingClientRect();
+    const scale = Math.min(vr.width / w, vr.height / h);
+    const vw = w * scale, vh = h * scale;
+    if (!vw || !vh) return;
+    overlay.style.left = (vr.left - pr.left + (vr.width - vw) / 2) + 'px';
+    overlay.style.top = (vr.top - pr.top + (vr.height - vh) / 2) + 'px';
+    overlay.style.width = vw + 'px'; overlay.style.height = vh + 'px';
+    const resolution = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.ceil(vw * resolution), ph = Math.ceil(vh * resolution);
+    if (overlay.width !== pw) overlay.width = pw;
+    if (overlay.height !== ph) overlay.height = ph;
+    const ctx = overlay.getContext('2d');
+    if (ctx) { ctx.clearRect(0, 0, pw, ph); drawCaption(ctx, pw, ph, cue.text); }
+  };
+  const observer = new ResizeObserver(paint);
+  observer.observe(video);
+  for (const event of ['timeupdate', 'seeked', 'loadedmetadata']) video.addEventListener(event, paint, { signal });
   const splitAllowed = () => {
     const piece = ranges()[active];
     return !!piece && ranges().length < 16 && cursor >= piece.start + minPiece - 1e-6 && cursor <= piece.end - minPiece + 1e-6;
@@ -82,7 +150,10 @@ export function mountClipEditor(
     const selected = ranges()[active];
     remove.disabled = !ready || busy || !segments || segments.length < 2 || !selected || durationKept() - (selected.end - selected.start) < minimum - 1e-6;
     undo.disabled = busy || history.length === 0;
-    apply.textContent = segments && changed() ? 'Apply edits' : 'Apply trim';
+    apply.textContent = flip || (segments && changed()) ? 'Apply edits' : 'Apply trim';
+    flipButton.disabled = !ready || busy;
+    flipButton.setAttribute('aria-pressed', String(flip));
+    video.style.transform = flip ? 'scaleX(-1)' : '';
     if (parts.children.length !== (segments?.length ?? 0)) {
       parts.replaceChildren(...(segments ?? []).map((_,i) => {
         const button = document.createElement('button');
@@ -96,7 +167,20 @@ export function mountClipEditor(
       button.setAttribute('aria-pressed', String(i === active));
       button.disabled = busy;
     });
-    onBlock(busy || (ready && changed()));
+    const captionReady = ready && duration <= maxSeconds + .001 && !changed() && !busy;
+    cuts.disabled = busy || cues.length > 0 || editing !== null;
+    captionAdd.disabled = !captionReady || editing !== null || cues.length >= 20;
+    captionApply.disabled = !captionReady || editing !== null || !cues.length;
+    captionForm.hidden = editing === null;
+    captionForm.disabled = !captionReady || editing === null;
+    q('captionTools').setAttribute('aria-busy', String(busy));
+    if (editing === null) {
+      captionStatus.textContent = !ready ? '' : duration > maxSeconds + .001 || changed()
+        ? 'Apply your cut first. Captions go on the final clip, up to 60 seconds.'
+        : cues.length ? 'Play the preview, then apply captions before posting.' : 'Pause where the words start, then tap Add caption.';
+    }
+    for (const button of captionList.querySelectorAll('button')) button.disabled = !captionReady || editing !== null;
+    onBlock(busy || (ready && changed()) || cues.length > 0 || editing !== null);
   };
   const setDuration = (value: number) => {
     if (!Number.isFinite(value) || value <= 0 || duration > 0 || signal.aborted) return;
@@ -129,6 +213,76 @@ export function mountClipEditor(
   video.addEventListener('loadedmetadata', init, { signal });
   video.addEventListener('error', () => { if (!duration) status.textContent = 'This browser couldn’t open this clip for editing.'; }, { signal });
   const seek = (time: number) => { cursor = time; video.currentTime = time; };
+  const showCues = () => {
+    captionList.replaceChildren(...cues.map((cue, index) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.cue = String(index);
+      button.textContent = stamp(cue.start) + ' · ' + cue.text;
+      return button;
+    }));
+    paint();
+  };
+  const openCue = (index: number) => {
+    if (busy) return;
+    stopPreview();
+    editing = index;
+    const cue = cues[index], last = cues[cues.length - 1];
+    const startAt = Math.min(Math.max(0, duration - .5), Math.round(Math.max(video.currentTime, last?.end ?? 0) * 10) / 10);
+    captionStart.value = String(cue?.start ?? startAt);
+    captionEnd.value = String(cue?.end ?? Math.min(duration, startAt + 2));
+    captionText.value = cue?.text ?? '';
+    captionDelete.hidden = !cue;
+    captionStatus.textContent = 'Set when the words should appear and disappear.';
+    if (cue) seek(cue.start);
+    render(); captionText.focus();
+  };
+  captionAdd.addEventListener('click', () => { if (!captionAdd.disabled) openCue(-1); }, { signal });
+  captionList.addEventListener('click', event => {
+    const item = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-cue]');
+    if (item && !item.disabled) openCue(Number(item.dataset.cue));
+  }, { signal });
+  q('captionSave').addEventListener('click', () => {
+    if (editing === null || captionForm.disabled) return;
+    const text = captionText.value.trim().replace(/\s+/g, ' ');
+    const start = captionStart.valueAsNumber, end = captionEnd.valueAsNumber;
+    if (!text || text.length > 84 || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration || end - start < .2 - 1e-6) {
+      captionStatus.textContent = 'Enter words and a start and end inside the clip, at least 0.2 seconds apart.'; return;
+    }
+    const others = cues.filter((_, i) => i !== editing);
+    if (others.some(cue => cue.start < end && start < cue.end)) { captionStatus.textContent = 'These times overlap another caption. Adjust the start or end.'; return; }
+    cues = [...others, { text, start, end }].sort((a,b) => a.start - b.start);
+    editing = null; showCues(); seek(start + .01); render();
+    (captionList.children[0] as HTMLElement | undefined)?.focus();
+  }, { signal });
+  q('captionCancel').addEventListener('click', () => { editing = null; render(); captionAdd.focus(); }, { signal });
+  captionDelete.addEventListener('click', () => {
+    if (editing === null || captionForm.disabled) return;
+    cues = cues.filter((_, i) => i !== editing);
+    editing = null; showCues(); render(); captionAdd.focus();
+  }, { signal });
+  captionApply.addEventListener('click', async () => {
+    if (captionApply.disabled || signal.aborted) return;
+    const work = new AbortController(); job = work; busy = true; stopPreview(); render();
+    captionStatus.textContent = 'Adding captions to the video…';
+    let last = -1, failure = '';
+    try {
+      const { exportJoinedClip } = await import('./clip-export');
+      const output = await exportJoinedClip(file, [{ start: 0, end: duration }], work.signal, value => {
+        const progress = Math.floor(value * 10) * 10;
+        if (!signal.aborted && !work.signal.aborted && progress > last) {
+          last = progress; captionStatus.textContent = 'Adding captions… ' + progress + '%';
+        }
+      }, cues);
+      if (!signal.aborted && !work.signal.aborted && !onReplace(output, original || file, { source: file, cues, baked: true })) {
+        failure = 'This captioned file is too large or not allowed here. Your source is unchanged.';
+      }
+    } catch {
+      failure = work.signal.aborted ? 'Canceled. Your caption draft is still here.' : 'Couldn’t export captions with the original sound. Your caption draft is still here.';
+    } finally {
+      job = null; busy = false;
+      if (!signal.aborted) { render(); if (failure) captionStatus.textContent = failure; }
+    }
+  }, { signal });
   playhead.addEventListener('input', () => {
     stopPreview(); seek(Math.min(Number(playhead.value), duration));
     const index = ranges().findIndex(part => cursor >= part.start && cursor < part.end);
@@ -185,8 +339,14 @@ export function mountClipEditor(
     void video.play().then(() => { if (previewRanges.length) frame = requestAnimationFrame(watchPreview); })
       .catch(() => { stopPreview(); status.textContent = 'Couldn’t start the preview. You can still apply the edit.'; });
   }, { signal });
+  flipButton.addEventListener('click', () => {
+    if (flipButton.disabled) return;
+    stopPreview(); flip = !flip;
+    status.textContent = flip ? 'Left and right are flipped in the preview. Apply edits to keep this direction.' : 'Preview shows the source direction.';
+    render();
+  }, { signal });
   reset.addEventListener('click', () => {
-    stopPreview(); start = 0; end = duration; segments = null; active = 0; history.length = 0; seek(0);
+    stopPreview(); flip = false; start = 0; end = duration; segments = null; active = 0; history.length = 0; seek(0);
     status.textContent = 'Selection reset.';
     render();
   }, { signal });
@@ -213,10 +373,10 @@ export function mountClipEditor(
       };
       const first = kept[0];
       if (!first) return;
-      const output = kept.length === 1 ? await exportClip(file, first.start, first.end, work.signal, progress)
-        : await exportJoinedClip(file, kept, work.signal, progress);
+      const output = kept.length === 1 && !flip ? await exportClip(file, first.start, first.end, work.signal, progress)
+        : await exportJoinedClip(file, kept, work.signal, progress, [], flip);
       if (!signal.aborted && !work.signal.aborted) {
-        if (!onReplace(output, original || file)) status.textContent = 'This cut format or file size isn’t allowed here. Reset to keep your original.';
+        if (!onReplace(output, original || file, undefined, flip ? "flip" : undefined)) status.textContent = 'This cut format or file size isn’t allowed here. Reset to keep your original.';
       }
     } catch (error) {
       if (!signal.aborted) status.textContent = work.signal.aborted ? 'Cut canceled. Your original is unchanged.'
@@ -226,6 +386,7 @@ export function mountClipEditor(
       job = null; busy = false; if (!signal.aborted) render();
     }
   }, { signal });
+  showCues();
   if (video.readyState >= 1) init(); else render();
-  return () => { lifetime.abort(); stopPreview(); job?.abort(); panel.hidden = true; panel.replaceChildren(); };
+  return () => { lifetime.abort(); stopPreview(); job?.abort(); observer.disconnect(); video.style.transform = ''; overlay.remove(); panel.hidden = true; panel.replaceChildren(); };
 }

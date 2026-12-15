@@ -62,10 +62,12 @@ const byFile=new Map(Object.values(graph).map(c=>[c.file,c]));
 const closure=(key,seen=new Set())=>{const c=graph[key]??byFile.get(key);assert.ok(c,'Missing manifest dependency '+key);if(seen.has(c.file))return seen;seen.add(c.file);for(const dep of c.imports??[])closure(dep,seen);return seen;};
 const findModule=part=>{const key=Object.keys(graph).find(k=>k.endsWith(part));assert.ok(key,'Missing compiled module '+part);return key;};
 const liveCold=closure(findModule('/live/live.page.ts'));
-const uploadCold=closure(findModule('/upload/upload.page.ts'));
+const uploadModule=findModule('/upload/upload.page.ts');
+const uploadCold=closure(uploadModule);
 const clipExport=closure(findModule('/upload/clip-export.ts'));
 assert.ok([...uploadCold].every(p=>!p.includes('vendor-clip-editor')),'Upload eagerly loads the clip engine');
 assert.ok([...clipExport].some(p=>p.includes('vendor-clip-editor')),'Clip export does not isolate the media engine');
+assert.ok(!clipExport.has(graph[uploadModule].file),'Clip export imports the full Upload page');
 
 assert.ok([...liveCold].every(p=>!p.includes('vendor-livekit')&&!p.includes('vendor-webrtc')),'Live catalog eagerly loads video SDK');
 const fitCold=closure(findModule('/avatar/avatar.textured.runtime.ts'));

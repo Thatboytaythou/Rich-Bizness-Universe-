@@ -32,6 +32,8 @@ const brandImages = [
 function publishBrandImages(){for(const [source,target] of brandImages){const output=resolve(webRoot,'public/images',target);mkdirSync(dirname(output),{recursive:true});copyFileSync(resolve(__dirname,'images',source),output);}}
 
 const vendorChunk = (id: string): string | undefined => {
+  // Caption paint is shared by Upload preview and lazy export, without pulling Upload into the export chunk.
+  if (id.endsWith('/upload/clip-caption-paint.ts')) return 'upload-caption-paint';
   if (!id.includes('node_modules')) return undefined;
   if (id.includes('/@livekit/protocol/')) return 'vendor-livekit-protocol';
   if (id.includes('/@livekit/mutex/')) return 'vendor-livekit-mutex';

@@ -19,3 +19,6 @@
 .live-copy :is(a,button):focus-visible{outline:2px solid #d9ffcb;outline-offset:2px}
 .live-copy #deviceCopyPlayback{width:100%;height:auto;max-height:35svh;display:block;object-fit:contain;background:#020604;border-radius:10px}
 .live-copy #deviceCopyPlaybackNotice:empty{display:none}
+
+.live-host-controls #mirrorSelfiePreview{font-size:.72rem;font-weight:700}
+.live-host-controls #mirrorSelfiePreview[aria-pressed=true]{background:#144739;border-color:#82efbf}
