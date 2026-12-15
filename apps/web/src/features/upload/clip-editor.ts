@@ -12,6 +12,54 @@ const maxSeconds = 60;
 const minimum = 0.5;
 const stamp = (t: number) => { const tenths = Math.round(t * 10); return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0'); };
 
+
+// Sample a few local frames without seeking or playing the user's preview.
+async function fillFilmstrip(source: string, duration: number, buttons: HTMLButtonElement[], signal: AbortSignal) {
+  const sampler = document.createElement('video');
+  sampler.muted = true; sampler.playsInline = true; sampler.preload = 'auto';
+
+  function waitFor(event: 'loadeddata' | 'seeked', action: () => void) {
+    return new Promise<boolean>(resolve => {
+      if (signal.aborted) { resolve(false); return; }
+      const done = (ok: boolean) => {
+        clearTimeout(timeout);
+        sampler.removeEventListener(event, ready);
+        sampler.removeEventListener('error', failed);
+        signal.removeEventListener('abort', failed);
+        resolve(ok);
+      };
+      const ready = () => done(true), failed = () => done(false);
+      const timeout = window.setTimeout(failed, 3500);
+      sampler.addEventListener(event, ready, {once:true});
+      sampler.addEventListener('error', failed, {once:true});
+      signal.addEventListener('abort', failed, {once:true});
+      try { action(); } catch { failed(); }
+    });
+  }
+
+  try {
+    if (!await waitFor('loadeddata', () => { sampler.src = source; sampler.load(); })) return;
+    for (const button of buttons) {
+      if (signal.aborted || !button.isConnected) return;
+      const target = Math.min(duration - .03, Number(button.dataset.frameTime) + .035);
+      if (Math.abs(target - sampler.currentTime) > .025 && !await waitFor('seeked', () => { sampler.currentTime = target; })) return;
+      if (signal.aborted || !sampler.videoWidth || !sampler.videoHeight) return;
+      const frame = button.querySelector('canvas')!;
+      const context = frame.getContext('2d');
+      if (!context) return;
+      const scale = Math.max(frame.width / sampler.videoWidth, frame.height / sampler.videoHeight);
+      const w = frame.width / scale, h = frame.height / scale;
+      context.drawImage(sampler, (sampler.videoWidth - w) / 2, (sampler.videoHeight - h) / 2, w, h, 0, 0, frame.width, frame.height);
+      button.dataset.frameReady = 'true';
+    }
+  } catch {
+    // Time buttons and the exact playhead still work when decoding thumbnails is unavailable.
+  } finally {
+    sampler.removeAttribute('src');
+    sampler.load();
+  }
+}
+
 export function mountClipEditor(
   panel: HTMLElement, video: HTMLVideoElement, file: File, original: File | null,
   onBlock: (value: boolean) => void,
@@ -40,13 +88,22 @@ export function mountClipEditor(
     onBlock(false);
     return () => { lifetime.abort(); panel.hidden = true; panel.replaceChildren(); };
   }
-  panel.innerHTML = `<h3>Edit video</h3><p>Trim the ends or split and delete a section. Editing stays on this device.</p>
-    <fieldset id="clipCutControls" class="clip-cut-controls"><legend class="clip-sr">Trim and split tools</legend><p id="trimRange"></p>
+  panel.innerHTML = `<h3>Video editor</h3><p>Tap a frame to find the spot. Use the playhead to fine-tune before cutting.</p>
+    <fieldset id="clipCutControls" class="clip-cut-controls"><legend class="clip-sr">Trim and split tools</legend><div class="clip-film">
+      <div class="clip-film-head"><b>Filmstrip</b><span id="clipFrameTime"></span></div>
+      <div id="clipFilmstrip" class="clip-filmstrip" role="group" aria-label="Jump to a video frame"></div>
+      <div class="clip-keep-rail" aria-hidden="true"><div id="clipKept"></div><i id="clipMarker"></i></div>
+      <div class="clip-film-foot"><span>Green = kept</span><span>Shaded = cut</span></div>
+    </div><p id="trimRange"></p>
     <label><span>Start</span><input id="trimStart" type="range" min="0" max="0" step="0.1" value="0" disabled></label>
     <label><span>End</span><input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" disabled></label>
     <section class="clip-timeline" aria-label="Split and delete timeline">
       <label><span>Playhead</span><input id="clipCursor" type="range" min="0" max="0" step="0.1" value="0" disabled></label>
       <p id="clipCursorTime"></p>
+      <div class="clip-actions clip-set-ends">
+        <button id="clipSetStart" type="button" disabled>Set start here</button>
+        <button id="clipSetEnd" type="button" disabled>Set end here</button>
+      </div>
       <div id="clipParts" class="clip-actions" aria-label="Kept segments"></div>
       <div class="clip-actions">
         <button id="clipSplit" type="button" disabled>Split here</button>
@@ -88,6 +145,12 @@ export function mountClipEditor(
   const status = q('trimStatus'), range = q('trimRange');
   const playhead = q<HTMLInputElement>('clipCursor'), parts = q('clipParts');
   const split = q<HTMLButtonElement>('clipSplit'), remove = q<HTMLButtonElement>('clipDelete'), undo = q<HTMLButtonElement>('clipUndo');
+  const film = q('clipFilmstrip'), kept = q('clipKept'), marker = q('clipMarker'), frameTime = q('clipFrameTime');
+  const setStart = q<HTMLButtonElement>('clipSetStart'), setEnd = q<HTMLButtonElement>('clipSetEnd');
+  const filmButtons: HTMLButtonElement[] = [];
+  let filmObserver: IntersectionObserver | undefined;
+  let filmJob: AbortController | undefined;
+  const stopSampling = () => { filmObserver?.disconnect(); filmJob?.abort(); };
   const supported = typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined';
   const changed = () => duration > 0 && (flip || durationKept() < duration - 0.001);
   const minPiece = 0.2;
@@ -133,6 +196,32 @@ export function mountClipEditor(
   const splitAllowed = () => {
     const piece = ranges()[active];
     return !!piece && ranges().length < 16 && cursor >= piece.start + minPiece - 1e-6 && cursor <= piece.end - minPiece + 1e-6;
+  };
+  const showMarker = (time: number) => {
+    marker.style.left = Math.min(100, Math.max(0, duration ? time / duration * 100 : 0)) + '%';
+    frameTime.textContent = stamp(time) + ' / ' + stamp(duration);
+  };
+  const renderFilm = (ready: boolean) => {
+    showMarker(previewRanges.length ? video.currentTime : cursor);
+    setStart.disabled = !ready || busy || !!segments || cursor < 0 || cursor > end - minimum + 1e-6 || Math.abs(cursor - start) < .001;
+    setEnd.disabled = !ready || busy || !!segments || cursor < start + minimum - 1e-6 || cursor > duration || Math.abs(cursor - end) < .001;
+    const pieces = duration ? ranges() : [];
+    while (kept.childElementCount < pieces.length) kept.appendChild(document.createElement('i'));
+    while (kept.childElementCount > pieces.length) kept.lastElementChild?.remove();
+    pieces.forEach((piece, index) => {
+      const rail = kept.children[index] as HTMLElement;
+      rail.style.left = (piece.start / duration * 100) + '%';
+      rail.style.width = ((piece.end - piece.start) / duration * 100) + '%';
+    });
+    let selected = -1;
+    for (let i = 0; i < filmButtons.length; i++) if (Number(filmButtons[i]?.dataset.frameTime) <= cursor + .001) selected = i;
+    for (const [index, button] of filmButtons.entries()) {
+      button.disabled = !ready || busy;
+      button.setAttribute('aria-pressed', String(index === selected));
+      const position = Number(button.dataset.frameTime);
+      const bucketEnd = Number(filmButtons[index + 1]?.dataset.frameTime ?? duration);
+      button.dataset.cut = String(!pieces.some(part => part.end > position && part.start < bucketEnd));
+    }
   };
   const render = () => {
     const ready = supported && duration >= minimum;
@@ -188,6 +277,7 @@ export function mountClipEditor(
         : cues.length ? 'Play the preview, then apply captions before posting.' : 'Pause where the words start, then tap Add caption.';
     }
     for (const button of captionList.querySelectorAll('button')) button.disabled = !captionReady || editing !== null;
+    renderFilm(ready);
     onBlock(busy || (ready && changed()) || cues.length > 0 || editing !== null);
   };
   const setDuration = (value: number) => {
@@ -201,6 +291,29 @@ export function mountClipEditor(
     }
     status.textContent = !supported ? 'Trimming isn’t supported in this browser. You can still use the original.'
       : duration < minimum ? 'This clip is too short to trim.' : original ? 'Trim applied. Check the cut before publishing.' : 'Set the ends or split out a section. Edits export at up to 1080p and 30 fps, for up to 60 seconds.';
+    if (supported && duration >= minimum) {
+      const count = Math.min(6, Math.max(2, Math.ceil(duration / .5)));
+      for (let index = 0; index < count; index++) {
+        const time = Math.min(duration, Math.round((duration * index / count) * 10) / 10);
+        const button = document.createElement('button');
+        button.type = 'button'; button.dataset.frameTime = String(time);
+        button.setAttribute('aria-label', 'Jump to ' + stamp(time));
+        const thumb = document.createElement('canvas');
+        thumb.width = 104; thumb.height = 60; thumb.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span'); label.textContent = stamp(time);
+        button.append(thumb, label); film.appendChild(button); filmButtons.push(button);
+      }
+      const sample = () => {
+        filmObserver?.disconnect();
+        if (signal.aborted || filmJob) return;
+        filmJob = new AbortController();
+        void fillFilmstrip(video.currentSrc || video.src, duration, filmButtons, filmJob.signal);
+      };
+      if (typeof IntersectionObserver === 'function') {
+        filmObserver = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) sample(); }, {rootMargin:'200px'});
+        filmObserver.observe(film);
+      } else sample();
+    }
     render();
     saveDraft(false);
   };
@@ -229,6 +342,28 @@ export function mountClipEditor(
   video.addEventListener('loadedmetadata', init, { signal });
   video.addEventListener('error', () => { if (!duration) status.textContent = 'This browser couldn’t open this clip for editing.'; }, { signal });
   const seek = (time: number) => { cursor = time; video.currentTime = time; };
+  const jump = (time: number) => {
+    stopPreview(); seek(time);
+    const index = ranges().findIndex(part => cursor >= part.start && cursor < part.end);
+    if (index >= 0) active = index;
+    render();
+  };
+  film.addEventListener('click', event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-frame-time]');
+    if (!button || button.disabled) return;
+    jump(Number(button.dataset.frameTime)); saveDraft();
+  }, {signal});
+  setStart.addEventListener('click', () => {
+    if (setStart.disabled) return;
+    stopPreview(); start = cursor; status.textContent = 'New start set. Preview or apply your edit.'; render(); saveDraft();
+  }, {signal});
+  setEnd.addEventListener('click', () => {
+    if (setEnd.disabled) return;
+    stopPreview(); end = cursor; status.textContent = 'New end set. Preview or apply your edit.'; render(); saveDraft();
+  }, {signal});
+  video.addEventListener('timeupdate', () => {
+    if (previewRanges.length) showMarker(video.currentTime);
+  }, {signal});
   const showCues = () => {
     captionList.replaceChildren(...cues.map((cue, index) => {
       const button = document.createElement('button');
@@ -278,6 +413,7 @@ export function mountClipEditor(
   }, { signal });
   captionApply.addEventListener('click', async () => {
     if (captionApply.disabled || signal.aborted) return;
+    stopSampling();
     const work = new AbortController(); job = work; busy = true; stopPreview(); render();
     captionStatus.textContent = 'Adding captions to the video…';
     let last = -1, failure = '';
@@ -300,10 +436,7 @@ export function mountClipEditor(
     }
   }, { signal });
   playhead.addEventListener('input', () => {
-    stopPreview(); seek(Math.min(Number(playhead.value), duration));
-    const index = ranges().findIndex(part => cursor >= part.start && cursor < part.end);
-    if (index >= 0) active = index;
-    render();
+    jump(Math.min(Number(playhead.value), duration));
   }, { signal });
   parts.addEventListener('click', event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-clip-part]');
@@ -370,6 +503,7 @@ export function mountClipEditor(
   cancel.addEventListener('click', () => job?.abort(), { signal });
   apply.addEventListener('click', async () => {
     if (apply.disabled || busy || signal.aborted) return;
+    stopSampling();
     const work = new AbortController();
     job = work; busy = true; stopPreview(); render();
     status.textContent = 'Making your cut…';
@@ -404,5 +538,5 @@ export function mountClipEditor(
   }, { signal });
   showCues();
   if (video.readyState >= 1) init(); else render();
-  return () => { lifetime.abort(); stopPreview(); job?.abort(); observer.disconnect(); video.style.transform = ''; overlay.remove(); panel.hidden = true; panel.replaceChildren(); };
+  return () => { lifetime.abort(); stopPreview(); job?.abort(); observer.disconnect(); stopSampling(); video.style.transform = ''; overlay.remove(); panel.hidden = true; panel.replaceChildren(); };
 }

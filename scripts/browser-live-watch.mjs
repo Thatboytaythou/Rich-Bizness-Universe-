@@ -141,6 +141,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
      : fetch(url,opts);
  },{signedIn,owner});
  if(kind==='live')await page.addStyleTag({path:'apps/web/src/styles/live-studio.css'});
+ if(kind==='upload')await page.addStyleTag({path:'apps/web/src/features/upload/upload.css'});
  await page.addScriptTag({content:output.outputFiles[0].text});
  await page.evaluate(()=>window.appModule.mount());
  return {page,async close(){await page.evaluate(()=>window.__rbPageCleanup());await page.close();assert.deepEqual(unexpected,[]);}};
@@ -426,16 +427,42 @@ try{
  });
  await j.locator('#fileInput').setInputFiles({name:'three-segments.webm',mimeType:'video/webm',buffer:Buffer.from(source)});
  await j.waitForFunction(()=>document.querySelector('#clipCursor')?.disabled===false);
- const seekSplit=async value=>{
-   await j.locator('#clipCursor').evaluate((input,next)=>{input.value=next;input.dispatchEvent(new Event('input',{bubbles:true}));},value);
-   await j.getByRole('button',{name:'Split here'}).click();
- };
- await seekSplit('1');
- await seekSplit('2');
+ const film=j.locator('#clipFilmstrip');
+ await film.scrollIntoViewIfNeeded();
+ await j.waitForFunction(()=>document.querySelectorAll('#clipFilmstrip [data-frame-ready="true"]').length===6);
+ for (const [time,color] of [[0,0],[1,1],[2,2]]) {
+   const dominant=await film.locator('[data-frame-time="'+time+'"] canvas').evaluate(canvas=>{
+     const {data}=canvas.getContext('2d').getImageData(52,30,1,1);
+     return data[0]>data[1]&&data[0]>data[2]?0:data[1]>data[2]?1:2;
+   });
+   assert.equal(dominant,color,'filmstrip must show real source frames, not placeholders');
+ }
+ assert.equal(await j.locator('#preview video').evaluate(v=>v.currentTime),0,'sampling must not seek the editing preview');
+ for (const width of [320,390]) {
+   await j.setViewportSize({width,height:740});
+   assert.ok(await film.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&Array.from(el.children).every(b=>b.getBoundingClientRect().height>=44)));
+ }
+ const frame = time => film.locator('[data-frame-time="'+time+'"]');
+ await frame(1).tap();
+ assert.equal(await j.locator('#clipCursor').inputValue(),'1');
+ await j.locator('#clipSetStart').tap();
+ assert.equal(await j.locator('#trimStart').inputValue(),'1');
+ await frame(2).tap();
+ await j.locator('#clipSetEnd').tap();
+ assert.equal(await j.locator('#trimEnd').inputValue(),'2');
+ await j.locator('#trimReset').tap();
+ await frame(1).tap();
+ await j.getByRole('button',{name:'Split here'}).click();
+ await frame(2).tap();
+ await j.getByRole('button',{name:'Split here'}).click();
  const middle=j.locator('[data-clip-part="1"]');
  await middle.click();
  await j.getByRole('button',{name:'Delete selected'}).click();
  assert.equal(await j.locator('[data-clip-part]').count(),2);
+ assert.equal(await frame(1).getAttribute('data-cut'),'true');
+ assert.equal(await frame(2).getAttribute('data-cut'),'false');
+ assert.equal(await j.locator('#clipKept i').count(),2);
+ console.log('UPLOAD_FILMSTRIP_PASS: real source frames, tap-to-seek, playhead trim, visible cut gaps, and 320px controls');
  assert.equal(await j.locator('#uploadButton').isDisabled(),true);
  await j.getByRole('button',{name:'Undo',exact:true}).click();
  assert.equal(await j.locator('[data-clip-part]').count(),3);
