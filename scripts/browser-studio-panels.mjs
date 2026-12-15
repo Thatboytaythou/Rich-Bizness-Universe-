@@ -103,7 +103,7 @@ try{
  }
  // Local PCM tone and in-memory account. No network requests leave this fixture.
  {
-  const size=8000*2*8;
+  const size=8000*2*50;
   const wav=Buffer.alloc(44+size);
   wav.write('RIFF');wav.writeUInt32LE(36+size,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
   wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
@@ -111,12 +111,11 @@ try{
   for(let i=0;i<size/2;i++)wav.writeInt16LE(Math.round(900*Math.sin(i*2*Math.PI*330/8000)),44+i*2);
   const sampleVideo=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJdEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggJH7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIPUgItI7tvK+cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIPUgItI7tvK9nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1QJ7ngQCjvYEAAIAQAwCdASogACAAAEcIhYWIhYSIAgICdaoD+AP6AghZDL0A/v1u8//itYdZxf+K3//TZPFXjP/piwCjlYEAZACxAQAFEKwAGAAYWC/0AAhwAKOVgQDIALEBAAUQrAAYABhYL/QACHAAo5WBASwAsQEABRCsABgAGFgv9AAIcACjlYEBkACxAQAFEKwAGAAYWC/0AAhwABxTu2uRu4+zgQC3iveBAfGCAaPwgQM=','base64');
   const audioMock=`
-   export const audioRoom=()=>{throw Error('Expected signed-in controller')};
-   export const getAuthSnapshot=()=>({user:{id:'test-listener'}});
+   export const getAuthSnapshot=()=>({user:location.hash==='#guest'?null:{id:'test-listener'}});
    export const bindSectionIdentity=()=>({current:()=>true,dispose(){}});
    export const browserSessionId=()=> 'fixture';
    const rows=['one','two'].map(id=>({id,station_name:id,title:id,media_type:'audio',audio_url:location.origin+'/'+id+'.wav',stream_url:location.origin+'/'+id+'.wav'}));
-   const episodes=[...rows.map((row,index)=>({...row,show_id:'show-'+index})),{id:'video',title:'A video episode',show_id:'show-1',media_type:'video',video_url:location.origin+'/fixture.webm'}];
+   const episodes=[...rows.map((row,index)=>({...row,title:['Inside the Money Road Studio','The art of building from zero'][index],show_id:'show-'+index,show_title:['Rich Originals','Studio Stories'][index]})),{id:'video',title:'A video episode',show_id:'show-1',media_type:'video',video_url:location.origin+'/fixture.webm'}];
    const shows=[{id:'show-0',title:'A long show title for narrow phones'}, {id:'show-1',title:'Studio stories'}];
    window.actions=[];window.channels=new Set();
    export const supabase={
@@ -127,19 +126,29 @@ try{
      return {data:{tracks:rows,episodes:location.hash==='#empty'?[]:episodes,shows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
     }
    };`;
+  const guestRoom=ts.transpileModule(readFileSync('apps/web/src/core/audio-room.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'');
   for(const room of ['music','podcast','radio']){
    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const src=ts.transpileModule(readFileSync('apps/web/src/pages/'+room+'/'+room+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>specifier.endsWith('/audio-room')?"from '/guest-room.js'":"from '/mock'");
    const css=['styles/audio-room.css','styles/rich-sound.css',...(room==='podcast'?['pages/podcast/podcast-sound.css']:[])].map(path=>readFileSync('apps/web/src/'+path,'utf8')).join('\n');
    await page.route('**/*',route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!=='http://localhost')return route.abort();
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#030b10;color:white;font-family:system-ui}'+css+'</style><div id="app" data-page-owner="rich-bizness-'+room+'-v4" data-page-epoch="1"></div>'});
     if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?audioMock:src});
+    if(path==='/guest-room.js')return route.fulfill({contentType:'text/javascript',body:guestRoom});
     if(path==='/fixture.webm')return route.fulfill({contentType:'video/webm',body:sampleVideo});
-    if(path==='/one.wav'||path==='/two.wav')return route.fulfill({contentType:'audio/wav',body:wav});
+    if(path==='/one.wav'||path==='/two.wav'){
+      const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range??'');
+      if(range){
+        const start=Number(range[1]),end=Math.min(wav.length-1,range[2]?Number(range[2]):wav.length-1);
+        if(start>end)return route.fulfill({status:416,headers:{'content-range':'bytes */'+wav.length}});
+        return route.fulfill({status:206,contentType:'audio/wav',headers:{'accept-ranges':'bytes','content-range':'bytes '+start+'-'+end+'/'+wav.length},body:wav.subarray(start,end+1)});
+      }
+      return route.fulfill({contentType:'audio/wav',headers:{'accept-ranges':'bytes'},body:wav});
+    }
     if(/^\/images\/districts\/[a-z-]+\.webp$/.test(path))return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
     return route.abort();
    });
@@ -152,6 +161,20 @@ try{
    await toggle.click();await page.waitForFunction(s=>document.querySelector(s).paused,media);
    await page.locator('#'+room+'Next').click();await playing('/two.wav');
    if(room==='podcast'){
+     await page.waitForFunction(()=>!document.querySelector('#podcastSeek').disabled);
+     await page.locator('#podcastRate').selectOption('1.5');
+     assert.equal(await page.locator(media).evaluate(el=>el.playbackRate),1.5);
+     await page.locator('#podcastAhead30').click();
+     await page.waitForFunction(se=>{const el=document.querySelector(se);return !el.seeking&&el.currentTime>=30&&el.currentTime<36;},media,{timeout:3000});
+     await page.locator('#podcastBack15').click();
+     await page.waitForFunction(se=>{const el=document.querySelector(se);return !el.seeking&&el.currentTime>=15&&el.currentTime<23;},media);
+     await page.locator('#podcastSeek').evaluate(input=>{input.value='8';input.dispatchEvent(new Event('input',{bubbles:true}));});
+     await page.waitForFunction(se=>{const el=document.querySelector(se);return !el.seeking&&el.currentTime>=8&&el.currentTime<12;},media);
+     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copied=value;}}}));
+     await page.locator('#podcastCopyMoment').click();
+     const moment=await page.evaluate(()=>window.copied);
+     assert.match(moment,/episode=two&t=\d+/);
+     assert.equal(await page.locator('#podcastStatus').innerText().then(s=>s.startsWith('Link copied at ')),true);
      assert.equal(await page.locator('.sound-head nav [aria-current=page]').textContent(),'PODCAST');
      assert.equal(await page.locator('#episodeQueue .sound-card').count(),3);
      for(const [width,height] of [[320,650],[390,844],[430,932],[844,390],[1440,900]]) {
@@ -177,7 +200,7 @@ try{
      await video.evaluate(el=>el.readyState>=1||new Promise((resolve,reject)=>{
        el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',reject,{once:true});
      }));
-     assert.ok(await video.evaluate(el=>el.controls&&el.playsInline&&el.videoWidth===32));
+     assert.ok(await video.evaluate(el=>el.controls&&el.playsInline&&el.videoWidth===32&&el.playbackRate===1.5));
      assert.match(await page.locator('#podcastStage a[href^="/watch"]').getAttribute('href'),/type=podcast&id=video/);
      console.log('PODCAST_SOUND_LAYOUT_PASS: shared shell, phone widths, episode filtering, real video controls and Watch link');
    }
@@ -193,10 +216,21 @@ try{
    }else assert.ok(result.actions.includes('history'));
    console.log('AUDIO_TRANSPORT_PASS',room,'play, pause, next source, accounting and teardown');
    if(room==='podcast'){
-     await page.goto('http://localhost/#empty'); await page.reload();
+     await page.goto('http://localhost/?episode=two&t=18');
+     await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+     await page.waitForFunction(()=>{const m=document.querySelector('#podcastMedia');return m?.currentTime===18&&m.paused;});
+     await page.evaluate(async()=>{await window.__rbPageCleanup()});
+     await page.goto('http://localhost/#empty');
      await page.evaluate(async()=>{await (await import('/app.js')).mount()});
      assert.match(await page.locator('#podcastStage').innerText(),/No episodes published yet/);
      assert.equal(await page.locator('#podcastPlayer').isVisible(),false);
+     await page.evaluate(async()=>{await window.__rbPageCleanup()});
+     await page.goto('http://localhost/?guest=1#guest');
+     await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+     assert.equal(await page.locator('.podcast-guest-features li').count(),3);
+     assert.match(await page.locator('.rb-listen-in').getAttribute('href'),/tap-in\.html\?next=/);
+     assert.equal(await page.locator('#podcastPlayer').count(),0);
+     console.log('PODCAST_STUDIO_PASS: seek, skip, speed, timestamp copy/open, empty and guest states');
      await page.evaluate(async()=>{await window.__rbPageCleanup()});
    }
    await page.close();
