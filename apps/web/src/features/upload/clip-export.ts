@@ -109,7 +109,7 @@ export async function exportJoinedClip(file: File, ranges: readonly ClipRange[],
               } else ctx.drawImage(decoded.canvas, 0, 0);
               const timestamp = offset + i / fps;
               const cue = captions.find(cue => timestamp >= cue.start && timestamp < cue.end);
-              if (cue) drawCaption(ctx, width, height, cue.text);
+              if (cue) drawCaption(ctx, width, height, cue.text, cue.look);
               await frames.add(offset + i / fps, Math.min(1 / fps, length - i / fps));
               progress(Math.min(0.99, (offset + ++i / fps) / total));
             }

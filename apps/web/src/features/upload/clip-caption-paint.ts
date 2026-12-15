@@ -1,4 +1,6 @@
-export function drawCaption(ctx: CanvasRenderingContext2D, width: number, height: number, text: string): void {
+export type CaptionLook = 'classic' | 'gold' | 'top';
+
+export function drawCaption(ctx: CanvasRenderingContext2D, width: number, height: number, text: string, look: CaptionLook = 'classic'): void {
   if (!text) return;
   const size = Math.max(8, Math.min(width * .06, height * .06));
   const lineHeight = size * 1.25, pad = size * .47;
@@ -20,13 +22,17 @@ export function drawCaption(ctx: CanvasRenderingContext2D, width: number, height
     }
   }
   if (line) lines.push(line);
-  const bottom = height * .80;
+  const anchor = look === 'top' ? height * .20 + (lines.length - 1) * lineHeight : height * .80;
   lines.forEach((line, i) => {
-    const y = bottom - (lines.length - 1 - i) * lineHeight;
+    const y = anchor - (lines.length - 1 - i) * lineHeight;
     const row = ctx.measureText(line).width + 2 * pad;
-    ctx.fillStyle = 'rgba(0,0,0,.86)';
+    ctx.fillStyle = look === 'gold' ? '#101913' : 'rgba(0,0,0,.86)';
     ctx.fillRect((width - row) / 2, y - lineHeight * .48, row, lineHeight * .96);
-    ctx.fillStyle = '#fff';
+    if (look === 'gold') {
+      ctx.fillStyle = '#ffc76d';
+      ctx.fillRect((width - row) / 2, y + lineHeight * .45, row, Math.max(1,width * .004));
+    }
+    ctx.fillStyle = look === 'gold' ? '#ffdb91' : '#fff';
     ctx.fillText(line, width / 2, y);
   });
   ctx.restore();

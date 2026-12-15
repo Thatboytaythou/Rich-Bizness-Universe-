@@ -9,6 +9,16 @@ assert.deepEqual(hostMicOptions(false,false),{echoCancellation:true,noiseSuppres
 assert.deepEqual(hostMicOptions(true,true),{echoCancellation:true,noiseSuppression:true,autoGainControl:true});
 assert.deepEqual(hostMicOptions(true,false),{echoCancellation:false,noiseSuppression:false,autoGainControl:true});
 
+const editModule=await build({entryPoints:['apps/web/src/features/upload/clip-editor.ts'],bundle:true,write:false,format:'esm'});
+const {projectCaptions}=await import('data:text/javascript;base64,'+Buffer.from(editModule.outputFiles[0].contents).toString('base64'));
+const retained=[{start:0,end:2},{start:4,end:7}];
+assert.deepEqual(projectCaptions([{start:1.5,end:4.5,text:'Across cut',look:'gold'}],retained),[
+  {start:1.5,end:2.5,text:'Across cut',look:'gold'},
+]);
+assert.deepEqual(projectCaptions([{start:1,end:2,text:'Before'},{start:2.2,end:3.8,text:'Cut'},{start:4,end:5,text:'After'}],retained),[
+  {start:1,end:2,text:'Before'},{start:2,end:3,text:'After'},
+]);
+
 const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const browser=await chromium.launch({headless:true,
   args:['--autoplay-policy=no-user-gesture-required']});
@@ -512,11 +522,11 @@ try{
    await j.locator('#captionStart').fill(start);
    await j.locator('#captionEnd').fill(end);
  };
- await btn('Add caption').click();
+ await btn('Add caption at playhead').click();
  await fields('First phrase','0.2','0.8');
  await btn('Save caption').click();
  assert.equal(await j.locator('#uploadButton').isDisabled(),true);
- await btn('Add caption').click();
+ await btn('Add caption at playhead').click();
  await fields('Last phrase','0.6','2.8');
  await btn('Save caption').click();
  await j.getByText('These times overlap another caption. Adjust the start or end.').waitFor();
@@ -575,6 +585,86 @@ try{
  assert.ok(flipped.left<70&&flipped.right>180&&flipped.audio,JSON.stringify(flipped));
  assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
  console.log('CAMERA_DIRECTION_PASS: preview toggle leaves saved Live camera raw; Upload only flips on explicit apply');
+ // Edit captions before and after cutting, with no intermediate render.
+ await j.locator('#fileInput').setInputFiles({name:'cut-and-caption.webm',mimeType:'video/webm',buffer:Buffer.from(source)});
+ await j.waitForFunction(()=>document.querySelector('#clipSplit') && document.querySelector('#captionAdd')?.disabled===false);
+ await btn('Add caption at playhead').click();
+ await fields('First gold words','0.4','1.3');
+ await j.locator('#captionLook').selectOption('gold');
+ await btn('Save caption').click();
+ await frame(1).tap();
+ await btn('Split here').click();
+ await frame(2).tap();
+ await btn('Split here').click();
+ await j.locator('[data-clip-part="1"]').click();
+ await btn('Delete selected').click();
+ await btn('Add caption at playhead').click();
+ await fields('Cut out text','1.4','1.8');
+ await btn('Save caption').click();
+ await btn('Add caption at playhead').click();
+ await fields('Top caption later','2.2','2.75');
+ await j.locator('#captionLook').selectOption('top');
+ await btn('Save caption').click();
+ assert.equal(await j.locator('#captionList [data-caption-cut="true"]').count(),1);
+ assert.equal(await j.locator('#clipCueRail i').count(),2);
+ await btn('Undo').click();
+ assert.equal(await j.locator('#captionList [data-caption-cut="true"]').count(),0);
+ await j.locator('[data-clip-part="1"]').click();
+ await btn('Delete selected').click();
+ await btn('Flip left/right').click();
+ assert.equal(await j.locator('#uploadButton').isDisabled(),true);
+ assert.equal(await btn('Apply captions').count(),0);
+ await btn('Apply edits').click();
+ await btn('Reopen editor').waitFor({timeout:25000});
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ const composite = await j.evaluate(async()=>{
+   const {Input,BlobSource,ALL_FORMATS,CanvasSink,AudioBufferSink}=window.splitKit;
+   const out=await (await fetch(document.querySelector('#preview video').src)).blob();
+   const input=new Input({source:new BlobSource(out),formats:ALL_FORMATS});
+   try{
+     const v=new CanvasSink(await input.getPrimaryVideoTrack());
+     const a=new AudioBufferSink(await input.getPrimaryAudioTrack());
+     async function colors(t,y,h) {
+       const {canvas}=await v.getCanvas(t);
+       const {data}=canvas.getContext('2d').getImageData(42,y,76,h);
+       let white=0,gold=0;
+       for(let i=0;i<data.length;i+=4) {
+         if(Math.min(data[i],data[i+1],data[i+2])>185)white++;
+         if(data[i]>200&&data[i+1]>130&&data[i+1]<238&&data[i+2]<185)gold++;
+       }
+       return {white,gold};
+     }
+     const {canvas}=await v.getCanvas(.2);
+     const ctx=canvas.getContext('2d');
+     const peaks=async t=>{
+       const {buffer}=await a.getBuffer(t), data=buffer.getChannelData(0);
+       return [440,880,1320].map(hz=>{
+         let x=0,y=0; for(let i=0;i<data.length;i++){
+           const angle=2*Math.PI*hz*i/buffer.sampleRate;
+           x+=data[i]*Math.sin(angle); y+=data[i]*Math.cos(angle);
+         }
+         return Math.hypot(x,y);
+       });
+     };
+     return {length:await input.computeDuration(), first:await colors(.67,74,40),
+       seam:await colors(1.10,40,74), last:await colors(1.45,20,25),
+       left:ctx.getImageData(24,18,1,1).data[1], right:ctx.getImageData(136,18,1,1).data[1],
+       firstTone:await peaks(.65), lastTone:await peaks(1.45)};
+   }finally{input.dispose();}
+ });
+ assert.ok(Math.abs(composite.length-2)<.12&&composite.first.gold>25&&composite.seam.gold<5&&composite.seam.white<5&&composite.last.white>20,JSON.stringify(composite));
+ assert.ok(composite.left<70&&composite.right>180,JSON.stringify(composite));
+ assert.ok(composite.firstTone[0]>Math.max(composite.firstTone[1],composite.firstTone[2])*3&&composite.firstTone[0]>5);
+ assert.ok(composite.lastTone[2]>Math.max(composite.lastTone[0],composite.lastTone[1])*3&&composite.lastTone[2]>5);
+ await btn('Reopen editor').click();
+ await j.waitForFunction(()=>document.querySelectorAll('#clipParts button').length===2);
+ assert.equal(await j.locator('#captionList [data-caption-cut="true"]').count(),1);
+ await j.locator('#captionList button').first().click();
+ assert.equal(await j.locator('#captionLook').inputValue(),'gold');
+ await btn('Cancel').click();
+ assert.equal(await j.locator('#uploadButton').isDisabled(),true);
+ assert.deepEqual(await j.evaluate(()=>window.transfers),[]);
+ console.log('UPLOAD_COMBINED_PASS: one export for cuts, styled captions and flip, correct caption offsets and audio, re-open original timeline');
  await joined.close();
  console.log('UPLOAD_CAPTIONS_PASS: timed text is rendered only inside cues, original sound kept, and applied captions remain editable before posting');
 
@@ -626,7 +716,9 @@ try{
  await r.locator('#clipUndo').click();
  assert.equal(await r.locator('#clipParts button').count(),3);
  await r.locator('#trimReset').click();
- await r.getByRole('button',{name:'Add caption'}).click();
+ await seekDraft(r,'#clipCursor','1');
+ await r.locator('#clipSetStart').click();
+ await r.getByRole('button',{name:'Add caption at playhead'}).click();
  await r.locator('#captionText').fill('Saved before closing');
  await r.locator('#captionStart').fill('0.2');
  await r.locator('#captionEnd').fill('0.9');
@@ -637,7 +729,7 @@ try{
  await stale.page.getByText('Draft restored. Nothing has been posted.').waitFor();
  assert.match(await stale.page.locator('#captionList').innerText(),/Saved before closing/);
  assert.equal(await stale.page.locator('#uploadButton').isDisabled(),true);
- await r.getByRole('button',{name:'Apply captions'}).click();
+ await r.getByRole('button',{name:'Apply edits'}).click();
  await r.getByText('Captions applied. Play the video before publishing.').waitFor({timeout:25000});
  await saved(r);
  await stale.page.locator('#title').fill('Stale tab must not overwrite');
@@ -647,9 +739,11 @@ try{
 
  const baked=await pageFor('upload',true,'?route=gallery',draftContext);
  await baked.page.locator('#draftResume').click();
- await baked.page.getByRole('button',{name:'Edit captions'}).waitFor();
+ await baked.page.getByRole('button',{name:'Reopen editor'}).waitFor();
  assert.equal(await baked.page.locator('#title').inputValue(),'Local gallery project');
- await baked.page.getByRole('button',{name:'Edit captions'}).click();
+ await baked.page.getByRole('button',{name:'Reopen editor'}).click();
+ await baked.page.waitForFunction(()=>document.querySelector('#trimStart')?.value==='1');
+ assert.equal(await baked.page.locator('#captionList [data-caption-cut=true]').count(),1);
  await baked.page.locator('#captionList button').first().click();
  assert.equal(await baked.page.locator('#captionText').inputValue(),'Saved before closing');
  assert.deepEqual(await baked.page.evaluate(()=>window.transfers),[]);

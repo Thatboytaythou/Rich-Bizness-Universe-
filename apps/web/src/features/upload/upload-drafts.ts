@@ -6,7 +6,7 @@ export type DraftMedia = {
 };
 export type SavedUpload = {
   version: string; title: string; description: string; timeline?: ClipTimeline | undefined;
-  captions?: { cues: CaptionCue[]; baked: boolean } | undefined;
+  captions?: { cues: CaptionCue[]; baked: boolean; timeline?: ClipTimeline | undefined } | undefined;
 };
 
 const storeName = 'drafts', mediaStore = 'media';

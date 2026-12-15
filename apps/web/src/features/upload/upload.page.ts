@@ -110,7 +110,7 @@ export async function mount(): Promise<void> {
     const serial = ++current.serial, generation = current.generation;
     const value: SavedUpload = {
       version: secureId(), title: title.value, description: description.value, timeline,
-      captions: captionState && {cues: captionState.cues, baked: captionState.baked},
+      captions: captionState && {cues: captionState.cues, baked: captionState.baked, timeline: captionState.timeline},
     };
     showDraft(current, 'Saving on this device…');
     current.pending = current.pending.then(async () => {
@@ -214,7 +214,7 @@ export async function mount(): Promise<void> {
           !accepted(replacement, route) || !replacement.size || replacement.size > max) return false;
         setFile(replacement, source, nextCaptions, true);
         saveDraft();
-        setMessage(edit === 'flip' ? 'Direction corrected. Play the video before publishing.' : nextCaptions?.baked ? 'Captions applied. Play the video before publishing.' : nextCaptions ? 'Edit your caption draft. Nothing has been posted.' : captions?.baked && replacement === captions.source ? 'Captions removed. Nothing has been posted.' : source ? 'Trim applied. Preview this cut before publishing.' : 'Original restored. Nothing has been posted.');
+        setMessage(edit === 'flip' ? 'Direction corrected. Play the video before publishing.' : nextCaptions?.baked ? (nextCaptions.cues.length ? 'Captions applied. Play the video before publishing.' : 'Trim applied. Preview this cut before publishing.') : nextCaptions ? 'Editor reopened. Nothing has been posted.' : edit === 'remove-captions' ? 'Captions removed. Nothing has been posted.' : source ? 'Trim applied. Preview this cut before publishing.' : 'Original restored. Nothing has been posted.');
         return true;
       }, captions, savedTimeline, (next, cues, changed) => {
         if (!isCurrent() || selected !== file) return;
