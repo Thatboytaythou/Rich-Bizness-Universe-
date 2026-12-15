@@ -4,6 +4,10 @@ export type ClipRange = { start: number; end: number };
 export type CaptionCue = ClipRange & { text: string };
 export type CaptionDraft = { source: File; cues: CaptionCue[]; baked: boolean };
 
+type TimelineStep = { segments: ClipRange[] | null; active: number; cursor: number };
+export type ClipTimeline = TimelineStep & {
+  duration: number; start: number; end: number; flip: boolean; history: TimelineStep[];
+};
 const maxSeconds = 60;
 const minimum = 0.5;
 const stamp = (t: number) => { const tenths = Math.round(t * 10); return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0'); };
@@ -12,18 +16,19 @@ export function mountClipEditor(
   panel: HTMLElement, video: HTMLVideoElement, file: File, original: File | null,
   onBlock: (value: boolean) => void,
   onReplace: (file: File, original: File | null, draft?: CaptionDraft, edit?: "flip") => boolean,
-  draft?: CaptionDraft,
+  draft?: CaptionDraft, saved?: ClipTimeline,
+  onDraft?: (timeline: ClipTimeline, cues: CaptionCue[], changed: boolean) => void,
 ): () => void {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let job: AbortController | null = null, frame = 0;
   let segments: ClipRange[] | null = null, active = 0, cursor = 0;
   let previewRanges: ClipRange[] = [], previewIndex = 0;
-  const history: { segments: ClipRange[] | null; active: number; cursor: number }[] = [];
+  const history: TimelineStep[] = [];
   const ranges = () => segments ?? [{ start, end }];
   const durationKept = () => ranges().reduce((total, part) => total + part.end - part.start, 0);
   const stopPreview = () => { cancelAnimationFrame(frame); previewRanges = []; video.pause(); };
-  const remember = () => { history.push({ segments, active, cursor }); };
+  const remember = () => { history.push({ segments, active, cursor }); if (history.length > 30) history.shift(); };
   let duration = 0, start = 0, end = 0, busy = false, flip = false;
   panel.hidden = false;
   if (draft?.baked) {
@@ -88,6 +93,9 @@ export function mountClipEditor(
   const minPiece = 0.2;
   let cues = draft?.cues.map(cue => ({ ...cue })) ?? [];
   let editing: number | null = null;
+  const saveDraft = (changed = true) => {
+    if (duration > 0) onDraft?.({ duration, start, end, flip, segments, active, cursor, history: history.slice() }, cues, changed);
+  };
   const captionForm = q<HTMLFieldSetElement>('captionForm'), captionList = q('captionList');
   const captionStatus = q('captionStatus');
   const captionStart = q<HTMLInputElement>('captionStart'), captionEnd = q<HTMLInputElement>('captionEnd');
@@ -185,9 +193,16 @@ export function mountClipEditor(
   const setDuration = (value: number) => {
     if (!Number.isFinite(value) || value <= 0 || duration > 0 || signal.aborted) return;
     duration = end = value;
+    if (supported && saved && Math.abs(saved.duration - duration) < .02) {
+      ({ start, end, flip, segments, active, cursor } = saved);
+      end = Math.min(duration, end);
+      history.push(...saved.history);
+      video.currentTime = Math.min(duration, cursor);
+    }
     status.textContent = !supported ? 'Trimming isn’t supported in this browser. You can still use the original.'
       : duration < minimum ? 'This clip is too short to trim.' : original ? 'Trim applied. Check the cut before publishing.' : 'Set the ends or split out a section. Edits export at up to 1080p and 30 fps, for up to 60 seconds.';
     render();
+    saveDraft(false);
   };
   const init = () => {
     if (Number.isFinite(video.duration) && video.duration > 0) { setDuration(video.duration); return; }
@@ -207,6 +222,7 @@ export function mountClipEditor(
     video.currentTime = cursor;
     status.textContent = durationKept() > maxSeconds ? 'Choose 60 seconds or less to apply a cut.' : 'Apply the trim or reset to use the full clip.';
     render();
+    saveDraft();
   };
   from.addEventListener('input', () => adjust(true), { signal });
   to.addEventListener('input', () => adjust(false), { signal });
@@ -251,14 +267,14 @@ export function mountClipEditor(
     const others = cues.filter((_, i) => i !== editing);
     if (others.some(cue => cue.start < end && start < cue.end)) { captionStatus.textContent = 'These times overlap another caption. Adjust the start or end.'; return; }
     cues = [...others, { text, start, end }].sort((a,b) => a.start - b.start);
-    editing = null; showCues(); seek(start + .01); render();
+    editing = null; showCues(); seek(start + .01); render(); saveDraft();
     (captionList.children[0] as HTMLElement | undefined)?.focus();
   }, { signal });
   q('captionCancel').addEventListener('click', () => { editing = null; render(); captionAdd.focus(); }, { signal });
   captionDelete.addEventListener('click', () => {
     if (editing === null || captionForm.disabled) return;
     cues = cues.filter((_, i) => i !== editing);
-    editing = null; showCues(); render(); captionAdd.focus();
+    editing = null; showCues(); render(); saveDraft(); captionAdd.focus();
   }, { signal });
   captionApply.addEventListener('click', async () => {
     if (captionApply.disabled || signal.aborted) return;
@@ -302,7 +318,7 @@ export function mountClipEditor(
     segments = [...source.slice(0,active), { start: piece.start, end: cursor }, { start: cursor, end: piece.end }, ...source.slice(active+1)];
     active++;
     status.textContent = 'Split added. Choose a segment to delete.';
-    render();
+    render(); saveDraft();
   }, { signal });
   remove.addEventListener('click', () => {
     if (remove.disabled || !segments) return;
@@ -311,14 +327,14 @@ export function mountClipEditor(
     active = Math.min(active, segments.length - 1);
     seek(segments[active]?.start ?? start);
     status.textContent = 'Segment removed. Preview the join, or undo.';
-    render();
+    render(); saveDraft();
   }, { signal });
   undo.addEventListener('click', () => {
     const last = history.pop();
     if (!last) return;
     stopPreview(); ({segments,active} = last); seek(last.cursor);
     status.textContent = 'Last edit undone.';
-    render();
+    render(); saveDraft();
   }, { signal });
   const watchPreview = () => {
     if (!previewRanges.length) return;
@@ -343,12 +359,12 @@ export function mountClipEditor(
     if (flipButton.disabled) return;
     stopPreview(); flip = !flip;
     status.textContent = flip ? 'Left and right are flipped in the preview. Apply edits to keep this direction.' : 'Preview shows the source direction.';
-    render();
+    render(); saveDraft();
   }, { signal });
   reset.addEventListener('click', () => {
     stopPreview(); flip = false; start = 0; end = duration; segments = null; active = 0; history.length = 0; seek(0);
     status.textContent = 'Selection reset.';
-    render();
+    render(); saveDraft();
   }, { signal });
   restore?.addEventListener('click', () => { if (original) onReplace(original, null); }, { signal });
   cancel.addEventListener('click', () => job?.abort(), { signal });

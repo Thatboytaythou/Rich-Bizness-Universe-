@@ -43,3 +43,11 @@
 .upload-preview{position:relative}
 .caption-overlay{position:absolute;pointer-events:none;max-width:100%;z-index:1}
 .clip-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Drafts are explicit, on-device only, and separate from Publish. */
+.upload-draft:not([hidden]){display:grid;gap:.5rem;margin:1rem 0;padding:.8rem;border:1px solid #356457;border-radius:.75rem;background:#0c241e}
+.upload-draft p{margin:0;color:#d3e9df;font-size:.86rem}
+.upload-draft .clip-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.upload-draft button{min-height:44px;padding:.4rem .8rem;border:1px solid #608c7d;border-radius:.5rem;background:#142f28;color:#effaf4;font:inherit}
+.upload-draft button:disabled{opacity:.55}
+.upload-draft [hidden]{display:none!important}

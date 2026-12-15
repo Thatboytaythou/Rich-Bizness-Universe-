@@ -47,7 +47,7 @@ export async function createLocalAudioTrack(options){
   const oscillator=ctx.createOscillator();oscillator.connect(dest);oscillator.start();
   return local(dest.stream.getAudioTracks()[0]);
 }`;
-async function pageFor(kind,signedIn,search=''){
+async function pageFor(kind,signedIn,search='',context,owner='host'){
  const output=await build({entryPoints:['apps/web/src/'+(kind==='upload'?'features/upload/upload.page.ts':kind==='watch'?'features/watch/watch.page.ts':'pages/live/live.page.ts')],
    alias:{'@rb/config/buckets':resolve('packages/config/src/buckets.ts')},write:false,loader:{'.css':'empty'},bundle:true,format:'iife',globalName:'appModule',plugins:[{
      name:'offline',setup(b){
@@ -55,7 +55,7 @@ async function pageFor(kind,signedIn,search=''){
        b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:fixture}));
      }
    }]});
- const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const page=context ? await context.newPage() : await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  page.setDefaultTimeout(8000);
  const unexpected=[];
  page.on('pageerror',err=>{console.error(err.message);unexpected.push(err.message);});
@@ -66,8 +66,8 @@ async function pageFor(kind,signedIn,search=''){
    return route.abort();
  });
  await page.goto('https://offline.invalid/'+kind+'.html'+search);
- await page.evaluate(signedIn=>{
-   const user=signedIn?{id:'host'}:null;
+ await page.evaluate(({signedIn,owner})=>{
+   const user=signedIn?{id:owner}:null;
    window.session={user,session:user?{user,access_token:'local'}:null};
    const replay={source_type:'live_recording',source_id:'one',section:'live',title:'First',media_url:'/media/one.webm'};
    window.items=[replay,replay,{...replay,source_id:'two',media_url:'/media/two.webm'},
@@ -139,7 +139,7 @@ async function pageFor(kind,signedIn,search=''){
    window.fetch=(url,opts)=>url==='/api/live/token'
      ? Promise.resolve(Response.json({ok:true,role:'host',url:'wss://offline.invalid',token:'fixture',roomName:'fixture'}))
      : fetch(url,opts);
- },signedIn);
+ },{signedIn,owner});
  if(kind==='live')await page.addStyleTag({path:'apps/web/src/styles/live-studio.css'});
  await page.addScriptTag({content:output.outputFiles[0].text});
  await page.evaluate(()=>window.appModule.mount());
@@ -550,6 +550,92 @@ try{
  console.log('CAMERA_DIRECTION_PASS: preview toggle leaves saved Live camera raw; Upload only flips on explicit apply');
  await joined.close();
  console.log('UPLOAD_CAPTIONS_PASS: timed text is rendered only inside cues, original sound kept, and applied captions remain editable before posting');
+
+ // The same browser context reopens Upload in a fresh document; nothing is fetched from a backend.
+ const draftContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const startDraft=await pageFor('upload',true,'?route=gallery',draftContext);
+ const d=startDraft.page;
+ const draftVideo={name:'draft-source.webm',mimeType:'video/webm',buffer:Buffer.from(source)};
+ await d.locator('#fileInput').setInputFiles(draftVideo);
+ await d.locator('#draftSave').click();
+ const saved=page=>page.waitForFunction(()=>document.querySelector('#draftStatus')?.textContent.startsWith('Draft saved'));
+ const seekDraft=async (page,id,time)=>page.locator(id).evaluate((input,value)=>{
+   input.value=value; input.dispatchEvent(new Event('input',{bubbles:true}));
+ },time);
+ await saved(d);
+ await d.locator('#title').fill('Local gallery project');
+ await d.locator('#description').fill('Not posted.');
+ await d.getByRole('button',{name:'Flip left/right'}).click();
+ await seekDraft(d,'#clipCursor','1');
+ await d.locator('#clipSplit').click();
+ await seekDraft(d,'#clipCursor','2');
+ await d.locator('#clipSplit').click();
+ await d.locator('#clipParts button').nth(1).click();
+ await d.locator('#clipDelete').click();
+ await saved(d);
+ assert.equal(await d.locator('#clipParts button').count(),2);
+ assert.deepEqual(await d.evaluate(()=>window.transfers),[]);
+ await startDraft.close();
+
+ const other=await pageFor('upload',true,'?route=gallery',draftContext,'other-account');
+ await other.page.getByText('Save a draft in this browser. Nothing gets posted.').waitFor();
+ assert.equal(await other.page.locator('#draftResume').isVisible(),false);
+ await other.close();
+ const feedDraft=await pageFor('upload',true,'?route=feed',draftContext);
+ await feedDraft.page.getByText('Save a draft in this browser. Nothing gets posted.').waitFor();
+ assert.equal(await feedDraft.page.locator('#draftResume').isVisible(),false);
+ await feedDraft.close();
+
+ const reopened=await pageFor('upload',true,'?route=gallery',draftContext);
+ const r=reopened.page;
+ await r.locator('#draftResume').click();
+ await r.getByText('Draft restored. Nothing has been posted.').waitFor();
+ await r.waitForFunction(()=>document.querySelector('#clipParts button:nth-child(2)') &&
+   document.querySelector('#preview video').style.transform==='scaleX(-1)');
+ assert.equal(await r.locator('#title').inputValue(),'Local gallery project');
+ assert.equal(await r.locator('#description').inputValue(),'Not posted.');
+ assert.equal(await r.locator('#clipParts button').count(),2);
+ assert.equal(await r.locator('#uploadButton').isDisabled(),true);
+ await r.locator('#clipUndo').click();
+ assert.equal(await r.locator('#clipParts button').count(),3);
+ await r.locator('#trimReset').click();
+ await r.getByRole('button',{name:'Add caption'}).click();
+ await r.locator('#captionText').fill('Saved before closing');
+ await r.locator('#captionStart').fill('0.2');
+ await r.locator('#captionEnd').fill('0.9');
+ await r.getByRole('button',{name:'Save caption'}).click();
+ await saved(r);
+ const stale=await pageFor('upload',true,'?route=gallery',draftContext);
+ await stale.page.locator('#draftResume').click();
+ await stale.page.getByText('Draft restored. Nothing has been posted.').waitFor();
+ assert.match(await stale.page.locator('#captionList').innerText(),/Saved before closing/);
+ assert.equal(await stale.page.locator('#uploadButton').isDisabled(),true);
+ await r.getByRole('button',{name:'Apply captions'}).click();
+ await r.getByText('Captions applied. Play the video before publishing.').waitFor({timeout:25000});
+ await saved(r);
+ await stale.page.locator('#title').fill('Stale tab must not overwrite');
+ await stale.page.getByText('The saved draft changed in another tab. Your current edits are still here.').waitFor();
+ await stale.close();
+ await reopened.close();
+
+ const baked=await pageFor('upload',true,'?route=gallery',draftContext);
+ await baked.page.locator('#draftResume').click();
+ await baked.page.getByRole('button',{name:'Edit captions'}).waitFor();
+ assert.equal(await baked.page.locator('#title').inputValue(),'Local gallery project');
+ await baked.page.getByRole('button',{name:'Edit captions'}).click();
+ await baked.page.locator('#captionList button').first().click();
+ assert.equal(await baked.page.locator('#captionText').inputValue(),'Saved before closing');
+ assert.deepEqual(await baked.page.evaluate(()=>window.transfers),[]);
+ baked.page.once('dialog',dialog=>dialog.accept());
+ await baked.page.locator('#draftDelete').click();
+ await baked.page.getByText('Saved draft discarded. Nothing has been posted.').waitFor();
+ await baked.close();
+ const removed=await pageFor('upload',true,'?route=gallery',draftContext);
+ await removed.page.getByText('Save a draft in this browser. Nothing gets posted.').waitFor();
+ assert.equal(await removed.page.locator('#draftResume').isVisible(),false);
+ await removed.close();
+ await draftContext.close();
+ console.log('UPLOAD_DRAFTS_PASS: persisted cut, undo, flip, caption source, account/destination isolation and discard without uploading');
 
  const missing=await pageFor('upload',true,'?route=missing-destination');
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');

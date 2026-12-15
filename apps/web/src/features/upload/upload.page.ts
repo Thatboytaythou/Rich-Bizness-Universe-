@@ -3,7 +3,8 @@ import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import {uploadBucketMode} from '@rb/config/buckets';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
-import { mountClipEditor, type CaptionDraft } from './clip-editor';
+import { mountClipEditor, type CaptionDraft, type ClipTimeline } from './clip-editor';
+import { draftLimit, openUploadDrafts, packMedia, unpackMedia, type DraftMedia, type SavedUpload } from './upload-drafts';
 import './upload.css';
 
 type Row = Record<string, any>;
@@ -32,6 +33,10 @@ export async function mount(): Promise<void> {
     <section class="route-rail"><div class="route-rail-head"><div><small>POST TO</small><h2>Choose a destination</h2></div></div><div id="routeChips" class="route-chips"></div></section>
     <section class="upload-grid"><form id="uploadForm" class="upload-card upload-console"><header class="console-head"><div><small>NEW DROP</small><h2>Create your release</h2></div></header>
       <div class="field-grid"><label><span>DESTINATION</span><select id="routeKey" required></select></label><label><span>VISIBILITY</span><select id="visibility"><option value="public">PUBLIC</option><option value="followers">FOLLOWERS</option><option value="unlisted">UNLISTED</option><option value="private">PRIVATE</option></select></label><label class="wide"><span>TITLE</span><input id="title" maxlength="120" placeholder="Name this drop"></label><label class="wide"><span>DESCRIPTION</span><textarea id="description" maxlength="1000" rows="3" placeholder="Tell people what this is"></textarea></label></div>
+      <section id="uploadDraft" class="upload-draft" aria-label="On-device draft" hidden>
+        <p id="draftStatus" role="status">Save a draft in this browser. Nothing gets posted.</p>
+        <div class="clip-actions"><button id="draftSave" type="button">Save draft</button><button id="draftResume" type="button" hidden>Resume draft</button><button id="draftDelete" type="button" hidden>Discard saved draft</button></div>
+      </section>
       <label id="dropZone" class="drop-zone"><input id="fileInput" type="file" hidden><div class="drop-mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 17V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg></div><strong>Add media</strong><small id="routeHint">Choose a destination</small><button type="button" id="pickFile">BROWSE DEVICE</button></label>
       <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
     </form><aside class="upload-sidebar"><section class="upload-card recent-panel"><div class="panel-title"><div><p>RECENT</p><h2>Your uploads</h2></div><button id="refreshUploads" type="button" aria-label="Refresh uploads">↻</button></div><div id="recentUploads" class="recent-list"></div></section></aside></section>
@@ -58,6 +63,93 @@ export async function mount(): Promise<void> {
   let uploadChannel: Channel | null = null, queueChannel: Channel | null = null;
   let loadingSnapshot=false,snapshotQueued=false,uploadUncertain=false;
   let trimBlocked = false, disposeClip: (() => void) | null = null;
+  let sourceFile: File | null = null, captionState: CaptionDraft | undefined, timeline: ClipTimeline | undefined;
+  const draftPanel = root.querySelector<HTMLElement>('#uploadDraft')!;
+  const draftStatus = root.querySelector<HTMLElement>('#draftStatus')!;
+  const draftSave = root.querySelector<HTMLButtonElement>('#draftSave')!;
+  const draftResume = root.querySelector<HTMLButtonElement>('#draftResume')!;
+  const draftDelete = root.querySelector<HTMLButtonElement>('#draftDelete')!;
+  type Slot = { key: string; known: boolean; active: boolean; busy: boolean; failed: boolean; version?: string | undefined;
+    files?: [File, File | null, File | undefined] | undefined; generation: number; serial: number; pending: Promise<void> };
+  let slot: Slot | undefined;
+  let database: ReturnType<typeof openUploadDrafts> | undefined;
+  const localDb = () => database ??= openUploadDrafts();
+  const showDraft = (current: Slot, message?: string) => {
+    if (!isCurrent() || slot !== current) return;
+    if (message) draftStatus.textContent = message;
+    draftSave.hidden = !!current.version && !current.active || current.active && !current.failed;
+    draftSave.disabled = !current.known || current.busy || uploading || uploadUncertain || !selected;
+    draftResume.hidden = !current.version || current.active;
+    draftDelete.hidden = !current.version;
+    draftResume.disabled = draftDelete.disabled = current.busy || uploading || uploadUncertain;
+  };
+  const syncDraftSlot = () => {
+    const route = activeRoute();
+    draftPanel.hidden = !route || !publicPost(route) || !bucketMode(route);
+    if (draftPanel.hidden) { slot = undefined; return; }
+    const key = user.id + ':' + route!.route_key;
+    if (slot?.key === key) { showDraft(slot); return; }
+    const current: Slot = { key, known: false, active: false, busy: false, failed: false, generation: 0, serial: 0, pending: Promise.resolve() };
+    slot = current;
+    showDraft(current, 'Checking for a draft in this browser…');
+    void localDb().then(db => db.read(key, false)).then(({ draft }) => {
+      current.known = true; current.version = draft?.version;
+      showDraft(current, draft ? 'A draft is saved in this browser.' : 'Save a draft in this browser. Nothing gets posted.');
+    }).catch(() => showDraft(current, 'Draft storage is unavailable. You can still edit without saving.'));
+  };
+  const saveDraft = () => {
+    const current = slot, file = selected;
+    if (!isCurrent() || !current?.active || !current.known || current.busy || !file || uploading || uploadUncertain) return;
+    const files: NonNullable<Slot['files']> = [file, sourceFile, captionState?.source];
+    const size = [...new Set(files)].reduce((total, part) => total + (part?.size ?? 0), 0);
+    if (size > draftLimit) {
+      current.failed = true;
+      showDraft(current, 'Not saved: drafts can hold up to 100 MB. Any earlier save is still there.');
+      return;
+    }
+    const serial = ++current.serial, generation = current.generation;
+    const value: SavedUpload = {
+      version: secureId(), title: title.value, description: description.value, timeline,
+      captions: captionState && {cues: captionState.cues, baked: captionState.baked},
+    };
+    showDraft(current, 'Saving on this device…');
+    current.pending = current.pending.then(async () => {
+      if (generation !== current.generation) return;
+      const db = await localDb();
+      let media: DraftMedia | undefined;
+      if (!current.files || files.some((part, index) => current.files?.[index] !== part)) media = packMedia(files[0], files[1], files[2]);
+      const ok = await db.write(current.key, current.version, value, media);
+      if (!ok) {
+        current.generation++;
+        current.active = false;
+        current.version = (await db.read(current.key, false)).draft?.version;
+        showDraft(current, 'The saved draft changed in another tab. Your current edits are still here.');
+        return;
+      }
+      current.version = value.version; current.files = files; current.failed = false;
+      if (serial === current.serial) showDraft(current, 'Draft saved in this browser. Nothing has been posted.');
+    }).catch(() => {
+      current.failed = true;
+      showDraft(current, 'Couldn’t save this change. Free some browser storage and try Save draft again.');
+    });
+  };
+  const deleteDraft = async (current: Slot) => {
+    current.busy = true; showDraft(current);
+    try {
+      await current.pending;
+      if (!current.version) return;
+      const db = await localDb();
+      if (!await db.write(current.key, current.version, null)) {
+        current.active = false;
+        current.version = (await db.read(current.key, false)).draft?.version;
+        showDraft(current, 'A newer draft exists in this browser. It was not discarded.');
+        return;
+      }
+      current.active = false; current.version = undefined; current.files = undefined; current.failed = false;
+      showDraft(current, 'Saved draft discarded. Nothing has been posted.');
+    } catch { showDraft(current, 'Couldn’t discard the draft. Try again.'); }
+    finally { current.busy = false; showDraft(current); }
+  };
   // Audited storage contract: legacy/public buckets are not private merely because a row has private visibility.
   const publicPost = (route:Row) => route.route_key === 'feed' || route.route_key === 'gallery';
   const bucketMode = (route:Row) => {
@@ -78,6 +170,7 @@ export async function mount(): Promise<void> {
     if (!isCurrent()) return;
     const route = activeRoute();
     const mode = route ? bucketMode(route) : null;
+    syncDraftSlot();
     const hint = root.querySelector<HTMLElement>('#routeHint')!;
     const label = button.querySelector('span')!;
     for (const option of Array.from(visibility.options)) option.disabled = option.value !== mode;
@@ -105,7 +198,12 @@ export async function mount(): Promise<void> {
     routeKey.value = requestedRoute?.route_key ?? '';
     if (selected && (previous !== routeKey.value || previousBucket !== requestedRoute?.bucket)) setFile(null);
     root.querySelectorAll<HTMLButtonElement>('.route-chip').forEach((chip) => chip.addEventListener('click', () => { const first = routes.find((route) => route.section === chip.dataset.section); if (!first || !isCurrent() || uploading) return; if(first.route_key!==routeKey.value)setFile(null); routeKey.value = first.route_key; renderRoute(); syncUrl(); }, { signal })); renderRecent(); renderRoute(); state.textContent = Number(snapshot.queued_uploads ?? 0) > 0 ? 'PROCESSING' : 'READY'; };
-  const setFile = (file: File | null, original: File | null = null, captions?: CaptionDraft) => { if (!isCurrent()) return; clearPreview(); selected = file; if (!file) { preview.innerHTML = '<div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div>'; fileMeta.textContent = 'NO FILE'; fileInput.value = ''; button.disabled = true; return; } const route = activeRoute(); if(!route||!bucketMode(route)||uploading||uploadUncertain){selected=null;button.disabled=true;setMessage('Choose an available upload destination.');return;} const max = Number(route.max_file_size_mb ?? 300) * 1024 * 1024; if (!file.size || !accepted(file, route) || file.size > max) { selected = null; fileMeta.textContent = 'REJECTED'; button.disabled = true; setMessage(file.size > max ? `File exceeds ${route.max_file_size_mb ?? 300} MB.` : 'This file type is not accepted for this destination.'); return; } button.disabled = false; previewUrl = URL.createObjectURL(file); const kind = kindFor(file.type); preview.innerHTML = kind === 'image' ? `<img src="${previewUrl}" alt="Preview">` : kind === 'video' ? `<video src="${previewUrl}" controls playsinline preload="metadata"></video>` : kind === 'audio' ? `<div class="audio-preview"><b>♪</b><audio src="${previewUrl}" controls></audio></div>` : `<div class="file-preview"><b>${kind === 'model' ? '◎' : '⬆'}</b><strong>${esc(file.name)}</strong></div>`; fileMeta.textContent = `${formatSize(file.size)} · ${kind.toUpperCase()}`; if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, ''); setMessage(publicPost(route) ? 'Preview only. Publishing makes this file public. Videos can appear in Watch.' : 'Preview ready.');
+  const setFile = (file: File | null, original: File | null = null, captions?: CaptionDraft,
+    continuing = false, savedTimeline?: ClipTimeline) => {
+    if (!isCurrent()) return;
+    if (!continuing && slot) { slot.active = false; slot.files = undefined; slot.failed = false; }
+    clearPreview(); selected = file; sourceFile = original; captionState = captions; timeline = savedTimeline;
+    if (slot) showDraft(slot); if (!file) { if(slot)showDraft(slot, slot.version ? 'A draft is saved in this browser.' : 'Save a draft in this browser. Nothing gets posted.'); preview.innerHTML = '<div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div>'; fileMeta.textContent = 'NO FILE'; fileInput.value = ''; button.disabled = true; return; } const route = activeRoute(); if(!route||!bucketMode(route)||uploading||uploadUncertain){selected=null;button.disabled=true;if(slot)showDraft(slot);setMessage('Choose an available upload destination.');return;} const max = Number(route.max_file_size_mb ?? 300) * 1024 * 1024; if (!file.size || !accepted(file, route) || file.size > max) { selected = null; if(slot)showDraft(slot); fileMeta.textContent = 'REJECTED'; button.disabled = true; setMessage(file.size > max ? `File exceeds ${route.max_file_size_mb ?? 300} MB.` : 'This file type is not accepted for this destination.'); return; } button.disabled = false; previewUrl = URL.createObjectURL(file); const kind = kindFor(file.type); preview.innerHTML = kind === 'image' ? `<img src="${previewUrl}" alt="Preview">` : kind === 'video' ? `<video src="${previewUrl}" controls playsinline preload="metadata"></video>` : kind === 'audio' ? `<div class="audio-preview"><b>♪</b><audio src="${previewUrl}" controls></audio></div>` : `<div class="file-preview"><b>${kind === 'model' ? '◎' : '⬆'}</b><strong>${esc(file.name)}</strong></div>`; fileMeta.textContent = `${formatSize(file.size)} · ${kind.toUpperCase()}`; if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, ''); setMessage(publicPost(route) ? 'Preview only. Publishing makes this file public. Videos can appear in Watch.' : 'Preview ready.');
     const video = preview.querySelector<HTMLVideoElement>('video');
     if (video && publicPost(route)) {
       disposeClip = mountClipEditor(clipPanel, video, file, original, (blocked) => {
@@ -114,15 +212,58 @@ export async function mount(): Promise<void> {
       }, (replacement, source, nextCaptions, edit) => {
         if (!isCurrent() || selected !== file || uploading || uploadUncertain || activeRoute()?.route_key !== route.route_key ||
           !accepted(replacement, route) || !replacement.size || replacement.size > max) return false;
-        setFile(replacement, source, nextCaptions);
+        setFile(replacement, source, nextCaptions, true);
+        saveDraft();
         setMessage(edit === 'flip' ? 'Direction corrected. Play the video before publishing.' : nextCaptions?.baked ? 'Captions applied. Play the video before publishing.' : nextCaptions ? 'Edit your caption draft. Nothing has been posted.' : captions?.baked && replacement === captions.source ? 'Captions removed. Nothing has been posted.' : source ? 'Trim applied. Preview this cut before publishing.' : 'Original restored. Nothing has been posted.');
         return true;
-      }, captions);
+      }, captions, savedTimeline, (next, cues, changed) => {
+        if (!isCurrent() || selected !== file) return;
+        timeline = next;
+        captionState = cues.length ? {source: file, cues, baked: false} : undefined;
+        if (changed) saveDraft();
+      });
     }
   };
   const loadSnapshot = async () => {if(!isCurrent())return;if(loadingSnapshot||uploading){snapshotQueued=true;return;}loadingSnapshot=true;try{const { data, error } = await supabase.rpc('rb_upload_snapshot', {}); if (error) throw error; if (isCurrent()) renderSnapshot((data ?? {}) as Row);}finally{loadingSnapshot=false;if(snapshotQueued&&!uploading&&isCurrent()){snapshotQueued=false;scheduleSnapshot();}} };
   const scheduleSnapshot = () => { clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()) void loadSnapshot().catch((error) => setMessage(error.message)); }, 180); };
 
+  draftSave.addEventListener('click', () => {
+    if (!slot || draftSave.disabled) return;
+    slot.active = true;
+    saveDraft();
+  }, {signal});
+  draftResume.addEventListener('click', async () => {
+    const current = slot, currentFile = selected;
+    if (!current || draftResume.disabled || currentFile && !window.confirm('Replace the current editor with the saved draft?')) return;
+    current.busy = true; showDraft(current, 'Opening the saved draft…');
+    try {
+      await current.pending;
+      const {draft, media} = await (await localDb()).read(current.key, true);
+      const route = activeRoute();
+      if (!isCurrent() || slot !== current || selected !== currentFile || !route || !bucketMode(route) || uploading || uploadUncertain) return;
+      if (!draft || !media) {
+        current.version = undefined;
+        showDraft(current, 'No saved draft is available in this browser.');
+        return;
+      }
+      const {file, original, captionSource} = unpackMedia(media);
+      if (!file || !accepted(file, route) || !file.size || file.size > Number(route.max_file_size_mb ?? 300) * 1024 ** 2) {
+        showDraft(current, 'The saved file is no longer allowed at this destination.');
+        return;
+      }
+      current.version = draft.version;
+      title.value = draft.title; description.value = draft.description;
+      setFile(file, original, draft.captions && captionSource ? {...draft.captions, source: captionSource} : undefined, true, draft.timeline);
+      current.files = [file, original, captionSource]; current.active = true; current.failed = false;
+      showDraft(current, 'Draft restored. Nothing has been posted.');
+    } catch { showDraft(current, 'Couldn’t open this draft. Try Resume draft again.'); }
+    finally { current.busy = false; showDraft(current); }
+  }, {signal});
+  draftDelete.addEventListener('click', () => {
+    if (slot && !draftDelete.disabled && window.confirm('Discard the saved draft from this browser?')) void deleteDraft(slot);
+  }, {signal});
+  title.addEventListener('input', saveDraft, {signal});
+  description.addEventListener('input', saveDraft, {signal});
   routeKey.addEventListener('change', () => { setFile(null); setMessage('Choose a file for this destination.'); renderRoute(); syncUrl(); }, { signal });
   root.querySelector<HTMLButtonElement>('#pickFile')!.addEventListener('click', (event) => { event.preventDefault(); fileInput.click(); }, { signal });
   fileInput.addEventListener('change', () => setFile(fileInput.files?.[0] ?? null), { signal });
@@ -135,6 +276,7 @@ export async function mount(): Promise<void> {
     const route=activeRoute(),file=selected;if(!route||!bucketMode(route)||visibility.value!==bucketMode(route)||!accepted(file,route)||file.size<=0||file.size>Number(route.max_file_size_mb??300)*1024*1024){setMessage('Choose a verified destination and valid file.');return;}
     const selectedVisibility=visibility.value,selectedTitle=title.value.trim()||file.name,selectedDescription=description.value.trim();
     if (publicPost(route) && !window.confirm('Publish this file to the public ' + route.section + '? Anyone can view it. Videos can appear in Watch.')) return;
+    const publishedDraft = slot?.active ? slot : undefined;
     uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea'));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
     state.textContent='UPLOADING';state.classList.add('working');bar.style.width='10%';setMessage('Uploading…');
     const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||'bin';
@@ -178,6 +320,7 @@ export async function mount(): Promise<void> {
       title.value = description.value = '';
       setFile(null);
       setMessage(confirmation);
+      if (publishedDraft) void deleteDraft(publishedDraft);
     }catch(caught){if(isCurrent()){uploadUncertain=true;setMessage(caught instanceof Error?caught.message:'Upload outcome not confirmed. Refresh and check recent uploads before retrying.');bar.style.width='0%';}}
     finally{uploading=false;if(isCurrent()){controls.forEach((control,i)=>control.disabled=states[i]??false);state.textContent=uploadUncertain?'CHECK STATUS':'READY';state.classList.remove('working');renderRoute();void loadSnapshot().catch(()=>setMessage('Recent upload status unavailable.'));}}
   },{signal});
@@ -187,7 +330,7 @@ export async function mount(): Promise<void> {
   uploadChannel = supabase.channel(`upload-page-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'uploads', filter: `user_id=eq.${user.id}` }, scheduleSnapshot).subscribe();
   queueChannel = supabase.channel(`upload-queue-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'upload_processing_queue' }, scheduleSnapshot).subscribe();
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleSnapshot();};window.addEventListener('online',recover,{signal});document.addEventListener('visibilitychange',recover,{signal});
-  const cleanup = async () => { if (disposed) return; disposed = true; identity.dispose(); controller.abort(); clearTimeout(refreshTimer); clearPreview(); if (uploadChannel) await supabase.removeChannel(uploadChannel); if (queueChannel) await supabase.removeChannel(queueChannel); };
+  const cleanup = async () => { if (disposed) return; disposed = true; identity.dispose(); controller.abort(); clearTimeout(refreshTimer); clearPreview(); if (database) void Promise.all([database, slot?.pending]).then(([db]) => db.close()).catch(() => {}); if (uploadChannel) await supabase.removeChannel(uploadChannel); if (queueChannel) await supabase.removeChannel(queueChannel); };
   (window as CleanupHost).__rbPageCleanup = cleanup;
   window.addEventListener('pagehide', cleanup, { once: true });
   window.addEventListener('beforeunload', cleanup, { once: true });

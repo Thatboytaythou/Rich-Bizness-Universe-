@@ -109,19 +109,22 @@ try{
   wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(size,40);
   for(let i=0;i<size/2;i++)wav.writeInt16LE(Math.round(900*Math.sin(i*2*Math.PI*330/8000)),44+i*2);
+  const sampleVideo=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJdEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggJH7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIPUgItI7tvK+cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIPUgItI7tvK9nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1QJ7ngQCjvYEAAIAQAwCdASogACAAAEcIhYWIhYSIAgICdaoD+AP6AghZDL0A/v1u8//itYdZxf+K3//TZPFXjP/piwCjlYEAZACxAQAFEKwAGAAYWC/0AAhwAKOVgQDIALEBAAUQrAAYABhYL/QACHAAo5WBASwAsQEABRCsABgAGFgv9AAIcACjlYEBkACxAQAFEKwAGAAYWC/0AAhwABxTu2uRu4+zgQC3iveBAfGCAaPwgQM=','base64');
   const audioMock=`
    export const audioRoom=()=>{throw Error('Expected signed-in controller')};
    export const getAuthSnapshot=()=>({user:{id:'test-listener'}});
    export const bindSectionIdentity=()=>({current:()=>true,dispose(){}});
    export const browserSessionId=()=> 'fixture';
    const rows=['one','two'].map(id=>({id,station_name:id,title:id,media_type:'audio',audio_url:location.origin+'/'+id+'.wav',stream_url:location.origin+'/'+id+'.wav'}));
+   const episodes=[...rows.map((row,index)=>({...row,show_id:'show-'+index})),{id:'video',title:'A video episode',show_id:'show-1',media_type:'video',video_url:location.origin+'/fixture.webm'}];
+   const shows=[{id:'show-0',title:'A long show title for narrow phones'}, {id:'show-1',title:'Studio stories'}];
    window.actions=[];window.channels=new Set();
    export const supabase={
     channel(){const c={on(){return c},subscribe(){window.channels.add(c);return c}};return c},
     async removeChannel(c){window.channels.delete(c)},
     async rpc(name,args){
      if(name.endsWith('_action')){window.actions.push(args.p_action);return {data:{session_id:'test-session'}}}
-     return {data:{tracks:rows,episodes:rows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
+     return {data:{tracks:rows,episodes:location.hash==='#empty'?[]:episodes,shows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
     }
    };`;
   for(const room of ['music','podcast','radio']){
@@ -129,12 +132,13 @@ try{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const src=ts.transpileModule(readFileSync('apps/web/src/pages/'+room+'/'+room+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
      .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"][^'"]+['"]/g,"from '/mock'");
-   const css=['audio-room',room==='podcast'?'broadcast-cinema-podcast':'rich-sound'].map(name=>readFileSync('apps/web/src/styles/'+name+'.css','utf8')).join('\n');
+   const css=['styles/audio-room.css','styles/rich-sound.css',...(room==='podcast'?['pages/podcast/podcast-sound.css']:[])].map(path=>readFileSync('apps/web/src/'+path,'utf8')).join('\n');
    await page.route('**/*',route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!=='http://localhost')return route.abort();
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#030b10;color:white;font-family:system-ui}'+css+'</style><div id="app" data-page-owner="rich-bizness-'+room+'-v4" data-page-epoch="1"></div>'});
     if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?audioMock:src});
+    if(path==='/fixture.webm')return route.fulfill({contentType:'video/webm',body:sampleVideo});
     if(path==='/one.wav'||path==='/two.wav')return route.fulfill({contentType:'audio/wav',body:wav});
     if(/^\/images\/districts\/[a-z-]+\.webp$/.test(path))return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
     return route.abort();
@@ -147,6 +151,36 @@ try{
    await toggle.click({timeout:8000});await playing('/one.wav');
    await toggle.click();await page.waitForFunction(s=>document.querySelector(s).paused,media);
    await page.locator('#'+room+'Next').click();await playing('/two.wav');
+   if(room==='podcast'){
+     assert.equal(await page.locator('.sound-head nav [aria-current=page]').textContent(),'PODCAST');
+     assert.equal(await page.locator('#episodeQueue .sound-card').count(),3);
+     for(const [width,height] of [[320,650],[390,844],[430,932],[844,390],[1440,900]]) {
+       await page.setViewportSize({width,height});
+       const fit=await page.evaluate(()=>{
+         const wrap=document.querySelector('.sound-wrap');
+         const shell=document.querySelector('.sound-hero');
+         const controls=[...document.querySelectorAll('.podcast-player-controls button')];
+         return wrap.scrollWidth<=innerWidth+1&&shell.scrollWidth<=shell.clientWidth+1&&
+           controls.every(btn=>btn.getBoundingClientRect().height>=44&&btn.getBoundingClientRect().right<=innerWidth+1);
+       });
+       assert.ok(fit,'Podcast must fit at '+width+'×'+height);
+     }
+     await page.setViewportSize({width:390,height:844});
+     assert.ok(await page.locator('.podcast-show-tabs button').evaluateAll(buttons=>buttons.every(btn=>btn.scrollWidth<=btn.clientWidth+1)));
+     await page.evaluate(()=>scrollTo(0,0));
+     await page.screenshot({path:resolve(output,'podcast-sound.png')});
+     await page.locator('[data-show=show-1]').click();
+     assert.equal(await page.locator('#episodeQueue .sound-card').count(),2);
+     await page.locator('[data-id=video]').click();
+     const video=page.locator('video#podcastMedia');
+     await video.waitFor();
+     await video.evaluate(el=>el.readyState>=1||new Promise((resolve,reject)=>{
+       el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',reject,{once:true});
+     }));
+     assert.ok(await video.evaluate(el=>el.controls&&el.playsInline&&el.videoWidth===32));
+     assert.match(await page.locator('#podcastStage a[href^="/watch"]').getAttribute('href'),/type=podcast&id=video/);
+     console.log('PODCAST_SOUND_LAYOUT_PASS: shared shell, phone widths, episode filtering, real video controls and Watch link');
+   }
    const result=await page.evaluate(async selector=>{
      const el=document.querySelector(selector);
      await window.__rbPageCleanup();
@@ -158,6 +192,13 @@ try{
      assert.equal(result.actions.filter(a=>a==='end_session').length,2);
    }else assert.ok(result.actions.includes('history'));
    console.log('AUDIO_TRANSPORT_PASS',room,'play, pause, next source, accounting and teardown');
+   if(room==='podcast'){
+     await page.goto('http://localhost/#empty'); await page.reload();
+     await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+     assert.match(await page.locator('#podcastStage').innerText(),/No episodes published yet/);
+     assert.equal(await page.locator('#podcastPlayer').isVisible(),false);
+     await page.evaluate(async()=>{await window.__rbPageCleanup()});
+   }
    await page.close();
   }
  }
@@ -210,8 +251,9 @@ try{
    const base='apps/web/src/'+dir+'/';
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
-   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js'};
+   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
+   const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
@@ -225,6 +267,7 @@ try{
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
      if(path==='/dimension-routes.js')return route.fulfill({contentType:'text/javascript',body:dimensionRoutes});
      if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
+     if(path==='/upload-drafts.js'&&uploadDrafts!==null)return route.fulfill({contentType:'text/javascript',body:uploadDrafts});
      if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
