@@ -5,6 +5,7 @@ import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import { mountClipEditor, type CaptionDraft, type ClipTimeline } from './clip-editor';
 import { draftLimit, openUploadDrafts, packMedia, unpackMedia, type DraftMedia, type SavedUpload } from './upload-drafts';
+import { extensionOf, knownFormatNames, knownMediaExtensions, normalizeMediaUpload, publicImageVideo } from './upload-formats';
 import './upload.css';
 
 type Row = Record<string, any>;
@@ -15,6 +16,21 @@ const PAGE_OWNER = 'rich-bizness-upload-v3';
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char] ?? char));
 const formatSize = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 const kindFor = (mime: string) => mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : mime.includes('gltf') ? 'model' : 'file';
+const creatorRoutes = {
+  music: ['music-audio','music_tracks','Music track'],
+  'music-audio': ['music-audio','music_tracks','Music audio'],
+  podcast: ['podcast-video','podcast_episodes','Video podcast'],
+  'podcast-audio': ['podcast-audio','podcast_episodes','Audio podcast'],
+  'radio-audio': ['radio-audio','radio_stations','Recorded radio show'],
+  'game-clips': ['game-clips','game_clips','Gameplay clip']
+} as const;
+const creatorRoute = (route: Row) => {
+  const name=String(route.route_key);
+  const def = Object.hasOwn(creatorRoutes,name) ? creatorRoutes[name as keyof typeof creatorRoutes] : undefined;
+  return def && def[0]===route.bucket && route.is_public===true ? def : undefined;
+};
+const coverNames:Readonly<Record<string,string>>={'music-cover':'Music cover','podcast-cover':'Podcast cover','radio-cover':'Station cover'};
+const routeName=(route:Row) => creatorRoute(route)?.[2] ?? coverNames[route.route_key] ?? String(route.route_key).replace(/[-_]/g,' ');
 const routeIcon = (section: string) => ({ feed: '◫', gallery: '▣', gaming: '🎮', live: '◉', meta: '◎', music: '♪', podcast: '◌', profile: '◍', radio: '◉', sports: '🏆', store: '◆' } as Record<string, string>)[section] ?? '⬆';
 
 export async function mount(): Promise<void> {
@@ -38,6 +54,7 @@ export async function mount(): Promise<void> {
         <div class="clip-actions"><button id="draftSave" type="button">Save draft</button><button id="draftResume" type="button" hidden>Resume draft</button><button id="draftDelete" type="button" hidden>Discard saved draft</button></div>
       </section>
       <label id="dropZone" class="drop-zone"><input id="fileInput" type="file" hidden><div class="drop-mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 17V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg></div><strong>Add media</strong><small id="routeHint">Choose a destination</small><button type="button" id="pickFile">BROWSE DEVICE</button></label>
+      <div id="uploadAlternatives" class="clip-actions" aria-label="Compatible upload destinations"></div>
       <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
     </form><aside class="upload-sidebar"><section class="upload-card recent-panel"><div class="panel-title"><div><p>RECENT</p><h2>Your uploads</h2></div><button id="refreshUploads" type="button" aria-label="Refresh uploads">↻</button></div><div id="recentUploads" class="recent-list"></div></section></aside></section>
   </div></main>`;
@@ -54,12 +71,14 @@ export async function mount(): Promise<void> {
   const message = root.querySelector<HTMLElement>('#uploadMessage')!;
   const state = root.querySelector<HTMLElement>('#uploadState')!;
   const bar = root.querySelector<HTMLElement>('#meterBar')!;
+  const alternatives = root.querySelector<HTMLElement>('#uploadAlternatives')!;
   const button = root.querySelector<HTMLButtonElement>('#uploadButton')!;
   const fileMeta = root.querySelector<HTMLElement>('#fileMeta')!;
   const controller = new AbortController();
   const { signal } = controller;
 
   let routes: Row[] = [], recentUploads: Row[] = [], profile: Row = {}, selected: File | null = null, previewUrl = '', uploading = false, refreshTimer = 0;
+  let creatorPublication = false, fileSelection = 0, inspecting = false, audioImport: AbortController | undefined;
   let uploadChannel: Channel | null = null, queueChannel: Channel | null = null;
   let loadingSnapshot=false,snapshotQueued=false,uploadUncertain=false;
   let trimBlocked = false, disposeClip: (() => void) | null = null;
@@ -161,8 +180,20 @@ export async function mount(): Promise<void> {
   const activeRoute = () => routes.find((route) => route.route_key === routeKey.value);
   const setMessage = (value: string) => { if (isCurrent()) message.textContent = value; };
   const clearPreview = () => { disposeClip?.(); disposeClip = null; trimBlocked = false; if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; preview.querySelectorAll<HTMLMediaElement>('video,audio').forEach((media) => { media.pause(); media.removeAttribute('src'); media.load(); }); };
-  const accepted = (file: File, route: Row) => { const mime = String(file.type || 'application/octet-stream').toLowerCase(); const extension = file.name.split('.').pop()?.toLowerCase() ?? ''; if (publicPost(route) && !/^(image\/(jpeg|png|webp|gif|avif)|video\/(mp4|webm|quicktime))$/.test(mime)) return false; const mimes = Array.isArray(route.allowed_mime_types) ? route.allowed_mime_types : []; const extensions = Array.isArray(route.accepted_extensions) ? route.accepted_extensions : []; return (!mimes.length || mimes.includes(mime)) && (!extensions.length || extensions.includes(extension)); };
-  const acceptValue = (route: Row) => { if(publicPost(route))return 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime'; const mimes = Array.isArray(route.allowed_mime_types) ? route.allowed_mime_types : []; const extensions = Array.isArray(route.accepted_extensions) ? route.accepted_extensions.map((value: string) => `.${value}`) : []; return [...mimes, ...extensions].join(',') || '*/*'; };
+  const routeValues = (raw:unknown): string[] => Array.isArray(raw) ? raw.filter((value):value is string => typeof value==='string') : [];
+  const mimesFor = (route:Row) => publicPost(route) ? publicImageVideo : routeValues(route.allowed_mime_types);
+  const accepted = (file: File, route: Row) => {
+    const mime = file.type.toLowerCase(), extension = extensionOf(file);
+    const mimes=mimesFor(route), extensions=routeValues(route.accepted_extensions);
+    // Unknown data is never offered as a creator media or a Feed/Gallery post.
+    if ((creatorRoute(route) || publicPost(route)) && (!mime || !mimes.length)) return false;
+    return (!mimes.length || mimes.includes(mime)) && (!extensions.length || extensions.includes(extension));
+  };
+  const acceptValue = (route: Row) => {
+    const mimes=mimesFor(route);
+    const extensions=new Set([...routeValues(route.accepted_extensions),...knownMediaExtensions(mimes)]);
+    return [...mimes,...Array.from(extensions,value=>'.'+value)].join(',') || '*/*';
+  };
   const syncUrl = () => { const route = activeRoute(); if (!route || !isCurrent()) return; const url = new URL(location.href); url.searchParams.set('route', route.route_key); history.replaceState({}, '', url); };
 
   const renderRecent = () => { if (!isCurrent()) return; const recent = root.querySelector<HTMLElement>('#recentUploads')!; recent.innerHTML = recentUploads.length ? recentUploads.slice(0, 8).map((upload) => `<article><span>${upload.media_type === 'image' ? '▣' : upload.media_type === 'video' ? '▶' : upload.media_type === 'audio' ? '♪' : upload.media_type === 'model' ? '◎' : '⬆'}</span><div><strong>${esc(upload.title || 'Untitled upload')}</strong><small>${esc(upload.section || upload.bucket)} · ${esc(upload.processing_status || 'completed')}</small></div><time>${upload.created_at ? new Date(upload.created_at).toLocaleDateString() : ''}</time></article>`).join('') : '<div class="empty"><b>⬆</b><strong>No uploads yet</strong><span>Your latest drops will show here.</span></div>'; };
@@ -176,7 +207,7 @@ export async function mount(): Promise<void> {
     for (const option of Array.from(visibility.options)) option.disabled = option.value !== mode;
     root.querySelectorAll<HTMLElement>('.route-chip').forEach(chip =>
       chip.classList.toggle('active', chip.dataset.section === route?.section));
-    button.disabled = !mode || !selected || uploading || uploadUncertain || trimBlocked;
+    button.disabled = !mode || !selected || inspecting || uploading || uploadUncertain || trimBlocked;
     fileInput.disabled = !mode || uploading || uploadUncertain;
     if (!route || !mode) {
       if (selected) setFile(null);
@@ -187,28 +218,30 @@ export async function mount(): Promise<void> {
     }
     visibility.value = mode;
     fileInput.accept = acceptValue(route);
-    label.textContent = publicPost(route) ? 'PUBLISH TO PUBLIC ' + String(route.section).toUpperCase()
+    label.textContent = creatorPublication && creatorRoute(route) ? 'PUBLISH ' + routeName(route).toUpperCase()
+      : publicPost(route) ? 'PUBLISH TO PUBLIC ' + String(route.section).toUpperCase()
       : mode === 'private' ? 'UPLOAD PRIVATE FILE' : 'UPLOAD PUBLIC FILE';
-    hint.textContent = String(route.media_type ?? 'mixed').toUpperCase() + ' · max ' + Number(route.max_file_size_mb ?? 300) + ' MB';
+    const formatNames = knownFormatNames(mimesFor(route));
+    hint.textContent = (formatNames.length?formatNames.join(' · '):String(route.media_type ?? 'mixed').toUpperCase()) + ' · up to ' + Number(route.max_file_size_mb ?? 300) + ' MB';
     if (selected && !accepted(selected, route)) setFile(null);
   };
-  const renderSnapshot = (snapshot: Row) => { if (!isCurrent()) return; const previousBucket = activeRoute()?.bucket; routes = (snapshot.routes ?? []) as Row[]; recentUploads = (snapshot.recent_uploads ?? []) as Row[]; profile = (snapshot.profile ?? {}) as Row; if (!routes.length) { routeKey.innerHTML=''; renderRoute(); throw new Error('No active upload routes are configured.'); } const sections = [...new Set(routes.map((route) => String(route.section)))]; root.querySelector<HTMLElement>('#creatorChip')!.innerHTML = `<img src="${esc(profile.avatar_url || '/brand/icons/profile-placeholder.svg')}" alt=""><div><strong>${esc(profile.display_name || profile.username || 'Rich Creator')}</strong><span>${esc(profile.rank_title || 'CREATOR')} · LVL ${Number(profile.rich_level ?? 1)}</span></div>`; const previous = routeKey.value; routeKey.innerHTML = '<option value="" disabled>Choose destination</option>' + routes.map((route) => `<option value="${esc(route.route_key)}">${esc(String(route.route_key).replace(/[-_]/g,' ').toUpperCase())}</option>`).join(''); root.querySelector<HTMLElement>('#routeChips')!.innerHTML = sections.map((section) => `<button type="button" class="route-chip" data-section="${esc(section)}"><b>${routeIcon(section)}</b><span>${esc(section.toUpperCase())}</span></button>`).join(''); const requested = new URLSearchParams(location.search).get('route'); const requestedRoute = requested
+  const renderSnapshot = (snapshot: Row) => { if (!isCurrent()) return; const previousBucket = activeRoute()?.bucket; routes = (snapshot.routes ?? []) as Row[]; recentUploads = (snapshot.recent_uploads ?? []) as Row[]; profile = (snapshot.profile ?? {}) as Row; if (!routes.length) { routeKey.innerHTML=''; renderRoute(); throw new Error('No active upload routes are configured.'); } const sections = [...new Set(routes.map((route) => String(route.section)))]; root.querySelector<HTMLElement>('#creatorChip')!.innerHTML = `<img src="${esc(profile.avatar_url || '/brand/icons/profile-placeholder.svg')}" alt=""><div><strong>${esc(profile.display_name || profile.username || 'Rich Creator')}</strong><span>${esc(profile.rank_title || 'CREATOR')} · LVL ${Number(profile.rich_level ?? 1)}</span></div>`; const previous = routeKey.value; routeKey.innerHTML = '<option value="" disabled>Choose destination</option>' + routes.map((route) => `<option value="${esc(route.route_key)}">${esc(routeName(route))}</option>`).join(''); root.querySelector<HTMLElement>('#routeChips')!.innerHTML = sections.map((section) => `<button type="button" class="route-chip" data-section="${esc(section)}"><b>${routeIcon(section)}</b><span>${esc(section.toUpperCase())}</span></button>`).join(''); const requested = new URLSearchParams(location.search).get('route'); const requestedRoute = requested
       ? routes.find(route => route.route_key === requested) ?? routes.find(route => route.section === requested)
       : previous ? routes.find(route => route.route_key === previous) : routes[0];
     routeKey.value = requestedRoute?.route_key ?? '';
     if (selected && (previous !== routeKey.value || previousBucket !== requestedRoute?.bucket)) setFile(null);
-    root.querySelectorAll<HTMLButtonElement>('.route-chip').forEach((chip) => chip.addEventListener('click', () => { const first = routes.find((route) => route.section === chip.dataset.section); if (!first || !isCurrent() || uploading) return; if(first.route_key!==routeKey.value)setFile(null); routeKey.value = first.route_key; renderRoute(); syncUrl(); }, { signal })); renderRecent(); renderRoute(); state.textContent = Number(snapshot.queued_uploads ?? 0) > 0 ? 'PROCESSING' : 'READY'; };
+    root.querySelectorAll<HTMLButtonElement>('.route-chip').forEach((chip) => chip.addEventListener('click', () => { const first = routes.find((route) => route.section === chip.dataset.section); if (!first || !isCurrent() || uploading) return; if(first.route_key!==routeKey.value){fileSelection++; audioImport?.abort(); audioImport=undefined; inspecting=false; alternatives.replaceChildren(); setFile(null);} routeKey.value = first.route_key; renderRoute(); syncUrl(); }, { signal })); renderRecent(); renderRoute(); state.textContent = Number(snapshot.queued_uploads ?? 0) > 0 ? 'PROCESSING' : 'READY'; };
   const setFile = (file: File | null, original: File | null = null, captions?: CaptionDraft,
     continuing = false, savedTimeline?: ClipTimeline) => {
     if (!isCurrent()) return;
     if (!continuing && slot) { slot.active = false; slot.files = undefined; slot.failed = false; }
     clearPreview(); selected = file; sourceFile = original; captionState = captions; timeline = savedTimeline;
-    if (slot) showDraft(slot); if (!file) { if(slot)showDraft(slot, slot.version ? 'A draft is saved in this browser.' : 'Save a draft in this browser. Nothing gets posted.'); preview.innerHTML = '<div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div>'; fileMeta.textContent = 'NO FILE'; fileInput.value = ''; button.disabled = true; return; } const route = activeRoute(); if(!route||!bucketMode(route)||uploading||uploadUncertain){selected=null;button.disabled=true;if(slot)showDraft(slot);setMessage('Choose an available upload destination.');return;} const max = Number(route.max_file_size_mb ?? 300) * 1024 * 1024; if (!file.size || !accepted(file, route) || file.size > max) { selected = null; if(slot)showDraft(slot); fileMeta.textContent = 'REJECTED'; button.disabled = true; setMessage(file.size > max ? `File exceeds ${route.max_file_size_mb ?? 300} MB.` : 'This file type is not accepted for this destination.'); return; } button.disabled = false; previewUrl = URL.createObjectURL(file); const kind = kindFor(file.type); preview.innerHTML = kind === 'image' ? `<img src="${previewUrl}" alt="Preview">` : kind === 'video' ? `<video src="${previewUrl}" controls playsinline preload="metadata"></video>` : kind === 'audio' ? `<div class="audio-preview"><b>♪</b><audio src="${previewUrl}" controls></audio></div>` : `<div class="file-preview"><b>${kind === 'model' ? '◎' : '⬆'}</b><strong>${esc(file.name)}</strong></div>`; fileMeta.textContent = `${formatSize(file.size)} · ${kind.toUpperCase()}`; if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, ''); setMessage(publicPost(route) ? 'Preview only. Publishing makes this file public. Videos can appear in Watch.' : 'Preview ready.');
+    if (slot) showDraft(slot); if (!file) { if(slot)showDraft(slot, slot.version ? 'A draft is saved in this browser.' : 'Save a draft in this browser. Nothing gets posted.'); preview.innerHTML = '<div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div>'; fileMeta.textContent = 'NO FILE'; fileInput.value = ''; button.disabled = true; return; } const route = activeRoute(); if(!route||!bucketMode(route)||uploading||uploadUncertain){selected=null;button.disabled=true;if(slot)showDraft(slot);setMessage('Choose an available upload destination.');return;} const max = Number(route.max_file_size_mb ?? 300) * 1024 * 1024; if (!file.size || !accepted(file, route) || file.size > max) { selected = null; if(slot)showDraft(slot); fileMeta.textContent = 'REJECTED'; button.disabled = true; setMessage(file.size > max ? `File exceeds ${route.max_file_size_mb ?? 300} MB.` : 'This file type is not accepted for this destination.'); return; } button.disabled = false; previewUrl = URL.createObjectURL(file); const kind = kindFor(file.type); preview.innerHTML = kind === 'image' ? `<img src="${previewUrl}" alt="Preview">` : kind === 'video' ? `<video src="${previewUrl}" controls playsinline preload="metadata"></video>` : kind === 'audio' ? `<div class="audio-preview"><b>♪</b><audio src="${previewUrl}" controls></audio></div>` : `<div class="file-preview"><b>${kind === 'model' ? '◎' : '⬆'}</b><strong>${esc(file.name)}</strong></div>`; fileMeta.textContent = `${formatSize(file.size)} · ${kind.toUpperCase()}`; if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, ''); setMessage(publicPost(route) ? 'Preview only. Publishing makes this file public. Videos can appear in Watch.' : creatorPublication && creatorRoute(route) ? 'Preview only. You choose when this goes public.' : bucketMode(route)==='public' ? 'Preview ready. Uploading to public storage does not create a post.' : 'Private file preview. Nothing has been sent.');
     const video = preview.querySelector<HTMLVideoElement>('video');
-    if (video && publicPost(route)) {
+    if (video && (publicPost(route) || !!creatorRoute(route))) {
       disposeClip = mountClipEditor(clipPanel, video, file, original, (blocked) => {
         trimBlocked = blocked;
-        button.disabled = blocked || !selected || uploading || uploadUncertain || !activeRoute();
+        button.disabled = blocked || !selected || inspecting || uploading || uploadUncertain || !activeRoute();
       }, (replacement, source, nextCaptions, edit) => {
         if (!isCurrent() || selected !== file || uploading || uploadUncertain || activeRoute()?.route_key !== route.route_key ||
           !accepted(replacement, route) || !replacement.size || replacement.size > max) return false;
@@ -235,6 +268,7 @@ export async function mount(): Promise<void> {
   draftResume.addEventListener('click', async () => {
     const current = slot, currentFile = selected;
     if (!current || draftResume.disabled || currentFile && !window.confirm('Replace the current editor with the saved draft?')) return;
+    fileSelection++; audioImport?.abort(); audioImport=undefined; inspecting=false; alternatives.replaceChildren();
     current.busy = true; showDraft(current, 'Opening the saved draft…');
     try {
       await current.pending;
@@ -264,18 +298,81 @@ export async function mount(): Promise<void> {
   }, {signal});
   title.addEventListener('input', saveDraft, {signal});
   description.addEventListener('input', saveDraft, {signal});
-  routeKey.addEventListener('change', () => { setFile(null); setMessage('Choose a file for this destination.'); renderRoute(); syncUrl(); }, { signal });
+  routeKey.addEventListener('change', () => { fileSelection++; audioImport?.abort(); audioImport=undefined; inspecting=false; alternatives.replaceChildren(); setFile(null); setMessage('Choose a file for this destination.'); renderRoute(); syncUrl(); }, { signal });
   root.querySelector<HTMLButtonElement>('#pickFile')!.addEventListener('click', (event) => { event.preventDefault(); fileInput.click(); }, { signal });
-  fileInput.addEventListener('change', () => setFile(fileInput.files?.[0] ?? null), { signal });
+  const receiveFile = async (incoming:File|null) => {
+    if (uploading || uploadUncertain) return;
+    const request=++fileSelection, route=activeRoute();
+    audioImport?.abort(); audioImport=undefined; alternatives.replaceChildren();
+    if(!incoming||!route){inspecting=false;setFile(null);return;}
+    // Hold the prior selection until the quick header inspection finishes, but
+    // never allow Submit to send the old file while inspecting the new one.
+    inspecting=true; button.disabled=true;
+    const file=await normalizeMediaUpload(incoming).catch(()=>incoming);
+    if(request!==fileSelection)return;
+    inspecting=false;
+    if(!isCurrent()||routeKey.value!==route.route_key||uploading||uploadUncertain){if(isCurrent())renderRoute();return;}
+    if(accepted(file,route)){setFile(file);return;}
+    const sameSection=routes.filter(candidate=>candidate.section===route.section && candidate.route_key!==route.route_key
+      && bucketMode(candidate) && accepted(file,candidate) && file.size<=Number(candidate.max_file_size_mb??300)*1024**2);
+    setFile(null);
+    setMessage(sameSection.length ? 'This file fits another upload option in '+route.section+'. Choose it below.'
+      : 'This format is not accepted here. See the supported formats above. Nothing was sent.');
+    for (const candidate of sameSection.slice(0,4)) {
+      const choice=document.createElement('button');
+      choice.type='button'; choice.textContent='Use '+routeName(candidate);
+      choice.addEventListener('click',() => {
+        if(!isCurrent()||request!==fileSelection||uploading||uploadUncertain)return;
+        fileSelection++; alternatives.replaceChildren();
+        routeKey.value=candidate.route_key; renderRoute(); syncUrl(); setFile(file);
+      },{signal});
+      alternatives.appendChild(choice);
+    }
+    const audioRoute=routes.find(candidate=>candidate.section===route.section && creatorRoute(candidate)
+      && bucketMode(candidate)==='public' && mimesFor(candidate).includes('audio/wav')
+      && routeValues(candidate.accepted_extensions).includes('wav'));
+    if(audioRoute && !sameSection.length && (/^(aif|aiff|aifc|aac|caf|wma|au|mp2|weba|mka)$/.test(extensionOf(incoming)) || extensionOf(incoming)==='webm'&&incoming.type.startsWith('audio/'))) {
+      const convert=document.createElement('button');
+      convert.type='button'; convert.textContent='Convert this audio to WAV';
+      setMessage('This recording needs conversion before upload. Nothing will leave this device until you publish or upload it.');
+      convert.addEventListener('click',async()=>{
+        if(!isCurrent()||request!==fileSelection||uploading||audioImport)return;
+        const work = new AbortController(); audioImport=work;
+        inspecting=true; convert.disabled=true; button.disabled=true;setMessage('Converting audio on this device…');
+        const end=()=>work.abort();
+        signal.addEventListener('abort',end,{once:true});
+        try{
+          const {importCompatibleAudio}=await import('./audio-import');
+          const converted=await importCompatibleAudio(incoming,work.signal);
+          if(!isCurrent()||request!==fileSelection||work.signal.aborted)return;
+          routeKey.value=audioRoute.route_key;
+          inspecting=false; alternatives.replaceChildren(); renderRoute(); syncUrl(); setFile(converted);
+          if(selected===converted)setMessage('WAV copy ready. Your original is unchanged. Nothing has been posted.');
+        }catch(error){
+          if(isCurrent()&&request===fileSelection&&!work.signal.aborted)setMessage(error instanceof Error?error.message:'Could not convert this recording.');
+        }finally{
+          signal.removeEventListener('abort',end);
+          if(audioImport===work)audioImport=undefined;
+          if(isCurrent()&&request===fileSelection){inspecting=false;convert.disabled=false;renderRoute();}
+        }
+      },{signal});
+      alternatives.appendChild(convert);
+    }
+  };
+  fileInput.addEventListener('change', () => void receiveFile(fileInput.files?.[0] ?? null), { signal });
   dropZone.addEventListener('dragover', (event) => { event.preventDefault(); dropZone.classList.add('active'); }, { signal });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('active'), { signal });
-  dropZone.addEventListener('drop', (event) => { event.preventDefault(); dropZone.classList.remove('active'); setFile(event.dataTransfer?.files?.[0] ?? null); }, { signal });
+  dropZone.addEventListener('drop', (event) => { event.preventDefault(); dropZone.classList.remove('active'); void receiveFile(event.dataTransfer?.files?.[0] ?? null); }, { signal });
   root.querySelector<HTMLButtonElement>('#refreshUploads')!.addEventListener('click', () => void loadSnapshot().catch((error) => setMessage(error.message)), { signal });
   form.addEventListener('submit', async event=>{
-    event.preventDefault();if(!isCurrent()||uploading||uploadUncertain||trimBlocked||!selected||getAuthSnapshot().user?.id!==user.id)return;
+    event.preventDefault();if(!isCurrent()||inspecting||uploading||uploadUncertain||trimBlocked||!selected||getAuthSnapshot().user?.id!==user.id)return;
     const route=activeRoute(),file=selected;if(!route||!bucketMode(route)||visibility.value!==bucketMode(route)||!accepted(file,route)||file.size<=0||file.size>Number(route.max_file_size_mb??300)*1024*1024){setMessage('Choose a verified destination and valid file.');return;}
     const selectedVisibility=visibility.value,selectedTitle=title.value.trim()||file.name,selectedDescription=description.value.trim();
+    const postCreator = creatorPublication ? creatorRoute(route) : undefined;
     if (publicPost(route) && !window.confirm('Publish this file to the public ' + route.section + '? Anyone can view it. Videos can appear in Watch.')) return;
+    if (postCreator && !window.confirm('Publish this '+postCreator[2].toLowerCase()+' publicly? Anyone can play it. Continue only if you have permission to share it.')) return;
+    if (!publicPost(route) && !postCreator && selectedVisibility==='public' &&
+      !window.confirm('Upload this file to public storage? Anyone with the link can open it. This does not create a public post.')) return;
     const publishedDraft = slot?.active ? slot : undefined;
     uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea'));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
     state.textContent='UPLOADING';state.classList.add('working');bar.style.width='10%';setMessage('Uploading…');
@@ -304,6 +401,17 @@ export async function mount(): Promise<void> {
           throw Error('File transferred. Publication unconfirmed. Check recent uploads before retrying.');
         }
         confirmation = 'Published to the public ' + route.section + '.';
+      } else if(postCreator) {
+        const {data,error}=await supabase.rpc('rb_publish_creator_media_v1',{
+          p_route_key:route.route_key,p_title:selectedTitle,p_description:selectedDescription,p_file_path:objectPath,
+          p_mime_type:file.type,p_file_size:file.size
+        });
+        const response=data as Row | null, record=response?.published_record;
+        if(error || response?.user_id!==user.id || response?.bucket!==route.bucket || response?.route_key!==route.route_key ||
+            response?.file_path!==objectPath || record?.table!==postCreator[1] || !record.id || record.status!=='published') {
+          throw Error('File transferred. Publication unconfirmed. Check recent uploads before retrying.');
+        }
+        confirmation='Published to '+({music:'Music',podcast:'Podcast',gaming:'Gaming',radio:'Radio'} as Row)[route.section]+'.';
       } else {
         // File-only uploads must never silently replace a creator’s latest stream, cover or product.
         const {error} = await supabase.from('uploads').insert({
@@ -325,7 +433,11 @@ export async function mount(): Promise<void> {
     finally{uploading=false;if(isCurrent()){controls.forEach((control,i)=>control.disabled=states[i]??false);state.textContent=uploadUncertain?'CHECK STATUS':'READY';state.classList.remove('working');renderRoute();void loadSnapshot().catch(()=>setMessage('Recent upload status unavailable.'));}}
   },{signal});
 
-  await loadSnapshot().catch(()=>setMessage('Upload destinations unavailable. Use refresh to retry.'));
+  // Read only, and safe while the reviewed backend migration is not installed.
+  const capability = Promise.resolve().then(() => supabase.rpc('rb_creator_media_capability_v1',{}))
+    .then(({data,error}) => { if(isCurrent()) { creatorPublication=!error&&data===true; if(routes.length)renderRoute(); } })
+    .catch(() => {});
+  await Promise.all([loadSnapshot().catch(()=>setMessage('Upload destinations unavailable. Use refresh to retry.')),capability]);
   if (!isCurrent()) return;
   uploadChannel = supabase.channel(`upload-page-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'uploads', filter: `user_id=eq.${user.id}` }, scheduleSnapshot).subscribe();
   queueChannel = supabase.channel(`upload-queue-${epoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'upload_processing_queue' }, scheduleSnapshot).subscribe();

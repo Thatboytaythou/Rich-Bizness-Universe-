@@ -16,6 +16,7 @@ export const BUCKETS = Object.freeze({
   podcastCovers: 'podcast-covers',
   podcastVideo: 'podcast-video',
   radioCovers: 'radio-covers',
+  radioAudio: 'radio-audio',
   sportsMedia: 'sports-media',
   sportsClips: 'sports-clips',
   sportsCovers: 'sports-covers',

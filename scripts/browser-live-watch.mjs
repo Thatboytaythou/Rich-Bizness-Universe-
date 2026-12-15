@@ -95,7 +95,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
    window.transfers=[];
    window.db={
     storage:{from(bucket){return {
-      async upload(path,file,options){window.transfers.push({bucket,path,bytes:file.size,upsert:options.upsert});return {error:null};},
+      async upload(path,file,options){window.transfers.push({bucket,path,bytes:file.size,upsert:options.upsert,type:options.contentType});return {error:null};},
       getPublicUrl(path){return {data:{publicUrl:'https://offline.invalid/'+bucket+'/'+path}};}
     };}},
     from(table){
@@ -110,6 +110,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
       return {async insert(payload){window.calls.push({name:table,args:payload});return {error:null};}};
     },
     rpc(name,args){
+      if(name==='rb_creator_media_capability_v1') return Promise.resolve({data:location.search.includes('creator=on'),error:null});
       window.calls.push({name,args});
       const stream={id:'room',creator_id:'host',status:'live',livekit_room_name:'fixture'};
       let data;
@@ -119,11 +120,36 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
             {section:'feed',route_key:'feed',bucket:'general-uploads',is_public:true},
             {section:'gallery',route_key:'gallery',bucket:'gallery-media',is_public:true},
             {section:'store',route_key:'store-digital',bucket:'store-digital',is_public:false}]};
+          if(location.search.includes('creator=on')) {
+            const audio=['audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/flac'];
+            const video=['video/mp4','video/webm','video/quicktime'];
+            const append=(section,route_key,bucket,media_type,allowed_mime_types,accepted_extensions)=>{
+              data.routes.push({section,route_key,bucket,is_public:true,media_type,allowed_mime_types,accepted_extensions});
+            };
+            append('music','music','music-audio','audio',audio,['mp3','m4a','wav','ogg','flac']);
+            append('podcast','podcast','podcast-video','video',video,['mp4','mov','webm']);
+            append('podcast','podcast-audio','podcast-audio','audio',audio,['mp3','m4a','wav','ogg','flac']);
+            append('radio','radio-audio','radio-audio','audio',audio,['mp3','m4a','wav','ogg','flac']);
+            append('gaming','game-clips','game-clips','video',video,['mp4','mov','webm']);
+          }
           break;
         case 'rb_register_upload':
           data={user_id:'host',file_path:args.p_file_path,bucket:'general-uploads',route_key:'feed',
             published_record:{table:'feed_posts',id:'post',status:window.failReceipt?'pending':'published'}};
           break;
+        case 'rb_publish_creator_media_v1': {
+          const route=args.p_route_key;
+          const {bucket,table}={
+            music:{bucket:'music-audio',table:'music_tracks'},
+            podcast:{bucket:'podcast-video',table:'podcast_episodes'},
+            'podcast-audio':{bucket:'podcast-audio',table:'podcast_episodes'},
+            'radio-audio':{bucket:'radio-audio',table:'radio_stations'},
+            'game-clips':{bucket:'game-clips',table:'game_clips'}
+          }[route];
+          data={user_id:'host',file_path:args.p_file_path,bucket,route_key:route,
+            published_record:{table,id:'creator-post',status:'published'}};
+          break;
+        }
         case 'rb_watch_feed':data=window.items;break;
         case 'rb_watch_snapshot':data={items:window.items,comments:[{body:'Member comment'}]};break;
         case 'rb_watch_action':data={active:true};break;
@@ -758,6 +784,69 @@ try{
  await draftContext.close();
  console.log('UPLOAD_DRAFTS_PASS: persisted cut, undo, flip, caption source, account/destination isolation and discard without uploading');
 
+ // Format aliases are normalized only after inspecting the file header.
+ const wav=Buffer.alloc(44);
+ wav.write('RIFF',0); wav.write('WAVE',8);
+ const localAudio={name:'studio.wav',mimeType:'audio/x-wav',buffer:wav};
+ for (const [route,destination,label,bucket] of [
+   ['music','music','Music','music-audio'],
+   ['podcast','podcast-audio','Podcast','podcast-audio'],
+   ['radio','radio-audio','Radio','radio-audio'],
+   ['gaming','game-clips','Gaming','game-clips']
+ ]) {
+   const creator=await pageFor('upload',true,'?route='+route+'&creator=on');
+   const page=creator.page;
+   if (route==='gaming') {
+     await page.locator('#fileInput').setInputFiles({name:'game.zip',mimeType:'application/zip',buffer:Buffer.from('PK')});
+     await page.getByText('This format is not accepted here.',{exact:false}).waitFor();
+     assert.ok(await page.locator('#uploadButton').isDisabled());
+   }
+   await page.locator('#fileInput').setInputFiles(route==='gaming'?{...file,name:'gaming.'+file.name.split('.').at(-1)}:localAudio);
+   if (route==='podcast') await page.getByRole('button',{name:'Use Audio podcast'}).click();
+   assert.equal(await page.locator('#routeKey').inputValue(),destination);
+   await page.waitForFunction(()=>!document.querySelector('#uploadButton').disabled);
+   page.once('dialog',dialog=>dialog.dismiss());
+   await page.locator('#uploadButton').click();
+   assert.deepEqual(await page.evaluate(()=>window.transfers),[]);
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#uploadButton').click();
+   await page.getByText('Published to '+label+'.',{exact:true}).waitFor();
+   const proof=await page.evaluate(()=>({call:window.calls.find(x=>x.name==='rb_publish_creator_media_v1'),files:window.transfers}));
+   assert.equal(proof.files.length,1);
+   assert.equal(proof.files[0].bucket,bucket);
+   assert.equal(proof.call.args.p_route_key,destination);
+   assert.equal('p_public_url' in proof.call.args,false);
+   assert.equal(proof.call.args.p_mime_type,route==='gaming'?file.mimeType:'audio/wav');
+   assert.equal(proof.files[0].type,proof.call.args.p_mime_type);
+   await creator.close();
+ }
+ const importPage=await pageFor('upload',true,'?route=music&creator=on');
+ const imported=importPage.page;
+ // A quarter-second 16-bit stereo AIFF fixture at 44.1 kHz, independently
+ // generated in big-endian PCM; no audio service or network request is used.
+ const sourceFrames=11025, aiff=Buffer.alloc(54+sourceFrames*4);
+ aiff.write('FORM',0);aiff.writeUInt32BE(aiff.length-8,4);aiff.write('AIFFCOMM',8);
+ aiff.writeUInt32BE(18,16);aiff.writeUInt16BE(2,20);aiff.writeUInt32BE(sourceFrames,22);
+ aiff.writeUInt16BE(16,26);Buffer.from([0x40,0x0e,0xac,0x44,0,0,0,0,0,0]).copy(aiff,28);
+ aiff.write('SSND',38);aiff.writeUInt32BE(sourceFrames*4+8,42);
+ for(let i=0;i<sourceFrames;i++) {
+   aiff.writeInt16BE(Math.round(12000*Math.sin(i*.06)),54+i*4);
+   aiff.writeInt16BE(Math.round(9000*Math.sin(i*.09)),56+i*4);
+ }
+ await imported.locator('#fileInput').setInputFiles({name:'master.aiff',mimeType:'audio/aiff',buffer:aiff});
+ await imported.getByRole('button',{name:'Convert this audio to WAV'}).click();
+ await imported.getByText('WAV copy ready.',{exact:false}).waitFor();
+ const media=await imported.evaluate(async()=>{
+   const wave=new DataView(await (await fetch(document.querySelector('#preview audio').src)).arrayBuffer());
+   return {header:[0,1,2,3].map(i=>String.fromCharCode(wave.getUint8(i))).join(''),
+     rate:wave.getUint32(24,true),channels:wave.getUint16(22,true),bytes:wave.getUint32(40,true),
+     audible:[wave.getInt16(48,true),wave.getInt16(50,true)]};
+ });
+ assert.deepEqual(media,{header:'RIFF',rate:44100,channels:2,bytes:sourceFrames*4,audible:[Math.round(12000*Math.sin(.06)),Math.round(9000*Math.sin(.09))]});
+ assert.deepEqual(await imported.evaluate(()=>window.transfers),[]);
+ await importPage.close();
+ console.log('CREATOR_AUDIO_IMPORT_PASS: PCM AIFF becomes a WAV copy with correct stereo samples and nothing uploaded');
+ console.log('CREATOR_MEDIA_UPLOAD_PASS: confirmed Music, audio Podcast, recorded Radio and Gaming publication; no transfer before confirmation or ZIP bypass');
  const missing=await pageFor('upload',true,'?route=missing-destination');
  assert.equal(await missing.page.locator('#routeKey').inputValue(),'');
  assert.ok(await missing.page.locator('#fileInput').isDisabled());
