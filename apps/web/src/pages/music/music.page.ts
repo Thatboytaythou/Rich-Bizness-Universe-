@@ -119,6 +119,13 @@ export async function mount(): Promise<void> {
       if (!isCurrent()||epoch!==request) return;
       synced=true;
       snapshot = (data ?? {}) as Snapshot;
+      if(trackId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trackId) && !tracks().some(row=>String(row.id)===trackId)){
+        const exact=await supabase.from('music_tracks').select('id,title,description,username,display_name,audio_url,file_url,cover_url,genre,play_count')
+          .eq('id',trackId).eq('visibility','public').eq('is_published',true).maybeSingle();
+        if(exact.error)throw exact.error;
+        if(!isCurrent()||epoch!==request)return;
+        if(exact.data?.id===trackId)snapshot.tracks=[exact.data,...tracks()];
+      }
       if(active){const verified=tracks().find(row=>String(row.id)===String(active?.id));if(!verified){active=null;audio.pause();audio.removeAttribute('src');audio.load();player.hidden=true;hero.innerHTML='<div class="sound-empty">Track unavailable.</div>';}else active=verified;}
       renderCatalog(); renderComments();
     } catch (error) {

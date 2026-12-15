@@ -186,9 +186,16 @@ export async function mount(): Promise<void> {
       if (!isCurrent()||selection!==selectionEpoch) return;
       snapshot = (data ?? {}) as Snapshot;
       stations = snapshot.stations ?? [];
-      active = stations.find((station) => String(station.id) === String(snapshot.active_id)) ?? stations[0] ?? null;
+      if(requested && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested) && !stations.some(row=>String(row.id)===requested)){
+        const exact=await supabase.from('radio_stations').select('id,user_id,station_name,station_tag,description,stream_url,cover_url,genre,is_live,listener_count,peak_listeners,play_count')
+          .eq('id',requested).eq('is_public',true).maybeSingle();
+        if(exact.error)throw exact.error;
+        if(!isCurrent()||selection!==selectionEpoch)return;
+        if(exact.data&&exact.data.id===requested)stations=[exact.data,...stations];
+      }
+      active = requested ? stations.find(station=>String(station.id)===String(requested))??null : stations.find(station=>String(station.id)===String(snapshot.active_id))??stations[0]??null;
       renderMetrics(); renderList(); renderComments();
-      if (active) bindActive(); else {audio.pause();audio.removeAttribute('src');audio.load();hero.innerHTML = '<div class="sound-empty">The airwaves are quiet. No stations are broadcasting yet. <a class="sound-btn" href="/music.html">Browse music</a></div>'; player.hidden = true; }
+      if (active) bindActive(); else {audio.pause();audio.removeAttribute('src');audio.load();hero.innerHTML = requested ? '<div class="sound-empty">This radio show is unavailable.</div>' : '<div class="sound-empty">The airwaves are quiet. No stations are broadcasting yet. <a class="sound-btn" href="/music.html">Browse music</a></div>'; player.hidden = true; }
     } catch (error) {
       if (!isCurrent()||selection!==selectionEpoch) return;
       if(active&& !audio.paused){setMessage("Station updates paused. Playback continues.",true);return;}
@@ -250,5 +257,5 @@ export async function mount(): Promise<void> {
 
   stationChannel = supabase.channel(`rich-radio-stations:${mountEpoch}`).on('postgres_changes', { event: '*', schema: 'public', table: 'radio_stations' }, () => scheduleLoad()).subscribe();
   listenerChannel = supabase.channel(`rich-radio-listeners:${mountEpoch}:${userId || anonymousId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'radio_sessions', filter: `user_id=eq.${userId}` }, () => scheduleLoad(active?.id)).subscribe();
-  await load();const initialStation=stations.find(station=>String(station.id)===String(snapshot.active_id))??stations[0];if(isCurrent()&&initialStation)await subscribeComments(String(initialStation.id));
+  await load();const initialStation=active as Row|null;if(isCurrent()&&initialStation)await subscribeComments(String(initialStation.id));
 }

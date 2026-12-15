@@ -99,6 +99,13 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
       getPublicUrl(path){return {data:{publicUrl:'https://offline.invalid/'+bucket+'/'+path}};}
     };}},
     from(table){
+      if(table==='game_clips'){
+        let id;
+        return {select(){return this;},eq(key,value){if(key==='id')id=value;return this;},async maybeSingle(){
+          window.calls.push({name:table,args:{id}});
+          return {data:id==='11111111-2222-4333-8444-555555555555'?{id,title:'Exact community clip',clip_url:'/media/exact.webm'}:null,error:null};
+        }};
+      }
       if(table==='live_streams'){
         const filters={};
         return {select(fields){filters.fields=fields;return this;},eq(k,v){filters[k]=v;return this;},in(k,v){filters[k]=v;return this;},
@@ -147,7 +154,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
             'game-clips':{bucket:'game-clips',table:'game_clips'}
           }[route];
           data={user_id:'host',file_path:args.p_file_path,bucket,route_key:route,
-            published_record:{table,id:'creator-post',status:'published'}};
+            published_record:{table,id:'11111111-2222-4333-8444-555555555555',status:'published'}};
           break;
         }
         case 'rb_watch_feed':data=window.items;break;
@@ -811,6 +818,9 @@ try{
    page.once('dialog',dialog=>dialog.accept());
    await page.locator('#uploadButton').click();
    await page.getByText('Published to '+label+'.',{exact:true}).waitFor();
+   const exact='11111111-2222-4333-8444-555555555555';
+   const expected={music:'/music.html?track=',podcast:'/podcast.html?episode=',radio:'/radio.html?id=',gaming:'/watch.html?lane=gaming&type=game_clip&id='};
+   assert.equal(await page.locator('#uploadPlayback').getAttribute('href'),expected[route]+exact);
    const proof=await page.evaluate(()=>({call:window.calls.find(x=>x.name==='rb_publish_creator_media_v1'),files:window.transfers}));
    assert.equal(proof.files.length,1);
    assert.equal(proof.files[0].bucket,bucket);
@@ -820,6 +830,19 @@ try{
    assert.equal(proof.files[0].type,proof.call.args.p_mime_type);
    await creator.close();
  }
+ const exactWatch=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=11111111-2222-4333-8444-555555555555');
+ await exactWatch.page.route('**/media/exact.webm',route=>route.fulfill({contentType:'video/webm',body:Buffer.from(source)}));
+ await exactWatch.page.locator('#watchHero').getByText('Exact community clip',{exact:true}).waitFor();
+ await exactWatch.page.locator('#watchPlayer').evaluate(video=>video.load());
+ await exactWatch.page.locator('#watchPlayBtn').click();
+ await exactWatch.page.waitForFunction(()=>document.querySelector('#watchPlayer').currentTime>.1);
+ assert.deepEqual(await exactWatch.page.evaluate(()=>window.calls.filter(x=>x.name==='game_clips').map(x=>x.args.id)),['11111111-2222-4333-8444-555555555555']);
+ assert.deepEqual(await exactWatch.page.evaluate(()=>window.transfers),[]);
+ await exactWatch.close();
+ const unknownClip=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=99999999-2222-4333-8444-555555555555');
+ assert.equal(await unknownClip.page.locator('#watchPlayer').count(),0);
+ await unknownClip.close();
+ console.log('PUBLISH_TO_PLAY_PASS: all receipt link targets, exact guest playback outside the catalog, missing clip never plays another');
  const importPage=await pageFor('upload',true,'?route=music&creator=on');
  const imported=importPage.page;
  // A quarter-second 16-bit stereo AIFF fixture at 44.1 kHz, independently

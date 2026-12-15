@@ -76,3 +76,5 @@
 .clip-editor #clipCueKey{color:#ffd590}
 .clip-editor #captionList button[data-caption-cut=true]{border-style:dashed;color:#d1dad5}
 .clip-editor .clip-apply-row{justify-content:flex-start;align-items:center;padding-top:.25rem}
+
+.upload-playback:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem 1rem;margin:.45rem 0;border:1px solid #86f4b6;border-radius:10px;color:#e5fff4;background:#0d3629;font-weight:700;text-decoration:none}.upload-playback:focus-visible{outline:2px solid #fff;outline-offset:3px}

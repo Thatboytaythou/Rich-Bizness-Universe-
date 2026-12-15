@@ -61,13 +61,27 @@ export async function mount(): Promise<void> {
   };
 
   const readCatalog = async (item: Row | null) => {
-    if (!userId) {
-      const {data, error} = await supabase.rpc('rb_watch_feed', {p_limit: 160});
-      return {data: {items: data}, error};
+    const result = userId
+      ? await supabase.rpc('rb_watch_snapshot', {p_source_type:item?.source_type??null,p_source_id:item?.source_id??null})
+      : await supabase.rpc('rb_watch_feed',{p_limit:160});
+    if(result.error) return {data:null,error:result.error};
+    const data:Row = userId ? (result.data??{}) as Row : {items:result.data};
+    const type = item?.source_type ?? (awaitingEntry ? replayType : null);
+    const id = item?.source_id ?? (awaitingEntry ? replayId : null);
+    // Resolve a public clip by ID when it is outside the bounded discovery feed.
+    if(type==='game_clip' && typeof id==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) &&
+        !playableItems(data.items).some(row=>row.source_type===type && String(row.source_id)===id)){
+      const {data:clip,error} = await supabase.from('game_clips')
+        .select('id,user_id,display_name,username,title,caption,clip_url,thumbnail_url,view_count,created_at')
+        .eq('id',id).maybeSingle();
+      if(error) return {data:null,error};
+      if(clip?.id===id&&clip.clip_url) data.items=[{
+        source_type:'game_clip',source_id:clip.id,creator_id:clip.user_id,creator_name:clip.display_name||clip.username||'Rich Gamer',
+        title:clip.title||'Game Clip',description:clip.caption||'',media_url:clip.clip_url,thumbnail_url:clip.thumbnail_url,
+        duration_seconds:0,view_count:clip.view_count??0,created_at:clip.created_at,section:'gaming'
+      },...playableItems(data.items)];
     }
-    return supabase.rpc('rb_watch_snapshot', {
-      p_source_type: item?.source_type ?? null, p_source_id: item?.source_id ?? null
-    });
+    return {data,error:null};
   };
 
   const action = async (name: string, item: Row, payload: Row = {}) => {

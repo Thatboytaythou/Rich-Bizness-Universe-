@@ -284,17 +284,24 @@ export async function mount(): Promise<void> {
     const epoch = ++requestEpoch;const selection=selectionEpoch;
     loading = true;
     try {
-      const { data, error } = await supabase.rpc('rb_podcast_snapshot', { p_episode_id: episodeId || active?.id || null, p_limit: 100 });
+      const params = new URLSearchParams(location.search);
+      const requested = episodeId || params.get('episode') || params.get('id') || active?.id || null;
+      const { data, error } = await supabase.rpc('rb_podcast_snapshot', { p_episode_id: requested, p_limit: 100 });
       if (error) throw error;
       if (!isCurrent() || epoch !== requestEpoch || selection!==selectionEpoch) return;
       const previousId=String(active?.id??'');
       snapshot = (data ?? {}) as Snapshot;
-      const params = new URLSearchParams(location.search);
-      const requested = episodeId || params.get('episode') || params.get('id');
-      active = (snapshot.episodes ?? []).find((episode) => String(episode.id) === String(requested)) ?? (active ? (snapshot.episodes ?? []).find((episode) => String(episode.id) === String(active?.id)) : null) ?? (snapshot.episodes ?? [])[0] ?? null;
+      if(requested && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested) && !(snapshot.episodes??[]).some(row=>String(row.id)===requested)){
+        const exact=await supabase.from('podcast_episodes').select('id,title,description,username,display_name,show_id,audio_url,video_url,file_url,cover_url,thumbnail_url,media_type,duration_seconds')
+          .eq('id',requested).eq('visibility','public').eq('is_published',true).maybeSingle();
+        if(exact.error)throw exact.error;
+        if(!isCurrent()||epoch!==requestEpoch||selection!==selectionEpoch)return;
+        if(exact.data&&exact.data.id===requested)snapshot.episodes=[exact.data,...snapshot.episodes??[]];
+      }
+      active = (requested ? (snapshot.episodes??[]).find(episode=>String(episode.id)===String(requested)) : (snapshot.episodes??[])[0]) ?? null;
       render();
       if (active && (open||!getMedia()||String(active.id)!==previousId)) await openEpisode(active, false, false);
-      if (!active && isCurrent()) { emptyStage('No episodes published yet.'); detail.innerHTML = ''; player.hidden = true; await subscribeComments(null); }
+      if (!active && isCurrent()) { emptyStage(requested ? 'This episode is unavailable.' : 'No episodes published yet.'); detail.innerHTML = ''; player.hidden = true; await subscribeComments(null); }
     } catch (error) {
       if (!isCurrent() || epoch !== requestEpoch || selection!==selectionEpoch) return;
       if(getMedia()?.getAttribute('src')&&active){setStatus('Episode updates paused. Try again shortly.',true);return;}

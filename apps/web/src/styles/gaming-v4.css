@@ -147,3 +147,6 @@
  .gv-upgrade-art{width:39px}
  .gv-upgraded>header{margin-bottom:4px}
 }
+
+.gv-card-body [data-watch-clip],.gv-inspector-body [data-watch-clip]{display:inline-flex;align-items:center;min-height:44px;padding:.45rem .8rem;margin-top:.55rem;border-radius:8px;border:1px solid #90ecba;color:#e7fff0;background:#12362b;text-decoration:none;font-weight:700}
+[data-watch-clip]:focus-visible{outline:2px solid #fff;outline-offset:2px}

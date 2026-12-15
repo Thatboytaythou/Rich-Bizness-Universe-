@@ -121,6 +121,16 @@ try{
    export const supabase={
     channel(){const c={on(){return c},subscribe(){window.channels.add(c);return c}};return c},
     async removeChannel(c){window.channels.delete(c)},
+    from(table){
+     const filters={};
+     return {select(){return this},eq(key,value){filters[key]=value;return this},async maybeSingle(){
+      const id='11111111-2222-4333-8444-555555555555';
+      window.exactLookup={table,filters};
+      if(filters.id!==id)return {data:null,error:null};
+      const audio=location.origin+'/two.wav';
+      return {data:{id,title:'Exact published audio',station_name:'Exact published audio',audio_url:audio,stream_url:audio,media_type:'audio'},error:null};
+     }};
+    },
     async rpc(name,args){
      if(name.endsWith('_action')){window.actions.push(args.p_action);return {data:{session_id:'test-session'}}}
      return {data:{tracks:rows,episodes:location.hash==='#empty'?[]:episodes,shows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
@@ -233,6 +243,16 @@ try{
      console.log('PODCAST_STUDIO_PASS: seek, skip, speed, timestamp copy/open, empty and guest states');
      await page.evaluate(async()=>{await window.__rbPageCleanup()});
    }
+   const key={music:'track',podcast:'episode',radio:'id'}[room];
+   await page.goto('http://localhost/?'+key+'=11111111-2222-4333-8444-555555555555');
+   await page.evaluate(async()=>{await (await import('/app.js')).mount()});
+   assert.equal(await page.evaluate(()=>window.exactLookup.filters.id),'11111111-2222-4333-8444-555555555555');
+   assert.equal(await page.evaluate(()=>Object.values(window.exactLookup.filters).includes('public')||window.exactLookup.filters.is_public===true),true);
+   assert.match(await page.locator('body').innerText(),/Exact published audio/);
+   await page.locator('#'+room+'Toggle').click();
+   await playing('/two.wav');
+   await page.evaluate(async()=>{await window.__rbPageCleanup()});
+   console.log('EXACT_AUDIO_LINK_PASS',room);
    await page.close();
   }
  }
