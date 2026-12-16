@@ -873,13 +873,18 @@ try{
    let allocated=0,offset=0,blocked=true,heads=0;
    const patches=[],auth=[];
    const endpoint='https://fixture.storage.supabase.co/storage/v1/upload/resumable';
+   // Playwright 1.55 treats a trailing ** attached to "resumable" like *,
+   // so it caught POST but not PATCH/HEAD on the child session URL.
+   const sessionUrl=endpoint+'/fixture-session';
+   const matchStorage=url=>url.href===endpoint || url.href===sessionUrl;
+
    const headers={
      'access-control-allow-origin':'*','access-control-allow-methods':'POST, PATCH, HEAD, OPTIONS',
      'access-control-allow-headers':'authorization, apikey, content-type, tus-resumable, upload-length, upload-metadata, upload-offset',
      'access-control-expose-headers':'location, upload-offset, upload-length, tus-resumable','tus-resumable':'1.0.0'
    };
    let objectName;
-   await page.route(endpoint+'**',async route=>{
+   await page.route(matchStorage,async route=>{
      const req=route.request(),h=await req.allHeaders(),method=req.method();
      if(method==='OPTIONS')return route.fulfill({status:204,headers});
      auth.push([h.authorization,h.apikey]);
@@ -891,7 +896,7 @@ try{
        objectName=meta.objectName;
        assert.equal(Number(h['upload-length']),total);
        assert.ok(!req.postDataBuffer()?.length,'Creation must not send the first chunk');
-       return route.fulfill({status:201,headers:{...headers,location:endpoint+'/fixture-session'}});
+       return route.fulfill({status:201,headers:{...headers,location:sessionUrl}});
      }
      if(method==='HEAD'){
        heads++;
@@ -916,7 +921,13 @@ try{
    assert.equal(allocated,0);
    page.once('dialog',dialog=>dialog.accept());
    await page.locator('#uploadButton').click();
-   await page.getByText(/^Upload paused at 99%/).waitFor({timeout:12000});
+   await page.getByText(/^Upload paused at 99%/).waitFor({timeout:12000}).catch(async error=>{
+     const status=await page.locator('#uploadMessage').textContent();
+     throw new Error('Upload never paused after the first committed chunk: '+JSON.stringify({mode,status,allocated,offset,heads,patches}),{cause:error});
+   });
+   assert.deepEqual(patches[0],[0,chunk],'First real PATCH must carry a full chunk');
+   assert.ok(heads>0,'Automatic retry must ask how many bytes the session has');
+
    assert.equal(offset,chunk);
    assert.equal(allocated,1);
    assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
