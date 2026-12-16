@@ -62,7 +62,8 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
    alias:{'@rb/config/buckets':resolve('packages/config/src/buckets.ts')},write:false,loader:{'.css':'empty'},bundle:true,format:'iife',globalName:'appModule',plugins:[{
      name:'offline',setup(b){
        b.onResolve({filter:/auth\/auth-store$|supabase\/client$|^livekit-client$/},()=>({path:'fixtures',namespace:'mock'}));
-       b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:fixture}));
+       b.onResolve({filter:/config\/env$/},()=>({path:'env',namespace:'mock'}));
+       b.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path==='env'?"export const ENV={supabaseUrl:'https://fixture.supabase.co',supabasePublishableKey:'sb_publishable_offline_fixture'};":fixture}));
      }
    }]});
  const page=context ? await context.newPage() : await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -862,6 +863,88 @@ try{
  const unknownClip=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=99999999-2222-4333-8444-555555555555');
  assert.equal(await unknownClip.page.locator('#watchPlayer').count(),0);
  await unknownClip.close();
+ // Exercise the actual browser TUS client against a deterministic in-memory endpoint.
+ for(const mode of ['resume','expire','stop']){
+   const resumable=await pageFor('upload',true,'?route=music&creator=on');
+   const page=resumable.page;
+   await page.waitForFunction(()=>document.querySelector('#uploadButton').innerText.includes('PUBLISH MUSIC'));
+   const chunk=6*1024*1024,total=chunk+32768;
+   const audio=Buffer.alloc(total);audio.write('RIFF',0);audio.write('WAVE',8);
+   let allocated=0,offset=0,blocked=true,heads=0;
+   const patches=[],auth=[];
+   const endpoint='https://fixture.storage.supabase.co/storage/v1/upload/resumable';
+   const headers={
+     'access-control-allow-origin':'*','access-control-allow-methods':'POST, PATCH, HEAD, OPTIONS',
+     'access-control-allow-headers':'authorization, apikey, content-type, tus-resumable, upload-length, upload-metadata, upload-offset',
+     'access-control-expose-headers':'location, upload-offset, upload-length, tus-resumable','tus-resumable':'1.0.0'
+   };
+   let objectName;
+   await page.route(endpoint+'**',async route=>{
+     const req=route.request(),h=await req.allHeaders(),method=req.method();
+     if(method==='OPTIONS')return route.fulfill({status:204,headers});
+     auth.push([h.authorization,h.apikey]);
+     if(method==='POST'){
+       allocated++;
+       const meta=Object.fromEntries(h['upload-metadata'].split(',').map(x=>{const [k,b]=x.split(' ');return [k,Buffer.from(b,'base64').toString()];}));
+       assert.equal(meta.bucketName,'music-audio');assert.equal(meta.contentType,'audio/wav');
+       assert.match(meta.objectName,/^host\/music\/.+\.wav$/);
+       objectName=meta.objectName;
+       assert.equal(Number(h['upload-length']),total);
+       assert.ok(!req.postDataBuffer()?.length,'Creation must not send the first chunk');
+       return route.fulfill({status:201,headers:{...headers,location:endpoint+'/fixture-session'}});
+     }
+     if(method==='HEAD'){
+       heads++;
+       if(mode==='expire'&&!blocked)return route.fulfill({status:410,headers});
+       return route.fulfill({status:200,headers:{...headers,'upload-offset':String(offset),'upload-length':String(total)}});
+     }
+     assert.equal(method,'PATCH');
+     const attempted=Number(h['upload-offset']),bytes=req.postDataBuffer().length;
+     patches.push([attempted,bytes]);
+     if(blocked && offset===chunk)return route.fulfill({status:503,headers});
+     assert.equal(attempted,offset);
+     offset+=bytes;
+     // Lose the final ACK after recording all the bytes. A HEAD proves receipt;
+     // it must not cause another PATCH or an additional release.
+     if(offset===total)return route.fulfill({status:503,headers});
+     return route.fulfill({status:204,headers:{...headers,'upload-offset':String(offset)}});
+   });
+   await page.locator('#fileInput').setInputFiles({name:'long.wav',mimeType:'audio/wav',buffer:audio});
+   await page.waitForFunction(()=>!document.querySelector('#uploadButton').disabled);
+   page.once('dialog',dialog=>dialog.dismiss());
+   await page.locator('#uploadButton').click();
+   assert.equal(allocated,0);
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#uploadButton').click();
+   await page.getByText(/^Upload paused at 99%/).waitFor({timeout:12000});
+   assert.equal(offset,chunk);
+   assert.equal(allocated,1);
+   assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
+   if(mode==='stop'){
+     await page.getByRole('button',{name:'Stop upload'}).click();
+     await page.getByText(/^Upload stopped\. Nothing was posted/).waitFor();
+     assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
+   }else{
+     blocked=false;
+     await page.getByRole('button',{name:'Resume upload'}).click();
+     if(mode==='resume'){
+       await page.getByText('Published to Music.',{exact:true}).waitFor({timeout:12000}).catch(async error=>{throw new Error(JSON.stringify({mode,offset,allocated,heads,patches,status:await page.locator('#uploadMessage').textContent()}),{cause:error})});
+       const calls=await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1'));
+       assert.equal(calls.length,1);assert.equal(calls[0].args.p_file_path,objectName);
+       assert.equal(offset,total);assert.ok(heads>0);
+       assert.equal(patches.filter(p=>p[0]===0).length,1,'First committed chunk must not retransmit');
+       assert.deepEqual(patches.at(-1),[chunk,32768]);
+     }else{
+       await page.getByText(/^This transfer expired/).waitFor();
+       assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
+     }
+   }
+   assert.equal(allocated,1,'Never allocate replacement on resume, expiry, or stop');
+   assert.ok(auth.every(([token,key])=>token==='Bearer local'&&key==='sb_publishable_offline_fixture'));
+   assert.deepEqual(await page.evaluate(()=>window.transfers),[]);
+   await resumable.close();
+ }
+ console.log('RESUMABLE_CREATOR_UPLOAD_PASS: real TUS, confirmation, partial progress, exact-offset retry, lost final ACK, expiry and stop without duplicate publications');
  console.log('PUBLISH_SHARE_LINK_PASS: exact public URL and title after each confirmed publication, explicit click only, reset on new file');
  console.log('PUBLISH_TO_PLAY_PASS: all receipt link targets, exact guest playback outside the catalog, missing clip never plays another');
  const importPage=await pageFor('upload',true,'?route=music&creator=on');

@@ -66,7 +66,7 @@ export async function mount(): Promise<void> {
       </section>
       <label id="dropZone" class="drop-zone"><input id="fileInput" type="file" hidden><div class="drop-mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 17V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg></div><strong>Add media</strong><small id="routeHint">Choose a destination</small><button type="button" id="pickFile">BROWSE DEVICE</button></label>
       <div id="uploadAlternatives" class="clip-actions" aria-label="Compatible upload destinations"></div>
-      <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><div id="uploadReleaseActions" class="upload-release-actions" hidden><a id="uploadPlayback" class="upload-playback" hidden></a><button id="uploadShareRelease" class="upload-playback" type="button">Share link</button></div><div id="uploadShareFallback" class="release-copy" hidden><label>Playback link<input id="uploadShareUrl" type="url" readonly></label><button id="uploadShareClose" class="upload-playback" type="button">Done</button></div><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
+      <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><div id="uploadReleaseActions" class="upload-release-actions" hidden><a id="uploadPlayback" class="upload-playback" hidden></a><button id="uploadShareRelease" class="upload-playback" type="button">Share link</button></div><div id="uploadShareFallback" class="release-copy" hidden><label>Playback link<input id="uploadShareUrl" type="url" readonly></label><button id="uploadShareClose" class="upload-playback" type="button">Done</button></div><div id="uploadTransfer" class="upload-transfer" hidden><p id="uploadTransferHelp">Keep this tab open. You can resume here if the connection drops.</p><div class="clip-actions"><button id="uploadResume" type="button" hidden>Resume upload</button><button id="uploadStop" type="button">Stop upload</button></div></div><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
     </form><aside class="upload-sidebar"><section class="upload-card recent-panel"><div class="panel-title"><div><p>RECENT</p><h2>Your uploads</h2></div><button id="refreshUploads" type="button" aria-label="Refresh uploads">↻</button></div><div id="recentUploads" class="recent-list"></div></section></aside></section>
   </div></div></main>`;
 
@@ -88,6 +88,16 @@ export async function mount(): Promise<void> {
   const fileMeta = root.querySelector<HTMLElement>('#fileMeta')!;
   const controller = new AbortController();
   const { signal } = controller;
+  const transferPanel = root.querySelector<HTMLElement>('#uploadTransfer')!;
+  const resumeButton = root.querySelector<HTMLButtonElement>('#uploadResume')!;
+  const stopButton = root.querySelector<HTMLButtonElement>('#uploadStop')!;
+  let runningTransfer: ReturnType<typeof import('./resumable-upload').createResumableTransfer> | undefined;
+  resumeButton.addEventListener('click',()=>{
+    if (!runningTransfer?.resume()) return;
+    resumeButton.hidden=true; state.textContent='UPLOADING'; message.textContent='Resuming upload…';
+  },{signal});
+  stopButton.addEventListener('click',()=>runningTransfer?.cancel(),{signal});
+
   const releasePanel = root.querySelector<HTMLElement>('#myReleases')!;
   const compose = root.querySelector<HTMLElement>('#uploadCompose')!;
   const showUpload = root.querySelector<HTMLButtonElement>('#showUpload')!;
@@ -443,13 +453,55 @@ export async function mount(): Promise<void> {
     if (!publicPost(route) && !postCreator && selectedVisibility==='public' &&
       !window.confirm('Upload this file to public storage? Anyone with the link can open it. This does not create a public post.')) return;
     const publishedDraft = slot?.active ? slot : undefined;
-    uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea'));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
+    uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea')).filter(control=>!transferPanel.contains(control));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
     state.textContent='UPLOADING';state.classList.add('working');bar.style.width='10%';setMessage('Uploading…');
     const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||'bin';
     try{
       const objectPath = user.id + '/' + route.route_key + '/' + secureId() + '.' + ext;
-      const {error:storageError}=await supabase.storage.from(route.bucket).upload(objectPath,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
-      if(storageError)throw storageError;
+      // Keep the small-file path, Feed/Gallery, and private destinations unchanged.
+      if (postCreator && selectedVisibility==='public' && file.size>6*1024*1024) {
+        const {createResumableTransfer,ResumableStop}=await import('./resumable-upload');
+        const current=()=>isCurrent()&&getAuthSnapshot().user?.id===user.id;
+        if (!current()) return;
+        const percent=(bytes:number)=>Math.floor(bytes/file.size*100);
+        transferPanel.hidden=false;resumeButton.hidden=true;
+        try {
+          runningTransfer=createResumableTransfer({
+            file,bucket:route.bucket,objectPath,signal,current,
+            async token(){
+              const {data,error}=await supabase.auth.getSession();
+              if(error||data.session?.user.id!==user.id)return '';
+              return data.session.access_token;
+            },
+            onProgress(bytes){
+              if (!current()) return;
+              bar.style.width=(10+percent(bytes)/2)+'%';
+              setMessage(percent(bytes)===100?'File received. Finishing your release…':'Uploading… '+percent(bytes)+'% received.');
+            },
+            onPause(bytes){
+              if (!current()) return;
+              state.textContent='PAUSED';resumeButton.hidden=false;
+              setMessage('Upload paused at '+percent(bytes)+'%. Reconnect, then tap Resume upload. Nothing has been posted.');
+            }
+          });
+          await runningTransfer.done;
+        } catch(error){
+          if (!current()) return;
+          if (error instanceof ResumableStop) {
+            setMessage(error.reason==='cancelled'?'Upload stopped. Nothing was posted. Your file is still selected.'
+              : error.reason==='expired'?'This transfer expired. Nothing was posted. Try uploading the selected file again.'
+              : error.reason==='auth'?'Upload stopped. Check your sign-in before trying again. Nothing was posted.'
+              : 'Couldn’t complete the file transfer. Nothing was posted. You can try again.');
+            bar.style.width='0%'; return;
+          }
+          throw error;
+        } finally {
+          runningTransfer=undefined;transferPanel.hidden=true;resumeButton.hidden=true;
+        }
+      } else {
+        const {error:storageError}=await supabase.storage.from(route.bucket).upload(objectPath,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
+        if(storageError)throw storageError;
+      }
       if(!isCurrent()||getAuthSnapshot().user?.id!==user.id)return;
       bar.style.width='60%';
       const publicUrl = selectedVisibility === 'public'

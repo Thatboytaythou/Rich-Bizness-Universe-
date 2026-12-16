@@ -120,3 +120,7 @@
 button.upload-playback{cursor:pointer}
 .release-actions button[aria-disabled=true],.upload-release-actions button[aria-disabled=true]{opacity:.65;cursor:wait}
 @media(max-width:570px){.release-actions{grid-column:1/-1}}
+
+.upload-transfer:not([hidden]){display:grid;gap:.5rem;padding:.7rem .8rem;margin:.6rem 0;background:#0b2524;border:1px solid #82efbf55;border-radius:.75rem}
+.upload-transfer p{color:#d3e9df;font-size:.84rem;margin:0}
+.upload-transfer #uploadResume:not([hidden]){background:#9cf6bd;color:#082019;font-weight:700}
