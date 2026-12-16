@@ -8,6 +8,7 @@ import { draftLimit, openUploadDrafts, packMedia, unpackMedia, type DraftMedia, 
 import { extensionOf, knownFormatNames, knownMediaExtensions, normalizeMediaUpload, publicImageVideo } from './upload-formats';
 import { mountMyReleases, releasePlaybackLink as playbackLink } from './my-releases';
 import { copyReleaseUrl, openReleaseShare, releaseSharePayload } from './release-share';
+import { fingerprintUpload, forgetUploadRecovery, readUploadRecovery, saveUploadRecovery, type UploadRecovery } from './upload-recovery';
 import './upload.css';
 
 type Row = Record<string, any>;
@@ -57,7 +58,10 @@ export async function mount(): Promise<void> {
       <div id="releaseList" class="release-list"></div>
       <nav class="release-pages" aria-label="Release pages"><button id="releasePrevious" type="button" disabled>Previous</button><button id="releaseNext" type="button" disabled>Next</button></nav>
     </section>
-    <div id="uploadCompose"><section class="route-rail"><div class="route-rail-head"><div><small>POST TO</small><h2>Choose a destination</h2></div></div><div id="routeChips" class="route-chips"></div></section>
+    <div id="uploadCompose"><section id="uploadRecovery" class="upload-card upload-recovery" aria-labelledby="uploadRecoveryTitle" hidden>
+      <div><h2 id="uploadRecoveryTitle">Recover Upload</h2><p id="uploadRecoveryText"></p></div>
+      <div class="clip-actions"><button id="chooseRecovery" type="button">Choose original file</button><button id="forgetRecovery" type="button">Forget recovery</button></div>
+    </section><section class="route-rail"><div class="route-rail-head"><div><small>POST TO</small><h2>Choose a destination</h2></div></div><div id="routeChips" class="route-chips"></div></section>
     <section class="upload-grid"><form id="uploadForm" class="upload-card upload-console"><header class="console-head"><div><small>NEW DROP</small><h2>Create your release</h2></div></header>
       <div class="field-grid"><label><span>DESTINATION</span><select id="routeKey" required></select></label><label><span>VISIBILITY</span><select id="visibility"><option value="public">PUBLIC</option><option value="followers">FOLLOWERS</option><option value="unlisted">UNLISTED</option><option value="private">PRIVATE</option></select></label><label class="wide"><span>TITLE</span><input id="title" maxlength="120" placeholder="Name this drop"></label><label class="wide"><span>DESCRIPTION</span><textarea id="description" maxlength="1000" rows="3" placeholder="Tell people what this is"></textarea></label></div>
       <section id="uploadDraft" class="upload-draft" aria-label="On-device draft" hidden>
@@ -98,6 +102,11 @@ export async function mount(): Promise<void> {
   },{signal});
   stopButton.addEventListener('click',()=>runningTransfer?.cancel(),{signal});
 
+  const recoveryPanel = root.querySelector<HTMLElement>('#uploadRecovery')!;
+  const recoveryText = root.querySelector<HTMLElement>('#uploadRecoveryText')!;
+  const chooseRecovery = root.querySelector<HTMLButtonElement>('#chooseRecovery')!;
+  const forgetRecovery = root.querySelector<HTMLButtonElement>('#forgetRecovery')!;
+  let armedRecoveryPath: string | undefined;
   const releasePanel = root.querySelector<HTMLElement>('#myReleases')!;
   const compose = root.querySelector<HTMLElement>('#uploadCompose')!;
   const showUpload = root.querySelector<HTMLButtonElement>('#showUpload')!;
@@ -274,11 +283,31 @@ export async function mount(): Promise<void> {
   const syncUrl = () => { const route = activeRoute(); if (!route || !isCurrent()) return; const url = new URL(location.href); url.searchParams.set('route', route.route_key); history.replaceState({}, '', url); };
 
   const renderRecent = () => { if (!isCurrent()) return; const recent = root.querySelector<HTMLElement>('#recentUploads')!; recent.innerHTML = recentUploads.length ? recentUploads.slice(0, 8).map((upload) => `<article><span>${upload.media_type === 'image' ? '▣' : upload.media_type === 'video' ? '▶' : upload.media_type === 'audio' ? '♪' : upload.media_type === 'model' ? '◎' : '⬆'}</span><div><strong>${esc(upload.title || 'Untitled upload')}</strong><small>${esc(upload.section || upload.bucket)} · ${esc(upload.processing_status || 'completed')}</small></div><time>${upload.created_at ? new Date(upload.created_at).toLocaleDateString() : ''}</time></article>`).join('') : '<div class="empty"><b>⬆</b><strong>No uploads yet</strong><span>Your latest drops will show here.</span></div>'; };
+  const pendingRecovery = () => {
+    if (!creatorPublication || !isCurrent() || getAuthSnapshot().user?.id!==user.id) return;
+    const saved=readUploadRecovery(user.id);
+    const route=saved && routes.find(candidate=>candidate.route_key===saved.route && candidate.bucket===saved.bucket);
+    return saved && route && creatorRoute(route) && bucketMode(route)==='public' ? {saved,route} : undefined;
+  };
+  const renderRecovery = () => {
+    if (!isCurrent()) return;
+    const pending=pendingRecovery();
+    recoveryPanel.hidden=!pending;
+    if (!pending) {armedRecoveryPath=undefined;recoveryText.textContent='';}
+    else {
+      recoveryText.textContent=pending.saved.name+' · '+routeName(pending.route)+'. Choose the same file, then confirm to resume and publish.';
+      if (activeRoute()?.route_key!==pending.saved.route) armedRecoveryPath=undefined;
+    }
+    const armed=!!armedRecoveryPath && armedRecoveryPath===pending?.saved.path;
+    chooseRecovery.disabled=forgetRecovery.disabled=uploading||uploadUncertain;
+    if (!uploading) title.disabled=description.disabled=armed;
+  };
   const renderRoute = () => {
     if (!isCurrent()) return;
     const route = activeRoute();
     const mode = route ? bucketMode(route) : null;
     syncDraftSlot();
+    renderRecovery();
     const hint = root.querySelector<HTMLElement>('#routeHint')!;
     const label = button.querySelector('span')!;
     for (const option of Array.from(visibility.options)) option.disabled = option.value !== mode;
@@ -295,7 +324,7 @@ export async function mount(): Promise<void> {
     }
     visibility.value = mode;
     fileInput.accept = acceptValue(route);
-    label.textContent = creatorPublication && creatorRoute(route) ? 'PUBLISH ' + routeName(route).toUpperCase()
+    label.textContent = armedRecoveryPath ? 'RESUME & PUBLISH' : creatorPublication && creatorRoute(route) ? 'PUBLISH ' + routeName(route).toUpperCase()
       : publicPost(route) ? 'PUBLISH TO PUBLIC ' + String(route.section).toUpperCase()
       : mode === 'private' ? 'UPLOAD PRIVATE FILE' : 'UPLOAD PUBLIC FILE';
     const formatNames = knownFormatNames(mimesFor(route));
@@ -377,6 +406,28 @@ export async function mount(): Promise<void> {
   }, {signal});
   title.addEventListener('input', saveDraft, {signal});
   description.addEventListener('input', saveDraft, {signal});
+  chooseRecovery.addEventListener('click',()=>{
+    const pending=pendingRecovery();
+    if (!pending || uploading || uploadUncertain) return;
+    fileSelection++; audioImport?.abort(); audioImport=undefined; inspecting=false; alternatives.replaceChildren();
+    routeKey.value=pending.saved.route;
+    armedRecoveryPath=pending.saved.path;
+    setFile(null);title.value=pending.saved.title;description.value=pending.saved.description;
+    renderRoute();syncUrl();
+    setMessage('Pick the original file from this device. Choosing it won’t publish anything.');
+    fileInput.click();
+  },{signal});
+  forgetRecovery.addEventListener('click',()=>{
+    const pending=pendingRecovery();
+    if (!pending || uploading || uploadUncertain || !window.confirm('Forget this device’s recovery point? This won’t delete any posted release.')) return;
+    forgetUploadRecovery(user.id,pending.saved.path);armedRecoveryPath=undefined;renderRoute();
+    setMessage('Recovery forgotten on this device.');
+  },{signal});
+  window.addEventListener('storage',event=>{
+    if (!event.key || event.key==='rb.creator-upload.recovery.v1:'+encodeURIComponent(user.id)) {
+      if (!uploading) renderRoute();
+    }
+  },{signal});
   routeKey.addEventListener('change', () => { fileSelection++; audioImport?.abort(); audioImport=undefined; inspecting=false; alternatives.replaceChildren(); setFile(null); setMessage('Choose a file for this destination.'); renderRoute(); syncUrl(); }, { signal });
   root.querySelector<HTMLButtonElement>('#pickFile')!.addEventListener('click', (event) => { event.preventDefault(); fileInput.click(); }, { signal });
   const receiveFile = async (incoming:File|null) => {
@@ -448,47 +499,92 @@ export async function mount(): Promise<void> {
     const route=activeRoute(),file=selected;if(!route||!bucketMode(route)||visibility.value!==bucketMode(route)||!accepted(file,route)||file.size<=0||file.size>Number(route.max_file_size_mb??300)*1024*1024){setMessage('Choose a verified destination and valid file.');return;}
     const selectedVisibility=visibility.value,selectedTitle=title.value.trim()||file.name,selectedDescription=description.value.trim();
     const postCreator = creatorPublication ? creatorRoute(route) : undefined;
+    const largeCreator=!!postCreator && selectedVisibility==='public' && file.size>6*1024*1024;
+    const pending=pendingRecovery()?.saved;
+    const recover=largeCreator && pending && armedRecoveryPath===pending.path && pending.route===route.route_key && pending.bucket===route.bucket ? pending : undefined;
+    if (armedRecoveryPath && !recover) {setMessage('Choose the same original file to recover this upload.');return;}
+    if (largeCreator && pending && !recover) {setMessage('A large upload is saved here. Recover it or tap Forget recovery before starting another.');return;}
+
     if (publicPost(route) && !window.confirm('Publish this file to the public ' + route.section + '? Anyone can view it. Videos can appear in Watch.')) return;
-    if (postCreator && !window.confirm('Publish this '+postCreator[2].toLowerCase()+' publicly? Anyone can play it. Continue only if you have permission to share it.')) return;
+    if (postCreator && !window.confirm(recover
+      ? 'Resume this upload and publish it publicly once it’s received? Anyone can play it.'
+      : 'Publish this '+postCreator[2].toLowerCase()+' publicly? Anyone can play it. Continue only if you have permission to share it.')) return;
     if (!publicPost(route) && !postCreator && selectedVisibility==='public' &&
       !window.confirm('Upload this file to public storage? Anyone with the link can open it. This does not create a public post.')) return;
     const publishedDraft = slot?.active ? slot : undefined;
     uploading=true;const controls=Array.from(form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement|HTMLTextAreaElement>('input,select,button,textarea')).filter(control=>!transferPanel.contains(control));const states=controls.map(control=>control.disabled);controls.forEach(control=>control.disabled=true);
+    renderRecovery();
     state.textContent='UPLOADING';state.classList.add('working');bar.style.width='10%';setMessage('Uploading…');
     const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||'bin';
     try{
-      const objectPath = user.id + '/' + route.route_key + '/' + secureId() + '.' + ext;
+      const objectPath = recover?.path ?? (user.id + '/' + route.route_key + '/' + secureId() + '.' + ext);
+      let savedCheckpoint: UploadRecovery | undefined = recover;
       // Keep the small-file path, Feed/Gallery, and private destinations unchanged.
-      if (postCreator && selectedVisibility==='public' && file.size>6*1024*1024) {
-        const {createResumableTransfer,ResumableStop}=await import('./resumable-upload');
+      if (largeCreator) {
+        const {createResumableTransfer,ResumableStop,validateRecoveryUrl}=await import('./resumable-upload');
         const current=()=>isCurrent()&&getAuthSnapshot().user?.id===user.id;
         if (!current()) return;
+        let digest: string|undefined;
+        if (recover && (file.size!==recover.size || file.type!==recover.mime)) {
+          setMessage('This isn’t the same file. Pick the original to recover the upload.');bar.style.width='0%';return;
+        }
+        setMessage(recover?'Checking this is the original file…':'Preparing your upload…');
+        try {digest=await fingerprintUpload(file,current);} catch { /* same-tab transfer can still work */ }
+        if (!current()) return;
+        if (recover && (!digest || digest!==recover.digest)) {
+          setMessage('Couldn’t match this to the original file. No upload was started.');bar.style.width='0%';return;
+        }
+        if (recover && validateRecoveryUrl(recover.url)!==recover.url) {
+          setMessage('This recovery point is unavailable. Forget it to start a new upload.');bar.style.width='0%';return;
+        }
         const percent=(bytes:number)=>Math.floor(bytes/file.size*100);
         transferPanel.hidden=false;resumeButton.hidden=true;
         try {
-          runningTransfer=createResumableTransfer({
-            file,bucket:route.bucket,objectPath,signal,current,
-            async token(){
-              const {data,error}=await supabase.auth.getSession();
-              if(error||data.session?.user.id!==user.id)return '';
-              return data.session.access_token;
-            },
-            onProgress(bytes){
-              if (!current()) return;
-              bar.style.width=(10+percent(bytes)/2)+'%';
-              setMessage(percent(bytes)===100?'File received. Finishing your release…':'Uploading… '+percent(bytes)+'% received.');
-            },
-            onPause(bytes){
-              if (!current()) return;
-              state.textContent='PAUSED';resumeButton.hidden=false;
-              setMessage('Upload paused at '+percent(bytes)+'%. Reconnect, then tap Resume upload. Nothing has been posted.');
+          // If the last transfer completed but the publish receipt was lost,
+          // use the same object. The server revalidates it and returns the
+          // existing receipt rather than creating a second release.
+          if (recover?.phase!=='received') {
+            const created=Date.now();
+            runningTransfer=createResumableTransfer({
+              file,bucket:route.bucket,objectPath,signal,current,resumeUrl:recover?.url,
+              onCheckpoint(url){
+                if (!digest || !current()) return;
+                const row:UploadRecovery= savedCheckpoint ?? {
+                  owner:user.id,route:route.route_key,bucket:route.bucket,path:objectPath,url,created,
+                  name:file.name.slice(0,260),title:selectedTitle.slice(0,120),description:selectedDescription.slice(0,1000),
+                  mime:file.type,size:file.size,digest,phase:'transferring'
+                };
+                if (saveUploadRecovery(row)) savedCheckpoint=row;
+              },
+              async token(){
+                const {data,error}=await supabase.auth.getSession();
+                if(error||data.session?.user.id!==user.id)return '';
+                return data.session.access_token;
+              },
+              onProgress(bytes){
+                if (!current()) return;
+                bar.style.width=(10+percent(bytes)/2)+'%';
+                setMessage(percent(bytes)===100?'File received. Finishing your release…':'Uploading… '+percent(bytes)+'% received.');
+              },
+              onPause(bytes){
+                if (!current()) return;
+                state.textContent='PAUSED';resumeButton.hidden=false;
+                setMessage('Upload paused at '+percent(bytes)+'%. Reconnect, then tap Resume upload. Nothing has been posted.');
+              }
+            });
+            await runningTransfer.done;
+            if (savedCheckpoint && current()) {
+              const received:UploadRecovery={...savedCheckpoint,phase:'received'};
+              if (saveUploadRecovery(received)) savedCheckpoint=received;
             }
-          });
-          await runningTransfer.done;
+          }
         } catch(error){
           if (!current()) return;
           if (error instanceof ResumableStop) {
-            setMessage(error.reason==='cancelled'?'Upload stopped. Nothing was posted. Your file is still selected.'
+            if (error.reason==='expired' && savedCheckpoint) {
+              forgetUploadRecovery(user.id,savedCheckpoint.path);armedRecoveryPath=undefined;
+            }
+            setMessage(error.reason==='cancelled'?(savedCheckpoint?'Upload stopped. Nothing was posted. You can recover it here.':'Upload stopped. Nothing was posted. Your file is still selected.')
               : error.reason==='expired'?'This transfer expired. Nothing was posted. Try uploading the selected file again.'
               : error.reason==='auth'?'Upload stopped. Check your sign-in before trying again. Nothing was posted.'
               : 'Couldn’t complete the file transfer. Nothing was posted. You can try again.');
@@ -548,6 +644,8 @@ export async function mount(): Promise<void> {
       }
       if(!isCurrent())return;
       bar.style.width='100%';
+      if (savedCheckpoint) forgetUploadRecovery(user.id,savedCheckpoint.path);
+      armedRecoveryPath=undefined;
       title.value = description.value = '';
       setFile(null);
       setMessage(confirmation);

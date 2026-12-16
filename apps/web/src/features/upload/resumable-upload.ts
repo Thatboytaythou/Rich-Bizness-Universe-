@@ -11,6 +11,7 @@ type Transfer = {
   file: File; bucket: string; objectPath: string; signal: AbortSignal;
   current: () => boolean; token: () => Promise<string>;
   onPause: (bytes: number) => void; onProgress: (bytes: number) => void;
+  resumeUrl?: string | undefined; onCheckpoint?: ((url:string)=>void) | undefined;
 };
 type RequestError = { originalRequest?: unknown; originalResponse?: {getStatus():number} | null; causingError?: unknown };
 const retryable = (code: number) => [0,408,409,425,429,423].includes(code) || code>=500;
@@ -39,6 +40,21 @@ function storageOrigins() {
   return {endpoint:direct+path,allowed:new Set([direct,project.origin])};
 }
 
+function safeStorageUrl(raw:string,endpoint:string,allowed:Set<string>,creation:boolean) {
+  try {
+    const url=new URL(raw,endpoint);
+    if (allowed.has(url.origin) && !url.username && !url.password && !url.hash && !url.search
+        && ((creation && url.pathname===path) || (url.pathname.startsWith(path+'/') && url.pathname.length>path.length+1)))
+      return url.href;
+  } catch { /* no request */ }
+  return undefined;
+}
+
+export function validateRecoveryUrl(raw:string) {
+  const {endpoint,allowed}=storageOrigins();
+  return safeStorageUrl(raw,endpoint,allowed,false);
+}
+
 function boundedStack() {
   const stack=new DefaultHttpStack({});
   return {
@@ -60,10 +76,12 @@ function boundedStack() {
 
 /** One file, one owner and one TUS URL. Progress stays in this tab only. */
 export function createResumableTransfer({
-  file,bucket,objectPath,current,token,onPause,onProgress,signal
+  file,bucket,objectPath,current,token,onPause,onProgress,signal,resumeUrl,onCheckpoint
 }:Transfer) {
   const {endpoint,allowed}=storageOrigins();
   if (signal.aborted || !current()) throw new ResumableStop('cancelled');
+  const savedUrl=resumeUrl ? validateRecoveryUrl(resumeUrl) : null;
+  if (resumeUrl && (!savedUrl || savedUrl!==resumeUrl)) throw new ResumableStop('invalid');
   let stillGoing=true,paused=false,confirmed=0;
   let finish!:()=>void, fail!:(err:ResumableStop)=>void;
   const done=new Promise<void>((resolve,reject)=>{finish=resolve;fail=reject;});
@@ -83,9 +101,9 @@ export function createResumableTransfer({
     onShouldRetry:error=>live() && navigator.onLine!==false && fault(error)===retryOnly,
     async onBeforeRequest(req){
       if (!live()) throw new ResumableStop('cancelled');
-      const url=new URL(req.getURL(),endpoint);
-      if (!allowed.has(url.origin) || url.username || url.password || url.hash || !(url.pathname===path || url.pathname.startsWith(path+'/')))
+      if (!safeStorageUrl(req.getURL(),endpoint,allowed,req.getMethod()==='POST'))
         throw new ResumableStop('invalid');
+      if (resumeUrl && req.getMethod()==='POST') throw new ResumableStop('invalid');
       const access=await token();
       if (!live()) throw new ResumableStop('cancelled');
       if (!access) throw new ResumableStop('auth');
@@ -107,6 +125,11 @@ export function createResumableTransfer({
           || total!==file.size || offset<0 || offset>total) throw new ResumableStop('invalid');
       confirmed=offset;onProgress(confirmed);
     },
+    onUploadUrlAvailable(){
+      if (!live() || !upload.url) return;
+      const verified=validateRecoveryUrl(upload.url);
+      if (verified) onCheckpoint?.(verified);
+    },
     onChunkComplete(_chunk,bytes){
       if (!live()) return;
       confirmed=bytes;onProgress(confirmed);
@@ -122,7 +145,7 @@ export function createResumableTransfer({
       stop(reason instanceof ResumableStop ? reason.reason : 'unavailable');
     }
   });
-  let upload=newUpload();
+  let upload=newUpload(savedUrl??null);
   function stop(reason:StopReason) {
     if (!stillGoing) return;
     stillGoing=false;paused=false;signal.removeEventListener('abort',abortFromPage);

@@ -124,3 +124,10 @@ button.upload-playback{cursor:pointer}
 .upload-transfer:not([hidden]){display:grid;gap:.5rem;padding:.7rem .8rem;margin:.6rem 0;background:#0b2524;border:1px solid #82efbf55;border-radius:.75rem}
 .upload-transfer p{color:#d3e9df;font-size:.84rem;margin:0}
 .upload-transfer #uploadResume:not([hidden]){background:#9cf6bd;color:#082019;font-weight:700}
+
+#app .upload-shell .upload-recovery[hidden]{display:none!important}
+.upload-recovery{display:flex;justify-content:space-between;align-items:center;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem;padding:.85rem 1rem}
+.upload-recovery h2{margin:0;color:#fff4db;font:600 1.12rem Georgia,serif}
+.upload-recovery p{margin:.3rem 0 0;font-size:.84rem;color:#d3e9df;overflow-wrap:anywhere}
+.upload-recovery>div{min-width:0}
+.upload-recovery #chooseRecovery{background:#96f5d3;color:#082019;font-weight:700}

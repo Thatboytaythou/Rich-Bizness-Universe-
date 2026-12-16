@@ -864,9 +864,10 @@ try{
  assert.equal(await unknownClip.page.locator('#watchPlayer').count(),0);
  await unknownClip.close();
  // Exercise the actual browser TUS client against a deterministic in-memory endpoint.
- for(const mode of ['resume','expire','stop']){
-   const resumable=await pageFor('upload',true,'?route=music&creator=on');
-   const page=resumable.page;
+ for(const mode of ['resume','expire','stop','reopen']){
+   const context=mode==='reopen'?await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}):undefined;
+   let resumable=await pageFor('upload',true,'?route=music&creator=on',context);
+   let page=resumable.page;
    await page.waitForFunction(()=>document.querySelector('#uploadButton').innerText.includes('PUBLISH MUSIC'));
    const chunk=6*1024*1024,total=chunk+32768;
    const audio=Buffer.alloc(total);audio.write('RIFF',0);audio.write('WAVE',8);
@@ -884,7 +885,7 @@ try{
      'access-control-expose-headers':'location, upload-offset, upload-length, tus-resumable','tus-resumable':'1.0.0'
    };
    let objectName;
-   await page.route(matchStorage,async route=>{
+   const fakeStorage=async route=>{
      const req=route.request(),h=await req.allHeaders(),method=req.method();
      if(method==='OPTIONS')return route.fulfill({status:204,headers});
      auth.push([h.authorization,h.apikey]);
@@ -913,7 +914,8 @@ try{
      // it must not cause another PATCH or an additional release.
      if(offset===total)return route.fulfill({status:503,headers});
      return route.fulfill({status:204,headers:{...headers,'upload-offset':String(offset)}});
-   });
+   };
+   await page.route(matchStorage,fakeStorage);
    await page.locator('#fileInput').setInputFiles({name:'long.wav',mimeType:'audio/wav',buffer:audio});
    await page.waitForFunction(()=>!document.querySelector('#uploadButton').disabled);
    page.once('dialog',dialog=>dialog.dismiss());
@@ -931,7 +933,50 @@ try{
    assert.equal(offset,chunk);
    assert.equal(allocated,1);
    assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
-   if(mode==='stop'){
+   if(mode==='reopen'){
+     const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('rb.creator-upload.recovery.v1:host')));
+     assert.equal(stored.path,objectName);
+     assert.equal(stored.url,endpoint+'/fixture-session');
+     assert.equal(stored.phase,'transferring');
+     assert.match(stored.digest,/^[0-9a-f]{64}$/);
+     assert.ok(!JSON.stringify(stored).includes('Bearer'));
+     await resumable.close();
+     const other=await pageFor('upload',true,'?route=music&creator=on',context,'other-user');
+     assert.equal(await other.page.locator('#uploadRecovery').isVisible(),false);
+     await other.close();
+     resumable=await pageFor('upload',true,'?route=music&creator=on',context);
+     page=resumable.page;
+     await page.route(matchStorage,fakeStorage);
+     await page.getByRole('heading',{name:'Recover Upload'}).waitFor();
+     assert.equal(allocated,1);
+     const priorHeads=heads,priorPatches=patches.length;
+     await page.getByRole('button',{name:'Choose original file'}).click();
+     const wrong=Buffer.from(audio); wrong[total-1]=1;
+     await page.locator('#fileInput').setInputFiles({name:'long.wav',mimeType:'audio/wav',buffer:wrong});
+     await page.waitForFunction(()=>!document.querySelector('#uploadButton').disabled);
+     page.once('dialog',dialog=>dialog.accept());
+     await page.locator('#uploadButton').click();
+     await page.getByText(/^Couldn’t match this to the original file/).waitFor();
+     assert.equal(heads,priorHeads);assert.equal(patches.length,priorPatches);
+     assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
+     await page.getByRole('button',{name:'Choose original file'}).click();
+     await page.locator('#fileInput').setInputFiles({name:'long.wav',mimeType:'audio/wav',buffer:audio});
+     await page.waitForFunction(()=>!document.querySelector('#uploadButton').disabled);
+     page.once('dialog',dialog=>dialog.dismiss());
+     await page.locator('#uploadButton').click();
+     assert.equal(heads,priorHeads);assert.equal(patches.length,priorPatches);
+     blocked=false;
+     page.once('dialog',dialog=>dialog.accept());
+     await page.locator('#uploadButton').click();
+     await page.getByText('Published to Music.',{exact:true}).waitFor({timeout:12000});
+     const calls=await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1'));
+     assert.equal(calls.length,1);
+     assert.equal(calls[0].args.p_file_path,objectName);
+     assert.equal(offset,total);
+     assert.equal(patches.filter(x=>x[0]===0).length,1);
+     assert.equal(await page.evaluate(()=>localStorage.getItem('rb.creator-upload.recovery.v1:host')),null);
+     console.log('RECOVER_UPLOAD_PASS: browser reopen, owner isolation, full-file matching, explicit confirmation, same upload ID and byte offset, one release');
+   }else if(mode==='stop'){
      await page.getByRole('button',{name:'Stop upload'}).click();
      await page.getByText(/^Upload stopped\. Nothing was posted/).waitFor();
      assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.name==='rb_publish_creator_media_v1').length),0);
@@ -954,6 +999,7 @@ try{
    assert.ok(auth.every(([token,key])=>token==='Bearer local'&&key==='sb_publishable_offline_fixture'));
    assert.deepEqual(await page.evaluate(()=>window.transfers),[]);
    await resumable.close();
+   if(context)await context.close();
  }
  console.log('RESUMABLE_CREATOR_UPLOAD_PASS: real TUS, confirmation, partial progress, exact-offset retry, lost final ACK, expiry and stop without duplicate publications');
  console.log('PUBLISH_SHARE_LINK_PASS: exact public URL and title after each confirmed publication, explicit click only, reset on new file');
