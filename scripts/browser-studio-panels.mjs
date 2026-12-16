@@ -35,6 +35,21 @@ export const supabase={
     if(name==='rb_notifications_snapshot')return {data:{notifications:[
       {id:'n1',title:'A new set is live',body:'Catch the rooftop session in Live.',type:'live',is_seen:true,is_read:false,created_at:new Date().toISOString()},
       {id:'n2',title:'New follower',body:'Nova followed you.',type:'follow',is_seen:true,is_read:true,created_at:new Date().toISOString()}],counts:{all:2,unread:1}}};
+    if(name==='rb_release_edit_capability_v1')return {data:window.editEnabled===true};
+    if(name==='rb_edit_release_details_v1'){
+      window.editAttempts.push(params);
+      if(window.editConflict)return {error:{code:'40001'}};
+      if(window.editOffline)return {error:{code:'network'}};
+      const upload=window.releaseRows.find(row=>row.id===params.p_upload_id);
+      const table=upload.published_record.table;
+      const item=window.releaseCatalog[table].find(row=>row.id===params.p_release_id && row.metadata.upload_id===upload.id);
+      const titleKey=table==='radio_stations'?'station_name':'title';
+      const textKey=table==='game_clips'?'caption':'description';
+      if(item[titleKey]!==params.p_expected_title||item[textKey]!==params.p_expected_description)throw Error('Edit did not use the public values');
+      item[titleKey]=upload.title=params.p_title;
+      item[textKey]=upload.description=params.p_description;
+      return {data:{upload_id:upload.id,release_id:item.id,title:upload.title,description:upload.description}};
+    }
     if(name==='rb_upload_snapshot')return {data:{routes:[{route_key:'feed',section:'feed',is_public:true,bucket:'general-uploads'},{route_key:'gallery',section:'gallery',bucket:'gallery-media',is_public:true}],profile:{display_name:'Nova',username:'nova'},recent_uploads:[]}};
     throw Error('Unexpected call: '+name);
   },
@@ -398,7 +413,12 @@ try{
          if(i!==6)window.releaseCatalog[table].push({id:target,user_id:row.user_id,visibility:i===8?'private':'public',is_published:true,is_public:true,is_live:false,
            metadata:{upload_id:i===9?uid(999):id,recorded_show:true}});
        }
-       window.copied='';
+       for(const [table,rows] of Object.entries(window.releaseCatalog))for(const row of rows){
+         const upload=window.releaseRows.find(u=>u.published_record.id===row.id);
+         row[table==='radio_stations'?'station_name':'title']=upload.title;
+         row[table==='game_clips'?'caption':'description']='Public copy for '+upload.title;
+       }
+       window.editAttempts=[];window.editEnabled=false;window.copied='';
        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.failCopy)throw Error('blocked');window.copied=value;}}});
      });
      assert.equal(await page.evaluate(()=>window.releaseReads??0),0,'History must not load in the editor');
@@ -411,10 +431,45 @@ try{
        assert.equal(href,url+'11111111-1111-4111-8111-'+String(i+100).padStart(12,'0'));
      }
      for(const i of [6,8,9])assert.equal(await page.getByRole('link',{name:'Play Drop '+i,exact:true}).count(),0);
-     await page.getByRole('button',{name:'Copy link for Drop 2',exact:true}).click();
+     assert.equal(await page.getByRole('button',{name:/Edit details for/}).count(),0,'Writer must remain hidden before the migration');
+     await page.evaluate(()=>{window.editEnabled=true;});
+     await page.locator('#refreshReleases').click();
+     await page.getByRole('button',{name:'Edit details for Drop 1',exact:true}).waitFor();
+     for(const i of [6,8,9])assert.equal(await page.getByRole('button',{name:'Edit details for Drop '+i,exact:true}).count(),0);
+     for(const i of [1,2,3,4]){
+       const href=await page.getByRole('link',{name:'Play Drop '+i,exact:true}).getAttribute('href');
+       await page.getByRole('button',{name:'Edit details for Drop '+i,exact:true}).click();
+       const editor=page.getByRole('form',{name:'Edit details for Drop '+i});
+       assert.equal(await editor.getByLabel('Description').inputValue(),'Public copy for Drop '+i);
+       await editor.getByLabel('Title',{exact:true}).fill('Corrected '+i);
+       await editor.getByLabel('Description').fill(i===4?'':'New public copy '+i);
+       if(i===1){
+         await page.setViewportSize({width:320,height:700});
+         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Edit details overflow at 320px');
+         await page.evaluate(()=>{window.editConflict=true;});
+         await editor.getByRole('button',{name:'Save details'}).click();
+         await editor.getByText(/Details changed somewhere else/).waitFor();
+         assert.equal(await editor.getByLabel('Title',{exact:true}).inputValue(),'Corrected 1');
+         await page.evaluate(()=>{window.editConflict=false;window.editOffline=true;});
+         await editor.getByRole('button',{name:'Save details'}).click();
+         await editor.getByText(/Couldn’t confirm the save/).waitFor();
+         assert.equal(await editor.getByLabel('Description').inputValue(),'New public copy 1');
+         await page.evaluate(()=>{window.editOffline=false;});
+       }
+       await editor.getByRole('button',{name:'Save details'}).click();
+       await page.getByText('Details saved. Your playback link is unchanged.',{exact:true}).waitFor();
+       assert.equal(await page.getByRole('link',{name:'Play Corrected '+i,exact:true}).getAttribute('href'),href);
+     }
+     assert.equal(await page.evaluate(()=>window.editAttempts.length),6);
+     await page.getByRole('button',{name:'Edit details for Drop 5',exact:true}).click();
+     await page.getByRole('form',{name:'Edit details for Drop 5'}).getByRole('button',{name:'Cancel'}).click();
+     assert.equal(await page.evaluate(()=>window.editAttempts.length),6);
+     console.log('EDIT_RELEASE_DETAILS_PASS: migration gating, four save routes, unchanged links, conflict, uncertain save retains edit, cancel never writes');
+
+     await page.getByRole('button',{name:'Copy link for Corrected 2',exact:true}).click();
      await page.waitForFunction(()=>window.copied.includes('/radio.html?id='));
      await page.evaluate(()=>{window.failCopy=true;});
-     await page.getByRole('button',{name:'Copy link for Drop 3',exact:true}).click();
+     await page.getByRole('button',{name:'Copy link for Corrected 3',exact:true}).click();
      assert.match(await page.locator('#releaseCopyUrl').inputValue(),/watch.html\?lane=gaming/);
      await page.locator('#releaseCopyClose').click();
      assert.equal(await page.locator('#releaseCopyFallback').isVisible(),false);
@@ -426,7 +481,7 @@ try{
      await page.getByRole('heading',{name:'Drop 19',exact:true}).waitFor();
      assert.equal(await page.locator('.release-card').count(),3);
      await page.locator('#releaseFilter').selectOption('radio');
-     await page.getByRole('heading',{name:'Drop 2',exact:true}).waitFor();
+     await page.getByRole('heading',{name:'Corrected 2',exact:true}).waitFor();
      assert.equal(await page.locator('.release-card').count(),5);
      await page.evaluate(()=>{window.releaseOffline='radio_stations';});
      await page.locator('#refreshReleases').click();

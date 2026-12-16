@@ -104,3 +104,12 @@
 .release-copy{display:flex;align-items:end;gap:.55rem;margin:.65rem 0}
 .release-copy label{display:grid;flex:1;min-width:0;gap:.3rem;color:#dfeef1;font-size:.8rem}
 @media(max-width:570px){.release-card{grid-template-columns:40px minmax(0,1fr)}.release-actions{grid-column:2}}
+
+.release-edit{grid-column:1/-1;display:grid;gap:.65rem;padding:.8rem;background:#081824;border:1px solid #83d2ac66;border-radius:12px}
+.release-edit label{display:grid;gap:.25rem;color:#e2f4ef;font-size:.84rem}
+.release-edit :is(input,textarea){width:100%;min-width:0;min-height:44px;padding:.55rem .65rem;border:1px solid #6e9b92;border-radius:9px}
+.release-edit textarea{resize:vertical}
+.release-edit p{margin:0;color:#c4d7de;font-size:.82rem}
+.release-edit .release-edit-feedback:not(:empty){color:#ffe1a1}
+.release-edit-buttons{display:flex;gap:.5rem;flex-wrap:wrap}
+.release-edit-buttons button[type=submit]{background:#96f5d3;color:#05221c}

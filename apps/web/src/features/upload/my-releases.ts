@@ -27,7 +27,8 @@ type Upload = {
   id: string; user_id: string; route_key: string; title: string | null; created_at: string;
   visibility: string | null; published_record: Receipt | null;
 };
-type Release = { row: Upload; kind: Kind; target?: string | undefined; status: 'published' | 'unavailable' | 'unknown' };
+type Details = {title: string | null; description: string | null};
+type Release = { row: Upload; details?: Details; kind: Kind; target?: string | undefined; status: 'published' | 'unavailable' | 'unknown' };
 
 export function mountMyReleases(panel: HTMLElement, client: Client, user: string, current: () => boolean, signal: AbortSignal) {
   const listing = panel.querySelector<HTMLDivElement>('#releaseList')!;
@@ -40,8 +41,15 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
   const copyInput = panel.querySelector<HTMLInputElement>('#releaseCopyUrl')!;
   const clearCopy = () => { copyBox.hidden = true; copyInput.value = ''; };
   let page = 0, hasMore = false, request: AbortController | undefined;
+  let writing = false;
+  let openEditor: {form: HTMLFormElement; toggle: HTMLButtonElement} | undefined;
+  const closeEditor = () => {
+    if (!openEditor) return;
+    openEditor.toggle.setAttribute('aria-expanded','false');
+    openEditor.form.remove(); openEditor = undefined;
+  };
   const active = () => current() && !signal.aborted && !panel.hidden;
-  const abort = () => {request?.abort(); clearCopy(); listing.replaceChildren();};
+  const abort = () => {request?.abort(); closeEditor(); clearCopy(); listing.replaceChildren();};
   signal.addEventListener('abort', abort, {once:true});
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string, className?: string) => {
     const el = document.createElement(tag);
@@ -49,15 +57,17 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     if (className) el.className = className;
     return el;
   };
-  function render(releases: Release[]) {
+  function render(releases: Release[], canEdit: boolean, focusId?: string) {
+    closeEditor();
+    let focus: HTMLButtonElement | undefined;
     const fragment = document.createDocumentFragment();
-    for (const {row,kind,status,target} of releases) {
+    for (const {row,kind,status,target,details} of releases) {
       const card = node('article','','release-card');
       card.dataset.releaseState = status;
       const icon = node('span',kinds[kind].icon,'release-icon');
       icon.setAttribute('aria-hidden','true');
       const body = node('div','','release-body');
-      const title = row.title?.trim() || 'Untitled release';
+      const title = (details?.title ?? row.title)?.trim() || 'Untitled release';
       const date = new Date(row.created_at);
       body.append(node('p',kinds[kind].label + (Number.isFinite(date.getTime()) ? ' · '+date.toLocaleDateString() : ''),'release-meta'),
         node('h3',title),node('span',status === 'published' ? 'Published' : status === 'unknown' ? 'Status unavailable' : 'Playback unavailable','release-state'));
@@ -79,11 +89,83 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
             notice.textContent = 'Copy the selected playback link below.';
           }
         });
-        actions.append(play,copy); card.append(actions);
+        actions.append(play,copy);
+        const releaseId = row.published_record?.id;
+        if (canEdit && details && uuid(releaseId)) {
+          const edit = node('button','Edit details'); edit.type = 'button';
+          edit.setAttribute('aria-label','Edit details for '+title);
+          edit.setAttribute('aria-expanded','false');
+          if (row.id === focusId) focus = edit;
+          edit.addEventListener('click',()=>{
+            if (!active() || writing) return;
+            const wasOpen = openEditor?.toggle === edit;
+            closeEditor();
+            if (wasOpen) { edit.focus(); return; }
+            const form = node('form','','release-edit');
+            form.id = 'release-edit-'+row.id;
+            form.setAttribute('aria-label','Edit details for '+title);
+            edit.setAttribute('aria-controls',form.id);
+            edit.setAttribute('aria-expanded','true');
+            const titleLabel = node('label','Title');
+            const titleField = node('input','');
+            titleField.required = true; titleField.maxLength = 120; titleField.value = details.title ?? '';
+            titleLabel.append(titleField);
+            const textLabel = node('label','Description');
+            const text = node('textarea','');
+            text.rows = 4; text.maxLength = 1000; text.value = details.description ?? '';
+            textLabel.append(text);
+            const help = node('p','Changes the public text only. Your file and playback link stay the same.');
+            const feedback = node('p','','release-edit-feedback'); feedback.setAttribute('role','status');
+            const buttons = node('div','','release-edit-buttons');
+            const save = node('button','Save details'); save.type = 'submit';
+            const cancel = node('button','Cancel'); cancel.type = 'button';
+            cancel.addEventListener('click',()=>{closeEditor(); edit.focus();});
+            buttons.append(save,cancel); form.append(help,titleLabel,textLabel,feedback,buttons); card.append(form);
+            openEditor = {form,toggle:edit}; titleField.focus();
+            form.addEventListener('submit',async event=>{
+              event.preventDefault();
+              if (!active() || !form.isConnected || writing) return;
+              const updatedTitle = titleField.value.trim(), updatedText = text.value.trim() || null;
+              if (!updatedTitle) {feedback.textContent='Enter a title.'; titleField.focus(); return;}
+              if (updatedTitle.length > 120 || (updatedText?.length ?? 0) > 1000) {feedback.textContent='Shorten the title or description before saving.'; return;}
+              if (updatedTitle === details.title && updatedText === details.description && row.title === updatedTitle) {
+                closeEditor(); edit.focus(); notice.textContent = 'No changes to save.'; return;
+              }
+              const controls = [titleField,text,save,cancel,filter,refresh,previous,next];
+              const disabled = controls.map(control=>control.disabled);
+              writing = true;
+              controls.forEach(control=>{control.disabled=true;});
+              feedback.textContent = 'Saving details…';
+              try {
+                const {data,error} = await client.rpc('rb_edit_release_details_v1',{
+                  p_upload_id:row.id,p_release_id:releaseId,
+                  p_expected_title:details.title,p_expected_description:details.description,
+                  p_title:updatedTitle,p_description:updatedText
+                });
+                if (!active() || !form.isConnected) return;
+                if (error?.code === '40001') { feedback.textContent='Details changed somewhere else. Copy any unsaved text, then refresh to get the latest version.'; return; }
+                if (error?.code === '42501') { feedback.textContent='This release is no longer editable. Refresh My Releases to check its status.'; return; }
+                const saved = data as {upload_id?: unknown; release_id?: unknown; title?: unknown; description?: unknown} | null;
+                if (error || saved?.upload_id !== row.id || saved.release_id !== releaseId
+                  || saved.title !== updatedTitle || saved.description !== updatedText) throw new Error('Unconfirmed edit');
+                row.title = details.title = updatedTitle; details.description = updatedText;
+                render(releases,canEdit,row.id); notice.textContent = 'Details saved. Your playback link is unchanged.';
+              } catch {
+                if (active() && form.isConnected) feedback.textContent = 'Couldn’t confirm the save. Your text is still here. Try again or refresh to see what was saved.';
+              } finally {
+                writing = false;
+                if (active()) controls.forEach((control,index)=>{control.disabled=disabled[index]??false;});
+              }
+            });
+          },{signal});
+          actions.append(edit);
+        }
+        card.append(actions);
       }
       fragment.append(card);
     }
     listing.replaceChildren(fragment);
+    focus?.focus({preventScroll:true});
   }
 
   async function load() {
@@ -94,11 +176,12 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     const requestedKind = keys.find(key => key === filter.value);
     const selectedKinds = requestedKind ? [requestedKind] : keys;
     const routes = selectedKinds.flatMap(key => [...kinds[key].routes]);
-    clearCopy(); listing.replaceChildren(); notice.textContent = 'Loading your releases…';
+    closeEditor(); clearCopy(); listing.replaceChildren(); notice.textContent = 'Loading your releases…';
     listing.setAttribute('aria-busy','true');
     refresh.disabled = previous.disabled = next.disabled = true;
     hasMore = false;
     try {
+      const capability = Promise.resolve().then(()=>client.rpc('rb_release_edit_capability_v1',{})).then(({data,error})=>!error && data===true).catch(()=>false);
       const {data,error} = await client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record')
         .eq('user_id',user).eq('metadata->>publisher','creator-media-v1').in('route_key',routes)
         .order('created_at',{ascending:false}).order('id',{ascending:false})
@@ -119,7 +202,7 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
           && row.published_record?.table === table && releasePlaybackLink(row.published_record));
         if (!eligible.length) return;
         try {
-          let query = client.from(table).select('id,user_id,metadata')
+          let query = client.from(table).select(kind === 'radio' ? 'id,user_id,metadata,station_name,description' : kind === 'gaming' ? 'id,user_id,metadata,title,caption' : 'id,user_id,metadata,title,description')
             .eq('user_id',user).in('id',eligible.map(({row})=>row.published_record!.id as string));
           if (kind === 'music' || kind === 'podcast') query = query.eq('visibility','public').eq('is_published',true);
           if (kind === 'radio') query = query.eq('is_public',true).eq('is_live',false).eq('metadata->>recorded_show','true');
@@ -129,14 +212,22 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
             const match = live.data.find(record => record.id === item.row.published_record?.id && record.user_id === user
               && record.metadata && typeof record.metadata === 'object' && !Array.isArray(record.metadata)
               && record.metadata.upload_id === item.row.id);
-            if (match) { item.status = 'published'; item.target = releasePlaybackLink(item.row.published_record!)?.href; }
+            if (match) {
+              item.status = 'published'; item.target = releasePlaybackLink(item.row.published_record!)?.href;
+              const fields = match as {title?: unknown; station_name?: unknown; description?: unknown; caption?: unknown};
+              const title = kind === 'radio' ? fields.station_name : fields.title;
+              const description = kind === 'gaming' ? fields.caption : fields.description;
+              if ((title === null || typeof title === 'string') && (description === null || typeof description === 'string'))
+                item.details = {title,description};
+            }
           }
         } catch {
           for (const item of eligible) item.status = 'unknown';
         }
       }));
+      const canEdit = await capability;
       if (!valid()) return;
-      render(releases);
+      render(releases,canEdit);
       notice.textContent = releases.length ? (page ? 'Page '+(page+1)+' · Newest first' : 'Newest first') :
         page ? 'No more releases on this page. Go back or refresh.' :
           requestedKind ? 'No '+kinds[requestedKind].label.toLowerCase()+' releases here yet.' : 'No releases yet. Music, podcasts, recorded radio and gameplay clips published through Upload will appear here.';

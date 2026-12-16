@@ -116,6 +116,8 @@ export type Database = {
       rb_sports_snapshot: { Args: { p_limit?: number }; Returns: Json };
       rb_store_checkout: { Args: { p_idempotency_key?: string | null }; Returns: Json };
       rb_upload_route_requires_target: { Args: { p_route_key: string }; Returns: boolean };
+      rb_release_edit_capability_v1: { Args: Record<string, never>; Returns: boolean };
+      rb_edit_release_details_v1: { Args: { p_upload_id: string; p_release_id: string; p_expected_title: string | null; p_expected_description: string | null; p_title: string; p_description: string | null }; Returns: Json };
       rb_creator_media_capability_v1: { Args: Record<string, never>; Returns: boolean };
       rb_publish_creator_media_v1: { Args: { p_route_key: string; p_title: string; p_description: string; p_file_path: string; p_mime_type: string; p_file_size: number }; Returns: Json };
       rb_upload_snapshot: { Args: { p_limit?: number }; Returns: Json };
