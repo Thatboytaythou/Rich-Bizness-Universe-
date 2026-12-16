@@ -113,3 +113,10 @@
 .release-edit .release-edit-feedback:not(:empty){color:#ffe1a1}
 .release-edit-buttons{display:flex;gap:.5rem;flex-wrap:wrap}
 .release-edit-buttons button[type=submit]{background:#96f5d3;color:#05221c}
+
+#app .upload-shell :is(#uploadReleaseActions,#uploadShareFallback)[hidden]{display:none!important}
+.upload-release-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.upload-release-actions .upload-playback{font-size:.88rem}
+button.upload-playback{cursor:pointer}
+.release-actions button[aria-disabled=true],.upload-release-actions button[aria-disabled=true]{opacity:.65;cursor:wait}
+@media(max-width:570px){.release-actions{grid-column:1/-1}}

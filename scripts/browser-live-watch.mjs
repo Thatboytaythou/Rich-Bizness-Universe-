@@ -803,6 +803,12 @@ try{
  ]) {
    const creator=await pageFor('upload',true,'?route='+route+'&creator=on');
    const page=creator.page;
+   await page.evaluate(()=>{
+     window.releaseShares=[];
+     Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.releaseShares.push(payload);}});
+     Object.defineProperty(navigator,'canShare',{configurable:true,value:payload=>!!payload.url && !payload.files});
+   });
+   assert.equal(await page.locator('#uploadShareRelease').isVisible(),false);
    if (route==='gaming') {
      await page.locator('#fileInput').setInputFiles({name:'game.zip',mimeType:'application/zip',buffer:Buffer.from('PK')});
      await page.getByText('This format is not accepted here.',{exact:false}).waitFor();
@@ -821,6 +827,14 @@ try{
    const exact='11111111-2222-4333-8444-555555555555';
    const expected={music:'/music.html?track=',podcast:'/podcast.html?episode=',radio:'/radio.html?id=',gaming:'/watch.html?lane=gaming&type=game_clip&id='};
    assert.equal(await page.locator('#uploadPlayback').getAttribute('href'),expected[route]+exact);
+   assert.equal(await page.evaluate(()=>window.releaseShares.length),0);
+   await page.locator('#uploadShareRelease').click();
+   const shared=await page.evaluate(()=>window.releaseShares);
+   assert.equal(shared.length,1);
+   assert.equal(shared[0].url,'https://offline.invalid'+expected[route]+exact);
+   assert.equal(shared[0].title,route==='gaming'?'gaming':'studio');
+   assert.deepEqual(Object.keys(shared[0]).sort(),['title','url']);
+
    const proof=await page.evaluate(()=>({call:window.calls.find(x=>x.name==='rb_publish_creator_media_v1'),files:window.transfers}));
    assert.equal(proof.files.length,1);
    assert.equal(proof.files[0].bucket,bucket);
@@ -828,6 +842,12 @@ try{
    assert.equal('p_public_url' in proof.call.args,false);
    assert.equal(proof.call.args.p_mime_type,route==='gaming'?file.mimeType:'audio/wav');
    assert.equal(proof.files[0].type,proof.call.args.p_mime_type);
+   if(route==='music'){
+     await page.locator('#fileInput').setInputFiles(localAudio);
+     await page.locator('#uploadShareRelease').waitFor({state:'hidden'});
+     assert.equal(await page.locator('#uploadPlayback').isVisible(),false);
+   }
+
    await creator.close();
  }
  const exactWatch=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=11111111-2222-4333-8444-555555555555');
@@ -842,6 +862,7 @@ try{
  const unknownClip=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=99999999-2222-4333-8444-555555555555');
  assert.equal(await unknownClip.page.locator('#watchPlayer').count(),0);
  await unknownClip.close();
+ console.log('PUBLISH_SHARE_LINK_PASS: exact public URL and title after each confirmed publication, explicit click only, reset on new file');
  console.log('PUBLISH_TO_PLAY_PASS: all receipt link targets, exact guest playback outside the catalog, missing clip never plays another');
  const importPage=await pageFor('upload',true,'?route=music&creator=on');
  const imported=importPage.page;

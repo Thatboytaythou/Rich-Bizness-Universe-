@@ -1,4 +1,5 @@
 import type { supabase } from '../../core/supabase/client';
+import { copyReleaseUrl, openReleaseShare, releaseSharePayload } from './release-share';
 
 type Client = typeof supabase;
 type Kind = 'music' | 'podcast' | 'radio' | 'gaming';
@@ -76,20 +77,35 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
         const actions = node('div','','release-actions');
         const play = node('a','▶ Play'); play.href = target; play.setAttribute('aria-label','Play '+title);
         const copy = node('button','Copy link'); copy.type = 'button'; copy.setAttribute('aria-label','Copy link for '+title);
-        copy.addEventListener('click',async()=>{
-          if (!active() || !card.isConnected) return;
-          const url = new URL(target,location.origin).href;
-          clearCopy();
-          try {
-            await navigator.clipboard.writeText(url);
-            if (active() && card.isConnected) notice.textContent = 'Link copied for '+title+'.';
-          } catch {
-            if (!active() || !card.isConnected) return;
+        const share = node('button','Share link'); share.type = 'button'; share.setAttribute('aria-label','Share link for '+title);
+        const available = () => active() && card.isConnected;
+        const copyLink = async (url: string) => {
+          const copied = await copyReleaseUrl(url);
+          if (!available()) return;
+          if (copied) notice.textContent = 'Link copied for '+title+'.';
+          else {
             copyBox.hidden = false; copyInput.value = url; copyInput.focus(); copyInput.select();
             notice.textContent = 'Copy the selected playback link below.';
           }
+        };
+        copy.addEventListener('click',()=>{
+          if (!available()) return;
+          clearCopy();
+          void copyLink(releaseSharePayload(target,title).url);
         });
-        actions.append(play,copy);
+        share.addEventListener('click',async()=>{
+          if (!available() || share.getAttribute('aria-disabled') === 'true') return;
+          clearCopy();
+          share.setAttribute('aria-disabled','true');
+          const payload = releaseSharePayload(target,title);
+          try {
+            const result = await openReleaseShare(payload);
+            if (result === 'unavailable' && available()) await copyLink(payload.url);
+          } finally {
+            share.removeAttribute('aria-disabled');
+          }
+        });
+        actions.append(play,share,copy);
         const releaseId = row.published_record?.id;
         if (canEdit && details && uuid(releaseId)) {
           const edit = node('button','Edit details'); edit.type = 'button';

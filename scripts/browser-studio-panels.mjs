@@ -333,11 +333,12 @@ try{
    const base='apps/web/src/'+dir+'/';
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
-   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js'};
+   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
-   const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll('./release-share','/release-share.js'):null;
+   const shareLink=name==='upload'?ts.transpileModule(readFileSync(base+'release-share.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
@@ -353,6 +354,7 @@ try{
      if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
      if(path==='/upload-drafts.js'&&uploadDrafts!==null)return route.fulfill({contentType:'text/javascript',body:uploadDrafts});
      if(path==='/upload-formats.js'&&uploadFormats!==null)return route.fulfill({contentType:'text/javascript',body:uploadFormats});
+     if(path==='/release-share.js'&&shareLink!==null)return route.fulfill({contentType:'text/javascript',body:shareLink});
      if(path==='/my-releases.js'&&myReleases!==null)return route.fulfill({contentType:'text/javascript',body:myReleases});
      if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
@@ -466,6 +468,37 @@ try{
      assert.equal(await page.evaluate(()=>window.editAttempts.length),6);
      console.log('EDIT_RELEASE_DETAILS_PASS: migration gating, four save routes, unchanged links, conflict, uncertain save retains edit, cancel never writes');
 
+     for(const i of [6,8,9])assert.equal(await page.getByRole('button',{name:'Share link for Drop '+i,exact:true}).count(),0);
+     await page.evaluate(()=>{
+       window.releaseShares=[];window.copyAttempts=0;
+       Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{
+         window.releaseShares.push(payload);
+         if(window.cancelShare)throw new DOMException('Dismissed','AbortError');
+       }});
+       Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>!window.noShare});
+       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{
+         window.copyAttempts++;
+         if(window.failCopy)throw Error('blocked');
+         window.copied=value;
+       }}});
+     });
+     const shareRadio=page.getByRole('button',{name:'Share link for Corrected 2',exact:true});
+     await shareRadio.click();
+     assert.deepEqual(await page.evaluate(()=>window.releaseShares),[{title:'Corrected 2',url:'http://localhost/radio.html?id=11111111-1111-4111-8111-000000000102'}]);
+     await page.evaluate(()=>{window.cancelShare=true;});
+     await shareRadio.click();
+     assert.equal(await page.evaluate(()=>window.copyAttempts),0,'Dismissing the share sheet should not copy');
+     await page.evaluate(()=>{window.noShare=true;});
+     await shareRadio.click();
+     await page.waitForFunction(()=>window.copied.includes('/radio.html?id='));
+     assert.equal(await page.evaluate(()=>window.releaseShares.length),2);
+     await page.evaluate(()=>{window.failCopy=true;});
+     await page.getByRole('button',{name:'Share link for Corrected 3',exact:true}).click();
+     await page.locator('#releaseCopyUrl').waitFor({state:'visible'});
+     assert.match(await page.locator('#releaseCopyUrl').inputValue(),/watch.html\?lane=gaming/);
+     await page.locator('#releaseCopyClose').click();
+     await page.evaluate(()=>{window.failCopy=false;});
+     console.log('MY_RELEASES_SHARE_PASS: current title, exact URL, cancel without copying, copy fallback, selectable link, and no links for unavailable releases');
      await page.getByRole('button',{name:'Copy link for Corrected 2',exact:true}).click();
      await page.waitForFunction(()=>window.copied.includes('/radio.html?id='));
      await page.evaluate(()=>{window.failCopy=true;});

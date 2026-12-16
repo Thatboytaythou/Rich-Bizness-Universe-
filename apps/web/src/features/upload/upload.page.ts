@@ -7,6 +7,7 @@ import { mountClipEditor, type CaptionDraft, type ClipTimeline } from './clip-ed
 import { draftLimit, openUploadDrafts, packMedia, unpackMedia, type DraftMedia, type SavedUpload } from './upload-drafts';
 import { extensionOf, knownFormatNames, knownMediaExtensions, normalizeMediaUpload, publicImageVideo } from './upload-formats';
 import { mountMyReleases, releasePlaybackLink as playbackLink } from './my-releases';
+import { copyReleaseUrl, openReleaseShare, releaseSharePayload } from './release-share';
 import './upload.css';
 
 type Row = Record<string, any>;
@@ -65,7 +66,7 @@ export async function mount(): Promise<void> {
       </section>
       <label id="dropZone" class="drop-zone"><input id="fileInput" type="file" hidden><div class="drop-mark"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 17V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg></div><strong>Add media</strong><small id="routeHint">Choose a destination</small><button type="button" id="pickFile">BROWSE DEVICE</button></label>
       <div id="uploadAlternatives" class="clip-actions" aria-label="Compatible upload destinations"></div>
-      <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><a id="uploadPlayback" class="upload-playback" hidden></a><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
+      <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><div id="uploadReleaseActions" class="upload-release-actions" hidden><a id="uploadPlayback" class="upload-playback" hidden></a><button id="uploadShareRelease" class="upload-playback" type="button">Share link</button></div><div id="uploadShareFallback" class="release-copy" hidden><label>Playback link<input id="uploadShareUrl" type="url" readonly></label><button id="uploadShareClose" class="upload-playback" type="button">Done</button></div><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
     </form><aside class="upload-sidebar"><section class="upload-card recent-panel"><div class="panel-title"><div><p>RECENT</p><h2>Your uploads</h2></div><button id="refreshUploads" type="button" aria-label="Refresh uploads">↻</button></div><div id="recentUploads" class="recent-list"></div></section></aside></section>
   </div></div></main>`;
 
@@ -91,6 +92,37 @@ export async function mount(): Promise<void> {
   const compose = root.querySelector<HTMLElement>('#uploadCompose')!;
   const showUpload = root.querySelector<HTMLButtonElement>('#showUpload')!;
   const showReleases = root.querySelector<HTMLButtonElement>('#showReleases')!;
+  const releaseActions = root.querySelector<HTMLElement>('#uploadReleaseActions')!;
+  const shareRelease = root.querySelector<HTMLButtonElement>('#uploadShareRelease')!;
+  const shareFallback = root.querySelector<HTMLElement>('#uploadShareFallback')!;
+  const shareUrl = root.querySelector<HTMLInputElement>('#uploadShareUrl')!;
+  let shareReceipt: {href:string;title:string} | undefined;
+  const closeShareFallback = () => { shareFallback.hidden = true; shareUrl.value = ''; };
+  root.querySelector<HTMLButtonElement>('#uploadShareClose')!.addEventListener('click',()=>{
+    closeShareFallback(); shareRelease.focus();
+  },{signal});
+  shareRelease.addEventListener('click',async()=>{
+    const receipt = shareReceipt;
+    const available = () => isCurrent() && getAuthSnapshot().user?.id === user.id
+      && !compose.hidden && !releaseActions.hidden && shareReceipt === receipt;
+    if (!receipt || !available() || shareRelease.getAttribute('aria-disabled') === 'true') return;
+    closeShareFallback();
+    shareRelease.setAttribute('aria-disabled','true');
+    const payload = releaseSharePayload(receipt.href,receipt.title);
+    try {
+      const result = await openReleaseShare(payload);
+      if (result !== 'unavailable' || !available()) return;
+      const copied = await copyReleaseUrl(payload.url);
+      if (!available()) return;
+      if (copied) message.textContent = 'Playback link copied.';
+      else {
+        shareFallback.hidden = false; shareUrl.value = payload.url; shareUrl.focus(); shareUrl.select();
+        message.textContent = 'Copy the selected playback link below.';
+      }
+    } finally {
+      shareRelease.removeAttribute('aria-disabled');
+    }
+  },{signal});
   const library = mountMyReleases(releasePanel, supabase, user.id, () => isCurrent() && getAuthSnapshot().user?.id === user.id, signal);
   const workspace = (releases: boolean, updateUrl = true) => {
     if (!isCurrent()) return;
@@ -270,6 +302,7 @@ export async function mount(): Promise<void> {
     continuing = false, savedTimeline?: ClipTimeline) => {
     if (!isCurrent()) return;
     if (!continuing && slot) { slot.active = false; slot.files = undefined; slot.failed = false; }
+    shareReceipt = undefined; releaseActions.hidden = true; closeShareFallback();
     playback.hidden = true; playback.removeAttribute('href');
     clearPreview(); selected = file; sourceFile = original; captionState = captions; timeline = savedTimeline;
     if (slot) showDraft(slot); if (!file) { if(slot)showDraft(slot, slot.version ? 'A draft is saved in this browser.' : 'Save a draft in this browser. Nothing gets posted.'); preview.innerHTML = '<div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div>'; fileMeta.textContent = 'NO FILE'; fileInput.value = ''; button.disabled = true; return; } const route = activeRoute(); if(!route||!bucketMode(route)||uploading||uploadUncertain){selected=null;button.disabled=true;if(slot)showDraft(slot);setMessage('Choose an available upload destination.');return;} const max = Number(route.max_file_size_mb ?? 300) * 1024 * 1024; if (!file.size || !accepted(file, route) || file.size > max) { selected = null; if(slot)showDraft(slot); fileMeta.textContent = 'REJECTED'; button.disabled = true; setMessage(file.size > max ? `File exceeds ${route.max_file_size_mb ?? 300} MB.` : 'This file type is not accepted for this destination.'); return; } button.disabled = false; previewUrl = URL.createObjectURL(file); const kind = kindFor(file.type); preview.innerHTML = kind === 'image' ? `<img src="${previewUrl}" alt="Preview">` : kind === 'video' ? `<video src="${previewUrl}" controls playsinline preload="metadata"></video>` : kind === 'audio' ? `<div class="audio-preview"><b>♪</b><audio src="${previewUrl}" controls></audio></div>` : `<div class="file-preview"><b>${kind === 'model' ? '◎' : '⬆'}</b><strong>${esc(file.name)}</strong></div>`; fileMeta.textContent = `${formatSize(file.size)} · ${kind.toUpperCase()}`; if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, ''); setMessage(publicPost(route) ? 'Preview only. Publishing makes this file public. Videos can appear in Watch.' : creatorPublication && creatorRoute(route) ? 'Preview only. You choose when this goes public.' : bucketMode(route)==='public' ? 'Preview ready. Uploading to public storage does not create a post.' : 'Private file preview. Nothing has been sent.');
@@ -466,7 +499,11 @@ export async function mount(): Promise<void> {
       title.value = description.value = '';
       setFile(null);
       setMessage(confirmation);
-      if(published){playback.href=published.href;playback.textContent=published.label;playback.hidden=false;if(!releasePanel.hidden)library.open();}
+      if (published) {
+        shareReceipt = {href:published.href,title:selectedTitle.slice(0,120)};
+        playback.href=published.href; playback.textContent=published.label; playback.hidden=false; releaseActions.hidden=false;
+        if (!releasePanel.hidden) library.open();
+      }
       if (publishedDraft) void deleteDraft(publishedDraft);
     }catch(caught){if(isCurrent()){uploadUncertain=true;setMessage(caught instanceof Error?caught.message:'Upload outcome not confirmed. Refresh and check recent uploads before retrying.');bar.style.width='0%';}}
     finally{uploading=false;if(isCurrent()){controls.forEach((control,i)=>control.disabled=states[i]??false);state.textContent=uploadUncertain?'CHECK STATUS':'READY';state.classList.remove('working');renderRoute();void loadSnapshot().catch(()=>setMessage('Recent upload status unavailable.'));}}
