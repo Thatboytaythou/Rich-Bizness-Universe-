@@ -39,6 +39,19 @@ export const supabase={
     throw Error('Unexpected call: '+name);
   },
   from(table){
+    if(document.body.dataset.page==='upload'&&['uploads','music_tracks','podcast_episodes','radio_stations','game_clips'].includes(table)){
+      if(table==='uploads')window.releaseReads=(window.releaseReads??0)+1;
+      const rows=table==='uploads'?window.releaseRows??[]:window.releaseCatalog?.[table]??[];
+      const equals=[],any=[];let range;
+      return {select(){return this},eq(key,value){equals.push([key,value]);return this},in(key,values){any.push([key,values]);return this},order(){return this},range(from,to){range=[from,to];return this},abortSignal(){return this},
+        then(ok,bad){
+          const column=(row,key)=>key.includes('->>')?String(row[key.split('->>')[0]]?.[key.split('->>')[1]]):row[key];
+          let data=rows.filter(row=>equals.every(([key,value])=>column(row,key)===value)&&any.every(([key,values])=>values.includes(row[key])));
+          if(range)data=data.slice(range[0],range[1]+1);
+          if(window.releaseOffline===table)return Promise.resolve({data:null,error:{message:'offline'}}).then(ok,bad);
+          return Promise.resolve({data,error:null}).then(ok,bad);
+        }};
+    }
     return {select(){return this},eq(){return this},order(){return this},limit(){return this},abortSignal(){return this},maybeSingle(){return this},
     then(ok,bad){
       const failed=table==='creator_available_balances'&&window.balanceOffline;
@@ -305,10 +318,11 @@ try{
    const base='apps/web/src/'+dir+'/';
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
-   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js'};
+   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
@@ -324,6 +338,7 @@ try{
      if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
      if(path==='/upload-drafts.js'&&uploadDrafts!==null)return route.fulfill({contentType:'text/javascript',body:uploadDrafts});
      if(path==='/upload-formats.js'&&uploadFormats!==null)return route.fulfill({contentType:'text/javascript',body:uploadFormats});
+     if(path==='/my-releases.js'&&myReleases!==null)return route.fulfill({contentType:'text/javascript',body:myReleases});
      if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
@@ -369,6 +384,65 @@ try{
    if(name==='upload'){
      assert.ok(await page.locator('#routeKey option').count()>=2);
      assert.match(await page.locator('#routeHint').textContent(),/MP4/);
+     await page.locator('#title').fill('Unsent working title');
+     await page.evaluate(()=>{
+       const uid=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0');
+       const routes=['music','podcast-audio','radio-audio','game-clips'];
+       const tables=['music_tracks','podcast_episodes','radio_stations','game_clips'];
+       window.releaseRows=[];window.releaseCatalog=Object.fromEntries(tables.map(table=>[table,[]]));
+       for(let i=0;i<20;i++){
+         const j=i%4,table=tables[j],id=uid(i),target=uid(i+100);
+         const row={id,user_id:i===0?'other-owner':'isolated',route_key:routes[j],title:'Drop '+i,created_at:'2026-12-15T12:'+String(50-i).padStart(2,'0')+':00Z',visibility:'public',
+           metadata:{publisher:'creator-media-v1'},published_record:{table,id:target,status:'published'}};
+         window.releaseRows.push(row);
+         if(i!==6)window.releaseCatalog[table].push({id:target,user_id:row.user_id,visibility:i===8?'private':'public',is_published:true,is_public:true,is_live:false,
+           metadata:{upload_id:i===9?uid(999):id,recorded_show:true}});
+       }
+       window.copied='';
+       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.failCopy)throw Error('blocked');window.copied=value;}}});
+     });
+     assert.equal(await page.evaluate(()=>window.releaseReads??0),0,'History must not load in the editor');
+     await page.getByRole('button',{name:'My Releases',exact:true}).click();
+     await page.locator('.release-card').first().waitFor();
+     assert.equal(await page.locator('.release-card').count(),16);
+     assert.equal(await page.getByRole('heading',{name:'Drop 0',exact:true}).count(),0);
+     for(const [i,url] of [[1,'/podcast.html?episode='],[2,'/radio.html?id='],[3,'/watch.html?lane=gaming&type=game_clip&id='],[4,'/music.html?track=']]){
+       const href=await page.getByRole('link',{name:'Play Drop '+i,exact:true}).getAttribute('href');
+       assert.equal(href,url+'11111111-1111-4111-8111-'+String(i+100).padStart(12,'0'));
+     }
+     for(const i of [6,8,9])assert.equal(await page.getByRole('link',{name:'Play Drop '+i,exact:true}).count(),0);
+     await page.getByRole('button',{name:'Copy link for Drop 2',exact:true}).click();
+     await page.waitForFunction(()=>window.copied.includes('/radio.html?id='));
+     await page.evaluate(()=>{window.failCopy=true;});
+     await page.getByRole('button',{name:'Copy link for Drop 3',exact:true}).click();
+     assert.match(await page.locator('#releaseCopyUrl').inputValue(),/watch.html\?lane=gaming/);
+     await page.locator('#releaseCopyClose').click();
+     assert.equal(await page.locator('#releaseCopyFallback').isVisible(),false);
+     for(const width of [320,390,430]){
+       await page.setViewportSize({width,height:844});
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'My Releases overflow at '+width);
+     }
+     await page.locator('#releaseNext').click();
+     await page.getByRole('heading',{name:'Drop 19',exact:true}).waitFor();
+     assert.equal(await page.locator('.release-card').count(),3);
+     await page.locator('#releaseFilter').selectOption('radio');
+     await page.getByRole('heading',{name:'Drop 2',exact:true}).waitFor();
+     assert.equal(await page.locator('.release-card').count(),5);
+     await page.evaluate(()=>{window.releaseOffline='radio_stations';});
+     await page.locator('#refreshReleases').click();
+     await page.locator('[data-release-state=unknown]').first().waitFor();
+     assert.equal(await page.locator('#releaseList a').count(),0);
+     await page.evaluate(()=>{window.releaseOffline='uploads';});
+     await page.locator('#refreshReleases').click();
+     await page.getByText('Couldn’t load your releases. Try Refresh.',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'Create a release',exact:true}).click();
+     assert.equal(await page.locator('#title').inputValue(),'Unsent working title');
+     assert.equal(await page.locator('#releaseList').innerText(),'');
+     await page.goto('http://localhost/?view=releases');
+     await page.evaluate(async()=>{await (await import('/app.js')).mount();});
+     await page.getByText(/^No releases yet/).waitFor();
+     await page.getByRole('button',{name:'Create a release',exact:true}).click();
+     console.log('MY_RELEASES_PASS: ownership, four exact play targets, unavailable records, copy fallback, paging, filter, retry, mobile layout and preserved editor');
    }
    await page.evaluate(async n=>{const img=new Image();img.src='/images/districts/'+n+'.webp';await img.decode()},name==='creator-dimensions'?'vault':name);
    await page.screenshot({path:resolve(output,name+'.png')});

@@ -6,6 +6,7 @@ import { supabase } from '../../core/supabase/client';
 import { mountClipEditor, type CaptionDraft, type ClipTimeline } from './clip-editor';
 import { draftLimit, openUploadDrafts, packMedia, unpackMedia, type DraftMedia, type SavedUpload } from './upload-drafts';
 import { extensionOf, knownFormatNames, knownMediaExtensions, normalizeMediaUpload, publicImageVideo } from './upload-formats';
+import { mountMyReleases, releasePlaybackLink as playbackLink } from './my-releases';
 import './upload.css';
 
 type Row = Record<string, any>;
@@ -29,16 +30,6 @@ const creatorRoute = (route: Row) => {
   const def = Object.hasOwn(creatorRoutes,name) ? creatorRoutes[name as keyof typeof creatorRoutes] : undefined;
   return def && def[0]===route.bucket && route.is_public===true ? def : undefined;
 };
-const playbackLink = (record:Row|undefined) => {
-  if (record?.status!=='published' || typeof record.id!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(record.id)) return;
-  const id=encodeURIComponent(record.id);
-  switch(record.table){
-    case 'game_clips': return {href:'/watch.html?lane=gaming&type=game_clip&id='+id,label:'Watch clip'};
-    case 'music_tracks': return {href:'/music.html?track='+id,label:'Open track'};
-    case 'podcast_episodes': return {href:'/podcast.html?episode='+id,label:'Open episode'};
-    case 'radio_stations': return {href:'/radio.html?id='+id,label:'Open radio show'};
-  }
-};
 const coverNames:Readonly<Record<string,string>>={'music-cover':'Music cover','podcast-cover':'Podcast cover','radio-cover':'Station cover'};
 const routeName=(route:Row) => creatorRoute(route)?.[2] ?? coverNames[route.route_key] ?? String(route.route_key).replace(/[-_]/g,' ');
 const routeIcon = (section: string) => ({ feed: '◫', gallery: '▣', gaming: '🎮', live: '◉', meta: '◎', music: '♪', podcast: '◌', profile: '◍', radio: '◉', sports: '🏆', store: '◆' } as Record<string, string>)[section] ?? '⬆';
@@ -56,7 +47,16 @@ export async function mount(): Promise<void> {
 
   root.innerHTML = `<main class="upload-shell"><div class="upload-wrap">
     <header class="upload-head"><a href="/portal.html" aria-label="Back to portal">←</a><div class="upload-brand"><p>RICH BIZNESS</p><h1>Upload</h1></div><div id="creatorChip" class="creator-chip"></div><span id="uploadState" class="upload-state">READY</span></header>
-    <section class="route-rail"><div class="route-rail-head"><div><small>POST TO</small><h2>Choose a destination</h2></div></div><div id="routeChips" class="route-chips"></div></section>
+    <nav class="upload-modes" aria-label="Upload workspace"><button id="showUpload" type="button" aria-controls="uploadCompose" aria-pressed="true">Create a release</button><button id="showReleases" type="button" aria-controls="myReleases" aria-pressed="false">My Releases</button></nav>
+    <section id="myReleases" class="upload-card my-releases" aria-labelledby="releasesTitle" hidden>
+      <header class="release-head"><div><small>CREATOR LIBRARY</small><h2 id="releasesTitle" tabindex="-1">My Releases</h2><p>Your tracks, episodes, recorded shows and gameplay clips published through Upload.</p></div><button id="refreshReleases" type="button">Refresh</button></header>
+      <label class="release-filter">Show <select id="releaseFilter"><option value="">All releases</option><option value="music">Music</option><option value="podcast">Podcast</option><option value="radio">Recorded radio</option><option value="gaming">Gameplay clips</option></select></label>
+      <p id="releasesStatus" role="status"></p>
+      <div id="releaseCopyFallback" class="release-copy" hidden><label>Playback link<input id="releaseCopyUrl" type="url" readonly></label><button id="releaseCopyClose" type="button">Done</button></div>
+      <div id="releaseList" class="release-list"></div>
+      <nav class="release-pages" aria-label="Release pages"><button id="releasePrevious" type="button" disabled>Previous</button><button id="releaseNext" type="button" disabled>Next</button></nav>
+    </section>
+    <div id="uploadCompose"><section class="route-rail"><div class="route-rail-head"><div><small>POST TO</small><h2>Choose a destination</h2></div></div><div id="routeChips" class="route-chips"></div></section>
     <section class="upload-grid"><form id="uploadForm" class="upload-card upload-console"><header class="console-head"><div><small>NEW DROP</small><h2>Create your release</h2></div></header>
       <div class="field-grid"><label><span>DESTINATION</span><select id="routeKey" required></select></label><label><span>VISIBILITY</span><select id="visibility"><option value="public">PUBLIC</option><option value="followers">FOLLOWERS</option><option value="unlisted">UNLISTED</option><option value="private">PRIVATE</option></select></label><label class="wide"><span>TITLE</span><input id="title" maxlength="120" placeholder="Name this drop"></label><label class="wide"><span>DESCRIPTION</span><textarea id="description" maxlength="1000" rows="3" placeholder="Tell people what this is"></textarea></label></div>
       <section id="uploadDraft" class="upload-draft" aria-label="On-device draft" hidden>
@@ -67,7 +67,7 @@ export async function mount(): Promise<void> {
       <div id="uploadAlternatives" class="clip-actions" aria-label="Compatible upload destinations"></div>
       <div id="preview" class="upload-preview"><div class="preview-empty"><b>RB</b><span>Your preview appears here</span></div></div><section id="clipEditor" class="clip-editor" aria-label="Video editing" hidden></section><div class="meter"><i id="meterBar"></i></div><div class="upload-status-row"><p id="uploadMessage" role="status" class="upload-message">Ready to upload.</p><span id="fileMeta">NO FILE</span></div><a id="uploadPlayback" class="upload-playback" hidden></a><button id="uploadButton" class="upload-button" type="submit" disabled><span>PUBLISH DROP</span><b>→</b></button>
     </form><aside class="upload-sidebar"><section class="upload-card recent-panel"><div class="panel-title"><div><p>RECENT</p><h2>Your uploads</h2></div><button id="refreshUploads" type="button" aria-label="Refresh uploads">↻</button></div><div id="recentUploads" class="recent-list"></div></section></aside></section>
-  </div></main>`;
+  </div></div></main>`;
 
   const form = root.querySelector<HTMLFormElement>('#uploadForm')!;
   const routeKey = root.querySelector<HTMLSelectElement>('#routeKey')!;
@@ -87,6 +87,30 @@ export async function mount(): Promise<void> {
   const fileMeta = root.querySelector<HTMLElement>('#fileMeta')!;
   const controller = new AbortController();
   const { signal } = controller;
+  const releasePanel = root.querySelector<HTMLElement>('#myReleases')!;
+  const compose = root.querySelector<HTMLElement>('#uploadCompose')!;
+  const showUpload = root.querySelector<HTMLButtonElement>('#showUpload')!;
+  const showReleases = root.querySelector<HTMLButtonElement>('#showReleases')!;
+  const library = mountMyReleases(releasePanel, supabase, user.id, () => isCurrent() && getAuthSnapshot().user?.id === user.id, signal);
+  const workspace = (releases: boolean, updateUrl = true) => {
+    if (!isCurrent()) return;
+    releasePanel.hidden = !releases; compose.hidden = releases;
+    showReleases.setAttribute('aria-pressed',String(releases)); showUpload.setAttribute('aria-pressed',String(!releases));
+    if (updateUrl) {
+      const url = new URL(location.href);
+      if (releases) url.searchParams.set('view','releases'); else url.searchParams.delete('view');
+      history.replaceState({},'',url);
+    }
+    if (releases) {
+      preview.querySelectorAll<HTMLMediaElement>('audio,video').forEach(media=>media.pause());
+      library.open();
+      if (updateUrl) root.querySelector<HTMLElement>('#releasesTitle')?.focus({preventScroll:true});
+    } else library.close();
+  };
+  showUpload.addEventListener('click',()=>workspace(false),{signal});
+  showReleases.addEventListener('click',()=>workspace(true),{signal});
+  if (new URLSearchParams(location.search).get('view') === 'releases') workspace(true,false);
+
 
   let routes: Row[] = [], recentUploads: Row[] = [], profile: Row = {}, selected: File | null = null, previewUrl = '', uploading = false, refreshTimer = 0;
   let creatorPublication = false, fileSelection = 0, inspecting = false, audioImport: AbortController | undefined;
@@ -442,7 +466,7 @@ export async function mount(): Promise<void> {
       title.value = description.value = '';
       setFile(null);
       setMessage(confirmation);
-      if(published){playback.href=published.href;playback.textContent=published.label;playback.hidden=false;}
+      if(published){playback.href=published.href;playback.textContent=published.label;playback.hidden=false;if(!releasePanel.hidden)library.open();}
       if (publishedDraft) void deleteDraft(publishedDraft);
     }catch(caught){if(isCurrent()){uploadUncertain=true;setMessage(caught instanceof Error?caught.message:'Upload outcome not confirmed. Refresh and check recent uploads before retrying.');bar.style.width='0%';}}
     finally{uploading=false;if(isCurrent()){controls.forEach((control,i)=>control.disabled=states[i]??false);state.textContent=uploadUncertain?'CHECK STATUS':'READY';state.classList.remove('working');renderRoute();void loadSnapshot().catch(()=>setMessage('Recent upload status unavailable.'));}}

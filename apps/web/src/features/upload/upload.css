@@ -78,3 +78,29 @@
 .clip-editor .clip-apply-row{justify-content:flex-start;align-items:center;padding-top:.25rem}
 
 .upload-playback:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem 1rem;margin:.45rem 0;border:1px solid #86f4b6;border-radius:10px;color:#e5fff4;background:#0d3629;font-weight:700;text-decoration:none}.upload-playback:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+#app .upload-shell :is(#myReleases,#uploadCompose,#releaseCopyFallback)[hidden]{display:none!important}
+.upload-modes{display:flex;gap:.55rem;margin:0 0 .8rem}
+.upload-modes button,.my-releases button,.my-releases a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.45rem .85rem;border:1px solid #81c9b166;border-radius:12px;background:#112733;color:#e8fff7;font:inherit;font-size:.88rem;font-weight:650;text-decoration:none;cursor:pointer}
+.upload-modes button[aria-pressed=true],.release-actions a{background:#96f5d3;border-color:#96f5d3;color:#05221c}
+.upload-modes button:focus-visible,.my-releases :is(button,a,select,input):focus-visible{outline:2px solid #ffe1a1;outline-offset:2px}
+.my-releases{padding:clamp(.8rem,4vw,1.75rem)}
+.release-head{display:flex;flex-wrap:wrap;gap:.7rem 1rem;align-items:flex-start;justify-content:space-between;padding:0 0 1rem;border-bottom:1px solid #a8e0d331}
+.release-head small{color:var(--gold);font-size:.69rem;font-weight:800;letter-spacing:.15em}
+.release-head h2{margin:.25rem 0;font:600 clamp(1.75rem,5vw,2.8rem)/1.1 Georgia,serif;color:#fff4db}
+.release-head p,#releasesStatus{margin:.4rem 0;color:#bed3da;line-height:1.4;font-size:.88rem}
+.release-filter{display:flex;align-items:center;gap:.65rem;margin-top:.85rem;color:#dbe8ee;font-size:.86rem}
+.release-filter select,.release-copy input{min-height:44px;border:1px solid #71948f;border-radius:9px;padding:.35rem .65rem;max-width:100%}
+.release-list{display:grid;gap:.65rem}
+.release-card{min-width:0;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:.6rem;align-items:center;padding:.65rem;background:#0e2330;border:1px solid #8fd6c637;border-radius:14px}
+.release-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#18403c;color:#aaf9df}
+.release-card h3{margin:.12rem 0 .25rem;font-size:1rem;overflow-wrap:anywhere}
+.release-meta{color:#bed3da;font-size:.74rem;margin:0}
+.release-state{font-size:.72rem;color:#f4d5a4}
+[data-release-state=published] .release-state{color:#a4f3cb}
+.release-actions,.release-pages{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.release-pages{justify-content:flex-end;margin-top:.75rem}
+.my-releases button:disabled{opacity:.5;cursor:default}
+.release-copy{display:flex;align-items:end;gap:.55rem;margin:.65rem 0}
+.release-copy label{display:grid;flex:1;min-width:0;gap:.3rem;color:#dfeef1;font-size:.8rem}
+@media(max-width:570px){.release-card{grid-template-columns:40px minmax(0,1fr)}.release-actions{grid-column:2}}
