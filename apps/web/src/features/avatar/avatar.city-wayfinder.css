@@ -1,0 +1,28 @@
+#app .al-city-nav{position:absolute;z-index:3;top:10px;left:10px;width:min(308px,calc(100% - 20px));pointer-events:none;color:#eefaf3;text-align:left}
+#app .al-city-nav-bar{display:flex;align-items:stretch;gap:6px;max-width:min(100%,calc(100vw - 168px))}
+#app .al-city-nav button{pointer-events:auto;min-height:44px;border:1px solid #9dd7bc8a;border-radius:9px;background:#0a2026f5;color:#effcf4;padding:5px 9px;font:750 12px/1.16 system-ui}
+#app .al-city-nav button:focus-visible{outline:2px solid #ffe1a5;outline-offset:2px}
+#app #alCityMapToggle{flex:none;color:#ffe6b4}
+#app #alCityBearing{min-width:0;display:flex;gap:5px;align-items:center;text-align:left}
+#app #alCityBearing strong,#app #alCityBearing small{display:block;overflow-wrap:anywhere}
+#app #alCityBearing small{overflow-wrap:anywhere;margin-top:3px;color:#b7decc;font-size:10px}
+#app .al-city-arrow{font-size:22px;line-height:1;color:#f8d895}
+#app .al-city-map{margin-top:5px;pointer-events:auto;padding:7px 8px;border-radius:12px;border:1px solid #a4dcbe84;background:#091d23fa;box-shadow:0 6px 20px #060d13a6;max-height:calc(100svh - 180px);overflow:auto;overscroll-behavior:contain}
+#app .al-city-map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font:750 13px system-ui}
+#app .al-city-map-head small{color:#c3d9cc;font:700 10px system-ui}
+#app .al-city-map-head small span,#app #alCityMapPlayer{color:#a5f4d5;fill:#a5f4d5}
+#app #alCityMapPlayer{stroke:#0d1e24;stroke-width:1.25}
+#app .al-city-map svg{display:block;width:100%;height:46px}
+#app .al-city-map-block{fill:#173a37;stroke:#487462}
+#app .al-city-map-road{stroke:#739087;stroke-dasharray:5 3}
+#app #alCityMapTrack{stroke:#ffda92;stroke-width:1.5;stroke-dasharray:3 2}
+#app #alCityMapPins circle{fill:#0b2828;stroke:#a5dcc1;stroke-width:1.4}
+#app #alCityMapPins circle.is-tracked{fill:#ffd98a;stroke:#ffe6ae}
+#app .al-city-map-gates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#app .al-city-map-gates button{text-align:left;white-space:normal}
+#app .al-city-map-gates button span{color:#e7c68a;margin-right:5px;font-size:10px}
+#app .al-city-map-gates button[aria-pressed=true]{border-color:#ffdb91;background:#243d36}
+#app #alCityClear{margin-top:4px}
+#app .al-city-nav [hidden],#app .al-city-nav[hidden]{display:none!important}
+#app .al-city-nav-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-height:450px) and (orientation:landscape){#app .al-city-map{max-height:calc(61svh - 62px)}}

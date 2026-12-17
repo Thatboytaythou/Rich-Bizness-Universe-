@@ -5,7 +5,7 @@ import {sweepWorld} from './world.collision';
 import {createCityGates} from './world.city-gates';
 import {DISTRICTS,type District,type WorldAction,type Bounds} from './world.catalog';
 
-export type DistrictScene={group:THREE.Group;obstacles:Bounds[];markers:Map<string,THREE.Group>;setFurnishing:(value:string)=>void;tick:(time:number,active?:string,cameraRotation?:THREE.Quaternion)=>void};
+export type DistrictScene={group:THREE.Group;obstacles:Bounds[];markers:Map<string,THREE.Group>;setFurnishing:(value:string)=>void;tick:(time:number,active?:string,cameraRotation?:THREE.Quaternion,tracked?:string)=>void};
 export function createDistrictScene(district:District):DistrictScene{
   const group=new THREE.Group();group.name='rb-district-'+district;
   const obstacles:Bounds[]=[],markers=new Map<string,THREE.Group>();
@@ -91,7 +91,7 @@ export function createDistrictScene(district:District):DistrictScene{
   }
   if(!cityGates)DISTRICTS[district].actions.forEach(portal);
   if(cityGates)group.userData.cityGates={count:cityGates.count,parts:cityGates.parts,draws:cityGates.draws};
-  return {group,obstacles,markers,setFurnishing:value=>{mat(palette.leather).color.setHex(value==='onyx'?0x26292e:value==='cognac'?0x92592f:0x275d48);},tick:(time,active,cameraRotation)=>{cityGates?.setActive(active);lightBeacons.forEach((lamp,i)=>lamp.material.color.setHex(Math.floor(time/8+i/2)%2===0?0x6fcd8a:0xdba85c));for(const [id,marker] of markers){const beacon=marker.children[2],title=marker.children[3];if(beacon){beacon.rotation.y=time*.7;beacon.position.y=.8+Math.sin(time*1.8)*.06;}if(title){title.visible=id===active;if(cameraRotation)title.quaternion.copy(cameraRotation);}}}};
+  return {group,obstacles,markers,setFurnishing:value=>{mat(palette.leather).color.setHex(value==='onyx'?0x26292e:value==='cognac'?0x92592f:0x275d48);},tick:(time,active,cameraRotation,tracked)=>{cityGates?.setActive(active??tracked);lightBeacons.forEach((lamp,i)=>lamp.material.color.setHex(Math.floor(time/8+i/2)%2===0?0x6fcd8a:0xdba85c));for(const [id,marker] of markers){const beacon=marker.children[2],title=marker.children[3];if(beacon){beacon.rotation.y=time*.7;beacon.position.y=.8+Math.sin(time*1.8)*.06;}if(title){title.visible=id===active;if(cameraRotation)title.quaternion.copy(cameraRotation);}}}};
 }
 export function moveWithinWorld(x:number,z:number,dx:number,dz:number,b:Bounds,obstacles:Bounds[]):[number,number]{
   return sweepWorld(x,z,dx,dz,b,obstacles);

@@ -428,3 +428,17 @@ import {cityGraphicsBudget,cityGraphicsMode,cityContactTexture} from '../apps/we
  map.dispose();
  console.log('City graphics: optional headroom, bounded mobile render extent and bounded contact shadow.');
 }
+
+import {cityBearing,cityMapPoint} from '../apps/web/src/features/avatar/world.city-wayfinder.ts';
+const origin={x:0,z:0}, cityNorth={x:0,z:-20};
+assert.equal(cityBearing(origin,cityNorth,0).bearing,'ahead');
+assert.equal(cityBearing(origin,cityNorth,Math.PI/2).bearing,'right');
+assert.equal(cityBearing(origin,cityNorth,-Math.PI/2).bearing,'left');
+assert.equal(cityBearing(origin,cityNorth,Math.PI).bearing,'behind');
+assert.equal(cityBearing(origin,cityNorth,Math.PI*2).bearing,'ahead');
+assert.equal(cityBearing(origin,cityNorth,0).distance,20);
+const mapBounds={minX:-6,maxX:6,minZ:-78,maxZ:6};
+assert.deepEqual(cityMapPoint({x:-100,z:100},mapBounds),{x:12,y:10});
+assert.deepEqual(cityMapPoint({x:100,z:-100},mapBounds),{x:188,y:44});
+assert.ok(cityMapPoint(cityNorth,mapBounds).x>cityMapPoint(origin,mapBounds).x);
+console.log('City wayfinder: heading wrap, avatar-relative direction, distance and map bounds passed.');
