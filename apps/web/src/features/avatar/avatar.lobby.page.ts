@@ -1,6 +1,6 @@
 import {renderScheduler} from '../../core/experience/render-scheduler';
 import * as THREE from 'three';
-import {automotiveShell,foliageGeometry,streetVehicleBody,streetLampLens} from './avatar.visual.assets';
+import {foliageGeometry,streetVehicleBody,streetVehicleCabin,streetLampLens,STREET_WHEELS} from './avatar.visual.assets';
 import {createCinematicSky,createGroundShade,glassGradient,updateSkyDaylight} from './avatar.cinematic.depth';
 import {createMobileWorldPacer,smoothPlayback} from './avatar.quality.v31';
 import {nextRenderScale} from './avatar.render.budget';
@@ -40,6 +40,10 @@ import './avatar.lobby.css';
 import './avatar.city.graphics.css';
 import {cityWayfinderMarkup,mountCityWayfinder} from './world.city-wayfinder';
 import './avatar.city-wayfinder.css';
+import {cityPowerMarkup,createCityPowerController,mountCityPowerDeck} from './world.city-powers';
+import {createCityPowerFx} from './world.city-power-fx';
+import './avatar.city-powers.css';
+import {createCityLocals} from './world.city-locals';
 
 type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | null };
 type Snapshot = {
@@ -220,18 +224,19 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   world.userData.parkedVehicleObstacles=carPositions.map(([x,z,yaw])=>parkedVehicleBounds(x,z,yaw));
   // Shared original automotive shell: curved longitudinal sections, no stock cube cabin.
   const bodyShells=[0,1,2].map(i=>streetVehicleBody(i,mobile));
-  const roofShell=automotiveShell([[-1.02,.58,.59,.71],[-.78,.63,.65,.91],[-.44,.67,.67,1.15],[.28,.67,.67,1.18],[.58,.64,.65,1.06],[.99,.59,.59,.72]],mobile?16:28);
-  const roofCap=automotiveShell([[-.52,.44,1.05,1.12],[-.32,.59,1.08,1.17],[.28,.60,1.09,1.20],[.48,.45,1.05,1.13]],mobile?12:24);
+  const roofShell=streetVehicleCabin(false,mobile);
+  const roofCap=streetVehicleCabin(true,mobile);
   const trimMat=new THREE.MeshStandardMaterial({color:0x191d20,roughness:.48,metalness:.32});
   const chrome=new THREE.MeshStandardMaterial({color:0xa8aeb2,roughness:.26,metalness:.8});
   const grilleGeo=new THREE.BoxGeometry(.91,.12,.055),mirrorGeo=new THREE.SphereGeometry(1,12,8),plateGeo=new THREE.BoxGeometry(.29,.12,.025);
   const plateMat=new THREE.MeshStandardMaterial({color:0xccc8b6,roughness:.66});
-  const wheelGeo=new THREE.CylinderGeometry(.29,.29,.20,22),rimGeo=new THREE.CylinderGeometry(.18,.18,.212,16);
+  const {track,axle,radius,width}=STREET_WHEELS;
+  const wheelGeo=new THREE.CylinderGeometry(radius,radius,width,mobile?16:24),rimGeo=new THREE.CylinderGeometry(.20,.20,width+.014,mobile?14:16);
   const hubGeo=new THREE.CylinderGeometry(.07,.07,.23,12),spokeGeo=new THREE.BoxGeometry(.023,.28,.022);
   const rimMat=new THREE.MeshStandardMaterial({color:0x8b9a9e,metalness:.82,roughness:.25}),headMat=new THREE.MeshBasicMaterial({color:0xffebc9}),tailMat=new THREE.MeshBasicMaterial({color:0xbe273b});
   world.userData.setVehicleDaylight=(daylight:number)=>{const levels=vehicleLampLevels(daylight);headMat.color.setHex(0xffebc9).multiplyScalar(levels.head);tailMat.color.setHex(0xbe273b).multiplyScalar(levels.tail);};
   const lampLenses=[-1,1].map(side=>({front:streetLampLens(false,side,mobile),rear:streetLampLens(true,side,mobile)}));
-  const spokeMatrices:THREE.Matrix4[]=[];const spokeDummy=new THREE.Object3D();let showcase:THREE.Group|undefined;
+  const spokeMatrices:THREE.Matrix4[]=[];const spokeDummy=new THREE.Object3D();
   const parts=new Map<THREE.BufferGeometry,{material:THREE.Material;matrices:THREE.Matrix4[]}>();
   carPositions.forEach(([x, z, rotation], index) => {
     const car = new THREE.Group();
@@ -244,20 +249,24 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
     car.add(cabin);car.add(new THREE.Mesh(roofCap,carMats[index%carMats.length]));
     const grille=new THREE.Mesh(grilleGeo,trimMat);grille.position.set(0,.40,1.76);car.add(grille);
     const plate=new THREE.Mesh(plateGeo,plateMat);plate.position.set(0,.40,-1.79);car.add(plate);
-    for(const side of [-1,1]){const mirror=new THREE.Mesh(mirrorGeo,carMats[index%carMats.length]);mirror.position.set(side*.86,.83,.52);mirror.scale.set(.14,.066,.11);car.add(mirror);}
-    for (const sx of [-.74, .74]) for (const sz of [-1.08, 1.08]) {
+    for(const side of [-1,1]){const mirror=new THREE.Mesh(mirrorGeo,carMats[index%carMats.length]);mirror.position.set(side*.86,.88,.49);mirror.scale.set(.14,.066,.11);car.add(mirror);}
+    for (const sx of [-track,track]) for (const sz of [-axle,axle]) {
       const wheel = new THREE.Mesh(wheelGeo, tire);
       wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(sx, .29, sz);
+      wheel.position.set(sx,radius,sz);
       car.add(wheel);const rim=new THREE.Mesh(rimGeo,rimMat);rim.rotation.z=Math.PI/2;rim.position.copy(wheel.position);car.add(rim);const hub=new THREE.Mesh(hubGeo,chrome);hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);car.add(hub);
-      for(let i=0;i<3;i++){spokeDummy.position.set(sx+Math.sign(sx)*.115,.29,sz);spokeDummy.rotation.set(i*Math.PI/3,0,0);spokeDummy.updateMatrix();const matrix=new THREE.Matrix4().makeRotationY(rotation);matrix.setPosition(x,0,z);spokeMatrices.push(matrix.multiply(spokeDummy.matrix));}
+      for(let i=0;i<3;i++){spokeDummy.position.set(sx+Math.sign(sx)*(width*.5+.015),radius,sz);spokeDummy.rotation.set(i*Math.PI/3,0,0);spokeDummy.updateMatrix();const matrix=new THREE.Matrix4().makeRotationY(rotation);matrix.setPosition(x,0,z);spokeMatrices.push(matrix.multiply(spokeDummy.matrix));}
     }
     for(const lenses of lampLenses){car.add(new THREE.Mesh(lenses.front,headMat),new THREE.Mesh(lenses.rear,tailMat));}
-    addShade(x,.011,z,2.55,4.15);car.position.set(x, 0, z);
+    addShade(x,.011,z,2.55,4.15);
+    // A compact patch under each tire joins it to the pavement using the
+    // existing contact-shade batch. Parked cars stay in the same envelope.
+    const cy=Math.cos(rotation),sy=Math.sin(rotation);
+    for(const dx of [-track,track])for(const dz of [-axle,axle])addShade(x+dx*cy+dz*sy,.014,z+dz*cy-dx*sy,.51,.68);
+    car.position.set(x, 0, z);
     car.rotation.y = rotation;
-    // Keep the first car independent for its optional high-detail replacement.
-    if(index===0)showcase=car;
-    else {
+    // Keep the foreground vehicle intact; batch shared parts on the others.
+    if(index!==0){
       car.updateMatrix();
       for(const part of [...car.children]){
         if(!(part instanceof THREE.Mesh)||part.castShadow||Array.isArray(part.material)||part.material.transparent||part.geometry===roofCap||part.geometry===mirrorGeo)continue;
@@ -275,8 +284,6 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   world.userData.batchedParts=poles.length+arms.length+bulbs.length+Array.from(parts.values()).reduce((n,e)=>n+e.matrices.length,0);
   world.userData.partBatches=3+parts.size;
   const spokes=new THREE.InstancedMesh(spokeGeo,trimMat,spokeMatrices.length);spokeMatrices.forEach((m,i)=>spokes.setMatrixAt(i,m));spokes.instanceMatrix.needsUpdate=true;spokes.computeBoundingSphere();world.add(spokes);
-  let detailedAttempted=false;
-  world.userData.tryDetailedVehicle=async()=>{if(detailedAttempted||signal.aborted||!showcase)return;detailedAttempted=true;world.userData.vehicleStatus='checking';try{const {loadDetailedVehicle,disposeDetailedVehicle}=await import('./avatar.world.vehicle');const model=await loadDetailedVehicle(signal,mobile);if(!model){world.userData.vehicleStatus='fallback';return;}if(signal.aborted){disposeDetailedVehicle(model);return;}const holder=new THREE.Group();holder.position.copy(showcase.position);holder.rotation.copy(showcase.rotation);holder.add(model);world.add(holder);showcase.visible=false;const hiddenMatrix=new THREE.Matrix4().makeScale(0,0,0);for(let i=0;i<12&&i<spokeMatrices.length;i++)spokes.setMatrixAt(i,hiddenMatrix);spokes.instanceMatrix.needsUpdate=true;world.userData.vehicleStatus='detailed';}catch{world.userData.vehicleStatus='fallback';}};
   const occlusion=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),shades.length);shades.forEach((m,i)=>occlusion.setMatrixAt(i,m));occlusion.instanceMatrix.needsUpdate=true;occlusion.computeBoundingSphere();world.add(occlusion);
   world.traverse(obj=>{if(obj===sky||obj===world)return;obj.updateMatrix();obj.matrixAutoUpdate=false;});
   scene.add(world);
@@ -293,7 +300,7 @@ export async function mount(): Promise<void> {
   let parkedAvatar: SkinnedAvatarRuntime | null = null;
   let world: THREE.Group | null = null;
   let transition:ReturnType<typeof createTransitionFx>|undefined;let graphicsFailed=false;let stopFrames=()=>{};let syncFrames=()=>{};
-  let phoneLimit=640,playbackRate=1;let renderScale=1,averageFrame=32,frameSamples=0,lastAdapt=0,lastTelemetry=0;let resize = () => {};let observer:ResizeObserver|undefined;let worldVisibility:IntersectionObserver|undefined;let worldVisible=true;let stopExperience=()=>{};let stopLife=()=>{};
+  let phoneLimit=640,playbackRate=1;let renderScale=1,averageFrame=32,frameSamples=0,lastAdapt=0,lastTelemetry=0;let resize = () => {};let observer:ResizeObserver|undefined;let worldVisibility:IntersectionObserver|undefined;let worldVisible=true;let stopExperience=()=>{};let stopLife=()=>{};let cityLocals:ReturnType<typeof createCityLocals>|null=null;
   const abort = new AbortController();
   const isCurrent = () => !disposed && root.dataset.pageEpoch === epoch && root.dataset.pageOwner === OWNER;
 
@@ -305,7 +312,7 @@ export async function mount(): Promise<void> {
     window.removeEventListener('resize', resize);observer?.disconnect();worldVisibility?.disconnect();
     if (avatarRuntime) disposeSkinnedAvatar(avatarRuntime);
     if (parkedAvatar) disposeSkinnedAvatar(parkedAvatar);
-    transition?.dispose();if (world) disposeObject(world);
+    transition?.dispose();cityLocals?.dispose();if (world) disposeObject(world);
     lightMap?.dispose();renderer?.dispose();renderer?.forceContextLoss();
     const host = window as CleanupHost;
     if (host.__rbPageCleanup === cleanup) host.__rbPageCleanup = null;
@@ -339,7 +346,7 @@ export async function mount(): Promise<void> {
   const deceleration=boundedMotion(controller.deceleration,16,3,30);
   const turnSpeed=boundedMotion(controller.turn_speed,8,2,16);
 
-  root.innerHTML = `<main class="al-shell" data-district="${district}"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}${district==='city'?'<small class="al-lobby-kicker al-city-kicker">MONEY ROAD / WORLD DISTRICT</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary>${district==='city'?cityGraphicsMarkup:''}<div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas" aria-label="${esc(definition.title)} 3D view"></canvas>${district==='city'?`${cityWayfinderMarkup}<button class="al-gate-enter" id="alGateEnter" type="button" hidden disabled>Enter district</button>`:''}<div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div><div class="actions" aria-label="Character actions"><button type="button" data-action="jump" title="Jump">Jump</button><button type="button" data-action="run" aria-pressed="false" title="Toggle sprint">Sprint</button><button type="button" data-action="power" title="Power pose">Power</button><button type="button" data-action="idle" title="Reset movement">Reset</button></div></div></section>${district==='city'?cityLobbyMarkup():''}<section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">${district==='city'?'WALK TO A GATE':'MOVE TO A MARKER'}</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`${district!=='city'?'<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p>':''}${district==='city'?'<p>Open City map in the 3D view to set a waypoint.</p>':`<p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
+  root.innerHTML = `<main class="al-shell" data-district="${district}"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}${district==='city'?'<small class="al-lobby-kicker al-city-kicker">MONEY ROAD / WORLD DISTRICT</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary>${district==='city'?cityGraphicsMarkup:''}<div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas" aria-label="${esc(definition.title)} 3D view"></canvas>${district==='city'?`${cityWayfinderMarkup}${cityPowerMarkup}<button class="al-gate-enter" id="alGateEnter" type="button" hidden disabled>Enter district</button>`:''}<div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div><div class="actions" aria-label="Character actions"><button type="button" data-action="jump" title="Jump">Jump</button><button type="button" data-action="run" aria-pressed="false" title="Toggle sprint">Sprint</button>${district==='city'?'<button type="button" data-action="power" aria-expanded="false" aria-controls="alPowerDeck">Powers</button>':'<button type="button" data-action="power" title="Power pose">Power</button>'}<button type="button" data-action="idle" title="Reset movement">Reset</button></div></div></section>${district==='city'?cityLobbyMarkup():''}<section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">${district==='city'?'WALK TO A GATE':'MOVE TO A MARKER'}</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`${district!=='city'?'<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p>':''}${district==='city'?'<p>Open City map in the 3D view to set a waypoint. Street locals are part of the scene, separate from people who join the lobby.</p>':`<p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
 
   const worldStatus=root.querySelector<HTMLElement>('#alWorldStatus')!;
   const interaction=root.querySelector<HTMLButtonElement>('#alInteract')!;
@@ -407,6 +414,7 @@ export async function mount(): Promise<void> {
   world=district==='city'?addStreetWorld(scene,abort.signal,mobile):new THREE.Group();if(district!=='city')scene.add(world);
   const districtScene=createDistrictScene(district);world.add(districtScene.group);
   if(district==='city'){const gates=districtScene.group.userData.cityGates;canvas.dataset.rbGateCount=String(gates?.count??0);canvas.dataset.rbGateDraws=String(gates?.draws??0);canvas.dataset.rbGateParts=String(gates?.parts??0);}if(district==='city'&&Array.isArray(world.userData.parkedVehicleObstacles))districtScene.obstacles.push(...world.userData.parkedVehicleObstacles);
+  if(district==='city'){cityLocals=createCityLocals({mobile,constrained:device.constrained,bounds:definition.bounds,obstacles:districtScene.obstacles});world.add(cityLocals.group);}
   let experience=getExperience();
   const cityLight=(now:Date)=>{const hour=now.getHours()+now.getMinutes()/60;return Math.max(.18,Math.sin((hour-6)/12*Math.PI));};
   let lastCityLight=0;const applyExperience=(value:Experience)=>{experience=value;const mode=resolveVisual(value.visual,'avatar');canvas.dataset.rbVisualMode=mode;canvas.dataset.rbBehaviorMode=value.behavior;
@@ -457,6 +465,17 @@ export async function mount(): Promise<void> {
   let verticalVelocity = 0;
   let grounded = true;
   let powerTimer = 0;
+  const cityPowers=district==='city'?createCityPowerController():null;
+  const powerFx=cityPowers?createCityPowerFx(device.constrained,mobile):null;
+  if(powerFx){world.add(powerFx.group);canvas.dataset.rbCityPowerBudget=String(powerFx.size);}
+  const powerDeck=cityPowers?mountCityPowerDeck(root,id=>{
+    if(graphicsFailed||disposed||!avatarRuntime||!cityPowers.start(id,grounded))return false;
+    if(id==='flight'||id==='air'){grounded=false;verticalVelocity=id==='air'?Math.min(9,Math.max(jumpForce*1.34,Math.sqrt(2*gravity*1.95))):0;}
+    else if(id!=='speed')powerTimer=.64;
+    return true;
+  },abort.signal):null;
+  const endPowers=()=>{cityPowers?.end();powerTimer=0;powerDeck?.close();powerFx?.hide();};
+
   let activePointer:number|null=null;
   const velocity = new THREE.Vector3();
   const verticalAxis=new THREE.Vector3(0,1,0);
@@ -492,8 +511,8 @@ export async function mount(): Promise<void> {
   const triggerJump=()=>{if(!grounded||graphicsFailed||disposed)return;powerTimer=0;grounded=false;verticalVelocity=jumpForce;};
   const keys=new Set<string>();const updateKeys=()=>{if(activePointer!==null)return;joyX=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));joyY=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));};
   window.addEventListener('keydown',e=>{if((e.target as HTMLElement)?.matches('input,textarea,select,button'))return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys.add(k);updateKeys();}if(k==='shift')keyboardSprint=true;if((k===' '||k==='spacebar')&&!e.repeat){e.preventDefault();triggerJump();}if(k==='e'&&activeAction&&!e.repeat){e.preventDefault();interaction.click();}},{signal:abort.signal});
-  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);powerTimer=0;transition?.stop();};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
-  interaction.onclick=()=>{if(!activeAction||!avatarRuntime)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
+  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='shift')keyboardSprint=false;if(keys.delete(e.key.toLowerCase()))updateKeys();},{signal:abort.signal});const clearInput=()=>{keys.clear();keyboardSprint=false;release();velocity.set(0,0,0);endPowers();transition?.stop();};window.addEventListener('blur',clearInput,{signal:abort.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();},{signal:abort.signal});
+  interaction.onclick=()=>{if(!activeAction||!avatarRuntime||cityPowers?.flying||cityPowers?.landing)return;const a=nearbyAction(definition.actions,avatarRuntime.root.position.x,avatarRuntime.root.position.z);if(!a||a.id!==activeAction.id)return;if(a.effect==='lighting'){if(residenceSaving)return;residence={...residence,lighting:evening?'daylight':'evening'};applyResidence();const light=root.querySelector<HTMLSelectElement>('#rbResidenceLighting');if(light)light.value=residence.lighting;const status=root.querySelector<HTMLElement>('#rbResidenceStatus');if(status)status.textContent='Unsaved lighting preview • use Save Residence';interaction.textContent=evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING';}else if(a.href)location.assign(a.href);};
 
   root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
     button.onclick = () => {
@@ -503,12 +522,15 @@ export async function mount(): Promise<void> {
         sprint = !sprint;
         button.classList.toggle('active', sprint);button.setAttribute('aria-pressed',String(sprint));
       }
-      if(action==='power'&&grounded){powerTimer=2.4;}
+      if(action==='power'){
+        if(cityPowers){if(cityPowers.flying)cityPowers.end();else powerDeck?.toggle();}
+        else if(grounded)powerTimer=2.4;
+      }
       if (action === 'idle') {
         joyX = 0;
         joyY = 0;
         sprint = false;keyboardSprint=false;
-        powerTimer = 0;
+        endPowers();
         velocity.set(0, 0, 0);
         const sprintButton=root.querySelector<HTMLButtonElement>('[data-action="run"]');sprintButton?.classList.remove('active');sprintButton?.setAttribute('aria-pressed','false');release();keys.clear();
       }
@@ -543,7 +565,6 @@ export async function mount(): Promise<void> {
   const skyDome=world.getObjectByName('rb-cinematic-sky');
   canvas.dataset.rbStaticParts=String(world.userData.batchedParts??0);
   canvas.dataset.rbStaticBatches=String(world.userData.partBatches??0);
-  let vehicleStarted=false;
   const loop = (now=0) => {
     if (disposed || graphicsFailed || !avatarRuntime || !renderer || document.hidden || !worldVisible) return;if(lastFrame&&now-lastFrame<frameInterval)return;
     const interval=lastFrame?now-lastFrame:0;lastFrame=now;if(interval>0&&interval<250){averageFrame+=(interval-averageFrame)*.08;frameSamples++;}
@@ -553,19 +574,21 @@ export async function mount(): Promise<void> {
     const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);cameraYaw=smoothWorldHeading(cameraYaw,requestedYaw,dt,reducedFx.matches);
     try{
     if(!reducedFx.matches)world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
-    if(!vehicleStarted&&cityMode!=='smooth'&&!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){vehicleStarted=true;void world?.userData.tryDetailedVehicle?.();}
+    cityPowers?.tick(dt);
     const input=radialInput(joyX,joyY),inputMagnitude=input.magnitude;
     const moving=inputMagnitude>0;
     if(moving)powerTimer=0;
-    const sprinting=sprint||keyboardSprint;const nominal=avatarRuntime.locomotionSpeed?.[sprinting?'run':'walk']??(sprinting?3.8:1.9);
-    const topSpeed=Math.min(sprinting?sprintSpeed:moveSpeed,nominal*1.28);
+    const sprinting=sprint||keyboardSprint||cityPowers?.speed===true;const nominal=avatarRuntime.locomotionSpeed?.[sprinting?'run':'walk']??(sprinting?3.8:1.9);
+    const normalSpeed=Math.min(sprinting?sprintSpeed:moveSpeed,nominal*1.28);
+    const topSpeed=cityPowers?.speed?Math.min(8.8,normalSpeed*1.66):cityPowers?.flying?3.7:normalSpeed;
 
     desiredVelocity.set(input.x,0,input.y).applyAxisAngle(verticalAxis,cameraYaw).multiplyScalar(topSpeed);
     const rate=moving?acceleration:deceleration,stepX=dampedTravel(velocity.x,desiredVelocity.x,rate,dt),stepZ=dampedTravel(velocity.z,desiredVelocity.z,rate,dt);velocity.set(stepX.velocity,0,stepZ.velocity);
     const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,stepX.travel,stepZ.travel,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
     if(Math.abs(nx-ox-stepX.travel)>1e-5)velocity.x=0;if(Math.abs(nz-oz-stepZ.travel)>1e-5)velocity.z=0;
     const actualSpeed=Math.hypot(nx-ox,nz-oz)/Math.max(dt,.001);
-    const nearby=nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):(district==='city'?'WALK TO A GATE':'MOVE TO A MARKER');if(gateEnter){gateEnter.disabled=!nearby;gateEnter.hidden=!nearby;if(nearby)gateEnter.textContent='Enter '+nearby.label;canvas.dataset.rbActiveGate=nearby?.id??'';}}
+    cityLocals?.tick(dt,now,nx,nz,reducedFx.matches);
+    const nearby=cityPowers?.flying||cityPowers?.landing?undefined:nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):(district==='city'?'WALK TO A GATE':'MOVE TO A MARKER');if(gateEnter){gateEnter.disabled=!nearby;gateEnter.hidden=!nearby;if(nearby)gateEnter.textContent='Enter '+nearby.label;canvas.dataset.rbActiveGate=nearby?.id??'';}}
     if (actualSpeed > .11) {
       if (canvas.dataset.rbMoved!=='true') canvas.dataset.rbMoved='true';
       const targetYaw = Math.atan2(nx-ox,nz-oz);
@@ -573,20 +596,25 @@ export async function mount(): Promise<void> {
       const deltaYaw=Math.atan2(Math.sin(targetYaw-avatarRuntime.root.rotation.y),Math.cos(targetYaw-avatarRuntime.root.rotation.y));avatarRuntime.root.rotation.y+=deltaYaw*turnBlend;
     }
 
-    if (!grounded) {
+    if (cityPowers?.flying||cityPowers?.landing) {
+      position.y=cityPowers.vertical(position.y,dt);
+      grounded=position.y===0&&!cityPowers.flying;
+      if(grounded)fireFx('landing');
+    } else if (!grounded) {
       const flight=advanceJump(avatarRuntime.root.position.y,verticalVelocity,gravity,dt);avatarRuntime.root.position.y=flight.height;verticalVelocity=flight.velocity;grounded=flight.grounded;if(grounded)fireFx('landing');
     }
 
     powerTimer = Math.max(0, powerTimer - dt);
     const nextMotion=chooseWorldMotion(grounded,powerTimer,actualSpeed,sprinting,avatarRuntime.locomotionSpeed?.walk??1.1,activeMotion);
     if (nextMotion !== activeMotion) {
-      activeMotion = nextMotion;if(nextMotion==='power')fireFx('power');
+      activeMotion = nextMotion;if(nextMotion==='power'&&!cityPowers)fireFx('power');
       setAvatarMotion(avatarRuntime, nextMotion,nextMotion==='idle'?.26:nextMotion==='jump'?.12:.24);
       if(experience.behavior!=='manual')avatarRuntime.expression?.(nextMotion==='power'?'confident':nextMotion==='jump'?'surprised':nextMotion==='run'?'focused':'neutral');
       if(experience.behavior==='guided')root.querySelector<HTMLElement>('#alGuide')!.textContent=nextMotion==='run'?'Sprint active. Release sprint to walk.':nextMotion==='jump'?'Landing returns you to movement.':nextMotion==='power'?'Pose active. You remain in control.':nextMotion==='walk'?'Explore the district or enter Worlds.':'Choose a direction or open Worlds.';
     }
     if(nextMotion==='walk'||nextMotion==='run'){const strideSpeed=avatarRuntime.locomotionSpeed?.[nextMotion]??(nextMotion==='run'?3.8:1.9);playbackRate=smoothPlayback(playbackRate,THREE.MathUtils.clamp(actualSpeed/strideSpeed,.12,1.45),dt);avatarRuntime.currentAction?.setEffectiveTimeScale(playbackRate);}else if(nextMotion==='jump'&&avatarRuntime.currentAction){avatarRuntime.currentAction.setEffectiveTimeScale(THREE.MathUtils.clamp(avatarRuntime.currentAction.getClip().duration/Math.max(.3,2*jumpForce/gravity),.6,2));}
     if(nextMotion==='idle')playbackRate=1;
+    if(cityPowers){const flightLean=cityPowers.flying&&!reducedFx.matches?Math.min(.24,actualSpeed*.073):0;avatarRuntime.root.rotation.x+= (flightLean-avatarRuntime.root.rotation.x)*(-Math.expm1(-8*dt));}
     avatarRuntime.lookAt?.(experience.behavior!=='manual'&&activeMotion==='idle'?camera.position:null);
     feet.restore();updateSkinnedAvatar(avatarRuntime, dt);feet.apply(grounded&&(nextMotion==='walk'||nextMotion==='run'||nextMotion==='idle'));
 
@@ -608,6 +636,19 @@ export async function mount(): Promise<void> {
       }
     }
     camera.lookAt(cameraLook);
+    if(cityPowers&&powerDeck&&powerFx){
+      const effect=cityPowers.active;
+      if(effect)powerFx.tick(effect.power,effect.age,position,avatarRuntime.root.rotation.y,reducedFx.matches);
+      else if(powerFx.group.visible)powerFx.hide();
+      const powerState=effect?.power.id??(cityPowers.landing?'landing':cityPowers.cooling?'recovering':'ready');
+      if(canvas.dataset.rbCityPower!==powerState){
+        canvas.dataset.rbCityPower=powerState;powerDeck.setFlight(cityPowers.flying);
+        powerDeck.setCue(cityPowers.flying?'Flight · steer with the stick or tap Land':cityPowers.landing?'Landing…':cityPowers.cooling?'Power recharging…':effect?.power.id==='speed'?'Speed · move to use the boost':effect?effect.power.label+' active':'');
+      }
+      // Local-only diagnostics: do not publish effects to existing presence.
+      if(effect||cityPowers.landing||canvas.dataset.rbCityPowerHeight!=='0.00')canvas.dataset.rbCityPowerHeight=position.y.toFixed(2);
+      if(cityPowers.speed)canvas.dataset.rbCityPowerSpeed=actualSpeed.toFixed(2);
+    }
 
     districtScene.tick(now/1000,activeAction?.id,camera.quaternion,cityWayfinder?.targetId);presence.tick(dt,now/1000);
     cityWayfinder?.tick(now,position,cameraYaw,activeAction?.id);
@@ -615,7 +656,7 @@ export async function mount(): Promise<void> {
     if(skyDome)skyDome.position.copy(camera.position);
     if(!mobile){sun.position.set(position.x-9,9,position.z+6);sun.target.position.set(position.x,0,position.z);sun.target.updateMatrixWorld();}
     transition?.tick(dt,reducedFx.matches);const effectState=transition?.active?'active':'idle';if(canvas.dataset.rbTransitionFx!==effectState)canvas.dataset.rbTransitionFx=effectState;
-    renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbFrameInterval=String(frameInterval);canvas.dataset.rbMotion=activeMotion;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=world.userData.vehicleStatus??'fallback';}
+    renderer.render(scene, camera);drawCost+=.12*(performance.now()-drawStarted-drawCost);if(canvas.dataset.rbRenderState!=='frame-rendered'||now-lastRenderTelemetry>=1000){lastRenderTelemetry=now;canvas.dataset.rbFrameInterval=String(frameInterval);canvas.dataset.rbMotion=activeMotion;canvas.dataset.rbDrawCalls=String(renderer.info.render.calls);canvas.dataset.rbTriangles=String(renderer.info.render.triangles);canvas.dataset.rbResolution=canvas.width+'×'+canvas.height;canvas.dataset.rbRenderState='frame-rendered';canvas.dataset.rbDistrict=district;canvas.dataset.rbVehicleAsset=district==='city'?'native-street':'none';}
     }catch(error){failure('Graphics stopped. Saved appearance is unchanged.');console.warn('[Avatar Lobby]',error);}
   };
   if(district==='personal'){

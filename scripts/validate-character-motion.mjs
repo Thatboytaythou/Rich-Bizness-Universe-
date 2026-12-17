@@ -442,3 +442,29 @@ assert.deepEqual(cityMapPoint({x:-100,z:100},mapBounds),{x:12,y:10});
 assert.deepEqual(cityMapPoint({x:100,z:-100},mapBounds),{x:188,y:44});
 assert.ok(cityMapPoint(cityNorth,mapBounds).x>cityMapPoint(origin,mapBounds).x);
 console.log('City wayfinder: heading wrap, avatar-relative direction, distance and map bounds passed.');
+
+import {CITY_POWERS,FLIGHT_CEILING,createCityPowerController} from '../apps/web/src/features/avatar/world.city-powers.ts';
+assert.equal(new Set(CITY_POWERS.map(power=>power.id)).size,8);
+for(const power of CITY_POWERS){
+ const control=createCityPowerController();
+ assert.equal(control.start(power.id,false),false,'no activation in the air');
+ assert.equal(control.start(power.id,true),true);
+ assert.equal(control.start('earth',true),false,'no stacking');
+ assert.equal(control.speed,power.id==='speed');
+ assert.equal(control.flying,power.id==='flight');
+ for(let frame=0;frame<700;frame++)control.tick(1/60);
+ assert.equal(control.active,null,'bounded power duration');
+}
+for(const dt of [1/30,1/60,1/120]){
+ const control=createCityPowerController();
+ assert.ok(control.start('flight',true));
+ let y=0;
+ for(let time=0;time<2.1;time+=dt){control.tick(dt);y=control.vertical(y,dt);}
+ near(y,FLIGHT_CEILING);
+ control.end();assert.ok(control.landing);
+ assert.equal(control.start('speed',true),false,'no boost during landing');
+ for(let time=0;time<2;time+=dt){control.tick(dt);y=control.vertical(y,dt);}
+ assert.equal(y,0);assert.equal(control.landing,false);
+ assert.equal(control.start('speed',true),true,'can use another power after landing');
+}
+console.log('City powers: eight bounded profiles, no stacking, capped flight and smooth landing passed.');

@@ -1,0 +1,15 @@
+#app .al-power-deck{position:absolute;z-index:6;inset:auto 7px 7px;margin:auto;width:min(540px,calc(100% - 14px));max-height:calc(100% - 10px);overflow:auto;overscroll-behavior:contain;border:1px solid #b1dbc1a0;border-radius:14px;background:#0a1d25fa;color:#f5fff8;padding:9px;box-shadow:0 9px 24px #050b12bd}
+#app .al-power-deck header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:auto;margin:0;padding:0 0 7px;border:0}
+#app .al-power-deck header strong{display:block;font:700 18px Georgia,serif}
+#app .al-power-deck header small{display:block;color:#d5bd8f;font:750 9px system-ui;letter-spacing:.07em;margin-bottom:3px}
+#app .al-power-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#app .al-power-deck button{min-height:44px;border:1px solid #709d8b96;border-radius:8px;color:#f2fff8;background:#152f37;text-align:left;padding:4px 7px;font:700 12px/1.13 system-ui}
+#app .al-power-grid button{display:flex;align-items:center;gap:7px;min-width:0;border-left:3px solid var(--ability)}
+#app .al-power-grid button>span:first-child{font-size:16px;color:var(--ability);width:16px;flex:none;text-align:center}
+#app .al-power-grid button small{display:block;margin-top:3px;color:#b8d5ca;font:500 10px/1.15 system-ui;overflow-wrap:anywhere}
+#app .al-power-deck button:focus-visible{outline:2px solid #ffe2ae;outline-offset:1px}
+#app .al-power-deck p{font:500 10px/1.2 system-ui;margin:6px 0 0;color:#c6dcd0}
+#app .al-power-cue{position:absolute;z-index:3;left:8px;bottom:7px;max-width:calc(100% - 16px);margin:0;padding:5px 8px;border-radius:6px;background:#0b2027f0;color:#e3fff0;font:700 11px/1.25 system-ui;pointer-events:none}
+#app .al-stage:has(.al-gate-enter:not([hidden])) .al-power-cue{bottom:65px}
+#app :is(.al-power-deck,.al-power-cue)[hidden]{display:none!important}
+@media(orientation:landscape) and (max-height:520px){#app .al-power-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

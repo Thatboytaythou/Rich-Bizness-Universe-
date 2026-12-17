@@ -57,18 +57,18 @@ assert.ok(smoothPlayback(1,1.4,.033)>1&&smoothPlayback(1,1.4,.033)<1.4);
 const chainMat=new THREE.MeshStandardMaterial(),chain=crownChain(chainMat);assert.equal(chain.count,34);assert.ok(Number.isFinite(chain.boundingSphere.radius));chain.dispose();chain.geometry.dispose();chainMat.dispose();
 const sourceVehicle=new THREE.Group(),vehicleMat=new THREE.MeshStandardMaterial();for(const x of [-1,1]){const panel=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.8),vehicleMat);panel.position.set(x,.6,0);sourceVehicle.add(panel);}
 const mergedVehicle=mergeStaticVehicle(sourceVehicle,true);assert.equal(mergedVehicle.children.length,1);assert.equal(mergedVehicle.userData.rbVehicleTriangles,24);mergedVehicle.updateMatrixWorld(true);const vehicleBounds=new THREE.Box3().setFromObject(mergedVehicle);assert.ok(Math.abs(vehicleBounds.getSize(new THREE.Vector3()).z-3.55)<.01);assert.ok(Math.abs(vehicleBounds.min.y)<.01);disposeDetailedVehicle(mergedVehicle);sourceVehicle.traverse(o=>{if(o.isMesh)o.geometry.dispose();});
-assert.match(graphics,/fitQuality!=='detail'/);assert.match(lobby,/tryDetailedVehicle/);assert.match(source,/Enhanced • up to 75k/);
+assert.match(graphics,/fitQuality!=='detail'/);assert.doesNotMatch(lobby,/tryDetailedVehicle/);assert.match(lobby,/native-street/);assert.match(source,/Enhanced • up to 75k/);
 console.log('V31: mobile safe startup and enhanced limits, bounded animation rate, original chain geometry, merged vehicle fit and fallback paths verified');
 
 assert.match(graphics,/mobile\?pacer.state\(\).interval:16/);assert.match(source,/upperArm:'80',forearm:'60',thigh:'60'/);assert.match(source,/1\.0\.0-foundation/);
 
 import {oneShotActive} from '../apps/web/src/features/avatar/avatar.energy.motion.ts';
-import {streetVehicleBody} from '../apps/web/src/features/avatar/avatar.visual.assets.ts';
+import {streetVehicleBody,streetVehicleCabin,STREET_WHEELS} from '../apps/web/src/features/avatar/avatar.visual.assets.ts';
 assert.equal(oneShotActive({paused:false,time:.9,getClip:()=>({duration:1})}),true);
 assert.equal(oneShotActive({paused:true,time:.9,getClip:()=>({duration:1})}),false);
 assert.equal(oneShotActive({paused:false,time:1,getClip:()=>({duration:1})}),false);
 assert.equal(oneShotActive(null),false);
-const silhouettes=[0,1,2].map(i=>streetVehicleBody(i,true));assert.notDeepEqual([...silhouettes[0].attributes.position.array],[...silhouettes[1].attributes.position.array]);assert.notDeepEqual([...silhouettes[0].attributes.position.array],[...silhouettes[2].attributes.position.array]);for(const shell of silhouettes){assert.equal(shell.attributes.position.count,136);assert.ok(shell.attributes.normal.array.every(Number.isFinite));shell.dispose();}
+const silhouettes=[0,1,2].map(i=>streetVehicleBody(i,true));assert.notDeepEqual([...silhouettes[0].attributes.position.array],[...silhouettes[1].attributes.position.array]);assert.notDeepEqual([...silhouettes[0].attributes.position.array],[...silhouettes[2].attributes.position.array]);for(const shell of silhouettes){assert.ok(shell.attributes.position.count<=250);assert.ok(shell.index.count/3<480);assert.ok(shell.attributes.normal.array.every(Number.isFinite));assert.ok(shell.boundingBox.min.x>=-.96&&shell.boundingBox.max.x<=.96&&shell.boundingBox.min.z>=-1.9&&shell.boundingBox.max.z<=1.9);shell.dispose();}
 assert.match(lobby,/const laneDashes=new THREE.InstancedMesh/);assert.match(lobby,/renderer.setPixelRatio\(1\)/);assert.doesNotMatch(lobby,/sampleTime \+= dt/);assert.match(graphics,/oneShotActive\(runtime\?\.currentAction\)/);
 console.log('V34: animation-clock completion, distinct original car silhouettes, instanced lane markings and one render resolution controller verified');
 
@@ -162,3 +162,9 @@ assert.match(hdSource,/pos\.array\.byteLength<=524288/);
 assert.match(hdSource,/clearFormalCuff\(privateGeometry,\[\.\.\.used\],formalCuffJoints\(mesh,bones\)\)/);
 assert.ok(!graphics.includes('__rbCuffProbe'),'Local inspection instrumentation must not ship.');
 console.log('Formal cuff repair applies once to the exact outfit/shoe pair, with a position-only byte cap.');
+
+// Roof height, visible tires and parking collision dimensions remain coherent.
+const streetGlass=streetVehicleCabin(false,true),streetRoof=streetVehicleCabin(true,true);
+for(const cabin of [streetGlass,streetRoof]){cabin.computeBoundingBox();assert.ok(cabin.boundingBox.max.y>=1.29&&cabin.boundingBox.max.y<=1.40);assert.ok(cabin.index.count/3<250);cabin.dispose();}
+assert.ok(STREET_WHEELS.track+STREET_WHEELS.width*.5<.96);
+assert.ok(STREET_WHEELS.axle+STREET_WHEELS.radius<1.9);
