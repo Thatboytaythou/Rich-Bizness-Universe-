@@ -1,7 +1,10 @@
+import {creatorBasics,moneyBoundary,startHereUrl,xpBasics,xpMoneyBoundary} from '../../core/onboarding/start-here';
 import './avatar.tokyo-guide.css';
 
 type GuideReply={text:string;label?:string;href?:string};
 const guide={
+  xp:{text:xpBasics+' '+xpMoneyBoundary,label:'Open the starter guide',href:startHereUrl},
+  earnings:{text:creatorBasics+' '+moneyBoundary,label:'Open Creator Money',href:'/creator.html?lane=money'},
   relay:{text:'Start the Money Road Relay, cross the three checkpoints in order, then land inside the finish ring. Flying over it won’t count. Your best time stays in this browser.',label:'Find the relay',href:'#rbMoneyRoadRelay'},
   delivery:{text:'Tap Start delivery and follow the City Map to the Money Road vendor. Pick up the parcel on foot, enter the Creative District gate and deliver it at the recording console.',label:'Find Studio Delivery',href:'#rbMoneyRoadDelivery'},
   social:{text:'Tap Join public lobby to share your position with other signed-in members. To talk, open City chat and tap Join chat. Street locals are simulated, not other players.',label:'Find City Lobby',href:'#alCityLobby'},
@@ -16,6 +19,8 @@ const guide={
 } satisfies Record<string,GuideReply>;
 const routes:[RegExp,keyof typeof guide][]=[
   [/\b(coming soon|coming next|roadmap|when.*(release|launch)|future|plans|next upgrade)\b/,'upcoming'],
+  [/\b(earn\w* money|mak\w* money|monetiz\w*|monetis\w*|payout\w*|revenue|creator money|withdraw\w*)\b/,'earnings'],
+  [/\b(xp|rich level|level up|rich points|coins)\b/,'xp'],
   [/\b(relay|checkpoint|race|finish ring|best time)\b/,'relay'],
   [/\b(deliver\w*|vendor|parcel|mission|recording console)\b/,'delivery'],
   [/\b(lag\w*|slow|graphics|performance|freeze|freez\w+|jumpy|stutter\w*|sharper|fps)\b/,'performance'],
@@ -30,7 +35,7 @@ const routes:[RegExp,keyof typeof guide][]=[
 export function tokyoReply(question:string):GuideReply{
  const input=question.normalize('NFKC').toLowerCase().trim();
  const match=routes.find(([pattern])=>pattern.test(input));
- return match?guide[match[1]]:{text:'I don’t have an answer for that yet. Ask about the City, avatar, uploads, account settings, what’s new, or coming soon.'};
+ return match?guide[match[1]]:{text:'I don’t have an answer for that yet. Ask about XP, creator earnings, the City, avatars, uploads, or what’s new.'};
 }
 
 export function mountTokyoGuide(trigger:HTMLButtonElement,signal:AbortSignal,onOpen:(open:boolean)=>void){
@@ -41,7 +46,7 @@ export function mountTokyoGuide(trigger:HTMLButtonElement,signal:AbortSignal,onO
  dialog.innerHTML=`
   <div class="rb-tokyo-head"><span class="rb-tokyo-mark" aria-hidden="true">✦</span><div><small>MONEY ROAD · CITY GUIDE</small><h2 id="rbTokyoTitle">Tokyo</h2></div><button type="button" data-tokyo-close aria-label="Close Tokyo guide" autofocus>✕</button></div>
   <p class="rb-tokyo-intro" id="rbTokyoPrivacy">Ask about Rich Bizness. This guide uses built-in answers and keeps your questions on this screen.</p>
-  <div class="rb-tokyo-quick" role="group" aria-label="Quick questions"><button type="button">How do I run the relay?</button><button type="button">Join the City lobby</button><button type="button">What’s new?</button><button type="button">Coming soon</button></div>
+  <div class="rb-tokyo-quick" role="group" aria-label="Quick questions"><button type="button">How do I run the relay?</button><button type="button">Join the City lobby</button><button type="button">What’s new?</button><button type="button">Coming soon</button><button type="button">How does XP work?</button><button type="button">How can I make money?</button></div>
   <ol class="rb-tokyo-log" role="log" aria-label="Tokyo answers"></ol>
   <form class="rb-tokyo-form"><label for="rbTokyoQuestion">Ask Tokyo</label><div><input id="rbTokyoQuestion" placeholder="What do you need help with?" type="text" inputmode="text" maxlength="240" autocomplete="off"><button type="submit">Ask</button></div></form>`;
  document.body.append(dialog);

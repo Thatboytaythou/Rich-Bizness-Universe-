@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/client';
+import {startHereUrl,xpBasics,xpMoneyBoundary} from '../onboarding/start-here';
 
 type XpSnapshot={level?:number;xp_total?:number;xp_current?:number;xp_next?:number;progress_percent?:number;rank_title?:string;rich_points?:number;coins?:number;sections?:Array<{section?:string;xp_total?:number;level?:number}>;recent?:Array<{event_key?:string;xp?:number;created_at?:string}>};
 
@@ -17,6 +18,8 @@ declare global {
 }
 
 const pageSection=()=>document.body.dataset.page||location.pathname.replace(/^\//,'').replace(/\.html$/,'')||'portal';
+const xpNumber=new Intl.NumberFormat(undefined,{signDisplay:'exceptZero'});
+const xpEventTitle=(value:unknown)=>{const tag=String(value??'').trim();return tag==='daily_tap_in'?'Daily Tap In':tag==='section_visit'?'Section visit':tag.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())||'XP activity';};
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[c]??c));
 const hiddenDockPages=new Set(['tap-in']);
 const compactDockPages=new Set(['home','live','watch','music','gaming','meta','avatar','avatar-characters']);
@@ -94,7 +97,7 @@ export async function mountXpRuntime(options:{readOnly?:boolean}={}):Promise<(()
   dock.dataset.rbXpRuntime=RUNTIME_OWNER;
   dock.className=`rb-xp-dock${compactDockPages.has(section)?' rb-xp-dock--compact':''}`;
   dock.dataset.section=section;
-  dock.innerHTML='<button id="rbXpToggle" type="button" aria-expanded="false" aria-controls="rbXpPanel"><span>LVL</span><strong>—</strong><i><b></b></i></button><section id="rbXpPanel" hidden aria-busy="true"><header><div><small>RICH LEVEL</small><h3>SYNCING</h3></div><button id="rbXpClose" type="button" aria-label="Close XP panel">×</button></header><p id="rbXpSyncStatus" class="rb-xp-disclaimer" role="status" aria-live="polite">Connecting to your verified progression…</p><div class="rb-xp-grid"><article><small>TOTAL XP</small><strong id="rbXpTotal">—</strong></article><article><small>RICH POINTS</small><strong id="rbXpPoints">—</strong></article><article><small>COINS</small><strong id="rbXpCoins">—</strong></article></div><div class="rb-xp-progress"><span><b id="rbXpBar"></b></span><small id="rbXpProgress">Waiting for verified XP</small><strong id="rbXpMilestone" class="rb-xp-milestone">Your next milestone will appear after sync.</strong></div><div class="rb-xp-lanes-heading">YOUR GROWTH LANES <small>Verified activity</small></div><div id="rbXpLanes" class="rb-xp-lanes"><p>Loading your verified growth lanes…</p></div><div class="rb-xp-lanes-heading">RECENT GROWTH</div><div id="rbXpRecent" class="rb-xp-recent"></div><nav class="rb-xp-actions" aria-label="Rich Bizness growth destinations"><a href="/creator.html">Creator tools</a><a href="/search.html">Find your community</a></nav><p class="rb-xp-disclaimer">XP, points and coins are in-app progress, not cash earnings.</p></section>';
+  dock.innerHTML='<button id="rbXpToggle" type="button" aria-label="Open your Rich Level and XP" aria-expanded="false" aria-controls="rbXpPanel"><span>LVL</span><strong>—</strong><i><b></b></i></button><section id="rbXpPanel" hidden aria-busy="true"><header><div><small>RICH LEVEL</small><h3>SYNCING</h3></div><button id="rbXpClose" type="button" aria-label="Close XP panel">×</button></header><p id="rbXpSyncStatus" class="rb-xp-disclaimer" role="status" aria-live="polite">Connecting to your verified progression…</p><div class="rb-xp-grid"><article><small>TOTAL XP</small><strong id="rbXpTotal">—</strong></article><article><small>RICH POINTS</small><strong id="rbXpPoints">—</strong></article><article><small>COINS</small><strong id="rbXpCoins">—</strong></article></div><div class="rb-xp-progress"><span><b id="rbXpBar"></b></span><small id="rbXpProgress">Waiting for verified XP</small><strong id="rbXpMilestone" class="rb-xp-milestone">Your next milestone will appear after sync.</strong></div><div class="rb-xp-lanes-heading">YOUR GROWTH LANES <small>Verified activity</small></div><div id="rbXpLanes" class="rb-xp-lanes"><p>Loading your verified growth lanes…</p></div><div class="rb-xp-lanes-heading">RECENT GROWTH</div><div id="rbXpRecent" class="rb-xp-recent"></div><p class="rb-xp-disclaimer">' + xpBasics + '</p><p class="rb-xp-disclaimer">' + xpMoneyBoundary + '</p><nav class="rb-xp-actions" aria-label="Rich Bizness growth destinations"><a href="' + startHereUrl + '">Starter guide</a><a href="/creator.html?lane=money">Creator Money</a><a href="/search.html">Find your community</a></nav></section>';
   placeDock(dock,section);
 
   const toggle=dock.querySelector<HTMLButtonElement>('#rbXpToggle')!;
@@ -123,7 +126,7 @@ export async function mountXpRuntime(options:{readOnly?:boolean}={}):Promise<(()
       return `<article><div><span>${name}</span><strong>${amount.toLocaleString()} XP</strong></div><i aria-hidden="true"><b style="width:${width}%"></b></i></article>`;
     }).join(''):'<p>Your growth lanes will appear after verified activity.</p>';
     const recent=Array.isArray(data.recent)?data.recent.slice(0,5):[];
-    panel.querySelector<HTMLElement>('#rbXpRecent')!.innerHTML=recent.length?recent.map(row=>`<article><span>${esc(String(row.event_key??'XP EARNED').replaceAll('_',' ').toUpperCase())}</span><strong>+${Number(row.xp??0)} XP</strong></article>`).join(''):'<p>Your XP activity will appear here.</p>';
+    panel.querySelector<HTMLElement>('#rbXpRecent')!.innerHTML=recent.length?recent.map(row=>`<article><span>${esc(xpEventTitle(row.event_key))}</span><strong>${xpNumber.format(Number(row.xp)||0)} XP</strong></article>`).join(''):'<p>Your XP activity will appear here.</p>';
   };
   const syncStatus=panel.querySelector<HTMLElement>('#rbXpSyncStatus')!;
   let loadRevision=0,hasSnapshot=false,loading=false,queued=false,revoked=false;

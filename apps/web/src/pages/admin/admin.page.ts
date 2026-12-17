@@ -124,8 +124,8 @@ export async function mount(): Promise<void> {
     roleNode.textContent = String(s.role.role_label || s.role.role_key || 'SECURE').toUpperCase();
     const failedOps = Number(s.counts.failed_jobs ?? 0) + Number(s.counts.failed_webhooks ?? 0) + Number(s.counts.failed_requests ?? 0);
     const permissions = [['MODERATION', s.permissions.moderate],['USERS', s.permissions.users],['PLATFORM', s.permissions.platform],['MONEY', s.permissions.money]];
-    operatorDeck.innerHTML = `<article class="admin-operator-primary"><small>OPERATOR ACCESS</small><strong>${esc(s.role.role_label || s.role.role_key || 'Protected role')}</strong><p>${s.role.permission_level===1?'Support access · ':''}Snapshot verified ${when(s.generated_at)} · ${failedOps ? `${failedOps} failed operation${failedOps === 1 ? '' : 's'} need review` : 'all monitored operations clear'}</p></article><article class="admin-operator-health ${failedOps ? 'danger' : ''}"><small>OPERATIONS HEALTH</small><strong>${failedOps ? 'ATTENTION' : 'NOMINAL'}</strong><div><span>JOBS ${Number(s.counts.failed_jobs ?? 0)}</span><span>WEBHOOKS ${Number(s.counts.failed_webhooks ?? 0)}</span><span>REQUESTS ${Number(s.counts.failed_requests ?? 0)}</span></div></article><article class="admin-operator-permissions"><small>PERMISSION MATRIX</small><div>${permissions.map(([label,enabled]) => `<span class="${enabled ? 'enabled' : ''}">${label} ${enabled ? 'ON' : 'LOCKED'}</span>`).join('')}</div></article>`;
-    stats.innerHTML = `<article><small>PENDING REVIEW</small><strong>${Number(s.counts.pending_reviews ?? 0).toLocaleString()}</strong></article><article><small>OPEN REPORTS</small><strong>${Number(s.counts.open_reports ?? 0).toLocaleString()}</strong></article><article><small>FAILED OPS</small><strong>${failedOps.toLocaleString()}</strong></article><article><small>TRACKED VALUE</small><strong>${s.permissions.money ? cash(s.counts.tracked_value_cents) : 'PROTECTED'}</strong></article>`;
+    operatorDeck.innerHTML = `<article class="admin-operator-primary"><small>OPERATOR ACCESS</small><strong>${esc(s.role.role_label || s.role.role_key || 'Protected role')}</strong><p>${s.role.permission_level===1?'Support access · ':''}Snapshot verified ${when(s.generated_at)} · ${failedOps ? `${failedOps} failed operation${failedOps === 1 ? '' : 's'} in this snapshot` : 'no failed records reported in this snapshot'}</p></article><article class="admin-operator-health ${failedOps ? 'danger' : ''}"><small>RECORDED FAILURES</small><strong>${failedOps ? 'ATTENTION' : 'NO FAILURES REPORTED'}</strong><div><span>JOBS ${Number(s.counts.failed_jobs ?? 0)}</span><span>WEBHOOKS ${Number(s.counts.failed_webhooks ?? 0)}</span><span>REQUESTS ${Number(s.counts.failed_requests ?? 0)}</span></div></article><article class="admin-operator-permissions"><small>PERMISSION MATRIX</small><div>${permissions.map(([label,enabled]) => `<span class="${enabled ? 'enabled' : ''}">${label} ${enabled ? 'ON' : 'LOCKED'}</span>`).join('')}</div></article>`;
+    stats.innerHTML = `<article><small>PENDING REVIEW</small><strong>${Number(s.counts.pending_reviews ?? 0).toLocaleString()}</strong></article><article><small>OPEN REPORTS</small><strong>${Number(s.counts.open_reports ?? 0).toLocaleString()}</strong></article><article><small>RECORDED FAILURES</small><strong>${failedOps.toLocaleString()}</strong></article><article><small>ANALYTICS VALUE</small><strong>${s.permissions.money ? cash(s.counts.tracked_value_cents) : 'PROTECTED'}</strong></article>`;
 
     if(lane==='dimensions'&&canReview()){
       void reviewDimensions(content,user.id,()=>isCurrent()&&!accessDenied&&lane==='dimensions'&&canReview(),releaseAbort.signal);
@@ -213,9 +213,11 @@ export async function mount(): Promise<void> {
   if (!isCurrent() || accessDenied) return;
 
   const scheduleReload = () => {
-    if (!isCurrent() || accessDenied) return;
     if (realtimeTimer) clearTimeout(realtimeTimer);
-    realtimeTimer = window.setTimeout(() => void load(), 350);
+    if (!isCurrent() || accessDenied || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    realtimeTimer = window.setTimeout(() => {
+      if (isCurrent() && !accessDenied && document.visibilityState === 'visible' && navigator.onLine) void load();
+    }, 350);
   };
 
   channel = supabase.channel(`admin-core:${user.id}:${mountEpoch || 'mount'}`)

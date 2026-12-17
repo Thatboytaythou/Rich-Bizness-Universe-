@@ -83,3 +83,5 @@ body[data-page="tap-in"] .auth-primary{color:#052217;background:linear-gradient(
  body[data-page="tap-in"] .auth-card header h2{font-size:32px}
 }
 @media(max-height:700px) and (max-width:800px){body[data-page="tap-in"] .auth-visual{padding-top:0}body[data-page="tap-in"] .auth-visual h1{font-size:24px}}
+
+.auth-start-help{margin:10px 0 2px;font:700 13px/1.45 system-ui}.auth-start-help a{display:inline-flex;align-items:center;min-height:44px;color:#f1d68f;text-underline-offset:.24em}

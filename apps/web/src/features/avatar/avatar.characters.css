@@ -430,3 +430,8 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
  body[data-page="avatar-characters"]:has(.ac-shell[data-editing=true] #acWorkCollections:not([hidden])){overflow-x:clip;overflow-y:visible}
  #app .ac-shell[data-editing=true]:has(#acWorkCollections:not([hidden])) .ac-viewport{height:clamp(148px,24svh,224px)}
 }
+
+#app .ac-lookbook-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+#app .ac-lookbook-filter label,#app #acLookCount{font:700 12px/1.2 system-ui}
+#app .ac-lookbook-filter select{min-height:44px;max-width:100%;padding:4px 10px;border:1px solid #89a990;border-radius:10px;background:#162d25;color:#f4fff8;font:700 14px/1.2 system-ui}
+#app #acWardrobePanel-looks [data-studio-look][hidden]{display:none!important}

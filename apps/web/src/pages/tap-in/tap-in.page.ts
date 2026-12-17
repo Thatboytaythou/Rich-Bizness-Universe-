@@ -1,6 +1,7 @@
 import { safeInternalRoute, onboardingEntry } from '@rb/config/routes';
 import { getAuthSnapshot, subscribeAuth, initializeAuth } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
+import {startHereUrl} from '../../core/onboarding/start-here';
 import './tap-in.elite.css';
 
 const OWNER = 'rich-bizness-tap-in-v2';
@@ -21,6 +22,7 @@ export async function mountTapInPage(): Promise<void> {
   const rawNext=safeInternalRoute(params.get('next'));
   const target=new URL(rawNext,location.origin);
   const next=target.origin===location.origin&&!/^\/tap-in(?:\.html)?\/?$/i.test(target.pathname)?target.pathname+target.search+target.hash:'/portal.html';
+  const startInSignup=params.get('mode')==='signup';
   const recoveryMode = params.get('mode') === 'recovery'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
   const reason = params.get('reason');
   // Render the gateway before attempting any navigation.
@@ -71,6 +73,7 @@ export async function mountTapInPage(): Promise<void> {
         `}
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">${reason === 'session' ? 'YOUR SESSION EXPIRED — TAP BACK IN' : 'SECURE GATEWAY READY'}</p>
         ${recoveryMode?'':'<button type="button" id="rbResumeSession" class="auth-link auth-resume">Continue existing session</button>'}
+        ${recoveryMode?'':`<p class="auth-start-help"><a href="${startHereUrl}">New here? Get the Rich Bizness starter guide.</a></p>`}
         <details class="auth-support"><summary>Connection &amp; support</summary><div class="auth-support-content"><p class="auth-release-label">Access design · Nexus 2</p>
           <small>ACCESS RELEASE • rich-id-single-layer-4</small>
           <small id="rbAccessNetwork" aria-live="polite">Connection: waiting for request</small>
@@ -197,6 +200,8 @@ export async function mountTapInPage(): Promise<void> {
     }, { signal });
   });
 
+  if(startInSignup)app.querySelector<HTMLButtonElement>('[data-auth-mode="signup"]')?.click();
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!isCurrent() || pending || navigating || !form.reportValidity()) return;
@@ -216,7 +221,7 @@ export async function mountTapInPage(): Promise<void> {
         : supabase.auth.signInWithPassword(credentials));
       if(!isCurrent())return;
       if(result.error)return setStatus(result.error.message,true);
-      if(!result.data.session)return setStatus(mode==='signup'?'CHECK YOUR EMAIL — THEN TAP BACK IN':'No verified session returned. Please try again.',mode!=='signup');
+      if(!result.data.session)return setStatus(mode==='signup'?'Check your email and open the confirmation link. It takes you to Complete Rich ID before you enter.':'No verified session returned. Please try again.',mode!=='signup');
       // No database, XP or profile request belongs in the login critical path.
       setStatus('RICH ID ACCEPTED — OPENING DESTINATION');
       enter(destination);

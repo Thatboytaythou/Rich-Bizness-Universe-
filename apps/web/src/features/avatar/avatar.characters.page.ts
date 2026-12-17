@@ -134,7 +134,7 @@ ${faceStudio()}${pickers([0,1])}<details class="ac-tool-fold ac-realism"><summar
   </details>
  <div class="ac-wardrobe-tabs" role="tablist" aria-label="Wardrobe tools">${WARDROBE_TABS.map((t,i)=>`<button type="button" role="tab" id="acWardrobeTab-${t.id}" data-wardrobe-tab="${t.id}" aria-controls="acWardrobePanel-${t.id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${t.title}</button>`).join('')}</div>
  <section id="acWardrobePanel-looks" data-wardrobe-panel="looks" role="tabpanel" aria-labelledby="acWardrobeTab-looks">
-  <section class="ac-lookbook" aria-label="Free Studio looks"><h3>Ready-to-wear</h3><p>Pick a look, then make it yours in Build a Fit.</p><div class="ac-lookbook-grid">${STUDIO_LOOKS.map(fit=>`<button type="button" data-studio-look="${fit.id}" aria-pressed="false">${swatchStrip(fit.colors)}<strong>${fit.title}</strong><small>${fit.note}</small></button>`).join('')}</div></section>
+  <section class="ac-lookbook" aria-label="Free Studio looks"><h3>Ready-to-wear</h3><p>Pick a look, then make it yours in Build a Fit.</p><div class="ac-lookbook-filter"><label for="acLookOccasion">Occasion</label><select id="acLookOccasion"><option value="all">All looks</option><option value="street">Street &amp; Sport</option><option value="night">Night &amp; Techwear</option><option value="social">Studio &amp; Social</option></select><span id="acLookCount" role="status">${STUDIO_LOOKS.length} looks</span></div><div class="ac-lookbook-grid">${STUDIO_LOOKS.map(fit=>`<button type="button" data-studio-look="${fit.id}" aria-pressed="false">${swatchStrip(fit.colors)}<strong>${fit.title}</strong><small>${fit.note}</small></button>`).join('')}</div></section>
   <section class="ac-lookbook" aria-label="Signature collections"><h3>Signature collections</h3><p>Try on the entire collection. No purchase required.</p><div class="ac-lookbook-grid ac-signature-grid">${Object.entries(ELITE_COLLECTIONS).map(([key,c],i)=>`<button type="button" data-collection="${key}" aria-pressed="false">${swatchStrip(collectionColors[key]??['#243833','#111923','#ba9d6b'])}<span class="ac-elite-mark">RB / 0${i+1}</span><strong>${c.title}</strong><small>${c.subtitle}</small></button>`).join('')}</div><p id="acEliteStatus" role="status"></p></section>
   <details class="ac-atelier-fold" id="acExistingWardrobe"><summary>Classic outfits <span>8 styles</span></summary><div class="ac-choice-grid">${pickerField('outfit')}</div></details>
  </section>
@@ -340,6 +340,16 @@ ${faceStudio()}${pickers([0,1])}<details class="ac-tool-fold ac-realism"><summar
     if(!current())return;
     focusPortrait();showFittingPreview();
   };
+  const fitOccasions:Readonly<Record<string,string>>={'money-road':'street','court-royal':'street','night-shift':'night','after-hours':'night','rooftop':'social','velvet-hour':'social','studio-executive':'social'};
+  const occasion=$<HTMLSelectElement>('#acLookOccasion');
+  occasion.addEventListener('change',()=>{
+    let shown=0;
+    for(const button of root.querySelectorAll<HTMLButtonElement>('[data-studio-look]')){
+      const visible=occasion.value==='all'||fitOccasions[button.dataset.studioLook??'']===occasion.value;
+      button.hidden=!visible;if(visible)shown++;
+    }
+    $('#acLookCount').textContent=shown+' '+(shown===1?'look':'looks');
+  },{signal});
   root.querySelectorAll<HTMLButtonElement>('[data-studio-look]').forEach(b=>b.onclick=()=>{
     if(saving||reading)return;
     const fit=studioLookPatch(b.dataset.studioLook??'');if(!fit)return;
