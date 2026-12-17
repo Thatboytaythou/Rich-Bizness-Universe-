@@ -41,13 +41,29 @@ export function directStudioGait(source:THREE.AnimationClip,bones:Iterable<THREE
   for(let i=0;i<count;i++)stride[i]=THREE.MathUtils.clamp((raw[i]!+raw[indexOf(i-1,count)]!)*.5/peak,-1,1);
  }
  const weights=(i:number)=>({cycle:stride[indexOf(i,count)]!,lag:stride[indexOf(i-2,count)]!,sway:stride[indexOf(i-4,count)]!,rest:Math.sin(i/count*2*Math.PI)});
+ // Idle follows an asymmetric breath and a delayed upper-body shift. Root,
+ // hips, lower limbs and source timings are untouched so planted feet stay put.
+ const idlePhase=(i:number)=>i/count*2*Math.PI;
+ const idleBreath=(i:number)=>(Math.cos(idlePhase(i)-.8)-.25*Math.cos(idlePhase(i)*2-1.6))/1.25;
+ const idleShift=(i:number)=>.76*Math.sin(idlePhase(i)-.35)+.24*Math.sin(idlePhase(i)*2+.2);
  type AngularLayer={axis:THREE.Vector3;amount:(i:number)=>number};
  const layers=new Map<string,AngularLayer[]>();
  const add=(name:string,axis:THREE.Vector3,amount:(i:number)=>number)=>{
   if(axis.lengthSq()<.8||!trackByBone.has(name))return;
   const group=layers.get(name)??[];group.push({axis,amount});layers.set(name,group);
  };
- if(!idle){
+ if(idle){
+  const spine=byName.get('Spine2'),head=byName.get('Head');
+  if(spine){
+   add(spine.name,worldAxis(spine,lateral),i=>idleBreath(i)*.035);
+   add(spine.name,worldAxis(spine,forward),i=>idleShift(i)*.062);
+   add(spine.name,worldAxis(spine,vertical),i=>idleShift(i)*.033);
+  }
+  if(head){
+   add(head.name,worldAxis(head,forward),i=>-idleShift(i)*.041);
+   add(head.name,worldAxis(head,lateral),i=>-idleBreath(i)*.022);
+  }
+ }else{
   const spine=byName.get('Spine2');
   if(spine){
    add(spine.name,worldAxis(spine,vertical),i=>weights(i).cycle*(run?.082:.119));
@@ -74,6 +90,14 @@ export function directStudioGait(source:THREE.AnimationClip,bones:Iterable<THREE
     const forwardHinge=wpos(hand).sub(wpos(fore)).normalize().cross(forward).normalize();
     add(fore.name,worldAxis(fore,forwardHinge),i=>.040+Math.max(0,-sign*weights(i).lag)*(run?.082:.12));
    }
+  }
+  if(idle){
+   if(clavicle)add(clavicle.name,worldAxis(clavicle,forward),i=>sign*.028*idleBreath(i));
+   if(fore){
+    const hinge=wpos(hand).sub(wpos(fore)).normalize().cross(forward).normalize();
+    add(fore.name,worldAxis(fore,hinge),i=>.026+sign*.022*idleShift(i));
+   }
+   add(hand.name,worldAxis(hand,length),i=>sign*.038*idleShift(i));
   }
   const wristBend=length.clone().cross(palm).normalize();
   add(hand.name,worldAxis(hand,wristBend),i=>idle?.024+weights(i).rest*.012:.016-sign*weights(i).lag*.085);

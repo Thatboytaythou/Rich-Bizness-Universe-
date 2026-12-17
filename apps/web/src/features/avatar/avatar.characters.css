@@ -351,3 +351,18 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
  #app .ac-shell .ac-look-caption span{font-size:10px}
  #app .ac-shell[data-editing=true] .ac-look-caption #acPreviewSwatches{display:none}
 }
+
+/* Fitting room: one fitted scene, five preview controls, no extra viewport. */
+.ac-fit-check,.ac-lookbook{border:1px solid #b7dbb232;border-radius:16px;padding:12px;background:linear-gradient(145deg,#182c25,#101b18);margin:12px 0}
+.ac-fit-check small{color:#d6bd7f;font-size:.68rem;letter-spacing:.13em;font-weight:750}
+.ac-fit-check h3,.ac-lookbook h3{margin:.15rem 0 .55rem}
+.ac-fit-angles,.ac-lookbook-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ac-fit-angles button,.ac-lookbook button{min-width:0;min-height:44px;margin:0;white-space:normal}
+.ac-fit-angles button:last-child{grid-column:1/-1;background:#28543b;border-color:#95bd82;color:#f1ffed}
+.ac-fit-angles button:disabled{opacity:.56;cursor:not-allowed}
+.ac-fit-check p{margin:.55rem 0 0;font-size:.8rem;color:#bfd0c6}
+.ac-lookbook button{display:grid;gap:4px;text-align:left;padding:8px;justify-items:start;align-content:start;color:#f5f4e8;background:#182923}
+.ac-lookbook button strong,.ac-lookbook button small{overflow-wrap:anywhere}
+.ac-lookbook button small{line-height:1.2;font-size:.7rem;color:#bdcec4;font-weight:500}
+.ac-lookbook-swatches{display:flex;gap:4px}
+.ac-lookbook-swatches i{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #ffffff42}

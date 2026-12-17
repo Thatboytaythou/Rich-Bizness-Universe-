@@ -2,7 +2,7 @@ import {currentDeviceGraphicsPolicy} from './avatar.device.policy';
 import {getAuthSnapshot} from '../../core/auth/auth-store';
 import {CHARACTER_OPTIONS,SCULPT_FIELDS,normalizeLook,type CharacterLook} from './avatar.character.config';
 import {readCharacterIdentity,saveCharacterIdentity,savedCharacter,hasSavedOriginal,type CharacterIdentity,type CharacterConfig} from './avatar.identity';
-import type {StudioGraphics} from './avatar.graphics';
+import type {StudioGraphics,StudioFitView} from './avatar.graphics';
 import type {AvatarMotion,AvatarExpression} from './avatar.skinned.runtime';
 import {publishSectionUpdate} from '../../core/section-update/runtime';
 import {getExperience,setExperience,subscribeExperience,experienceLabel,type VisualMode,type BehaviorMode} from '../../core/experience/policy';
@@ -10,7 +10,7 @@ import {ELITE_COLLECTIONS} from './avatar.elite.catalog';
 import {hdRecipe} from './avatar.hd.recipe';
 import {MOTION_ROUTINES,listEliteOwnership,claimFreeCollection,mountPrivateReference,listVerifiedPurchases,readDesigns,saveDesign,applyDesign,readListingRequest,saveListingRequest,type PublishedDesign} from './avatar.elite.services';
 import {CREATOR_CLIPS,normalizeTimeline} from './avatar.motion.design';
-import {FIT_COLORS,WARDROBE_FIELDS,WARDROBE_LABELS,WARDROBE_OPTIONS} from './avatar.wardrobe.builder';
+import {FIT_COLORS,STUDIO_LOOKS,studioLookPatch,WARDROBE_FIELDS,WARDROBE_LABELS,WARDROBE_OPTIONS} from './avatar.wardrobe.builder';
 import {designerActive} from './avatar.elite.catalog';
 import {mountPerformanceCapture} from './avatar.performance.capture';
 import {REALISM_PROFILES,BODY_PRESETS,BODY_REGIONS,FACE_REGIONS,bodyPreset,resetSculpt} from './avatar.sculpt.profiles';
@@ -95,12 +95,18 @@ ${pickers([0,1,2])}<details class="ac-tool-fold ac-realism"><summary>Character r
 <details class="ac-tool-fold" data-anatomy="face"><summary>Face anatomy · 31 controls</summary><p>Shape the face by region, including eyelids, cheek contours, lip shape and subtle left/right nose and mouth offsets. Changes refit the selected mesh.</p>${sculptRegions(FACE_REGIONS)}</details><details class="ac-tool-fold" data-anatomy="body"><summary>Body anatomy · 17 controls</summary><p>Choose a full-body foundation, then fine tune muscles and proportions. Existing face and wardrobe are retained.</p><div class="ac-body-presets">${Object.keys(BODY_PRESETS).map(key=>`<button type="button" data-body-preset="${key}">${label(key)}</button>`).join('')}</div>${sculptRegions(BODY_REGIONS)}</details><p class="ac-asset-note">All grooming, body and transformation choices belong to the same character. Detailed selections use the fitted renderer; incompatible choices are reported before saving.</p><label>AURA<select id="auraInput"><option>Emerald Gold</option><option>Neon Phantom</option><option>Diamond Mist</option></select></label><button id="randomize" type="button">RANDOMIZE APPEARANCE</button>
 </section>
 <section id="acWorkCollections" role="tabpanel" aria-labelledby="acTabCollections" class="ac-workspace-panel" data-workspace-panel="collections" aria-label="Collections" hidden><section id="elite" class="ac-elite ac-unified-wardrobe" aria-label="Outfits and signature collections"><h2>Wardrobe</h2><p>Try pieces without changing your saved look until you save.</p><a class="ac-store-link" href="/store.html">Visit Store separately ↗</a><p id="acWardrobeCurrent" class="ac-release" role="status"></p>
+  <section class="ac-fit-check" aria-labelledby="acFitCheckTitle">
+    <div><small>FITTING ROOM</small><h3 id="acFitCheckTitle">See how it fits</h3></div>
+    <div class="ac-fit-angles"><button type="button" data-fit-view="front">Front</button><button type="button" data-fit-view="side">Side</button><button type="button" data-fit-view="back">Back</button><button type="button" data-fit-view="details">Shoes &amp; hem</button><button type="button" data-fit-view="walk">Walk test</button></div>
+    <p id="acFitCheckStatus" role="status">Check the actual outfit from every angle. Nothing saves here.</p>
+  </section>
+  <section class="ac-lookbook" aria-label="Free Studio looks"><h3>Try a full look</h3><div class="ac-lookbook-grid">${STUDIO_LOOKS.map(fit=>`<button type="button" data-studio-look="${fit.id}"><span class="ac-lookbook-swatches" aria-hidden="true">${fit.colors.map(color=>`<i style="background:${color}"></i>`).join('')}</span><strong>${fit.title}</strong><small>${fit.note}</small></button>`).join('')}</div></section>
   ${pickerField('wardrobeMode')}
   <button id="acRestoreWardrobe" type="button">Restore saved outfit</button>
   <div id="acPersonalWardrobe" class="ac-personal-wardrobe" hidden>
     <div class="ac-fit-intro"><small>PERSONAL ATELIER · FREE</small><h3>Make it yours</h3><p>Pick clothes and colors separately, then add your accessories.</p></div>
     <div class="ac-choice-grid">${(['fitTop','fitBottom','fitShoes','fitColor','fitBottomColor'] as const).map(pickerField).join('')}</div>
-    <details class="ac-picker" open><summary>Personal accessories</summary><div class="ac-choice-grid">${(['fitNeck','fitWrist','fitRing','fitEyewear'] as const).map(pickerField).join('')}</div><p class="ac-fit-note">A watch replaces the wrist cuff while wearing this fit.</p></details>
+    <details class="ac-picker" open><summary>Personal accessories</summary><div class="ac-choice-grid">${(['fitNeck','fitWrist','fitRing','fitEyewear'] as const).map(pickerField).join('')}</div><p class="ac-fit-note">A watch or wrist beads replace the wrist cuff while wearing this fit.</p></details>
   </div>
   <div id="acExistingWardrobe" class="ac-classic-wardrobe"><div class="ac-choice-grid">${pickerField('outfit')}</div><h3>Signature collections</h3><div class="ac-elite-collections"><button type="button" data-collection="none" aria-pressed="false"><strong>Individual outfit</strong><small>Return to your selected personal outfit.</small></button>${Object.entries(ELITE_COLLECTIONS).map(([key,c])=>`<button type="button" data-collection="${key}" aria-pressed="false"><span class="ac-elite-mark">RB / 0${Object.keys(ELITE_COLLECTIONS).indexOf(key)+1}</span><strong>${c.title}</strong><small>${c.subtitle}</small></button>`).join('')}</div><p id="acEliteStatus" role="status"></p></div></section>${pickerField('earrings')}${pickers([3,4])}<details class="ac-elite-sub"><summary>Original fashion asset library</summary><p>Atlas footwear is an original standalone design prototype; character footwear still uses the proven fitted mesh. The Crown Sigil, Aegis wings, Regalia armor, mantle and Meridian cuffs are selectable in Footwear & accessories. Original downloadable meshes share the live geometry.</p><a href="/character-assets/rb-meridian-gold.glb" download>MERIDIAN GOLD CUFF</a><a href="/character-assets/rb-meridian-silver.glb" download>MERIDIAN SILVER CUFF</a><a href="/character-assets/rb-meridian-onyx.glb" download>MERIDIAN ONYX BAND</a><a href="/character-assets/rb-atlas-footwear.glb" download>ATLAS FOOTWEAR GLB</a><a href="/character-assets/rb-crown-sigil.glb" download>CROWN SIGIL GLB</a><a href="/character-assets/rb-aegis-wing.glb" download>AEGIS WING GLB</a><a href="/character-assets/rb-regalia-emerald.glb" download>EMERALD REGALIA GLB</a><a href="/character-assets/rb-regalia-obsidian.glb" download>OBSIDIAN REGALIA GLB</a><a href="/character-assets/rb-mantle-emerald.glb" download>EMERALD MANTLE GLB</a><a href="/character-assets/rb-mantle-obsidian.glb" download>OBSIDIAN MANTLE GLB</a></details><details class="ac-elite-sub" id="acWardrobeOwnership"><summary>Wardrobe ownership & purchases</summary><p id="acOwnershipStatus" role="status">Checking your wardrobe…</p><button id="acClaim" type="button" disabled>CLAIM SELECTED COLLECTION</button><button id="acOwnershipRefresh" type="button">REFRESH OWNERSHIP</button><p id="acPurchaseStatus" role="status">Checking verified purchases…</p><a href="/store.html">Explore existing Store</a></details><p class="ac-elite-note">Included collections are free. Your wardrobe uses the same Rich ID as your character.</p></section>
 <section id="acWorkMotion" role="tabpanel" aria-labelledby="acTabMotion" class="ac-workspace-panel" data-workspace-panel="motion" aria-label="Motion and film" hidden><details class="ac-motion-tools" open><summary>Try a pose or walk</summary>
@@ -157,9 +163,9 @@ ${pickers([0,1,2])}<details class="ac-tool-fold ac-realism"><summary>Character r
   let canvas=$<HTMLCanvasElement>('#characterCanvas');const preview=$('#acConfigPreview'),orbitHint=$('#acOrbitHint');
   const name=$<HTMLInputElement>('#nameInput'),build=$<HTMLSelectElement>('#buildInput'),style=$<HTMLSelectElement>('#styleInput'),aura=$<HTMLSelectElement>('#auraInput');
   const saveButtons=['#acSaveEnter','#acSaveTop'].map(s=>$<HTMLButtonElement>(s));
-  const editControls=[...root.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>('.ac-editor input,.ac-editor select:not(#acQuality):not(#acVisual):not(#acBehavior),[data-gender],[data-look-key],#randomize,#acRestoreWardrobe,[data-style],[data-archetype],[data-collection],[data-realism],[data-body-preset],[data-reset-sculpt]')];
+  const editControls=[...root.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>('.ac-editor input,.ac-editor select:not(#acQuality):not(#acVisual):not(#acBehavior),[data-gender],[data-look-key],#randomize,#acRestoreWardrobe,[data-style],[data-archetype],[data-collection],[data-realism],[data-body-preset],[data-reset-sculpt],[data-studio-look]')];
   const start=$<HTMLButtonElement>('#acStartGraphics'),stop=$<HTMLButtonElement>('#acStopGraphics'),retry=$<HTMLButtonElement>('#acRetryIdentity');
-  const motionControls=[...root.querySelectorAll<HTMLButtonElement>('[data-motion],[data-gesture],[data-routine],[data-view],[data-expression],#acQuality')];
+  const motionControls=[...root.querySelectorAll<HTMLButtonElement>('[data-motion],[data-gesture],[data-routine],[data-view],[data-expression],[data-fit-view],#acQuality')];
   if(mobile){const detail=$<HTMLSelectElement>('#acQuality');const adaptive=detail.options[0],enhanced=detail.options[1];if(adaptive)adaptive.textContent=device.constrained?'Adaptive • low-memory fit / 480–640px':'Adaptive • up to 60k / dynamic resolution';if(enhanced){enhanced.disabled=device.constrained;enhanced.textContent=device.constrained?'Enhanced • unavailable in constrained mode':'Enhanced • up to 75k / dynamic resolution';}}
   const renderExperience=()=>{const value=getExperience();$<HTMLSelectElement>('#acVisual').value=value.visual;$<HTMLSelectElement>('#acBehavior').value=value.behavior;$('#acExperienceSummary').textContent=experienceLabel(value.visual,'avatar-characters');$('#acBehaviorGuide').textContent=value.behavior==='manual'?'You choose expressions and movement.':value.behavior==='contextual'?'Your explicit movement actions drive facial reactions.':'Choose a movement to see a reaction. Save Rich ID, then explore the district or worlds. Scripted guidance; no autonomous AI.';};
   $<HTMLSelectElement>('#acVisual').onchange=e=>setExperience({visual:(e.currentTarget as HTMLSelectElement).value as VisualMode});
@@ -240,6 +246,25 @@ ${pickers([0,1,2])}<details class="ac-tool-fold ac-realism"><summary>Character r
     finally{if(generation===graphicsGeneration){graphicsLoading=false;controls();}}
   };
   const showLivePreview=()=>{if(!mobile&&graphics)canvas.parentElement?.scrollIntoView({block:'center',behavior:'auto'});};
+  const showFittingPreview=()=>{
+    const viewport=$('#acViewport'),rect=viewport.getBoundingClientRect();
+    const visibleHeight=Math.max(0,Math.min(window.innerHeight,rect.bottom)-Math.max(0,rect.top));
+    if(visibleHeight<rect.height*.5)viewport.scrollIntoView({block:'center',behavior:'instant'});
+  };
+  root.querySelectorAll<HTMLButtonElement>('[data-studio-look]').forEach(b=>b.onclick=()=>{
+    if(saving||reading)return;
+    const fit=studioLookPatch(b.dataset.studioLook??'');if(!fit)return;
+    config.look=normalizeLook({...config.look,...fit});changed();graphics?.face(false);
+    if(!graphics&&!graphicsLoading)void enable();
+    $('#acFitCheckStatus').textContent='Outfit applied to your draft. Save only if you want to keep it.';
+    showFittingPreview();
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-fit-view]').forEach(b=>b.onclick=()=>{
+    const mode=b.dataset.fitView as StudioFitView;
+    if(!graphics?.fitView(mode))return;
+    $('#acFitCheckStatus').textContent=mode==='walk'?'Walk test playing. Nothing is saved.':b.textContent+' view. Nothing is saved.';
+    showFittingPreview();
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-expression]').forEach(b=>b.onclick=()=>{root.querySelectorAll<HTMLButtonElement>('[data-expression]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));graphics?.expression(b.dataset.expression as AvatarExpression,Number($<HTMLInputElement>('#acExpressionStrength').value));showLivePreview();});
   $<HTMLInputElement>('#acExpressionStrength').oninput=()=>{const active=root.querySelector<HTMLButtonElement>('[data-expression][aria-pressed="true"]');if(active)graphics?.expression(active.dataset.expression as AvatarExpression,Number($<HTMLInputElement>('#acExpressionStrength').value));};
   $<HTMLSelectElement>('#acQuality').onchange=e=>{const value=(e.currentTarget as HTMLSelectElement).value==='detail'?'detail':'auto';graphics?.quality(value);showLivePreview();};

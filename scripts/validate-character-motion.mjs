@@ -316,11 +316,19 @@ import {directStudioGait} from '../apps/web/src/features/avatar/avatar.studio.ga
  assert.equal(directStudioGait(plain,bones.values(),'wave'),plain);
  const idle=directStudioGait(plain,bones.values(),'idle');assert.notEqual(idle,plain);
  assert.deepEqual(lookup(idle,'LeftArm').values,lookup(plain,'LeftArm').values);
+ for(const name of ['Spine2','Head','LeftShoulder','RightForeArm','LeftHand']){
+  const track=lookup(idle,name);
+  assert.ok(at(track,4).angleTo(at(track,19))>.01,name+' needs visible idle movement');
+  assert.ok(at(track,0).angleTo(at(track,track.times.length-1))<.001,name+' idle loop must close');
+ }
+ for(const name of ['Hips','LeftUpLeg','RightLeg','LeftFoot','RightFoot'])assert.deepEqual(lookup(idle,name).values,lookup(plain,name).values);
+ assert.deepEqual(idle.tracks.at(-1).values,pos.values);
+
  assert.ok(at(lookup(idle,'RightHandRing2'),0).angleTo(new THREE.Quaternion())>.08);
  console.log('Studio gait: opposing arms, torso counter-rotation, relaxed hands, normalized seam, untouched legs, and unmodified gesture clips.');
 }
 
-import {mixAndMatchWardrobe,WARDROBE_OPTIONS} from '../apps/web/src/features/avatar/avatar.wardrobe.builder.ts';
+import {mixAndMatchWardrobe,WARDROBE_OPTIONS,STUDIO_LOOKS,studioLookPatch} from '../apps/web/src/features/avatar/avatar.wardrobe.builder.ts';
 {
  const old={outfit:'formal',shoes:'boots',hair:'bob',skin:'brown',eyeSize:'25',eliteJewelry:'silver'};
  assert.equal(mixAndMatchWardrobe(old),null,'Older saved outfits must not become mixed');
@@ -345,7 +353,7 @@ import {mixAndMatchWardrobe,WARDROBE_OPTIONS} from '../apps/web/src/features/ava
  }
  const fallback=mixAndMatchWardrobe({wardrobeMode:'mix',fitTop:'__proto__',fitBottom:'toString',fitShoes:'unknown',fitEyewear:'constructor'});
  assert.equal(fallback.top,'oversized_tee');assert.equal(fallback.bottom,'baggy_jeans');assert.equal(fallback.shoes,'sneakers');assert.deepEqual(fallback.accessories,[]);
- console.log('Personal wardrobe: 75 base combinations per body type, independent color and accessories, stable face and body, and safe legacy defaults.');
+ console.log('Personal wardrobe: 147 base combinations per body type, independent color and accessories, stable face and body, and safe legacy defaults.');
 }
 
 import {clearFormalCuff} from '../apps/web/src/features/avatar/avatar.formal-cuff.ts';
@@ -370,4 +378,22 @@ import {clearFormalCuff} from '../apps/web/src/features/avatar/avatar.formal-cuf
  assert.equal(clearFormalCuff(g,[0],limbs.slice(0,1)),0);
  g.dispose();
  console.log('Formal cuffs: limited mirrored clearance, unchanged hems, calf heights, skin weights, UVs, indices, and unaffected regions.');
+}
+
+{
+ const base=normalizeLook({outfit:'formal',hair:'braids',eyeSize:'25',upperArm:'35',skin:'warm'});
+ assert.equal(studioLookPatch('__proto__'),null);
+ const fingerprints=new Set();
+ for(const style of STUDIO_LOOKS){
+   const patch=studioLookPatch(style.id),applied=normalizeLook({...base,...patch});
+   for(const key of ['hair','eyeSize','upperArm','skin','outfit'])assert.equal(applied[key],base[key]);
+   for(const [key,value] of Object.entries(patch))assert.equal(applied[key],value);
+   fingerprints.add(JSON.stringify(mixAndMatchWardrobe(applied)));
+   for(const frame of ['boy','girl']){
+     const fit=hdRecipe(frame,applied,'lean').params;
+     assert.ok(fit?.top&&fit.bottom&&fit.shoes);
+   }
+ }
+ assert.equal(fingerprints.size,STUDIO_LOOKS.length);
+ console.log('Studio Lookbook: four distinct fitted recipes; original profile, anatomy and legacy preset retained.');
 }
