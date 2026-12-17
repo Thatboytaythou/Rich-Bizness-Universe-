@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 export type StudioTone='cinematic'|'expressive'|'fantasy';
 const palettes:Record<StudioTone,readonly [number,number,number][]>={
- cinematic:[[3,10,19],[29,64,76],[182,134,71]],
+ cinematic:[[3,12,15],[27,55,51],[179,124,65]],
  expressive:[[12,18,23],[49,72,75],[97,128,126]],
  fantasy:[[8,8,24],[42,29,79],[110,83,175]]
 };
-// A small generated studio cyclorama with soft key and rim light gradients.
+// Baked Money Road skyline and soft key light. Silhouettes and lit windows
+// are pixels in the existing 128px map, not additional meshes or draw calls.
+const skyline=Array.from({length:25},(_,i)=>{
+ const col=i-12, pulse=(i*17+i*i*11)%31;
+ return {center:.5+col*.043,width:.025+((i*5)%7)*.0014,height:.026+pulse*.0031+(Math.abs(col)>4?.032:0)};
+});
 // One background texture, no additional scene geometry, bloom or render pass.
 export function paintStudioBackdrop(texture:THREE.DataTexture,mode:StudioTone,lighting:'studio'|'warm'|'night'){
  const data=texture.image.data as Uint8Array,w=texture.image.width,h=texture.image.height;
@@ -21,9 +26,15 @@ export function paintStudioBackdrop(texture:THREE.DataTexture,mode:StudioTone,li
   const ellipse=Math.hypot((u-.5)*1.45,(v-.545)*1.12);
   const halo=Math.exp(-((ellipse-.456)**2)*3400)*(.48+v*.52);
   const topLight=Math.exp(-((u-.5)**2*15+(v-.91)**2*66));
-  const vignette=1-.26*Math.min(1,Math.hypot(u-.5,v-.5)*1.5);
+  const haze=Math.exp(-((v-.30)**2)*64)*Math.exp(-((u-.63)**2)*7);
+  const vignette=1-.33*Math.min(1,Math.hypot(u-.5,v-.5)*1.5);
+  const block=skyline.find(b=>Math.abs(u-b.center)<b.width*.5&&v>.18&&v<.18+b.height);
+  const windowLight=block&&((x+2*y)%7===0)&&y%3===0;
+  const parapet=v>.146&&v<.18;
   const i=(y*w+x)*4;
-  for(let k=0;k<3;k++){const warm=warmth[k]!;data[i+k]=Math.round(Math.max(0,Math.min(255,(base![k]!+(mid![k]!-base![k]!)*glow+accent![k]!*(rim*.34+halo*.33+topLight*.28)+edge[k]!*slat*.68+warm)*vignette)));}
+  for(let k=0;k<3;k++){const warm=warmth[k]!;const sky=(base![k]!+(mid![k]!-base![k]!)*glow+accent![k]!*(rim*.34+halo*(mode==='cinematic'?.09:.33)+topLight*.31+haze*.17)+edge[k]!*slat*.68+warm)*vignette;
+   const city=block?sky*.40+(windowLight?[48,30,12][k]!:0):parapet?sky*.52+(v>.17?accent![k]!*.09:0):sky;
+   data[i+k]=Math.round(Math.max(0,Math.min(255,city)));}
   data[i+3]=255;
  }
  texture.needsUpdate=true;

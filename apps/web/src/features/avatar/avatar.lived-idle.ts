@@ -26,10 +26,11 @@ export function livedIdle(source:THREE.AnimationClip,bones:Iterable<THREE.Bone>,
   for(let i=0;i<count;i++){
    const progress=i/(count-1),cycle=2*Math.PI*(i===count-1?0:progress);
    const time=progress*duration;
-   const lift=Math.sin(cycle),settle=Math.sin(cycle-.72),glance=Math.sin(cycle-1.18);
-   if(head)angles.set(.035*lift,.085*glance,.035*settle);
-   else if(torso)angles.set(.032*lift,.032*settle,.024+.019*settle);
-   else angles.set(side*(.025+.022*settle),side*.038*lift,side*(.055+.024*settle));
+   const lift=Math.sin(cycle),settle=Math.sin(cycle-.72),glance=Math.sin(cycle-1.18),
+     weight=.70*Math.sin(cycle-.53)+.30*Math.sin(2*cycle+.48);
+   if(head)angles.set(.034*lift-.012*weight,.096*glance,.028*settle-.017*weight);
+   else if(torso)angles.set(.035*lift,.041*weight,.022+.037*weight);
+   else angles.set(side*.026+.024*settle,side*.034*lift,side*.049+.024*weight);
    angles.set(angles.x*strength,angles.y*strength,angles.z*strength);
    offset.setFromEuler(angles);
    pose.fromArray(interpolant.evaluate(time)).multiply(offset).normalize();

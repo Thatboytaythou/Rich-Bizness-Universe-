@@ -21,9 +21,9 @@ assert.ok(!html.includes('user-scalable=no'));
 console.log('Avatar Studio: six workspaces, unique control IDs, mobile-first layout and viewport verified');
 
 const graphics=readFileSync(root+'avatar.graphics.ts','utf8');
-assert.match(graphics,/if\(mobile&&runtime\)\{scene.remove\(runtime.root\);disposeSkinnedAvatar\(runtime\);runtime=null/);
+assert.match(graphics,/if\(mobile&&runtime\)\{scene.remove\(runtime.root\);detachPortraitSurface\(\);disposeSkinnedAvatar\(runtime\);runtime=null/);
 assert.match(graphics,/mobileFitTail=job\.then/);
-assert.match(graphics,/let phoneLimit=device\.initialEdge/);assert.match(graphics,/Math\.min\(device\.maxEdge,phoneRenderLimit/);assert.match(graphics,/const limit=mobile\?phoneLimit:1920/);
+assert.match(graphics,/let phoneLimit=device\.initialEdge/);assert.match(graphics,/createStudioPhonePacer\(device.initialEdge,device.maxEdge,device.constrained\)/);assert.match(graphics,/const limit=mobile\?phoneLimit:1920/);
 assert.match(graphics,/if\(canvas.width!==width\|\|canvas.height!==height\)renderer.setSize/);
 assert.match(graphics,/safe fallback \(enhanced fit unavailable\)/);
 assert.match(source,/if\(!mobile&&!graphics&&!graphicsLoading\)void enable\(\)/);
@@ -52,7 +52,7 @@ import {phoneRenderLimit,mobileDetail,smoothPlayback,phoneTriangleBudget,admitsP
 import {crownChain} from '../apps/web/src/features/avatar/avatar.original.wearables.ts';
 import {mergeStaticVehicle,disposeDetailedVehicle} from '../apps/web/src/features/avatar/avatar.world.vehicle.ts';
 assert.equal(mobileDetail('auto'),'medium');assert.equal(mobileDetail('detail'),'medium');assert.equal(mobileDetail('auto',true),'low');assert.equal(mobileDetail('detail',true),'low');assert.equal(phoneTriangleBudget('auto'),60000);assert.equal(phoneTriangleBudget('detail'),75000);assert.ok(admitsPhoneMesh('auto',60000));assert.ok(!admitsPhoneMesh('auto',60001));assert.ok(admitsPhoneMesh('detail',75000));assert.ok(!admitsPhoneMesh('detail',75001));assert.ok(!admitsPhoneMesh('detail',NaN));console.log('V1 phone admission: adaptive 60k, enhanced 75k, medium preferred and low fallback');
-assert.equal(phoneRenderLimit('detail',33,89,640),640);assert.equal(phoneRenderLimit('detail',33,90,640),688);assert.equal(phoneRenderLimit('detail',33,100,1060),1080);assert.equal(phoneRenderLimit('detail',58,100,1080),1000);assert.equal(phoneRenderLimit('auto',33,100,640),688);assert.equal(phoneRenderLimit('auto',33,100,790),800);assert.equal(phoneRenderLimit('auto',52,100,800),720);assert.equal(phoneRenderLimit('auto',37,100,720),720);assert.equal(phoneRenderLimit('detail',70,100,480),480);assert.equal(phoneRenderLimit('detail',NaN,100,1080),640);assert.match(graphics,/drawCost>24\?Math.max\(52,frameAverage\)/);
+assert.equal(phoneRenderLimit('detail',33,89,640),640);assert.equal(phoneRenderLimit('detail',33,90,640),688);assert.equal(phoneRenderLimit('detail',33,100,1060),1080);assert.equal(phoneRenderLimit('detail',58,100,1080),1000);assert.equal(phoneRenderLimit('auto',33,100,640),688);assert.equal(phoneRenderLimit('auto',33,100,790),800);assert.equal(phoneRenderLimit('auto',52,100,800),720);assert.equal(phoneRenderLimit('auto',37,100,720),720);assert.equal(phoneRenderLimit('detail',70,100,480),480);assert.equal(phoneRenderLimit('detail',NaN,100,1080),640);assert.match(graphics,/pacer.record\(now,cpu,elapsed\)/);
 assert.ok(smoothPlayback(1,1.4,.033)>1&&smoothPlayback(1,1.4,.033)<1.4);
 const chainMat=new THREE.MeshStandardMaterial(),chain=crownChain(chainMat);assert.equal(chain.count,34);assert.ok(Number.isFinite(chain.boundingSphere.radius));chain.dispose();chain.geometry.dispose();chainMat.dispose();
 const sourceVehicle=new THREE.Group(),vehicleMat=new THREE.MeshStandardMaterial();for(const x of [-1,1]){const panel=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.8),vehicleMat);panel.position.set(x,.6,0);sourceVehicle.add(panel);}
@@ -60,7 +60,7 @@ const mergedVehicle=mergeStaticVehicle(sourceVehicle,true);assert.equal(mergedVe
 assert.match(graphics,/fitQuality!=='detail'/);assert.match(lobby,/tryDetailedVehicle/);assert.match(source,/Enhanced • up to 75k/);
 console.log('V31: mobile safe startup and enhanced limits, bounded animation rate, original chain geometry, merged vehicle fit and fallback paths verified');
 
-assert.match(graphics,/studioFrameInterval\(mobile,drawCost,quality\)/);assert.match(source,/upperArm:'80',forearm:'60',thigh:'60'/);assert.match(source,/1\.0\.0-foundation/);
+assert.match(graphics,/mobile\?pacer.state\(\).interval:16/);assert.match(source,/upperArm:'80',forearm:'60',thigh:'60'/);assert.match(source,/1\.0\.0-foundation/);
 
 import {oneShotActive} from '../apps/web/src/features/avatar/avatar.energy.motion.ts';
 import {streetVehicleBody} from '../apps/web/src/features/avatar/avatar.visual.assets.ts';
@@ -74,7 +74,8 @@ console.log('V34: animation-clock completion, distinct original car silhouettes,
 
 const panels={appearance:['nameInput','randomize','acTwinReference'],collections:['elite','acClaim','acOwnershipRefresh'],motion:['acShot','acStill','acRecordStart','acExpressionStrength','acMotionPick'],quality:['acQuality','acVisual','acBehavior'],business:['acDesignPublish','acProposedPrice'],world:['acJourneyLinks']};
 for(const [key,controls] of Object.entries(panels)){const start=markup.indexOf('data-workspace-panel="'+key+'"');const end=markup.indexOf('data-workspace-panel="',start+22);const panel=markup.slice(start,end<0?undefined:end);for(const id of controls)assert.ok(panel.includes('id="'+id+'"'),'Missing '+key+' control '+id);}
-assert.match(markup,/role="tablist"/);assert.match(markup,/role="tabpanel"/);assert.match(source,/const tab=workspaceTabs\[next\];if\(!tab\|\|!tab\.dataset\.workspace\)return;tab\.focus\(\)/);assert.ok(!source.includes("panel?.querySelectorAll<HTMLDetailsElement>('[data-category]')"));assert.match(css,/\.ac-v1-tabs\{position:sticky/);assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);assert.ok(!markup.includes('ELITE · V31.1'));
+assert.match(markup,/role="tablist"/);assert.match(markup,/role="tabpanel"/);assert.match(source,/const tab=tabs\[next\];if\(!tab\|\|!tab\.dataset\.workspace\)return;tab\.focus\(\)/);assert.ok(!source.includes("panel?.querySelectorAll<HTMLDetailsElement>('[data-category]')"));assert.match(css,/\.ac-v1-tabs\{position:sticky/);assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);assert.ok(!markup.includes('ELITE · V31.1'));
+assert.match(markup,/id="acMoreTabs"[^>]+hidden/);assert.match(source,/filter\(tab=>!extraTabs.hidden/);assert.match(source,/graphicsFrame=true;preview.hidden=true/);
 console.log('V1: six dedicated workspaces, unique controls, keyboard navigation, isolated style and character categories, and compact tab bar');
 
 // No second Elite mode or nested category-tab gate. Verify every supported option
@@ -122,3 +123,42 @@ try {
 
 import {createStudioBackdrop,paintStudioBackdrop,createStudioFloor} from '../apps/web/src/features/avatar/avatar.studio.surface.ts';
 const studioBackdrop=createStudioBackdrop(),studioBefore=studioBackdrop.image.data.slice();assert.equal(studioBefore.length,128*128*4);paintStudioBackdrop(studioBackdrop,'fantasy','night');assert.notDeepEqual(studioBackdrop.image.data,studioBefore);assert.equal(studioBackdrop.image.data[3],255);const studioFloor=createStudioFloor();assert.equal(studioFloor.image.data.length,64*64*4);assert.equal(studioFloor.repeat.x,8);studioBackdrop.dispose();studioFloor.dispose();console.log('Original Studio cyclorama and satin roughness textures: bounded dimensions and distinct lighting modes verified.');
+
+assert.match(graphics,/config.build,fitQuality,'portrait'/);assert.match(graphics,/expm1\(-18\*Math.max\(dt,1\/120\)\)/);assert.match(graphics,/turning\|\|transition.active/);assert.match(graphics,/portraitSurface\?\.dispose\(\);hairDetail\?\.dispose\(\)/);
+console.log('Studio portrait priority, eased turns, and released skin and hair textures verified.');
+
+import {createStudioPhonePacer} from '../apps/web/src/features/avatar/avatar.render.budget.ts';
+{
+ const phone=createStudioPhonePacer(640,1080,false);
+ phone.configure(false,false);
+ for(let i=0;i<7;i++)assert.deepEqual(phone.record(i*44,26,44),{edge:640,interval:32});
+ assert.deepEqual(phone.record(7*44,26,44),{edge:576,interval:32});
+ for(let t=352;t<2500;t+=44)phone.record(t,27,44);
+ assert.deepEqual(phone.state(),{edge:480,interval:48});
+ const old=phone.state();
+ assert.deepEqual(phone.record(4400,10,240),old,'Ignore background-sized gaps');
+ for(let t=5000;t<9000;t+=50)phone.record(t,13,50);
+ assert.deepEqual(phone.state(),{edge:480,interval:32},'Recover cadence before pixel density');
+ phone.configure(false,true);
+ for(let t=9050;t<47000;t+=33)phone.record(t,8,33);
+ assert.equal(phone.state().edge,896);
+ assert.equal(phone.configure(false,false).edge,800);
+ const constrained=createStudioPhonePacer(480,640,true);constrained.configure(true,true);
+ for(let t=0;t<30000;t+=34)constrained.record(t,8,34);
+ assert.equal(constrained.state().edge,640);
+}
+assert.match(graphics,/if\(disposed\|\|failed\|\|holdFrame\)return;const rect=/);
+assert.match(graphics,/visible&&!holdFrame/);
+assert.match(graphics,/holdFrame=true;canvas.dataset.rbFrameHold='true';cancelAnimationFrame/);
+assert.match(graphics,/nextKey===requestedKey&&!retry/);
+assert.match(graphics,/loading&&nextKey===pendingKey\)\{desired=null;return;\}/);
+assert.match(source,/#acRetryAssets'\).onclick=\(\)=>graphics\?\.update\(config,true\)/);
+console.log('Studio pacing: trims pixels before cadence, holds the real fitted frame, batches latest changes, and recovers sharpness within device limits.');
+
+const hdSource=readFileSync(root+'avatar.hd.runtime.ts','utf8');
+assert.match(hdSource,/recipe\.params\.outfit==='male_elegantsuit01'&&recipe\.params\.shoes==='shoes01'/);
+assert.match(hdSource,/map\?\.name==='outfit_male_elegantsuit01\.jpg'/);
+assert.match(hdSource,/pos\.array\.byteLength<=524288/);
+assert.match(hdSource,/clearFormalCuff\(privateGeometry,\[\.\.\.used\],formalCuffJoints\(mesh,bones\)\)/);
+assert.ok(!graphics.includes('__rbCuffProbe'),'Local inspection instrumentation must not ship.');
+console.log('Formal cuff repair applies once to the exact outfit/shoe pair, with a position-only byte cap.');

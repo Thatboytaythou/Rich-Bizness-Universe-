@@ -1,7 +1,9 @@
+import {WARDROBE_OPTIONS} from './avatar.wardrobe.builder.ts';
 export const CHARACTER_RIG='rb-original-human-v1';
 export const SCULPT_STEPS:readonly string[]=Object.freeze(['0',...Array.from({length:41},(_,i)=>String(i*5-100)).filter(v=>v!=='0')]);
 export const SCULPT_FIELDS=['headWidth','cheekVolume','chinProminence','eyeSpacing','noseBridge','mouthDepth','shoulders','waist','headHeight','faceFat','foreheadHeight','chinWidth','eyeSize','eyeTilt','eyeFold','browHeight','noseLength','noseTip','nostrils','upperLip','lowerLip','earSize','earAngle','neckWidth','chest','hips','upperArm','forearm','thigh','calf','handSize','footSize','torsoLength','backWidth','gluteVolume','abdominalTone','hipDepth','neckDepth','templeVolume','browDepth','eyelidVolume','underEyeVolume','noseCurve','noseOffset','mouthOffset','cupidsBow','innerCheek','chinHeight'] as const;
 export const CHARACTER_OPTIONS={
+  ...WARDROBE_OPTIONS,
   skin:['deep','warm','tan','light','ebony','brown','caramel','olive'],
   face:['angular','soft','strong'],
   hair:['fade','curls','braids','long','bald','short-crop','wave-crop','short-swept','short-classic','ponytail','bob','bob-classic','blunt-bangs','bun','natural-volume'],

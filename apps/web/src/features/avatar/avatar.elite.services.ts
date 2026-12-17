@@ -41,7 +41,7 @@ export async function saveDesign(userId:string,title:string,look:CharacterLook,p
  const recipe=designRecipe(normalizeLook(look));const write=await supabase.from('elite_creator_designs').upsert({owner_id:userId,title:name,recipe,published,updated_at:new Date().toISOString()},{onConflict:'owner_id'}).abortSignal(signal);
  if(write.error)throw Error(write.error.message);const result=await readDesigns(userId,signal);if(!result.own||result.own.title!==name||result.own.published!==published||Object.entries(recipe).some(([k,v])=>result.own!.recipe[k as keyof CharacterLook]!==v))throw Error('Design readback did not match');return result;
 }
-export function applyDesign(look:CharacterLook,recipe:Partial<CharacterLook>){const safe=normalizeLook(recipe);return normalizeLook({...look,...designRecipe(safe)});}
+export function applyDesign(look:CharacterLook,recipe:Partial<CharacterLook>){const safe=normalizeLook(recipe);return normalizeLook({...look,...designRecipe(safe),wardrobeMode:'outfits'});}
 
 export async function readListingRequest(userId:string,signal:AbortSignal){
  const {data,error}=await supabase.from('elite_listing_requests').select('proposed_price_cents,currency,submitted_at').eq('owner_id',userId).abortSignal(signal).maybeSingle();if(error)throw Error(error.message);return data;

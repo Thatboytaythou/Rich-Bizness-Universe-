@@ -271,3 +271,103 @@ for(const [i,t] of posed.tracks.entries()){
 }
 assert.deepEqual([...standing.tracks[0].times],[0,1]);
 console.log('Directed avatar idle: seamless upper-body variation; fingers, feet and root unchanged.');
+
+import {directStudioGait} from '../apps/web/src/features/avatar/avatar.studio.gait.ts';
+{
+ const rig=new THREE.Group(),bones=new Map();
+ const joint=(name,parent,x,y,z)=>{const b=new THREE.Bone();b.name=name;b.position.set(x,y,z);parent.add(b);bones.set(name,b);return b;};
+ const hips=joint('Hips',rig,0,1,0),spine=joint('Spine2',hips,0,.3,0);
+ joint('Head',spine,0,.35,0);
+ for(const [side,sign] of [['Left',1],['Right',-1]]){
+  const shoulder=joint(side+'Shoulder',spine,sign*.12,.18,0),arm=joint(side+'Arm',shoulder,sign*.09,0,0);
+  const fore=joint(side+'ForeArm',arm,sign*.1,-.24,0),hand=joint(side+'Hand',fore,sign*.1,-.24,.12);
+  const leg=joint(side+'UpLeg',hips,sign*.1,0,0),knee=joint(side+'Leg',leg,0,-.43,0);
+  joint(side+'Foot',knee,0,-.45,0);
+  for(const [finger,x,y,z] of [['Thumb',.01,0,.05],['Index',.04,-.05,.10],['Middle',.052,-.06,.082],['Ring',.063,-.067,.060],['Pinky',.068,-.075,.035]]){
+   let parent=joint(side+'Hand'+finger+'1',hand,sign*x,y,z);
+   for(let n=2;n<=4;n++)parent=joint(side+'Hand'+finger+n,parent,.003*sign,-.024,.02);
+  }
+ }
+ rig.updateMatrixWorld(true);
+ const axis=new THREE.Vector3(1,0,0);
+ const times=[0,.25,.5,.75,1],pos=new THREE.VectorKeyframeTrack('Hips.position',[0,1],[0,1,0,0,1,0]);
+ const plain=new THREE.AnimationClip('walk',1,[...Array.from(bones.keys(),name=>{
+  const leg=name.endsWith('UpLeg'),sign=name.startsWith('Left')?1:-1;
+  return new THREE.QuaternionKeyframeTrack(name+'.quaternion',times,times.flatMap(t=>new THREE.Quaternion().setFromAxisAngle(axis,leg?sign*.38*Math.sin(2*Math.PI*(t===1?0:t)):0).toArray()));
+ }),pos]);
+ const fitted=directStudioGait(plain,bones.values(),'walk');assert.notEqual(fitted,plain);
+ const lookup=(clip,name)=>clip.tracks.find(t=>t.name===name+'.quaternion');
+ const at=(track,i)=>new THREE.Quaternion().fromArray(track.values,i*4);
+ for(const [original,edited] of plain.tracks.map((t,i)=>[t,fitted.tracks[i]])){
+  if(/Hips|UpLeg|^LeftLeg|^RightLeg|Foot/.test(original.name)){assert.deepEqual(edited.values,original.values);assert.deepEqual(edited.times,original.times);}
+  else{
+   assert.ok(edited.validate());assert.ok(at(edited,0).angleTo(at(edited,edited.times.length-1))<.001);
+   for(let i=0;i<edited.times.length;i++){const q=at(edited,i);assert.ok(Math.abs(q.length()-1)<.0001);assert.ok(q.angleTo(new THREE.Quaternion())<=.291);}
+  }
+ }
+ const left=lookup(fitted,'LeftArm'),right=lookup(fitted,'RightArm');
+ assert.ok(at(left,7).x*at(right,7).x<-.001,'arms must counter-swing');
+ assert.ok(at(left,7).x*at(left,22).x<-.001,'arm swing must reverse with stride');
+ for(const name of ['Spine2','LeftHand','RightHand','LeftHandIndex2','RightHandPinky2']){
+  const original=lookup(plain,name),edited=lookup(fitted,name);assert.equal(original.times.length,times.length);assert.ok(edited.times.length>times.length);
+  assert.ok(at(edited,7).angleTo(at(edited,22))>.01,name+' must move with cadence');
+ }
+ assert.equal(directStudioGait(plain,[],'walk'),plain);
+ assert.equal(directStudioGait(plain,bones.values(),'wave'),plain);
+ const idle=directStudioGait(plain,bones.values(),'idle');assert.notEqual(idle,plain);
+ assert.deepEqual(lookup(idle,'LeftArm').values,lookup(plain,'LeftArm').values);
+ assert.ok(at(lookup(idle,'RightHandRing2'),0).angleTo(new THREE.Quaternion())>.08);
+ console.log('Studio gait: opposing arms, torso counter-rotation, relaxed hands, normalized seam, untouched legs, and unmodified gesture clips.');
+}
+
+import {mixAndMatchWardrobe,WARDROBE_OPTIONS} from '../apps/web/src/features/avatar/avatar.wardrobe.builder.ts';
+{
+ const old={outfit:'formal',shoes:'boots',hair:'bob',skin:'brown',eyeSize:'25',eliteJewelry:'silver'};
+ assert.equal(mixAndMatchWardrobe(old),null,'Older saved outfits must not become mixed');
+ const personal={...old,wardrobeMode:'mix',fitTop:'silk-blouse',fitBottom:'pencil-skirt',fitShoes:'oxfords',fitColor:'wine',fitBottomColor:'slate',fitNeck:'pearls',fitEyewear:'aviators',fitWrist:'silver-watch',fitRing:'gold-ring'};
+ for(const body of ['boy','girl']){
+   const classic=hdRecipe(body,old,'lean').params;
+   const mixed=hdRecipe(body,personal,'lean').params;
+   assert.ok(classic&&mixed);
+   assert.deepEqual(classic.accessories,['watch_silver']);
+   assert.equal(mixed.outfit,'none');
+   assert.equal(mixed.top,'silk_blouse');assert.equal(mixed.bottom,'pencil_skirt_midi');assert.equal(mixed.shoes,'oxfords');
+   assert.equal(mixed.garmentStyles.silk_blouse.color,'#713246');
+   assert.equal(mixed.garmentStyles.pencil_skirt_midi.color,'#506069');
+   assert.deepEqual(mixed.accessories,['pearl_necklace','watch_silver','gold_ring','aviators']);
+   for(const key of ['hair','modifiers','skin','skinTint','weight','height','faceShapes'])assert.deepEqual(mixed[key],classic[key]);
+   assert.equal(hdRecipe(body,{...personal,wardrobeMode:'outfits'},'lean').params.outfit,classic.outfit);
+   for(const fitTop of WARDROBE_OPTIONS.fitTop)for(const fitBottom of WARDROBE_OPTIONS.fitBottom)for(const fitShoes of WARDROBE_OPTIONS.fitShoes){
+     const params=hdRecipe(body,{wardrobeMode:'mix',fitTop,fitBottom,fitShoes},'athletic').params;
+     assert.ok(params?.top&&params.bottom&&params.shoes&&params.outfit==='none');
+     assert.deepEqual(Object.keys(params.garmentStyles).sort(),[params.top,params.bottom].sort());
+   }
+ }
+ const fallback=mixAndMatchWardrobe({wardrobeMode:'mix',fitTop:'__proto__',fitBottom:'toString',fitShoes:'unknown',fitEyewear:'constructor'});
+ assert.equal(fallback.top,'oversized_tee');assert.equal(fallback.bottom,'baggy_jeans');assert.equal(fallback.shoes,'sneakers');assert.deepEqual(fallback.accessories,[]);
+ console.log('Personal wardrobe: 75 base combinations per body type, independent color and accessories, stable face and body, and safe legacy defaults.');
+}
+
+import {clearFormalCuff} from '../apps/web/src/features/avatar/avatar.formal-cuff.ts';
+{
+ const g=new THREE.BufferGeometry();
+ // Right and left calf, hem edge, knee edge, torso, unrelated mid-calf vertex.
+ g.setAttribute('position',new THREE.Float32BufferAttribute([.17,.20,0,-.17,.20,0,.17,.09,0,.16,.40,0,0,1.1,0,.17,.20,.02],3));
+ const uv=[.5,.1,.5,.2,.2,.1,.1,.2,.1,.3,.8,.8];
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(Array(6).fill([1,0,0,0]).flat(),4));
+ g.setIndex([0,2,3,1,4,5]);g.addGroup(0,6,0);
+ const before=Array.from(g.getAttribute('position').array);
+ const limbs=[{ankle:new THREE.Vector3(.12,.08,0),knee:new THREE.Vector3(.12,.56,0)},{ankle:new THREE.Vector3(-.12,.08,0),knee:new THREE.Vector3(-.12,.56,0)}];
+ assert.equal(clearFormalCuff(g,[0,1,2,3,4],limbs),2);
+ const after=Array.from(g.getAttribute('position').array);
+ assert.ok(after[0]>before[0]&&after[0]-before[0]<=.0061);
+ assert.ok(after[3]<before[3]&&before[3]-after[3]<=.0061);
+ assert.equal(after[1],before[1]);assert.equal(after[4],before[4]);assert.deepEqual(after.slice(6),before.slice(6));
+ assert.deepEqual(Array.from(g.index.array),[0,2,3,1,4,5]);assert.deepEqual(Array.from(g.getAttribute('uv').array),Array.from(new Float32Array(uv)));
+ assert.deepEqual(Array.from(g.getAttribute('skinWeight').array),Array(6).fill([1,0,0,0]).flat());
+ assert.equal(clearFormalCuff(g,[0,100],limbs),0);
+ assert.equal(clearFormalCuff(g,[0],limbs.slice(0,1)),0);
+ g.dispose();
+ console.log('Formal cuffs: limited mirrored clearance, unchanged hems, calf heights, skin weights, UVs, indices, and unaffected regions.');
+}

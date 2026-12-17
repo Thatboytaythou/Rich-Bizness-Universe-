@@ -277,3 +277,77 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
 #app .ac-shell .ac-stage-controls button:disabled{opacity:.55}
 #app .ac-shell #acPreviewDetails{max-width:100%;overflow-wrap:anywhere;font-size:12px}
 #app .ac-shell .ac-stage-controls #acSyncStatus{color:#cfdecf;text-align:center;padding-block:3px}
+
+/* Money Road Look Book. Keep a single scroll surface and a single renderer. */
+#app .ac-shell{--ac-ink:#071512;--ac-moss:#122b22;--ac-gold:#e9cc8a;--ac-muted:#a6c0b2;background:radial-gradient(ellipse at 75% 5%,#17382d,transparent 55%),#071310;gap:14px}
+#app .ac-shell>.ac-studio-masthead{background:transparent;border:0;border-radius:0;padding:4px 0;gap:10px}
+#app .ac-studio-masthead h1{font-size:clamp(24px,5.5vw,38px);margin:3px 0 0}
+#app .ac-studio-masthead small,#app .ac-tray-header small,#app .ac-look-caption small{font:750 9px/1.25 system-ui;letter-spacing:.16em;color:var(--ac-gold)}
+#app .ac-studio-masthead .back{background:#142920;border-color:#375347;border-radius:50%;font-size:21px}
+#app .ac-studio-masthead #acSaveEnter{background:transparent;color:#f6e6bf;border:1px solid #796c48;border-radius:22px;font-size:11px;padding-inline:10px}
+#app .ac-shell .ac-stage{border-color:#826e47;border-radius:26px;background:#0c2019}
+#app .ac-shell .ac-viewport{border-radius:25px 25px 0 0;isolation:isolate}
+#app .ac-shell[data-editing=false] .ac-viewport{height:clamp(290px,58dvh,740px)}
+#app .ac-shell .ac-config-preview:not([hidden]){z-index:1;overflow:hidden;align-content:end;justify-items:end;background:linear-gradient(0deg,#071311f2 0%,#10282108 58%),url('/images/avatar-city-banner.png.jpeg') center 39%/cover;padding:12px}
+#app .ac-config-preview span{max-width:15ch;text-align:right;font-size:10px;font-weight:700;color:#ecf6ee;line-height:1.35;background:#08140fe8;border-radius:8px;padding:5px 7px}
+#app .ac-stage-title{z-index:2;position:absolute;top:11px;left:11px;display:flex;align-items:center;gap:7px;background:#071711ec;color:#b5cabc;border:1px solid #846d46;border-radius:10px;padding:6px 8px;font:700 8px/1.3 system-ui;letter-spacing:.13em;pointer-events:none}
+#app .ac-stage-title b{font:600 17px/1 Georgia,serif;color:#efcf8a}
+#app .ac-stage-title strong{color:#f8edcc}
+#app .ac-look-caption{z-index:2;position:absolute;bottom:10px;left:10px;display:grid;gap:4px;max-width:min(75%,23rem);color:#f9f4dd;background:#071511e8;border:1px solid #927b536b;border-radius:13px;padding:8px 11px;text-align:left;pointer-events:none}
+#app .ac-look-caption strong{font:600 clamp(19px,4.3vw,32px)/1 Georgia,serif;overflow-wrap:anywhere}
+#app .ac-look-caption span{color:#bcd2c4;font-size:11px;line-height:1.25}
+#app .ac-look-caption #acPreviewSwatches{gap:5px}
+#app .ac-look-caption #acPreviewSwatches i{width:12px;height:12px;border-color:#e1ce9b}
+#app .ac-shell .ac-stage-controls{border-radius:0 0 25px 25px;background:#0b1e18;border-color:#54736144;grid-template-columns:minmax(0,1fr);padding:9px 10px;gap:6px}
+#app .ac-shell .ac-stage-controls .ac-actions{grid-row:1;grid-template-columns:1.34fr minmax(0,1fr)}
+#app .ac-shell #acEdit{background:linear-gradient(125deg,#ffe7b3,#d6aa57);border-color:#fcd391;color:#241b0d;font-size:14px}
+#app .ac-shell #acSaveTop{background:#153328;color:#f6ead0;border:1px solid #557463;font-size:13px}
+#app .ac-shell .ac-quick button{background:#0d241b;border-color:#304c40;font-size:11px;color:#dceadf}
+#app .ac-shell #acSyncStatus{background:transparent;color:#c7dbce}
+#app .ac-shell #acGraphicsStatus{color:#afc6b7;text-align:center}
+#app .ac-shell .ac-editor{border-radius:24px;background:linear-gradient(#122b22,#0d1c16 320px);border:1px solid #67827280;box-shadow:0 -1px 0 #eccc8d30,0 14px 40px #0006}
+#app .ac-tray-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#app .ac-tray-header h2{font:600 24px/1.1 Georgia,serif;color:#ffe8bd;margin:3px 0}
+#app .ac-tray-header button{padding-inline:12px;background:#17362a;border-color:#406352}
+#app .ac-shell .ac-v1-tabs{background:#081913;border-color:#476857}
+#app .ac-shell .ac-v1-tabs button{background:#112b21;color:#e5ede6;border-radius:12px}
+#app .ac-shell .ac-v1-tabs button[aria-selected=true]{background:#e9cc8a;color:#231c0f;border-color:#ffe3a7}
+#app .ac-more-tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#app .ac-store-link{color:#ebce8d;width:fit-content;min-height:44px;display:inline-flex;align-items:center;font-weight:700;font-size:12px}
+#app .ac-shell .ac-system-bar{gap:10px;padding:0 10px}
+@media(max-width:860px),(any-pointer:coarse){
+ #app .ac-shell[data-editing=true] .ac-viewport{height:clamp(152px,29svh,300px)}
+ #app .ac-shell[data-editing=true] .ac-look-caption{max-width:62%}
+ #app .ac-shell[data-editing=true] .ac-look-caption small{display:none}
+ #app .ac-shell[data-editing=true] .ac-config-preview span{display:none}
+ #app .ac-shell .ac-editor{padding:12px}
+}
+@media(max-height:650px){
+ #app .ac-shell[data-editing=false] .ac-viewport{height:clamp(190px,54svh,335px)}
+ #app .ac-shell[data-editing=true] .ac-viewport{height:clamp(132px,38svh,240px)}
+}
+@media(max-width:360px){#app .ac-studio-masthead small{font-size:8px;letter-spacing:.1em}}
+#app .ac-orbit-hint{position:absolute;z-index:2;bottom:10px;right:10px;color:#ebf5ef;background:#0a1812e8;border:1px solid #a6bba85e;border-radius:8px;padding:6px;font:700 10px/1.2 system-ui;pointer-events:none}
+#app .ac-shell,#app .ac-shell *{box-sizing:border-box}
+#app .ac-shell{font:400 14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#app .ac-personal-wardrobe,#app .ac-classic-wardrobe{display:grid;gap:10px;min-width:0}
+#app .ac-personal-wardrobe .ac-fit-intro{background:linear-gradient(135deg,#234638,#10261d 72%);border:1px solid #92764c;border-radius:16px;padding:12px}
+#app .ac-fit-intro small{color:#efd294;font:800 9px/1.2 system-ui;letter-spacing:.15em}
+#app .ac-fit-intro h3{font:600 24px/1.1 Georgia,serif;margin:5px 0;color:#ffeac2}
+#app .ac-fit-intro p,#app .ac-fit-note{font-size:12px;color:#d8e8dc}
+#app .ac-fit-note{padding:0 10px 10px}
+#app .ac-unified-wardrobe [data-option-field=wardrobeMode] .ac-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .ac-unified-wardrobe [data-option-field=wardrobeMode] button{font-weight:800;border-radius:14px}
+#app .ac-unified-wardrobe [data-option-field=wardrobeMode] button.active{background:#e9cc8a;color:#251e10;border-color:#f8dda4}
+#app .ac-shell #acRestoreWardrobe{justify-self:start;padding-inline:12px;background:#162c22;color:#e2eadc}
+/* Keep sticky preview above the scrolling tray, not visually under its tabs. */
+#app .ac-shell .ac-editor{isolation:isolate;position:relative;z-index:0}
+#app .ac-shell .ac-v1-tabs{z-index:auto}
+#app .ac-shell .ac-unified-wardrobe [data-option-field=wardrobeMode]{border:0;margin:0;padding:0}
+#app .ac-shell .ac-unified-wardrobe [data-option-field=wardrobeMode] legend{font-size:11px;color:#bdcec4;margin-bottom:5px}
+@media(max-width:600px){
+ #app .ac-shell .ac-look-caption,#app .ac-shell[data-editing=true] .ac-look-caption{top:10px;right:10px;bottom:auto;left:auto;max-width:41%;text-align:right;justify-items:end}
+ #app .ac-shell .ac-look-caption strong{font-size:17px}
+ #app .ac-shell .ac-look-caption span{font-size:10px}
+ #app .ac-shell[data-editing=true] .ac-look-caption #acPreviewSwatches{display:none}
+}

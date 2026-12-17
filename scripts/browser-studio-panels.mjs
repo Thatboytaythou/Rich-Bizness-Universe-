@@ -284,11 +284,11 @@ try{
    await page.close();
   }
  }
- // Isolated layout of the pre-render studio, using only the static part of its template.
+ // Isolated Studio layout using the actual shell and styles.
  {
    const base='apps/web/src/features/avatar/avatar.characters';
    const source=readFileSync(base+'.page.ts','utf8');
-   const markup=source.slice(source.indexOf('<main class="ac-shell">'),source.indexOf('<div class="ac-realism-options">'));
+   const markup=source.slice(source.indexOf('<main class="ac-shell">'),source.indexOf('<p id="acCompatibility"'));
    assert.ok(markup.startsWith('<main')&&!markup.includes('${'));
    const page=await browser.newPage({viewport:{width:390,height:844}});
    const css=readFileSync(base+'.css','utf8');
@@ -296,12 +296,11 @@ try{
      const path=new URL(route.request().url()).pathname;
      if(path==='/images/avatar-city-banner.png.jpeg')return route.fulfill({contentType:'image/jpeg',path:'images/avatar-city-banner.png.jpeg'});
      if(path!=='/')return route.abort();
-     return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;color:white;background:#04101a;font-family:system-ui}'+css+'</style><body data-page="avatar-characters"><div id="app">'+markup+'</details></section></aside></section></main></div></body>'});
+     return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;color:white;background:#04101a;font-family:system-ui}'+css+'</style><body data-page="avatar-characters"><div id="app">'+markup+'<section class="ac-workspace-panel"><h3>Character</h3><button>Hair, skin &amp; grooming</button></section></aside></section></main></div></body>'});
    });
    await page.goto('http://localhost/');
    await page.evaluate(()=>{
      document.querySelector('.ac-shell').dataset.editing='false';
-     document.querySelector('#acIdentityName').textContent='Nova';
      document.querySelector('#acPreviewName').textContent='Nova';
      document.querySelector('#acSyncStatus').textContent='Saved character loaded';
      document.querySelector('#acPreviewDetails').textContent='Medium · Street luxury';
@@ -314,10 +313,15 @@ try{
        await page.evaluate(editing=>{
          document.querySelector('.ac-shell').dataset.editing=String(editing);
          document.querySelector('#acWorkspace').hidden=!editing;
-         document.querySelector('#acEdit').textContent=editing?'Full view':'Edit look';
+         document.querySelector('#acEdit').textContent=editing?'Full view':'Customize';
        },editing);
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Studio overflow '+width);
-       assert.equal(await page.locator('[data-workspace]:visible').count(),editing?6:0);
+       assert.equal(await page.locator('[data-workspace]:visible').count(),editing?3:0);
+       if(editing){
+         await page.locator('#acMoreTabs').evaluate(el=>el.hidden=false);
+         assert.equal(await page.locator('[data-workspace]:visible').count(),6);
+         await page.locator('#acMoreTabs').evaluate(el=>el.hidden=true);
+       }
        if(width===390)await page.screenshot({path:resolve(output,editing?'avatar-edit.png':'avatar-view.png')});
      }
    }
