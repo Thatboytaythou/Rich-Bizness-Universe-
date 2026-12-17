@@ -366,3 +366,37 @@ body[data-page="avatar-characters"] .ac-shell .ac-editor{width:100%;padding:12px
 .ac-lookbook button small{line-height:1.2;font-size:.7rem;color:#bdcec4;font-weight:500}
 .ac-lookbook-swatches{display:flex;gap:4px}
 .ac-lookbook-swatches i{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #ffffff42}
+
+/* Portrait editor: one feature region at a time, on the existing renderer. */
+#app .ac-face-studio>summary{gap:8px}
+#app .ac-face-studio>summary span{margin-left:auto;color:#a9c8b9;font-size:10px;font-weight:600}
+#app .ac-face-studio>summary::after{margin-left:0}
+#app .ac-face-studio[open]{background:radial-gradient(ellipse at 85% 0,#214436,transparent 66%),#0c1d17;border-color:#7c9e8b}
+#app .ac-face-content{min-width:0;padding:2px 12px 12px;display:grid;gap:10px}
+#app .ac-face-head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#app .ac-face-head small{font:800 9px/1.4 system-ui;letter-spacing:.14em;color:#e6c98d}
+#app .ac-face-head h3{font:600 clamp(17px,5vw,22px)/1.1 Georgia,serif;color:#ffe9bb;margin:3px 0}
+#app .ac-face-head #acPortraitView{flex:none;padding:5px 9px;min-height:44px;border-radius:11px;border:1px solid #b99659;background:#213b2f;color:#ffe6b0}
+#app .ac-face-content .ac-face-hint{margin:0;color:#bbd3c6;font:500 12px/1.35 system-ui}
+#app .ac-face-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#07160f;border:1px solid #3b5c4b;border-radius:13px}
+#app .ac-face-tabs button{padding:5px 2px;min-width:0;min-height:44px;margin:0;border:1px solid transparent;border-radius:9px;background:#172d24;color:#d7ebe1;font:750 12px/1.15 system-ui}
+#app .ac-face-tabs button[aria-selected=true]{color:#19180c;border-color:#f9d999;background:#dfc37e}
+#app .ac-face-tabs button:focus-visible,#app .ac-face-panel button:focus-visible{outline:2px solid #aaf2d2;outline-offset:2px}
+#app .ac-face-panel{padding:9px;background:#0b1913;border:1px solid #3e5d4c;border-radius:13px;display:grid;gap:10px}
+#app .ac-face-panel[hidden]{display:none}
+#app .ac-face-panel fieldset{margin:0;border:0;padding:0;min-width:0}
+#app .ac-face-panel legend{font:750 11px/1.4 system-ui;color:#bcd3c5;margin:0 0 5px;padding:0}
+#app .ac-face-panel .ac-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr));gap:5px}
+#app .ac-face-panel .ac-choices button{margin:0;padding:4px;min-height:44px;gap:4px;border-radius:10px;letter-spacing:0;font:700 11px/1.2 system-ui;text-transform:capitalize}
+#app .ac-face-panel [data-option-field=eyes] button{display:grid;place-items:center;align-content:center;gap:4px}
+#app .ac-face-panel [data-option-field=eyes] .ac-swatch{width:19px;height:19px;border:1px solid #e9f3eeaa}
+@media(max-width:600px),(any-pointer:coarse){
+  #app .ac-shell[data-editing=true]:has(#acWorkAppearance:not([hidden]) .ac-face-studio[open]) .ac-look-caption{display:none}
+}
+/* The global hidden overflow creates a vertical scroll ancestor on iOS.
+   Clip without creating a scroll container only while this editor is open. */
+@media(max-width:860px) and (min-height:651px){
+ html:has(body[data-page="avatar-characters"] .ac-shell[data-editing=true] #acWorkAppearance:not([hidden]) .ac-face-studio[open]),
+ body[data-page="avatar-characters"]:has(.ac-shell[data-editing=true] #acWorkAppearance:not([hidden]) .ac-face-studio[open]){overflow-x:clip;overflow-y:visible}
+ #app .ac-shell[data-editing=true]:has(#acWorkAppearance:not([hidden]) .ac-face-studio[open]) .ac-viewport{height:clamp(148px,24svh,224px)}
+}

@@ -71,7 +71,7 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const sidewalk = new THREE.MeshStandardMaterial({ color: 0xa8b0ac, roughness: .9 });
   const curb = new THREE.MeshStandardMaterial({ color: 0xd1d6d2, roughness: .86 });
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0cf52, roughness: .72 });
-  const wallMats = [0x52636d, 0x62717a, 0x6e706c, 0x455e57].map((color) => new THREE.MeshStandardMaterial({ color, roughness: .82 }));
+  const wallMats = [0x657c86, 0x8f7a61, 0x728078, 0x54616b].map((color) => new THREE.MeshStandardMaterial({ color, roughness: .82 }));
   const loadSurface=(name:string,repeatX:number,repeatY:number,srgb:boolean,apply:(texture:THREE.Texture)=>void)=>{new THREE.TextureLoader().load('/world-surfaces/'+name+'.jpg',texture=>{if(signal.aborted){texture.dispose();return;}texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(repeatX,repeatY);texture.anisotropy=mobile?1:4;apply(texture);},undefined,()=>{});};
   loadSurface('asphalt_02_diff',7,50,true,texture=>{const previous=asphalt.map;asphalt.map=texture;asphalt.color.setHex(0xb6b6b2);asphalt.needsUpdate=true;previous?.dispose();});
   if(!mobile)loadSurface('asphalt_02_nor',7,50,false,texture=>{asphalt.normalMap=texture;asphalt.normalScale.set(.45,.45);asphalt.needsUpdate=true;});
@@ -80,6 +80,11 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x263e4b, roughness: .24, metalness: .18, clearcoat: .65 });
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x252b2d, roughness: .48, metalness: .48 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe7a8 });
+  // Warm practical lighting uses one instanced ground decal, not extra WebGL lights.
+  const lampMap=createGroundShade();const lampPixels=lampMap.image.data as Uint8Array;
+  for(let i=0;i<lampPixels.length;i+=4){lampPixels[i]=255;lampPixels[i+1]=212;lampPixels[i+2]=148;}
+  lampMap.colorSpace=THREE.SRGBColorSpace;
+  const lampPoolMat=new THREE.MeshBasicMaterial({map:lampMap,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.10});
   const carMats = [0x183d58, 0x692c31, 0x2f5e42].map((color) => new THREE.MeshPhysicalMaterial({ color, roughness: .4, metalness: .18, clearcoat: .28 }));
   const tire = new THREE.MeshStandardMaterial({ color: 0x0b0d0d, roughness: .9 });
 
@@ -107,13 +112,14 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   laneDashes.instanceMatrix.needsUpdate=true;laneDashes.computeBoundingSphere();world.add(laneDashes);
 
   const blocks = [
+    [-13.6, 8.6, 1.2, 5.4, 8.3], [13.3, 7.3, .5, 5.6, 7.8],
     [-13, 7, -12, 6, 4.5], [13, 8, -15, 5.5, 5],
     [-15, 10, -25, 7, 5.5], [15, 12, -29, 6, 6],
     [-14, 13, -42, 6.5, 6], [14, 9, -45, 5, 5],
     [-16, 15, -59, 7, 6.5], [16, 14, -62, 6, 6],
     [-14, 11, -76, 6, 5], [14, 16, -78, 7, 6]
   ] as const;
-  const windows:THREE.Matrix4[]=[],frames:THREE.Matrix4[]=[],shopfronts:THREE.Matrix4[]=[],awnings:THREE.Matrix4[]=[],balconies:THREE.Matrix4[]=[],railings:THREE.Matrix4[]=[],piers:THREE.Matrix4[]=[];const dummy=new THREE.Object3D();const record=(arr:THREE.Matrix4[],x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();arr.push(dummy.matrix.clone());};
+  const windows:THREE.Matrix4[]=[],frames:THREE.Matrix4[]=[],shopfronts:THREE.Matrix4[]=[],awnings:THREE.Matrix4[]=[],balconies:THREE.Matrix4[]=[],railings:THREE.Matrix4[]=[],piers:THREE.Matrix4[]=[],roofTrim:THREE.Matrix4[]=[],shopTrim:THREE.Matrix4[]=[];const dummy=new THREE.Object3D();const record=(arr:THREE.Matrix4[],x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();arr.push(dummy.matrix.clone());};
   blocks.forEach(([x, h, z, w, d], index) => {
     const building = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMats[index % wallMats.length]);
     building.position.set(x, h / 2, z);
@@ -137,15 +143,26 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
     }
     record(awnings,x,2.37,z+d/2+.35,w+.16,.13,.78);
     record(frames,x,h+.16,z,w+.25,.32,d+.25);
+    record(roofTrim,x,h+.04,z+d/2+.16,w+.26,.048,.045);
+    record(roofTrim,face+out*.157,h+.04,z,.045,.048,d+.17);
+    record(shopTrim,x,2.24,z+d/2+.74,w-.3,.045,.055);
+    record(shopTrim,face+out*.775,2.32,z,.055,.045,d-.16);
     addShade(x,.168,z+d/2+.8,w+1.1,2.8);
   });
 
   // Two instanced batches replace hundreds of individually submitted façade pieces.
-  const batch=(mat:THREE.Material,items:THREE.Matrix4[])=>{const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;world.add(mesh);};
+  const batch=(mat:THREE.Material,items:THREE.Matrix4[])=>{const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();world.add(mesh);return mesh;};
   batch(new THREE.MeshStandardMaterial({color:0x263137,roughness:.61,metalness:.23}),frames);
   const reflection=glassGradient();
-  batch(new THREE.MeshStandardMaterial({color:0xb9d4df,map:reflection,metalness:.16,roughness:.31,emissive:0x172b36,emissiveIntensity:.24}),windows);
-  batch(new THREE.MeshStandardMaterial({color:0x829496,map:reflection,metalness:.12,roughness:.38}),shopfronts);
+  const windowMat=new THREE.MeshStandardMaterial({color:0xd4e3eb,map:reflection,metalness:.12,roughness:.35,emissive:0x263e66,emissiveIntensity:.23});
+  const windowBatch=batch(windowMat,windows);
+  const coolGlass=new THREE.Color(0xa0c8d0),warmGlass=new THREE.Color(0xe6ba82),quietGlass=new THREE.Color(0x71929c);
+  windows.forEach((_,i)=>windowBatch.setColorAt(i,i%9<2?warmGlass:i%9===4?quietGlass:coolGlass));
+  if(windowBatch.instanceColor)windowBatch.instanceColor.needsUpdate=true;
+  const shopMat=new THREE.MeshStandardMaterial({color:0x96a9a1,map:reflection,metalness:.10,roughness:.41,emissive:0x5e4229,emissiveIntensity:.35});
+  batch(shopMat,shopfronts);
+  const trimMatCity=new THREE.MeshStandardMaterial({color:0x9a7b50,roughness:.56,metalness:.15,emissive:0xe8ad62,emissiveIntensity:.12});
+  batch(trimMatCity,roofTrim.concat(shopTrim));
   batch(new THREE.MeshStandardMaterial({color:0x6e513a,roughness:.74}),awnings);
   batch(new THREE.MeshStandardMaterial({color:0xa19a86,roughness:.88}),piers.concat(balconies));
   batch(new THREE.MeshStandardMaterial({color:0x32454a,metalness:.25,roughness:.45}),railings);
@@ -156,12 +173,14 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   const crossing:THREE.Matrix4[]=[],edgeLines:THREE.Matrix4[]=[];for(const z of [-11,-39,-69])for(let x=-5.8;x<=5.8;x+=.86)record(crossing,x,.012,z,.43,.006,2.15);for(const x of [-6.55,6.55])record(edgeLines,x,.012,-38,.075,.006,94);
   batch(new THREE.MeshStandardMaterial({color:0xe1ded0,roughness:.9}),crossing.concat(edgeLines));
   // All ten fixtures share three immutable batches.
-  const poles:THREE.Matrix4[]=[], arms:THREE.Matrix4[]=[], bulbs:THREE.Matrix4[]=[];
-  for(const z of [-14,-29,-44,-59,-74])for(const x of [-7.3,7.3]){
+  const poles:THREE.Matrix4[]=[], arms:THREE.Matrix4[]=[], bulbs:THREE.Matrix4[]=[],lampPools:THREE.Matrix4[]=[];
+  for(const z of [0,-14,-29,-44,-59,-74])for(const x of [-7.3,7.3]){
     const side=x<0?1:-1;
     record(poles,x,1.95,z,1,1,1);
     record(arms,x+side*.28,3.78,z,1,1,1);
     record(bulbs,x+side*.57,3.76,z,1,1,1);
+    shadeDummy.position.set(x+side*1.64,.009,z);
+    shadeDummy.scale.set(5.5,6.8,1);shadeDummy.updateMatrix();lampPools.push(shadeDummy.matrix.clone());
   }
   function staticBatch(geometry:THREE.BufferGeometry,material:THREE.Material,transforms:THREE.Matrix4[]){
     const group=new THREE.InstancedMesh(geometry,material,transforms.length);
@@ -172,6 +191,12 @@ function addStreetWorld(scene: THREE.Scene,signal:AbortSignal,mobile:boolean): T
   staticBatch(new THREE.CylinderGeometry(.045,.055,3.9,10),poleMat,poles);
   staticBatch(new THREE.BoxGeometry(.62,.05,.05),poleMat,arms);
   staticBatch(new THREE.SphereGeometry(.08,12,8),glowMat,bulbs);
+  staticBatch(new THREE.PlaneGeometry(1,1),lampPoolMat,lampPools);
+  world.userData.setStreetDaylight=(daylight:number)=>{const night=1-THREE.MathUtils.clamp((daylight-.18)/.82,0,1);lampPoolMat.opacity=.04+.34*night;trimMatCity.emissiveIntensity=.10+.38*night;shopMat.emissiveIntensity=.17+.54*night;windowMat.emissiveIntensity=.13+.29*night;};
+  // Silhouettes behind the street add distance without adding colliders or per-frame work.
+  const skyline:THREE.Matrix4[]=[];
+  for(let i=0;i<18;i++){const side=i%2===0?-1:1,step=Math.floor(i/2);const h=8+((i*13+9)%15);record(skyline,side*(13+step*3.55),h*.5,-91-((i*7)%4)*3,3.4+(i%3),h,5.4);}
+  batch(new THREE.MeshBasicMaterial({color:0x243448}),skyline);
 
   // Original street planting: repeated branch silhouettes and faceted foliage in three GPU batches.
   const treeTrunks:THREE.Matrix4[]=[],treeBranches:THREE.Matrix4[]=[],treeCanopies:THREE.Matrix4[]=[];
@@ -309,7 +334,7 @@ export async function mount(): Promise<void> {
   const deceleration=boundedMotion(controller.deceleration,16,3,30);
   const turnSpeed=boundedMotion(controller.turn_speed,8,2,16);
 
-  root.innerHTML = `<main class="al-shell"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary><div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas"></canvas><div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick"><div id="stick"></div></div><div class="actions"><button data-action="jump">JUMP</button><button data-action="run">SPRINT</button><button data-action="power">POWER</button><button data-action="idle">RESET</button></div></div></section><section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">MOVE TO A MARKER</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p><p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
+  root.innerHTML = `<main class="al-shell" data-district="${district}"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}${district==='city'?'<small class="al-lobby-kicker al-city-kicker">MONEY ROAD / WORLD DISTRICT</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary><div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas" aria-label="${esc(definition.title)} 3D view"></canvas>${district==='city'?'<span class="al-city-signal" aria-hidden="true">MONEY ROAD</span>':''}<div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div><div class="actions" aria-label="Character actions"><button type="button" data-action="jump" title="Jump">Jump</button><button type="button" data-action="run" aria-pressed="false" title="Toggle sprint">Sprint</button><button type="button" data-action="power" title="Power pose">Power</button><button type="button" data-action="idle" title="Reset movement">Reset</button></div></div></section><section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">MOVE TO A MARKER</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p><p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
 
   const worldStatus=root.querySelector<HTMLElement>('#alWorldStatus')!;
   const interaction=root.querySelector<HTMLButtonElement>('#alInteract')!;
@@ -371,7 +396,8 @@ export async function mount(): Promise<void> {
     if(district==='personal'&&evening){sun.intensity=1.1;hemi.intensity=.95;fill.intensity=.85;rim.color.setHex(0xffbd72);rim.intensity=1.7;}
     if(district==='creative'){sun.intensity=1.8;hemi.intensity=1.6;rim.color.setHex(0x57c8a5);rim.intensity=2.7;}
     if(district==='personal'&&!evening){sun.intensity=2.25;hemi.intensity=1.55;fill.intensity=1.2;rim.intensity=1.4;}
-    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());world?.userData.setVehicleDaylight?.(daylight);const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.intensity=.5+2.55*daylight;hemi.intensity=.72+.55*daylight;fill.intensity=.55+.28*(1-daylight);rim.intensity=.84+1.2*(1-daylight);sun.color.setHex(daylight<.4?0xf6b676:0xffe5c4);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=expressive?1.0:.94;
+    if(district==='city'&&!fantasy){const daylight=cityLight(new Date());world?.userData.setVehicleDaylight?.(daylight);world?.userData.setStreetDaylight?.(daylight);const horizon=sky?updateSkyDaylight(sky,daylight):null;if(horizon){(scene.background as THREE.Color).copy(horizon);(scene.fog as THREE.Fog).color.copy(horizon);}sun.position.set(-5,5+6*daylight,8);sun.intensity=.74+2.18*daylight;hemi.color.setHex(daylight<.4?0xbdd1f8:0xf2faff);hemi.groundColor.setHex(0x59685d);hemi.intensity=1.14+.30*daylight;
+      fill.position.set(5,3.6,7);fill.color.setHex(0xc7e4ff);fill.intensity=.80+.31*(1-daylight);rim.position.set(5,4,-6);rim.color.setHex(daylight<.4?0xffc389:0xe0f1ff);rim.intensity=.92+.89*(1-daylight);sun.color.setHex(daylight<.4?0xffc696:0xfef2db);canvas.dataset.rbDaylight=String(Math.round(daylight*100));}if(renderer)renderer.toneMappingExposure=district==='city'&&!fantasy?1.07:expressive?1.0:.94;
     root.querySelector<HTMLElement>('#alExperienceMode')!.textContent=mode+' · '+value.behavior;
     const guide=root.querySelector<HTMLElement>('#alGuide')!;guide.hidden=value.behavior!=='guided';guide.textContent='Use joystick or WASD to move, Space to jump, Shift to sprint and E to interact.';
     if(value.behavior==='manual')avatarRuntime?.expression?.('neutral');
@@ -426,7 +452,7 @@ export async function mount(): Promise<void> {
     if (length > 1) { x /= length; y /= length; }
     joyX = x;
     joyY = y;
-    stick.style.transform = `translate(${x * 24}px,${y * 24}px)`;
+    stick.style.transform = `translate(${x * rect.width * .30}px,${y * rect.height * .30}px)`;
   };
   joystick.onpointerdown = (event) => {
     if(activePointer!==null||event.button!==0)return;

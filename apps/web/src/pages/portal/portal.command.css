@@ -98,3 +98,46 @@ body[data-page="portal"] .portal-command{
 .portal-command .portal-world[data-dial-dragging] :is(.portal-route-layer,.portal-node){transition:none;cursor:grabbing;user-select:none}
 .portal-command[data-motion="reduced"] .portal-world :is(.portal-route-layer,.portal-node){transition:none}
 @media(prefers-reduced-motion:reduce){.portal-command .portal-world :is(.portal-route-layer,.portal-node){transition:none}}
+
+/* Universe directory only. The wheel, hit paths and navigation engine above remain unchanged. */
+.portal-command .pc-directory{margin-top:26px;padding:clamp(12px,2vw,24px);border:1px solid #9fceb951;border-radius:22px;background:radial-gradient(ellipse 70% 230px at 96% 0,#23514475,transparent),#091922;min-width:0}
+.portal-command .pc-directory-head{display:flex;align-items:start;justify-content:space-between;gap:12px;margin:0 0 15px}
+.pc-directory-head h2{margin:.25rem 0 0;font-size:clamp(24px,5vw,34px);line-height:1.08}
+.pc-directory-head p{margin:.5rem 0 0;color:#bdd1cf;font-size:.86rem}
+.pc-directory-mark{display:grid;place-items:center;flex:0 0 44px;height:44px;border:1px solid #a6f1d268;border-radius:14px;color:#a6f1d2;background:#0b231e;font-size:26px}
+.pc-directory-tools{display:grid;gap:8px}
+.pc-directory-search{display:grid;gap:5px;font-size:.78rem;font-weight:700;color:#c7eadc}
+.pc-directory-search input{min-width:0;width:100%;min-height:46px;padding:8px 12px;color:#f1fff7;background:#07151a;border:1px solid #94cdb276;border-radius:11px;font:inherit;font-size:16px}
+.pc-directory-search input::placeholder{color:#9eb9b6}
+.pc-directory-filters{display:flex;flex-wrap:wrap;gap:6px}
+.pc-directory-filters button,.pc-directory-empty button{min-height:44px;padding:6px 11px;border:1px solid #9dccba62;border-radius:10px;color:#d9eee8;background:#0e252b;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}
+.pc-directory-filters button[aria-pressed=true]{color:#0b201c;background:#a7e9d1;border-color:#a7e9d1}
+.pc-directory-count{min-height:1.2em;margin:10px 0 7px;color:#abc4c2;font-size:.76rem}
+.portal-command .pc-directory-groups{margin:0;gap:10px}
+.portal-command .pc-directory-groups article{padding:11px;border:1px solid color-mix(in srgb,var(--lane-tone) 31%,transparent);border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--lane-tone) 11%,#0c2028),#091721);min-width:0}
+.portal-command .pc-directory .pc-lane-head{display:flex;align-items:center;gap:9px;margin:0 0 9px;color:var(--lane-tone)}
+.pc-lane-head h3{margin:2px 0 0;color:#f8f1da;font:700 18px Georgia,serif}
+.pc-lane-head small{font-size:.62rem}
+.pc-lane-emblem,.pc-directory-icon{display:grid;place-items:center;color:var(--lane-tone);border:1px solid color-mix(in srgb,var(--lane-tone) 35%,transparent);border-radius:9px;background:color-mix(in srgb,var(--lane-tone) 9%,#071723)}
+.pc-lane-emblem{flex:0 0 34px;height:34px}
+.pc-lane-emblem svg,.pc-directory-icon svg{width:19px;height:19px}
+.pc-directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.portal-command .pc-directory-grid a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0;min-height:60px;padding:7px;border:1px solid #a4c6bf38;border-radius:10px;background:#091a23;text-decoration:none}
+.portal-command .pc-directory-grid a:hover{border-color:var(--lane-tone)}
+.pc-directory-grid .pc-directory-icon{display:grid;place-items:center;width:28px;height:28px}
+.pc-directory-grid .pc-directory-copy{display:grid;min-width:0;gap:3px;line-height:1.16}
+.pc-directory-grid .pc-directory-copy strong,.pc-directory-grid .pc-directory-copy small{overflow-wrap:anywhere}
+.pc-directory-grid .pc-directory-copy strong{font-size:.76rem;color:#ecfbf2}
+.pc-directory-grid .pc-directory-copy small{font-size:.66rem;color:#aec4c5}
+.pc-directory-grid a b{font-size:.75rem;color:var(--lane-tone)}
+.pc-directory :is(a,button,input):focus-visible{outline:2px solid #d6ffeb;outline-offset:2px}
+.pc-directory-empty{padding:14px;border:1px solid #9fceb951;border-radius:12px}
+.portal-command .pc-directory [hidden]{display:none!important}
+@media(min-width:781px) and (max-width:1080px){.pc-directory-grid{grid-template-columns:1fr}}
+@media(max-width:365px){.portal-command .pc-directory-grid a{grid-template-columns:minmax(0,1fr) auto}.portal-command .pc-directory-grid .pc-directory-icon{display:none}.pc-directory-filters button{padding-inline:8px}}
+/* Keep the last directory lane and Home link above the existing fixed XP badge. */
+.portal-command .pc-footer{padding-bottom:calc(3.5rem + env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+
+.portal-command .pc-control-head:has(.pc-directory-jump){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.portal-command .pc-directory-jump{display:inline-flex;align-items:center;min-height:44px;padding:4px 8px;color:#a6f1d2;font-size:.78rem}
+.portal-command #rbDirectoryTitle{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}

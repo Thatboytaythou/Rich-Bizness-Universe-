@@ -13,7 +13,7 @@ const fixture="import {renderPortalShell,bindPortalDestinations} from '/shell';i
 const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let type='text/javascript',body;if(p==='/'){type='text/html';body=html;}else if(p==='/fixture')body=fixture;else if(p==='/portal.css'){type='text/css';body=readFileSync(root+'portal.command.css');}else if(p==='/images/brand/portal-command-city.svg'){type='image/svg+xml';body=readFileSync('apps/web/public'+p);}else if(/^\/images\/brand\/rb-universe-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(files[p]){body=ts.transpileModule(readFileSync(files[p],'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll("'@rb/config/routes'","'/routes'").replaceAll('"@rb/config/routes"','"/routes"');}else {res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body);}catch{res.writeHead(500);res.end('fixture error');}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;
-try{browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{browser=await chromium.launch({headless:true,...(process.env.RB_BROWSER_EXECUTABLE?{executablePath:process.env.RB_BROWSER_EXECUTABLE}:{}),args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  for(const [width,height,motion] of [[320,700,'reduce'],[390,844,'no-preference'],[430,932,'reduce'],[820,900,'no-preference'],[1440,900,'no-preference'],[1920,1080,'no-preference']]){
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:3,reducedMotion:motion,hasTouch:width<600,isMobile:width<600});
  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -28,6 +28,27 @@ try{browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-a
  assert.ok(layout.square,'Non-square Portal '+width);assert.equal(layout.overflow,false);assert.ok(layout.painted);assert.ok(layout.pixels<=(width<=860?900000:1800000));assert.equal(layout.nodes.length,8);assert.equal(new Set(layout.nodes.map(n=>n.href)).size,8);assert.ok(layout.nodes.every(n=>n.fits&&n.target),'Clipped/undersized navigation at '+width);
  await page.locator('.portal-route-layer [data-portal-focus="gaming"]').focus();assert.equal(await page.locator('#rbPortalSelectedTitle').textContent(),'Gaming');assert.equal(await page.locator('#rbPortalSelectedLink').getAttribute('href'),'/gaming.html');assert.equal(await page.locator('.portal-world').getAttribute('data-destination'),'gaming');
  await page.locator('#rbPortalPreviewSelect').selectOption('music');assert.equal(await page.locator('#rbPortalSelectedTitle').textContent(),'Music');assert.equal(await page.locator('#rbPortalSelectedLink').getAttribute('href'),'/music.html');assert.equal(await page.locator('.portal-world').getAttribute('data-destination'),'music');
+ const directory=page.locator('.pc-directory'),tiles=directory.locator('[data-directory-link]');
+ const expected=['/avatar-characters.html','/avatar.html','/meta.html','/profile.html','/settings.html','/live.html','/music.html','/gaming.html','/watch.html','/podcast.html','/radio.html','/sports.html','/creator.html','/creator-dimensions.html','/feed.html','/upload.html','/gallery.html','/store.html'];
+ const links=await tiles.evaluateAll(items=>items.map(a=>a.getAttribute('href')));
+ assert.deepEqual(links,expected,'Every original section has one tile in the directory');
+ assert.equal(new Set(links).size,18,'No repeated Upload or Sports tiles');
+ const directoryBounds=await tiles.evaluateAll(items=>items.every(a=>{const r=a.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=window.innerWidth+1}));
+ assert.ok(directoryBounds,'Directory tile clipped or touch target too small');
+ await directory.locator('[data-directory-filter="entertainment"]').click();
+ assert.equal(await directory.locator('[data-directory-link]:visible').count(),7);
+ assert.equal(await directory.locator('[data-directory-filter="entertainment"]').getAttribute('aria-pressed'),'true');
+ await directory.locator('input[type=search]').fill('wardrobe');
+ assert.ok(await directory.locator('#rbDirectoryEmpty').isVisible(),'Category and search must compose');
+ await directory.getByRole('button',{name:'Clear filters'}).click();
+ assert.equal(await directory.locator('[data-directory-link]:visible').count(),18);
+ await directory.locator('input[type=search]').fill('wardrobe face');
+ assert.deepEqual(await directory.locator('[data-directory-link]:visible').evaluateAll(items=>items.map(a=>a.getAttribute('href'))),['/avatar-characters.html']);
+ await directory.locator('[data-directory-link]:visible').press('Enter');
+ await page.waitForURL(origin+'/avatar-characters.html');
+ await page.goBack();
+ await page.waitForSelector('.portal-world[data-rb-canvas-state="painted"]');
+ if(process.env.RB_VISUAL_DIR&&width===390){await directory.screenshot({path:process.env.RB_VISUAL_DIR+'/portal-directory-390.png',scale:'css',animations:'disabled'});}
  if(width===390){
    const stage=page.locator('.portal-world');
    await stage.scrollIntoViewIfNeeded();
@@ -47,6 +68,8 @@ try{browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-a
    assert.equal(await stage.evaluate(el=>el.style.getPropertyValue('--dial-angle')),'0deg');
    assert.equal(await page.locator('#rbPortalSelectedTitle').textContent(),'Live');
  }
- await page.evaluate(()=>window.rbFixtureCleanup());assert.equal(await page.locator('.portal-world').getAttribute('data-rb-canvas-state'),'stopped');assert.deepEqual(errors,[]);await context.close();console.log('Real Chromium isolated Portal PASS: '+width+'px, painted canvas, eight full-size routes, destination focus and cleanup');
+ await page.getByRole('link',{name:'Browse directory'}).click();
+ assert.equal(new URL(page.url()).hash,'#rbDirectoryTitle');
+ await page.evaluate(()=>window.rbFixtureCleanup());assert.equal(await page.locator('.portal-world').getAttribute('data-rb-canvas-state'),'stopped');assert.deepEqual(errors,[]);await context.close();console.log('Real Chromium isolated Portal PASS: '+width+'px, painted canvas, eight dial routes, 18 unique directory tiles, filter/search/navigation and cleanup');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
