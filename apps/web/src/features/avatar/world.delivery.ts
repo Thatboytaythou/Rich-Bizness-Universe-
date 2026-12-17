@@ -32,7 +32,7 @@ export const deliveryCardMarkup=`<section id="rbMoneyRoadDelivery" class="al-del
   <p id="rbDeliveryInfo" role="status"></p>
   <div class="al-delivery-actions"><button type="button" id="rbDeliveryStart" hidden>Start delivery</button><button type="button" id="rbDeliveryTrack" hidden>Track delivery</button><button type="button" id="rbDeliveryCancel" hidden>Cancel delivery</button><a href="/avatar.html?district=city" id="rbDeliveryReturn" hidden>Back to Living City</a></div>
 </section>`;
-export function mountDelivery(root:HTMLElement,district:District,userId:string,creativeGate:WorldAction,track:(action:WorldAction)=>void,clear:(ids:string[])=>void,position:()=>Position|null,signal:AbortSignal) {
+export function mountDelivery(root:HTMLElement,district:District,userId:string,creativeGate:WorldAction,track:(action:WorldAction)=>void,clear:(ids:string[])=>void,position:()=>Position|null,signal:AbortSignal,canStart=()=>true) {
   const card=root.querySelector<HTMLElement>('#rbMoneyRoadDelivery');if(!card)return null;
   const button=root.querySelector<HTMLButtonElement>('#rbDeliveryNearby')!,start=card.querySelector<HTMLButtonElement>('#rbDeliveryStart')!,follow=card.querySelector<HTMLButtonElement>('#rbDeliveryTrack')!,cancel=card.querySelector<HTMLButtonElement>('#rbDeliveryCancel')!,back=card.querySelector<HTMLAnchorElement>('#rbDeliveryReturn')!,legend=card.querySelector<HTMLElement>('#rbDeliveryStep')!,info=card.querySelector<HTMLElement>('#rbDeliveryInfo')!;
   const store=deliverySession(userId,{
@@ -64,7 +64,7 @@ export function mountDelivery(root:HTMLElement,district:District,userId:string,c
   };
   const focusPlay=()=>root.querySelector<HTMLElement>('.al-play')?.scrollIntoView({block:'nearest'});
   const tracking=()=>{if(step==='pickup')track(DELIVERY_VENDOR);if(step==='carrying')track(creativeGate);};
-  start.addEventListener('click',()=>{if(set('start')){tracking();focusPlay();}},{signal});
+  start.addEventListener('click',()=>{if(!canStart()){info.textContent='Finish or cancel the Money Road Relay first.';return;}if(set('start')){tracking();focusPlay();}},{signal});
   follow.addEventListener('click',()=>{tracking();focusPlay();},{signal});
   cancel.addEventListener('click',()=>{if(set('cancel'))clear([DELIVERY_VENDOR.id,creativeGate.id]);},{signal});
   button.addEventListener('click',()=>{
@@ -74,6 +74,7 @@ export function mountDelivery(root:HTMLElement,district:District,userId:string,c
   },{signal});
   refresh();tracking();
   return {
+    get active(){return step!=='idle'&&step!=='complete';},
     enteredGate(id:string){if(id!==creativeGate.id||step!=='carrying')return true;const p=position();return p?.grounded===true&&p.y<=.08&&set('enter',true);},
     tick(){const near=isNear();if(lastNear!==near){lastNear=near;button.hidden=!near;}return near&&step==='pickup'?DELIVERY_VENDOR.id:undefined;},
     target:stop,

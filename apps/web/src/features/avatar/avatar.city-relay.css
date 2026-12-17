@@ -1,0 +1,15 @@
+#app .al-relay{margin:9px auto;width:min(1180px,100%);border:1px solid #7375ab99;border-radius:13px;background:linear-gradient(130deg,#202839,#10252c 80%);color:#eff8f3;padding:9px 12px}
+#app .al-relay-head{display:flex;justify-content:space-between;align-items:center;gap:7px}
+#app .al-relay h2{font:700 19px/1.1 Georgia,serif;margin:2px 0}
+#app .al-relay small{font:750 10px system-ui;letter-spacing:.08em;color:#ddd6ff}
+#app .al-relay p{color:#cbdad6;font:500 12px/1.35 system-ui;margin:5px 0}
+#app .al-relay .al-relay-best{color:#eee2af;font-weight:750}
+#app .al-relay button{min-height:44px;padding:6px 10px;border:1px solid #a4a2d9;border-radius:9px;background:#263252;color:#f8f3ff;font:700 12px system-ui}
+#app .al-relay-actions{display:flex;gap:6px;flex-wrap:wrap}
+#app .al-relay-hud{position:absolute;bottom:8px;right:8px;pointer-events:none;z-index:3;display:flex;gap:6px;align-items:center;background:#161a36ee;color:#fcf6ff;border:1px solid #aeaae2;border-radius:7px;max-width:calc(100% - 16px);padding:6px 8px;font:700 11px system-ui}
+#app .al-relay-hud span{font-variant-numeric:tabular-nums;color:#ffdda2}
+#app .al-stage:has(.al-relay-hud:not([hidden])) .al-city-look-hint{display:none}
+#app .al-stage:has(.al-relay-hud:not([hidden])) .al-power-cue{bottom:44px}
+#app .al-stage:has(.al-gate-enter:not([hidden])) .al-relay-hud{bottom:66px}
+#app .al-stage:has(.al-gate-enter:not([hidden])):has(.al-relay-hud:not([hidden])) .al-power-cue{bottom:100px}
+#app .al-relay[hidden],#app .al-relay [hidden],#app .al-relay-hud[hidden]{display:none!important}
