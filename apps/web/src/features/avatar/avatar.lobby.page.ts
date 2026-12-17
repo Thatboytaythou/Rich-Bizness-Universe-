@@ -33,8 +33,11 @@ import {lobbyClosetMarkup,mountLobbyCloset,lookTitle} from './avatar.lobby.close
 import {DISTRICTS,resolveDistrict,districtHref} from './world.catalog';
 import {createDistrictScene,moveWithinWorld,nearbyAction,cameraClearance} from './world.scene';
 import {createWorldPresence} from './world.presence';
+import {cityLobbyMarkup,mountCityLobby} from './world.city-lobby';
 import {readResidence,saveResidence,defaultResidence,mountRecordingConsole,type Residence} from './world.services';
+import {cityContactTexture,cityGraphicsBudget,cityGraphicsMarkup,cityGraphicsMode,type CityGraphicsMode} from './avatar.city.graphics';
 import './avatar.lobby.css';
+import './avatar.city.graphics.css';
 
 type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | null };
 type Snapshot = {
@@ -334,10 +337,12 @@ export async function mount(): Promise<void> {
   const deceleration=boundedMotion(controller.deceleration,16,3,30);
   const turnSpeed=boundedMotion(controller.turn_speed,8,2,16);
 
-  root.innerHTML = `<main class="al-shell" data-district="${district}"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}${district==='city'?'<small class="al-lobby-kicker al-city-kicker">MONEY ROAD / WORLD DISTRICT</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary><div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas" aria-label="${esc(definition.title)} 3D view"></canvas>${district==='city'?'<span class="al-city-signal" aria-hidden="true">MONEY ROAD</span>':''}<div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div><div class="actions" aria-label="Character actions"><button type="button" data-action="jump" title="Jump">Jump</button><button type="button" data-action="run" aria-pressed="false" title="Toggle sprint">Sprint</button><button type="button" data-action="power" title="Power pose">Power</button><button type="button" data-action="idle" title="Reset movement">Reset</button></div></div></section><section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">MOVE TO A MARKER</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p><p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
+  root.innerHTML = `<main class="al-shell" data-district="${district}"><header><div>${district==='personal'?'<small class="al-lobby-kicker">RICH BIZNESS / AVATAR LOBBY</small>':''}${district==='city'?'<small class="al-lobby-kicker al-city-kicker">MONEY ROAD / WORLD DISTRICT</small>':''}<h1>${definition.title}</h1></div><nav><a href="/avatar-characters.html">Edit Look</a>${district==='personal'?`<a class="al-city-entry" href="${districtHref('city')}">Enter City</a>`:''}</nav></header><details class="al-guidebook"><summary>Travel &amp; character</summary>${district==='city'?cityGraphicsMarkup:''}<div class="al-experience"><span id="alExperienceMode"></span><a href="/creator.html#elite-career">ELITE CAREERS</a><a href="/profile.html">PROFILE</a><a href="/meta.html">WORLDS</a></div><nav class="al-districts" aria-label="Travel between districts">${(Object.keys(DISTRICTS) as Array<keyof typeof DISTRICTS>).map(key=>`<a href="${districtHref(key)}" ${key===district?'aria-current="page"':''}>${DISTRICTS[key].title}</a>`).join("")}</nav><div class="al-hud"><span class="al-mode" id="alIdentityMode">${original?'RICH ID • SAVED':'UNSAVED DEFAULT • CUSTOMIZE'}</span><span class="al-aura">${esc(aura)}</span><small id="alPerformance" class="al-mode">Measuring render performance…</small><div id="alXpSlot"></div><div class="al-id"><strong>${esc(name)}</strong><em id="alIdentityLook">${esc(build.toUpperCase())} · ${esc(lookTitle(character.look))}</em></div></div></details><span id="alGuide" role="status" hidden></span><section class="al-play"><div class="al-stage"><canvas id="lobbyCanvas" aria-label="${esc(definition.title)} 3D view"></canvas>${district==='city'?'<span class="al-city-signal" aria-hidden="true">MONEY ROAD</span><button class="al-gate-enter" id="alGateEnter" type="button" hidden disabled>Enter district</button>':''}<div class="al-loading" id="avatarLoading">LOADING CHARACTER…</div></div>${district==='personal'?lobbyClosetMarkup():''}<div class="al-camera-tools" aria-label="Camera control"><button type="button" data-camera="close" aria-pressed="true">Close</button><button type="button" data-camera="wide" aria-pressed="false">Wide</button><button type="button" data-camera="turn">Turn</button></div><div class="al-controls"><div class="joystick" id="joystick" aria-hidden="true"><div id="stick"></div></div><div class="actions" aria-label="Character actions"><button type="button" data-action="jump" title="Jump">Jump</button><button type="button" data-action="run" aria-pressed="false" title="Toggle sprint">Sprint</button><button type="button" data-action="power" title="Power pose">Power</button><button type="button" data-action="idle" title="Reset movement">Reset</button></div></div></section>${district==='city'?cityLobbyMarkup():''}<section class="al-interaction" aria-label="District interactions"><div><small id="alWorldStatus">Connecting world entry…</small><h2 id="alActionTitle">Explore the environment</h2><p id="alActionDescription">${definition.description}</p></div><button id="alInteract" disabled type="button">${district==='city'?'WALK TO A GATE':'MOVE TO A MARKER'}</button></section><section class="al-life" aria-label="World services"><div class="al-life-head"><small>RICH BIZNESS / WORLD LIFE</small><h2>${district==='personal'?'Residence controls':district==='creative'?'Creative services':'City services'}</h2></div>${district==='personal'?`<div class="al-residence"><label>Lighting<select id="rbResidenceLighting"><option value="daylight">Daylight</option><option value="evening">Evening</option></select></label><label>Furniture finish<select id="rbResidenceFinish"><option value="emerald">Emerald leather</option><option value="onyx">Onyx leather</option><option value="cognac">Cognac leather</option></select></label><button id="rbResidenceSave" disabled>SAVE RESIDENCE</button><p id="rbResidenceStatus" role="status">Reading your private settings…</p></div>`:`${district!=='city'?'<label class="al-presence"><input type="checkbox" id="rbPresence">Share my in-world movement with other signed-in members</label><p id="rbPresenceStatus" role="status">Solo mode · movement not shared</p>':''}<p id="rbWayfinder" role="status">Choose a destination below to track its distance.</p><label>Destination<select id="rbTarget"><option value="">Nearest station</option>${definition.actions.map(a=>`<option value="${a.id}">${a.label}</option>`).join("")}</select></label>`}${district==='creative'?'<div id="rbRecording" class="al-recording"></div>':''}</section><div class="al-destinations">${definition.actions.filter(a=>a.href).map(a=>`<a href="${a.href}"><strong>${a.label}</strong><small>${a.description}</small></a>`).join("")}</div></main>`;
 
   const worldStatus=root.querySelector<HTMLElement>('#alWorldStatus')!;
   const interaction=root.querySelector<HTMLButtonElement>('#alInteract')!;
+  const gateEnter=root.querySelector<HTMLButtonElement>('#alGateEnter');
+  if(gateEnter)gateEnter.onclick=()=>interaction.click();
   let activeAction:typeof definition.actions[number]|undefined;
   let residence:Residence={...defaultResidence};let evening=false,residenceReady=false,residenceSaving=false;
   const canvas = root.querySelector<HTMLCanvasElement>('#lobbyCanvas')!;
@@ -353,7 +358,19 @@ export async function mount(): Promise<void> {
   const baseHeight = Math.min(2.5,Math.max(1.5, Number(cameraConfig.height ?? 2.2)||2.2));
 
   const mobile=matchMedia('(any-pointer:coarse),(max-width:860px)').matches;
-  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');phoneLimit=device.initialEdge;const mobilePacer=createMobileWorldPacer(phoneLimit,device.constrained?640:800);let frameInterval=mobile?32:16;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
+  const device=currentDeviceGraphicsPolicy(mobile);const reducedFx=matchMedia('(prefers-reduced-motion: reduce)');
+  const cityGraphics=root.querySelector<HTMLSelectElement>('#alCityGraphics');
+  const cityGraphicsHint=root.querySelector<HTMLElement>('#alCityGraphicsHint');
+  let cityMode:CityGraphicsMode='adaptive',cityBudget=cityGraphicsBudget(cityMode,mobile,device.constrained);
+  phoneLimit=device.initialEdge;let mobilePacer=createMobileWorldPacer(phoneLimit,device.constrained?640:800);let frameInterval=mobile?32:16;canvas.dataset.rbDeviceTier=device.constrained?'constrained':mobile?'mobile-adaptive':'desktop';
+  if(cityGraphics){canvas.dataset.rbCityGraphics=cityMode;canvas.dataset.rbCityEdgeCap=String(cityBudget.edge);cityGraphics.onchange=()=>{
+    cityMode=cityGraphicsMode(cityGraphics.value);cityBudget=cityGraphicsBudget(cityMode,mobile,device.constrained);
+    // Explicit mode changes start at the safe edge; they do not rebuild the scene.
+    phoneLimit=cityBudget.initial;mobilePacer=createMobileWorldPacer(phoneLimit,cityBudget.edge);frameInterval=mobile?32:16;renderScale=1;averageFrame=32;frameSamples=0;
+    canvas.dataset.rbCityGraphics=cityMode;canvas.dataset.rbCityEdgeCap=String(cityBudget.edge);
+    if(cityGraphicsHint)cityGraphicsHint.textContent=cityMode==='sharper'?(mobile&&device.constrained?'This device keeps its lower resolution limit.':'Allows finer detail when the device has headroom.') : cityMode==='smooth'?'Keeps the rendering resolution lower to reduce the load.':'Adaptive balances detail and smooth motion on this device.';
+    resize();
+  };}
   const failure=(message:string)=>{if(graphicsFailed||disposed)return;graphicsFailed=true;stopFrames();stopLife();root.querySelector<HTMLElement>('#avatarLoading')?.remove();const panel=document.createElement('div');panel.className='al-loading';panel.setAttribute('role','status');panel.textContent=message+' ';const link=document.createElement('a');link.href='/avatar-characters.html';link.textContent='Return to Avatar Studio';const retry=document.createElement('a');retry.href=location.pathname+location.search;retry.textContent='Retry 3D';retry.style.marginInlineStart='12px';panel.append(link,retry);canvas.parentElement?.append(panel);canvas.dataset.rbRenderState='failed';root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=true);};
   try{renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: mobile?'low-power':'high-performance' });}catch{failure('3D graphics unavailable. Your saved Rich ID is unchanged.');return;}
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();failure('3D graphics paused. Your saved Rich ID is unchanged.');},{signal:abort.signal,once:true});
@@ -385,7 +402,8 @@ export async function mount(): Promise<void> {
     scene.add(key);
   }
   world=district==='city'?addStreetWorld(scene,abort.signal,mobile):new THREE.Group();if(district!=='city')scene.add(world);
-  const districtScene=createDistrictScene(district);world.add(districtScene.group);if(district==='city'&&Array.isArray(world.userData.parkedVehicleObstacles))districtScene.obstacles.push(...world.userData.parkedVehicleObstacles);
+  const districtScene=createDistrictScene(district);world.add(districtScene.group);
+  if(district==='city'){const gates=districtScene.group.userData.cityGates;canvas.dataset.rbGateCount=String(gates?.count??0);canvas.dataset.rbGateDraws=String(gates?.draws??0);canvas.dataset.rbGateParts=String(gates?.parts??0);}if(district==='city'&&Array.isArray(world.userData.parkedVehicleObstacles))districtScene.obstacles.push(...world.userData.parkedVehicleObstacles);
   let experience=getExperience();
   const cityLight=(now:Date)=>{const hour=now.getHours()+now.getMinutes()/60;return Math.max(.18,Math.sin((hour-6)/12*Math.PI));};
   let lastCityLight=0;const applyExperience=(value:Experience)=>{experience=value;const mode=resolveVisual(value.visual,'avatar');canvas.dataset.rbVisualMode=mode;canvas.dataset.rbBehaviorMode=value.behavior;
@@ -426,7 +444,7 @@ export async function mount(): Promise<void> {
   prepareFit(avatarRuntime);
   canvas.dataset.rbWearing=character.look.collection;
   root.querySelector<HTMLElement>('#avatarLoading')?.remove();
-  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d')!;const grad=ctx.createRadialGradient(64,64,3,64,64,62);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const shadowTexture=new THREE.CanvasTexture(shadowCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.9),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;world.add(contact);
+  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d')!;const grad=ctx.createRadialGradient(64,64,3,64,64,62);grad.addColorStop(0,'rgba(0,0,0,.65)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);const shadowTexture=district==='city'?cityContactTexture():new THREE.CanvasTexture(shadowCanvas);const contact=new THREE.Mesh(new THREE.PlaneGeometry(district==='city'?1.5:1.1,district==='city'?1.3:.9),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.y=.025;world.add(contact);
 
   const joystick = root.querySelector<HTMLElement>('#joystick')!;
   const stick = root.querySelector<HTMLElement>('#stick')!;
@@ -497,7 +515,8 @@ export async function mount(): Promise<void> {
   resize = () => {
     if (!renderer) return;
     const rect = canvas.getBoundingClientRect();
-    const limit=mobile?phoneLimit:1440;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,mobile?1.6:quality.dpr),limit,renderScale,mobile?device.adaptivePixels:1500000);if(!extent)return;const w=extent.width,h=extent.height;canvas.dataset.rbRenderPixels=String(w*h);if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    const limit=mobile?phoneLimit:district==='city'?cityBudget.edge:1440;const pixelBudget=district==='city'?cityBudget.pixels:mobile?device.adaptivePixels:1500000;
+    const sampling=district==='city'?cityBudget.dpr:mobile?1.6:quality.dpr;const extent=studioRenderExtent(rect.width,rect.height,Math.min(devicePixelRatio||1,sampling),limit,renderScale,pixelBudget);if(!extent)return;const w=extent.width,h=extent.height;canvas.dataset.rbRenderPixels=String(w*h);if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.aspect = rect.width / Math.max(1, rect.height);
     camera.updateProjectionMatrix();
   };
@@ -509,9 +528,11 @@ export async function mount(): Promise<void> {
   const cameraLook = new THREE.Vector3();
   camera.position.set(definition.spawn[0],1.65,definition.spawn[1]+3.1);camera.lookAt(definition.spawn[0],avatarRuntime.height*.52,definition.spawn[1]);
   let activeMotion: ReturnType<typeof chooseWorldMotion> = 'idle';
-  const presence=createWorldPresence(scene,district,user.id,()=>avatarRuntime?{x:avatarRuntime.root.position.x,y:Math.min(4,Math.max(0,avatarRuntime.root.position.y)),z:avatarRuntime.root.position.z,yaw:Math.atan2(Math.sin(avatarRuntime.root.rotation.y),Math.cos(avatarRuntime.root.rotation.y)),motion:activeMotion}:null,s=>{const el=root.querySelector<HTMLElement>('#rbPresenceStatus');if(el)el.textContent=s;});
+  let cityLobby:ReturnType<typeof mountCityLobby>|undefined;
+  const presence=createWorldPresence(scene,district,user.id,()=>avatarRuntime?{x:avatarRuntime.root.position.x,y:Math.min(4,Math.max(0,avatarRuntime.root.position.y)),z:avatarRuntime.root.position.z,yaw:Math.atan2(Math.sin(avatarRuntime.root.rotation.y),Math.cos(avatarRuntime.root.rotation.y)),motion:activeMotion}:null,s=>{if(cityLobby){cityLobby.handlePresence(s);return;}const el=root.querySelector<HTMLElement>('#rbPresenceStatus');if(el)el.textContent=s;});
+  const lobbyHost=root.querySelector<HTMLElement>('#alCityLobby');if(lobbyHost)cityLobby=mountCityLobby(lobbyHost,{userId:user.id,signal:abort.signal,presence,canUse:isCurrent});
   const toggle=root.querySelector<HTMLInputElement>('#rbPresence');if(toggle){toggle.disabled=!original;toggle.onchange=()=>{if(toggle.checked)presence.start();else presence.stop();};document.addEventListener('visibilitychange',()=>{if(document.hidden&&toggle.checked){toggle.checked=false;presence.stop();}},{signal:abort.signal});}
-  const recording=root.querySelector<HTMLElement>('#rbRecording');const stopRecording=recording?mountRecordingConsole(recording):()=>{};let lifeStopped=false;stopLife=()=>{if(lifeStopped)return;lifeStopped=true;presence.dispose();stopRecording();if(toggle){toggle.checked=false;toggle.disabled=true;}};
+  const recording=root.querySelector<HTMLElement>('#rbRecording');const stopRecording=recording?mountRecordingConsole(recording):()=>{};let lifeStopped=false;stopLife=()=>{if(lifeStopped)return;lifeStopped=true;cityLobby?.dispose();presence.dispose();stopRecording();if(toggle){toggle.checked=false;toggle.disabled=true;}};
   let lastGuide=0;
   let drawCost=0;let lastRenderTelemetry=0;
 
@@ -529,7 +550,7 @@ export async function mount(): Promise<void> {
     const drawStarted=performance.now();const dt=Math.min(interval/1000,.075);cameraYaw=smoothWorldHeading(cameraYaw,requestedYaw,dt,reducedFx.matches);
     try{
     if(!reducedFx.matches)world?.userData.tickFoliage?.(dt);if(district==='city'&&now-lastCityLight>60000){lastCityLight=now;applyExperience(experience);}
-    if(!vehicleStarted&&!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){vehicleStarted=true;void world?.userData.tryDetailedVehicle?.();}
+    if(!vehicleStarted&&cityMode!=='smooth'&&!device.constrained&&frameSamples>=90&&averageFrame<(mobile?39:30)&&Math.hypot(avatarRuntime.root.position.x+4.9,avatarRuntime.root.position.z+17)<23){vehicleStarted=true;void world?.userData.tryDetailedVehicle?.();}
     const input=radialInput(joyX,joyY),inputMagnitude=input.magnitude;
     const moving=inputMagnitude>0;
     if(moving)powerTimer=0;
@@ -541,7 +562,7 @@ export async function mount(): Promise<void> {
     const position=avatarRuntime.root.position;const ox=position.x,oz=position.z;const [nx,nz]=moveWithinWorld(ox,oz,stepX.travel,stepZ.travel,definition.bounds,districtScene.obstacles);position.x=nx;position.z=nz;
     if(Math.abs(nx-ox-stepX.travel)>1e-5)velocity.x=0;if(Math.abs(nz-oz-stepZ.travel)>1e-5)velocity.z=0;
     const actualSpeed=Math.hypot(nx-ox,nz-oz)/Math.max(dt,.001);
-    const nearby=nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):'MOVE TO A MARKER';}
+    const nearby=nearbyAction(definition.actions,nx,nz);if(nearby?.id!==activeAction?.id){activeAction=nearby;root.querySelector<HTMLElement>('#alActionTitle')!.textContent=nearby?.label??'Explore the environment';root.querySelector<HTMLElement>('#alActionDescription')!.textContent=nearby?.description??definition.description;interaction.disabled=!nearby;interaction.textContent=nearby?(nearby.effect==='lighting'?(evening?'SWITCH TO DAYLIGHT':'SWITCH TO EVENING'):'OPEN '+nearby.label.toUpperCase()):(district==='city'?'WALK TO A GATE':'MOVE TO A MARKER');if(gateEnter){gateEnter.disabled=!nearby;gateEnter.hidden=!nearby;if(nearby)gateEnter.textContent='Enter '+nearby.label;canvas.dataset.rbActiveGate=nearby?.id??'';}}
     if (actualSpeed > .11) {
       if (canvas.dataset.rbMoved!=='true') canvas.dataset.rbMoved='true';
       const targetYaw = Math.atan2(nx-ox,nz-oz);
@@ -575,6 +596,14 @@ export async function mount(): Promise<void> {
     const [safeX,safeZ]=clearWorldView(position.x,position.z,camera.position.x,camera.position.z,districtScene.obstacles);camera.position.x=safeX;camera.position.z=safeZ;
     cameraLook.set(position.x,position.y+avatarRuntime.height*.58,position.z);
     contact.position.set(position.x,.025,position.z);contact.material.opacity=Math.max(.13,1-position.y*.8);
+    if(district==='city'){
+      const airborne=Math.max(0,position.y);contact.scale.set(1+airborne*.20,1+airborne*.32,1);
+      if(canvas.dataset.rbVisualMode!=='fantasy'){
+        // Rotate the existing soft fill toward the viewer instead of adding a
+        // light or relying on a costly mobile shadow pass behind the avatar.
+        fill.position.set(2.2+Math.sin(cameraYaw)*4,3.8,1.8+Math.cos(cameraYaw)*4);
+      }
+    }
     camera.lookAt(cameraLook);
 
     districtScene.tick(now/1000,activeAction?.id,camera.quaternion);presence.tick(dt,now/1000);

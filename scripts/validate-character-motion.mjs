@@ -397,3 +397,34 @@ import {clearFormalCuff} from '../apps/web/src/features/avatar/avatar.formal-cuf
  assert.equal(fingerprints.size,STUDIO_LOOKS.length);
  console.log('Studio Lookbook: four distinct fitted recipes; original profile, anatomy and legacy preset retained.');
 }
+
+import {cityGateFootprint} from '../apps/web/src/features/avatar/world.city-gates.ts';
+{
+ const city={bounds:{minX:-5.8,maxX:5.8,minZ:-78,maxZ:5.5}};
+ for(const a of [{x:-2.6,z:-7},{x:2.6,z:-15},{x:0,z:-26},{x:0,z:-38}]){
+   const f=cityGateFootprint(a);
+   assert.equal(f.posts.length,2);
+   assert.ok(f.posts.every(p=>p.minX>city.bounds.minX&&p.maxX<city.bounds.maxX));
+   assert.deepEqual(sweepWorld(a.x,a.z+3,0,-6,city.bounds,f.posts),[a.x,a.z-3],'Gate opening is freely walkable');
+   const x=(f.posts[0].minX+f.posts[0].maxX)/2;
+   assert.ok(sweepWorld(x,a.z+3,0,-6,city.bounds,f.posts)[1]>f.z,'Solid pier blocks penetration');
+ }
+ console.log('City gateway footprint keeps four approach lanes open and solid piers bounded.');
+}
+
+import {cityGraphicsBudget,cityGraphicsMode,cityContactTexture} from '../apps/web/src/features/avatar/avatar.city.graphics.ts';
+{
+ assert.equal(cityGraphicsMode('7K'),'adaptive');
+ assert.equal(cityGraphicsMode('sharper'),'sharper');
+ const normal=cityGraphicsBudget('adaptive',true,false),fine=cityGraphicsBudget('sharper',true,false),low=cityGraphicsBudget('smooth',true,false);
+ assert.equal(normal.initial,fine.initial);
+ assert.ok(low.pixels<normal.pixels&&normal.pixels<fine.pixels);
+ for(const mode of ['adaptive','sharper','smooth']){
+  const constrained=cityGraphicsBudget(mode,true,true);
+  assert.ok(constrained.edge<=640&&constrained.pixels<=300000);
+ }
+ const map=cityContactTexture();assert.equal(map.image.width,64);assert.equal(map.image.height,64);
+ assert.equal(map.image.data[3],0);assert.ok(map.image.data[(32*64+32)*4+3]>30);
+ map.dispose();
+ console.log('City graphics: optional headroom, bounded mobile render extent and bounded contact shadow.');
+}

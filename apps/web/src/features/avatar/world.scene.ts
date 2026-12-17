@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import {regaliaTextile} from './avatar.original.wearables.ts';
 import {paintMoneyRoadSkyline} from './world.money-road-skyline';
 import {sweepWorld} from './world.collision';
+import {createCityGates} from './world.city-gates';
 import {DISTRICTS,type District,type WorldAction,type Bounds} from './world.catalog';
 
 export type DistrictScene={group:THREE.Group;obstacles:Bounds[];markers:Map<string,THREE.Group>;setFurnishing:(value:string)=>void;tick:(time:number,active?:string,cameraRotation?:THREE.Quaternion)=>void};
 export function createDistrictScene(district:District):DistrictScene{
   const group=new THREE.Group();group.name='rb-district-'+district;
   const obstacles:Bounds[]=[],markers=new Map<string,THREE.Group>();
+  let cityGates:ReturnType<typeof createCityGates>|undefined;
   const palette={stone:0x27332f,black:0x101c19,wood:0x60442c,brass:0xad8c4c,cream:0xc6c4b8,glass:0x446e80,green:0x164634,leather:0x333f3d,screen:0x122632};
   const materials=new Map<number,THREE.MeshStandardMaterial>();
   const surfaces=new Map<number,THREE.CanvasTexture>();
@@ -82,13 +84,14 @@ export function createDistrictScene(district:District):DistrictScene{
     const title=sign('RICH BIZNESS / CREATIVE HOUSE',5,.7);title.position.set(0,3.2,-15.8);group.add(title);
   }else{
     // Extend the existing street scene with reachable destinations. Do not recreate its road.
-    for(const a of DISTRICTS.city.actions){box(a.x,0.015,a.z,2.3,.025,2.3,palette.green);}
+    cityGates=createCityGates(DISTRICTS.city.actions);group.add(cityGates.group);obstacles.push(...cityGates.obstacles);
     for(const [x,z] of ([[-4.9,-17],[4.9,-31],[-4.9,-50],[4.9,-67]] as const))obstacles.push({minX:x-.93,maxX:x+.93,minZ:z-1.7,maxZ:z+1.7});
     for(const z of [-10,-22,-34,-46]){box(-6.0,.38,z,1.0,.75,1.6,palette.stone,true);box(6.0,.38,z,1.0,.75,1.6,palette.stone,true);}
     for(const z of [-12,-28,-44]){for(const x of [-6.2,6.2]){box(x,1.35,z,.1,2.7,.1,palette.black);const lamp=new THREE.Mesh(new THREE.BoxGeometry(.26,.32,.24),new THREE.MeshBasicMaterial({color:0xe4b665}));lamp.position.set(x,2.8,z);group.add(lamp);lightBeacons.push(lamp);}for(let x=-5;x<=5;x+=.8)box(x,.016,z,.42,.025,1.4,palette.cream);}
   }
-  DISTRICTS[district].actions.forEach(portal);
-  return {group,obstacles,markers,setFurnishing:value=>{mat(palette.leather).color.setHex(value==='onyx'?0x26292e:value==='cognac'?0x92592f:0x275d48);},tick:(time,active,cameraRotation)=>{lightBeacons.forEach((lamp,i)=>lamp.material.color.setHex(Math.floor(time/8+i/2)%2===0?0x6fcd8a:0xdba85c));for(const [id,marker] of markers){const beacon=marker.children[2],title=marker.children[3];if(beacon){beacon.rotation.y=time*.7;beacon.position.y=.8+Math.sin(time*1.8)*.06;}if(title){title.visible=id===active;if(cameraRotation)title.quaternion.copy(cameraRotation);}}}};
+  if(!cityGates)DISTRICTS[district].actions.forEach(portal);
+  if(cityGates)group.userData.cityGates={count:cityGates.count,parts:cityGates.parts,draws:cityGates.draws};
+  return {group,obstacles,markers,setFurnishing:value=>{mat(palette.leather).color.setHex(value==='onyx'?0x26292e:value==='cognac'?0x92592f:0x275d48);},tick:(time,active,cameraRotation)=>{cityGates?.setActive(active);lightBeacons.forEach((lamp,i)=>lamp.material.color.setHex(Math.floor(time/8+i/2)%2===0?0x6fcd8a:0xdba85c));for(const [id,marker] of markers){const beacon=marker.children[2],title=marker.children[3];if(beacon){beacon.rotation.y=time*.7;beacon.position.y=.8+Math.sin(time*1.8)*.06;}if(title){title.visible=id===active;if(cameraRotation)title.quaternion.copy(cameraRotation);}}}};
 }
 export function moveWithinWorld(x:number,z:number,dx:number,dz:number,b:Bounds,obstacles:Bounds[]):[number,number]{
   return sweepWorld(x,z,dx,dz,b,obstacles);

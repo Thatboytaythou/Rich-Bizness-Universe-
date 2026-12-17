@@ -131,3 +131,8 @@ body[data-page="avatar"]{background:#080f0e;color:#e9eee9}
 @media(max-height:520px) and (orientation:landscape){
  #app .al-shell[data-district=city] .al-stage{height:clamp(205px,61svh,385px)}
 }
+
+/* City gates use the original proximity and navigation contract. */
+#app .al-shell[data-district=city] .al-gate-enter{position:absolute;z-index:4;inset:auto auto max(14px,env(safe-area-inset-bottom,0px)) 50%;transform:translateX(-50%);max-width:calc(100% - 28px);min-height:46px;padding:8px 20px;border:1px solid #f1daa4;border-radius:12px;color:#131c18;background:linear-gradient(110deg,#ffe5ad,#dfc482);box-shadow:0 4px 18px #091710c0;font:750 .875rem/1.2 system-ui;white-space:normal}
+#app .al-shell[data-district=city] .al-gate-enter[hidden]{display:none!important}
+#app .al-shell[data-district=city] .al-gate-enter:focus-visible{outline:3px solid white;outline-offset:3px}

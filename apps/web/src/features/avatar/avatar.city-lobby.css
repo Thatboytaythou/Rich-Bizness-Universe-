@@ -1,0 +1,24 @@
+#app .al-city-lobby{margin:10px auto;width:min(1180px,100%);display:grid;gap:9px;padding:12px;border:1px solid #6abfa45c;border-radius:16px;background:radial-gradient(ellipse at 90% 0,#21564e70,transparent 68%),#0a1e25;color:#eaf8f1}
+#app .al-city-lobby-head,#app .al-city-chat>header{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+#app .al-city-lobby-head small{color:#dbbe86;font-size:.68rem;font-weight:800;letter-spacing:.11em}
+#app .al-city-lobby h2,#app .al-city-lobby h3{font:700 clamp(18px,4vw,26px)/1.1 Georgia,serif;margin:1px 0}
+#app .al-city-lobby-chip{border:1px solid #badcbd6b;border-radius:99px;padding:4px 9px;color:#cce5d7;font-size:.75rem;font-weight:750}
+#app .al-city-lobby[data-presence=joined] .al-city-lobby-chip{background:#a6edd6;color:#082b25}
+#app .al-city-lobby-actions{display:grid;grid-template-columns:1.3fr 1fr;gap:7px}
+#app .al-city-lobby button{min-height:44px;min-width:0;padding:6px 9px;border:1px solid #84c6b17d;border-radius:9px;color:#dcf6ea;background:#142f38;font:750 .78rem/1.12 system-ui;white-space:normal}
+#app .al-city-lobby-actions button:first-child,#app .al-city-chat button[type=submit]{background:#a7eed7;color:#0a2523}
+#app .al-city-lobby[data-presence=joined] .al-city-lobby-actions button:first-child{background:#1c383b;color:#edfffa}
+#app .al-city-lobby p{margin:0;color:#afc9c7;font-size:.78rem;line-height:1.37;overflow-wrap:anywhere}
+#app .al-city-lobby button:disabled{opacity:.5}
+#app .al-city-lobby :is(button,input):focus-visible{outline:2px solid #ffe4a7;outline-offset:2px}
+#app .al-city-chat{min-width:0;background:#091a20;border:1px solid #456762;border-radius:12px;padding:9px;display:grid;gap:7px}
+#app .al-city-chat ol{max-height:min(34svh,280px);overflow:auto;overscroll-behavior:contain;display:grid;gap:6px;list-style:none;padding:0;margin:0;min-height:0}
+#app .al-city-chat li{min-width:0;border:1px solid #49675e88;border-radius:9px;padding:6px 8px;background:#112932;overflow-wrap:anywhere}
+#app .al-city-chat li[data-mine=true]{background:#18362e}
+#app .al-city-chat li strong{font-size:.75rem;color:#d1f1df}
+#app .al-city-chat li p{white-space:pre-wrap}
+#app .al-city-chat form{min-width:0;display:grid;gap:4px}
+#app .al-city-chat form label{font-size:.76rem;color:#d0eddf}
+#app .al-city-chat form div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+#app .al-city-chat input{min-width:0;min-height:44px;padding:6px 8px;border:1px solid #71958d;border-radius:9px;background:#102328;color:#fff;font:16px system-ui}
+#app .al-city-lobby [hidden]{display:none!important}
