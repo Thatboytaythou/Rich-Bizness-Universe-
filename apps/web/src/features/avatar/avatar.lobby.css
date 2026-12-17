@@ -136,3 +136,11 @@ body[data-page="avatar"]{background:#080f0e;color:#e9eee9}
 #app .al-shell[data-district=city] .al-gate-enter{position:absolute;z-index:4;inset:auto auto max(14px,env(safe-area-inset-bottom,0px)) 50%;transform:translateX(-50%);max-width:calc(100% - 28px);min-height:46px;padding:8px 20px;border:1px solid #f1daa4;border-radius:12px;color:#131c18;background:linear-gradient(110deg,#ffe5ad,#dfc482);box-shadow:0 4px 18px #091710c0;font:750 .875rem/1.2 system-ui;white-space:normal}
 #app .al-shell[data-district=city] .al-gate-enter[hidden]{display:none!important}
 #app .al-shell[data-district=city] .al-gate-enter:focus-visible{outline:3px solid white;outline-offset:3px}
+
+/* The City guide has a phone-sized target without growing the 3D toolbar. */
+#app .al-shell[data-district=city]>header nav{position:relative;align-items:center}
+#app .al-shell[data-district=city]>header .al-tokyo-entry{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #e7c779ad;border-radius:999px;background:linear-gradient(140deg,#f9e6af,#d3a654);color:#19251c;font:800 13px/1 system-ui;white-space:nowrap;cursor:pointer}
+#app .al-shell[data-district=city]>header .al-tokyo-entry:focus-visible{outline:2px solid #ffeac1;outline-offset:3px}
+.al-tokyo-status:not(:empty){width:100%;text-align:right;font-size:12px;color:#ffeac1}
+.al-tokyo-status:empty{display:none}
+@media(max-width:390px){#app .al-shell[data-district=city]>header nav a,#app .al-shell[data-district=city]>header .al-tokyo-entry{padding-inline:9px;font-size:12px}}
