@@ -51,6 +51,7 @@ export function mountCityWayfinder(root: HTMLElement, actions: readonly WorldAct
   const status = query<HTMLElement>('#alCityNavStatus'), entries = new Map<string,{button:HTMLButtonElement;pin:SVGCircleElement}>();
   let selected:WorldAction|undefined, position = spawn, yaw = 0, activeGate:string|undefined, nextUpdate = 0;
   let wasAtGate = false;
+  const customPin=document.createElementNS('http://www.w3.org/2000/svg','circle');customPin.setAttribute('r','4');customPin.setAttribute('visibility','hidden');pins.append(customPin);
   const open = (value: boolean) => { map.hidden = !value; toggle.setAttribute('aria-expanded',String(value)); };
   const place = (node:SVGCircleElement,p:Point) => {
     const at = cityMapPoint(p,bounds);
@@ -68,12 +69,12 @@ export function mountCityWayfinder(root: HTMLElement, actions: readonly WorldAct
     }
     if (!selected) return;
     const info = cityBearing(position,selected,yaw);
-    const atGate = activeGate === selected.id;
+    const atGate = activeGate === selected.id, custom=!entries.has(selected.id);
     if (atGate !== wasAtGate) {
-      status.textContent = atGate ? 'At '+selected.label+' gate. Use Enter when ready.' : 'Tracking '+selected.label+'.';
+      status.textContent = atGate ? (custom?'At '+selected.label+'. Pick up the parcel when ready.':'At '+selected.label+' gate. Use Enter when ready.') : 'Tracking '+selected.label+'.';
       wasAtGate = atGate;
     }
-    const label = atGate ? 'At the gate' : Math.max(1,Math.round(info.distance))+' m · '+info.bearing;
+    const label = atGate ? (custom?'Ready for pickup':'At the gate') : Math.max(1,Math.round(info.distance))+' m · '+info.bearing;
     if (distance.textContent !== label) distance.textContent = label;
     arrow.style.transform = 'rotate('+Math.round(info.angle*180/Math.PI)+'deg)';
     bearing.setAttribute('aria-label',selected.label+', '+label+'. Face waypoint');
@@ -85,6 +86,8 @@ export function mountCityWayfinder(root: HTMLElement, actions: readonly WorldAct
       entry.button.setAttribute('aria-pressed',String(picked));
       entry.pin.classList.toggle('is-tracked',picked);
     }
+    const showCustom=!!action&&!entries.has(action.id);if(action&&showCustom){place(customPin,action);customPin.classList.add('is-tracked');}
+    customPin.setAttribute('visibility',showCustom?'visible':'hidden');
     track.setAttribute('visibility',action?'visible':'hidden');
     clear.hidden = bearing.hidden = !action;
     if (action) name.textContent = action.label;
@@ -118,6 +121,8 @@ export function mountCityWayfinder(root: HTMLElement, actions: readonly WorldAct
       if(selected||!map.hidden) update();
     },
     get targetId() { return selected?.id; },
+    trackAction(action:WorldAction){select(action);},
+    clearActions(ids:string[]){if(selected&&ids.includes(selected.id))select();},
     hide() { nav.hidden=true; },
   };
 }

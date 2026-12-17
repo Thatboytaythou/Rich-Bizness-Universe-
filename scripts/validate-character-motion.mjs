@@ -468,3 +468,24 @@ for(const dt of [1/30,1/60,1/120]){
  assert.equal(control.start('speed',true),true,'can use another power after landing');
 }
 console.log('City powers: eight bounded profiles, no stacking, capped flight and smooth landing passed.');
+
+import {deliveryNext,deliveryNear,deliverySession,DELIVERY_VENDOR} from '../apps/web/src/features/avatar/world.delivery.ts';
+assert.equal(deliveryNext('idle','start','creative'),'idle');
+assert.equal(deliveryNext('idle','start','city'),'pickup');
+assert.equal(deliveryNext('pickup','collect','city',false),'pickup');
+assert.equal(deliveryNext('pickup','collect','city',true),'carrying');
+assert.equal(deliveryNext('carrying','deliver','creative',true),'carrying');
+assert.equal(deliveryNext('carrying','enter','city',true),'arrived');
+assert.equal(deliveryNext('arrived','deliver','city',true),'arrived');
+assert.equal(deliveryNext('arrived','deliver','creative',true),'complete');
+assert.equal(deliveryNext('complete','deliver','creative',true),'complete');
+assert.equal(deliveryNext('carrying','cancel','city'),'idle');
+assert.equal(deliveryNear({...DELIVERY_VENDOR,y:0,grounded:true},DELIVERY_VENDOR),true);
+assert.equal(deliveryNear({...DELIVERY_VENDOR,y:2,grounded:false},DELIVERY_VENDOR),false);
+const missionValues=new Map();
+const missionStore={getItem:k=>missionValues.get(k)??null,setItem:(k,v)=>{missionValues.set(k,v);}};
+assert.equal(deliverySession('one',missionStore).write('arrived'),true);
+assert.equal(deliverySession('one',missionStore).read(),'arrived');
+assert.equal(deliverySession('two',missionStore).read(),'idle');
+assert.equal(deliverySession('one',{getItem(){throw Error('unavailable');},setItem(){}}).write('complete'),false);
+console.log('Money Road Delivery: order, ground proximity, tab persistence, no double completion and account isolation passed.');

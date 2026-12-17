@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {Bounds} from './world.catalog';
+import {CITY_VENDOR_SPOT} from './world.delivery.ts';
 type Role='courier'|'phone'|'neighbor'|'vendor'|'walker';
 type Local={role:Role;x:number;z:number;end?:number;heading:number;outfit:number;pants:number;skin:number;hair:number;prop:number;height:number;offset:number};
 const LOCALS:readonly Local[]=[
@@ -7,7 +8,7 @@ const LOCALS:readonly Local[]=[
  {role:'phone',x:4.05,z:-6.4,heading:-1.14,outfit:0x91595b,pants:0x39434a,skin:0xb8815e,hair:0x39281d,prop:0x183c51,height:1.66,offset:8},
  {role:'neighbor',x:-3.65,z:-23.3,heading:1.4,outfit:0x476b8a,pants:0x322b31,skin:0x75472f,hair:0x16131a,prop:0,height:1.7,offset:1.4},
  {role:'neighbor',x:-2.72,z:-23.15,heading:-1.73,outfit:0xcba36d,pants:0x46485a,skin:0xb77c59,hair:0x332418,prop:0,height:1.82,offset:4.6},
- {role:'vendor',x:4.25,z:-13.6,heading:-.98,outfit:0x4b6c62,pants:0x343443,skin:0x8f5f46,hair:0x281c26,prop:0x86624a,height:1.76,offset:6.5},
+ {role:'vendor',...CITY_VENDOR_SPOT,heading:-.98,outfit:0x4b6c62,pants:0x343443,skin:0x8f5f46,hair:0x281c26,prop:0x86624a,height:1.76,offset:6.5},
  {role:'walker',x:-3.95,z:-34.5,end:-45.4,heading:0,outfit:0xa9a297,pants:0x413951,skin:0xa97857,hair:0x332a2c,prop:0,height:1.73,offset:9.8},
  {role:'walker',x:3.75,z:-44.75,end:-56.75,heading:0,outfit:0x826453,pants:0x3d5052,skin:0x6e4938,hair:0x1b1614,prop:0,height:1.86,offset:14.4},
 ];
