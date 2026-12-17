@@ -168,3 +168,12 @@ const streetGlass=streetVehicleCabin(false,true),streetRoof=streetVehicleCabin(t
 for(const cabin of [streetGlass,streetRoof]){cabin.computeBoundingBox();assert.ok(cabin.boundingBox.max.y>=1.29&&cabin.boundingBox.max.y<=1.40);assert.ok(cabin.index.count/3<250);cabin.dispose();}
 assert.ok(STREET_WHEELS.track+STREET_WHEELS.width*.5<.96);
 assert.ok(STREET_WHEELS.axle+STREET_WHEELS.radius<1.9);
+
+import {citySwipeYaw,wrapCityYaw} from '../apps/web/src/features/avatar/world.city-look.ts';
+assert.ok(citySwipeYaw(0,100,420)<0);
+assert.ok(citySwipeYaw(0,-100,420)>0);
+assert.ok(Math.abs(citySwipeYaw(citySwipeYaw(0,100,420),-100,420))<1e-8);
+assert.ok(Math.abs(wrapCityYaw(Math.PI*5.5)+Math.PI/2)<1e-8);
+assert.equal(citySwipeYaw(0,NaN,420),0);
+assert.match(lobby,/paintedRoof.position.y=-.07/);
+console.log('City touch camera: bounded smooth yaw, reversible drag, and seated vehicle trim.');

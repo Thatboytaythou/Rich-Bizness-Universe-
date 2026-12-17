@@ -1,0 +1,4 @@
+#app .al-shell[data-district=city] #lobbyCanvas{touch-action:pan-y pinch-zoom;cursor:grab}
+#app .al-shell[data-district=city] #lobbyCanvas.al-city-looking{cursor:grabbing}
+#app .al-shell[data-district=city] .al-city-look-hint{position:absolute;bottom:7px;right:9px;margin:0;padding:4px 7px;border-radius:5px;background:#0b2027e8;color:#e0f8ed;font:650 10px/1.2 system-ui;pointer-events:none}
+#app .al-stage:has(.al-gate-enter:not([hidden]),.al-power-cue:not([hidden]),.al-power-deck:not([hidden])) .al-city-look-hint{display:none}
