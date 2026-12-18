@@ -143,12 +143,114 @@ function parseShelfRelease(value: unknown) {
   const release = value as ShelfRelease;
   const play = releasePlaybackLink(release);
   if (!play || typeof release.title !== 'string' || !release.title.trim()) return;
-  return { play, title: release.title.trim().slice(0,120), category: releaseLabels[String(release.table)] };
+  return { play, title: release.title.trim().slice(0,120), category: releaseLabels[String(release.table)], table: String(release.table), id: String(release.id) };
 }
+
+type PlayableShelfRelease = NonNullable<ReturnType<typeof parseShelfRelease>>;
+
+function savedReleaseButton(row: PlayableShelfRelease, creatorId: string, saved: boolean, current: () => boolean, signal: AbortSignal, status: HTMLElement, remove?: () => void) {
+  const button = document.createElement('button');
+  button.className = 'pu-bookmark';
+  button.type = 'button';
+  const update = () => {
+    button.textContent = remove ? 'Remove' : saved ? '✓ Saved' : 'Save';
+    button.setAttribute('aria-label', (remove ? 'Remove ' : 'Save ') + row.title);
+    if (!remove) button.setAttribute('aria-pressed', String(saved));
+  };
+  update();
+  button.addEventListener('click', async () => {
+    if (button.disabled || !current() || signal.aborted) return;
+    const target = !saved;
+    button.disabled = true;
+    status.textContent = '';
+    const request = new AbortController();
+    const abort = () => request.abort();
+    signal.addEventListener('abort',abort,{once:true});
+    const timer = window.setTimeout(abort,5000);
+    try {
+      const {data,error} = await supabase.rpc('rb_set_saved_release',{
+        p_creator_id:creatorId,p_catalog:row.table,p_release_id:row.id,p_saved:target,
+      }).abortSignal(request.signal);
+      if (!current() || !button.isConnected || signal.aborted) return;
+      if (error || data !== target) throw new Error('Save not confirmed');
+      saved = target;
+      status.textContent = target ? 'Saved to your profile.' : 'Removed from Saved Releases.';
+      if (remove) remove(); else update();
+    } catch {
+      if (current() && !signal.aborted && button.isConnected) status.textContent = 'Couldn’t confirm the change. Try again or reopen Saved Releases.';
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',abort);
+      if (current() && button.isConnected) button.disabled = false;
+    }
+  },{signal});
+  return button;
+}
+
+function setupSavedReleases(root: HTMLElement, current: () => boolean, signal: AbortSignal) {
+  const section = root.querySelector<HTMLDetailsElement>('#saved-releases');
+  const status = section?.querySelector<HTMLElement>('[data-bookmark-status]');
+  const list = section?.querySelector<HTMLUListElement>('ul');
+  const retry = section?.querySelector<HTMLButtonElement>('[data-saved-retry]');
+  if (!section || !status || !list || !retry) return;
+  let loading = false;
+  const refresh = async () => {
+    if (!section.open || loading || !current() || signal.aborted) return;
+    loading = true;
+    retry.hidden = true;
+    list.replaceChildren();
+    status.textContent = 'Loading your saves…';
+    const request = new AbortController();
+    const abort = () => request.abort();
+    signal.addEventListener('abort',abort,{once:true});
+    const timer = window.setTimeout(abort,5000);
+    try {
+      const {data,error} = await supabase.rpc('rb_saved_releases',{}).abortSignal(request.signal);
+      if (!current() || !section.open || signal.aborted) return;
+      if (error || !Array.isArray(data)) throw new Error('Saves unavailable');
+      const seen = new Set<string>();
+      for (const value of data.slice(0,100)) {
+        const row = parseShelfRelease(value);
+        const creatorId = value && typeof value === 'object' && !Array.isArray(value) ? value.creator_id : null;
+        if (!row || typeof creatorId !== 'string' || !uuid.test(creatorId) || seen.has(row.play.href)) continue;
+        seen.add(row.play.href);
+        const li = document.createElement('li');
+        li.innerHTML = profileReleaseLink(row);
+        li.append(savedReleaseButton(row,creatorId,true,current,signal,status,() => {
+          const next = li.nextElementSibling ?? li.previousElementSibling;
+          li.remove();
+          if (!list.childElementCount) status.textContent = 'No saved releases yet. Save one from a public creator profile.';
+          (next?.querySelector<HTMLAnchorElement>('a') ?? section.querySelector('summary'))?.focus();
+        }));
+        list.append(li);
+      }
+      status.textContent = list.childElementCount ? '' : 'No saved releases yet. Save one from a public creator profile.';
+    } catch {
+      if (current() && section.open && !signal.aborted) {
+        status.textContent = 'Couldn’t load your saved releases.';
+        retry.hidden = false;
+      }
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',abort);
+      loading = false;
+    }
+  };
+  retry.addEventListener('click',()=>void refresh(),{signal});
+  section.addEventListener('toggle',()=>void refresh(),{signal});
+  const openLinkedSection = () => {
+    if (location.hash === '#saved-releases' && !section.open) section.open = true;
+  };
+  window.addEventListener('hashchange',openLinkedSection,{signal});
+  openLinkedSection();
+}
+
+const profileReleaseLink = ({play,title,category}: PlayableShelfRelease) =>
+  `<a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}"><span class="pu-latest-play" aria-hidden="true">▶</span><span><small>${esc(category)}</small><strong>${esc(title)}</strong></span></a>`;
 
 const profileReleaseSlots = '<section class="pu-feature" data-profile-feature hidden></section><section class="pu-latest" data-profile-latest aria-labelledby="puLatestTitle" hidden></section>';
 
-async function loadProfileReleases(root: HTMLElement, profileId: string, current: () => boolean, signal: AbortSignal): Promise<void> {
+async function loadProfileReleases(root: HTMLElement, profileId: string, current: () => boolean, signal: AbortSignal, canSave = false): Promise<void> {
   const slot = root.querySelector<HTMLElement>('[data-profile-feature]');
   const latest = root.querySelector<HTMLElement>('[data-profile-latest]');
   if (!slot || !latest || signal.aborted) return;
@@ -187,18 +289,33 @@ async function loadProfileReleases(root: HTMLElement, profileId: string, current
     const shelf = result.data;
     if (!shelf || typeof shelf !== 'object' || Array.isArray(shelf)) return;
     const featured = renderFeatured(shelf.featured);
-    if (!Array.isArray(shelf.latest)) return;
     const seen = new Set<string>(featured ? [featured.play.href] : []);
-    const rows = shelf.latest.slice(0,6).flatMap(value => {
+    const rows = (Array.isArray(shelf.latest) ? shelf.latest : []).slice(0,6).flatMap(value => {
       const row = parseShelfRelease(value);
       if (!row || seen.has(row.play.href)) return [];
       seen.add(row.play.href);
       return [row];
     });
-    if (rows.length === 0) return;
-    latest.innerHTML = `<h2 id="puLatestTitle">Latest Releases</h2><ul>${rows.map(({play,title,category}) =>
-      `<li><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}"><span class="pu-latest-play" aria-hidden="true">▶</span><span><small>${esc(category)}</small><strong>${esc(title)}</strong></span></a></li>`).join('')}</ul>`;
-    latest.hidden = false;
+    if (rows.length) {
+      latest.innerHTML = `<h2 id="puLatestTitle">Latest Releases</h2><ul>${rows.map(row =>
+        `<li>${profileReleaseLink(row)}</li>`).join('')}</ul>`;
+      latest.hidden = false;
+    }
+    if (canSave && (featured || rows.length)) {
+      const {data: bookmarks,error} = await supabase.rpc('rb_saved_releases',{p_creator_id:profileId}).abortSignal(request.signal);
+      if (!canRender() || error || !Array.isArray(bookmarks)) return;
+      const saved = new Set(bookmarks.map(parseShelfRelease).flatMap(row=>row ? [row.play.href] : []));
+      const status = document.createElement('p');
+      status.setAttribute('role','status');
+      status.className = 'pu-bookmark-status';
+      (rows.length ? latest : slot).append(status);
+      if (featured) slot.querySelector('a')?.after(savedReleaseButton(featured,profileId,saved.has(featured.play.href),current,signal,status));
+      latest.querySelectorAll('li').forEach((li,index) => {
+        const row = rows[index];
+        if (row) li.append(savedReleaseButton(row,profileId,saved.has(row.play.href),current,signal,status));
+      });
+    }
+
   } catch {
     // An optional shelf outage must not prevent opening a Profile or following.
   } finally {
@@ -347,6 +464,7 @@ export async function mountProfilePage(): Promise<void> {
     ${isOwner ? `<section class="pu-owner-deck"><header><small>YOUR RICH ID</small><h2>Your shortcuts</h2><p>Manage your profile, creations and connections.</p></header><div>${ownerActions}</div></section>` : ''}
 
     ${profileReleaseSlots}
+    ${isOwner ? '<details id="saved-releases" class="pu-latest pu-saves"><summary>Saved Releases <small>Only you can see this</small></summary><p role="status" data-bookmark-status></p><ul></ul><button class="pu-bookmark" type="button" data-saved-retry hidden>Retry</button></details>' : ''}
     <section class="pu-metrics"><article><small>FOLLOWERS</small><strong id="puFollowerCount">${esc(compact(counts.followers))}</strong></article>${stat('FOLLOWING', compact(counts.following))}${stat('DROPS', compact(counts.posts))}${stat('VIEWS', compact(counts.views))}</section>
 
     ${!isOwner ? `<nav class="pu-actions" aria-label="Profile actions">${session.user.id.toLowerCase() !== profileId.toLowerCase() ? `<button type="button" id="followButton" class="primary pu-follow-button" aria-label="Follow creator" aria-pressed="${viewer.following===true}">${viewer.following===true ? '✓ Following' : 'Follow creator'}</button>` : ''}${canMessage?`<a href="/messages.html?to=${profileId}">MESSAGE</a>`:''}<a href="/creator.html?id=${profileId}">CREATOR</a><a href="/store.html?seller=${profileId}">STORE</a><span id="puFollowStatus" role="status"></span><a id="puRefreshFollow" href="#follow-creator" hidden>Refresh follow status</a></nav>` : ''}
@@ -451,7 +569,8 @@ export async function mountProfilePage(): Promise<void> {
     }
   }, {signal:life.signal});
 
-  void loadProfileReleases(root,profileId,isCurrent,life.signal);
+  void loadProfileReleases(root,profileId,isCurrent,life.signal,!isOwner);
+  if (isOwner) setupSavedReleases(root,isCurrent,life.signal);
   root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
     const url = `${location.origin}/profile.html?id=${profileId}`;
     try {

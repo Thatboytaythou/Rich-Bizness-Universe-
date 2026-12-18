@@ -80,3 +80,13 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
 .pu-latest-play{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#c2f3de;color:#0b2622;font-size:.9rem}
 .pu-latest small,.pu-latest strong{display:block;overflow-wrap:anywhere}
 .pu-latest small{color:#b7e0cd;font-weight:700}
+
+.pu-bookmark{min-height:44px;min-width:62px;padding:0 10px;border:1px solid #a2ebce65;border-radius:10px;background:#12332a;color:#e4fff1;cursor:pointer;font:700 .85rem system-ui}
+.pu-bookmark[hidden]{display:none!important}
+.pu-bookmark:disabled{opacity:.58;cursor:wait}
+.pu-feature .pu-bookmark{margin-inline-start:8px}
+.pu-latest li:has(.pu-bookmark){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.pu-saves summary{cursor:pointer;font:700 1.2rem Georgia,serif;min-height:44px;align-content:center}
+.pu-saves summary small{display:inline;margin-inline-start:6px;font:.8rem system-ui}
+.pu-saves ul:empty,.pu-bookmark-status:empty,.pu-saves [role=status]:empty{display:none}
+.pu-bookmark-status,.pu-saves [role=status]{color:#d0edde;font-size:.85rem}

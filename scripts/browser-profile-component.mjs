@@ -28,6 +28,15 @@ const snapshot={restricted:mode==='restricted',viewer:{is_owner:owner,following:
     return {data:{following,followers:following?11:10},error:null};
   }
   const featured={title:'Public release <demo>',table:'music_tracks',status:'published',id:otherId};
+  if(name==='rb_saved_releases')return {data:JSON.parse(sessionStorage.getItem('fixture-bookmarks')||'[]').filter(x=>!payload.p_creator_id||payload.p_creator_id===x.creator_id),error:null};
+  if(name==='rb_set_saved_release'){
+    window.bookmarkWrites=(window.bookmarkWrites||0)+1;
+    await new Promise(resolve=>setTimeout(resolve,50));
+    const rows=JSON.parse(sessionStorage.getItem('fixture-bookmarks')||'[]').filter(x=>x.id!==payload.p_release_id||x.table!==payload.p_catalog);
+    if(payload.p_saved)rows.push({creator_id:payload.p_creator_id,id:payload.p_release_id,table:payload.p_catalog,status:'published',title:'Studio episode'});
+    sessionStorage.setItem('fixture-bookmarks',JSON.stringify(rows));
+    return {data:payload.p_saved,error:null};
+  }
   if(name==='rb_profile_release_shelf'){
     if(guest==='fallback')return {data:null,error:{code:'PGRST202'}};
     if(guest==='empty')return {data:{featured:null,latest:[]},error:null};
@@ -78,7 +87,7 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    const signIn=await page.getByRole('link',{name:guest==='public'?'Sign in to follow':'Sign in to view profile'}).getAttribute('href');
    assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111'+(guest==='public'?'#follow-creator':''));
    assert.equal(await page.getByRole('link',{name:'Sign in to follow'}).count(),guest==='public'?1:0);
-   assert.equal(await page.locator('.pu-library,.pu-owner-deck,.pu-activity').count(),0);
+   assert.equal(await page.locator('.pu-library,.pu-owner-deck,.pu-activity,.pu-bookmark,#saved-releases').count(),0);
    assert.equal(await page.locator('#puRetry').count(),guest==='error'?1:0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.deepEqual(errors,[]);
@@ -96,6 +105,33 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    await page.close();
  }
  console.log('Latest Releases browser PASS: exact play links, escaped titles, no duplicate pin, private/empty shelves hidden and prior Featured retained on fallback.');
+ const saver=await browser.newPage({viewport:{width:320,height:844}}),saveErrors=[];
+ saver.on('pageerror',e=>saveErrors.push(e.message));
+ const creatorPage=origin+'/profile.html?id=22222222-2222-4222-8222-222222222222';
+ await saver.goto(creatorPage);
+ const saveButton=saver.getByRole('button',{name:'Save Studio episode',exact:true});
+ await saveButton.waitFor();
+ assert.equal(await saver.locator('#saved-releases').count(),0);
+ await saveButton.evaluate(button=>{button.click();button.click();});
+ await saver.getByText('Saved to your profile.').waitFor();
+ assert.equal(await saveButton.getAttribute('aria-pressed'),'true');
+ assert.equal(await saver.evaluate(()=>window.bookmarkWrites),1);
+ await saver.reload();
+ await saveButton.waitFor();
+ assert.equal(await saveButton.getAttribute('aria-pressed'),'true');
+ assert.equal(await saver.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await saver.goto(origin+'/?fixture=owner#saved-releases');
+ const saved=saver.locator('#saved-releases');
+ await saved.getByRole('link',{name:'Open episode Studio episode'}).waitFor();
+ await saved.getByRole('button',{name:'Remove Studio episode'}).click();
+ await saved.getByText('No saved releases yet.',{exact:false}).waitFor();
+ assert.equal(await saved.getByRole('link',{name:'Open episode Studio episode'}).count(),0);
+ await saver.goto(creatorPage);
+ await saveButton.waitFor();
+ assert.equal(await saveButton.getAttribute('aria-pressed'),'false');
+ assert.deepEqual(saveErrors,[]);
+ await saver.close();
+ console.log('Saved Releases browser PASS: one tap, no duplicate write, survives reload, own Private list, play link and removal.');
  await sharer.close();
 
  // Real Profile → real Tap In → same Profile; only the transport is mocked.

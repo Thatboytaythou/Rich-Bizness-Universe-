@@ -153,6 +153,8 @@ export type Database = {
       rb_portal_universe_snapshot: { Args: Record<string, never>; Returns: Json };
       rb_profile_record_view: { Args: { p_profile_id: string; p_session_id?: string | null; p_source?: string }; Returns: undefined };
       rb_profile_toggle_follow: { Args: { p_profile_id: string }; Returns: Json };
+      rb_saved_releases: { Args: { p_creator_id?: string }; Returns: Json };
+      rb_set_saved_release: { Args: { p_creator_id: string; p_catalog: string; p_release_id: string; p_saved: boolean }; Returns: boolean };
       rb_profile_release_shelf: { Args: { p_profile_id: string }; Returns: Json };
       rb_profile_featured_release: { Args: { p_profile_id: string }; Returns: Json };
       rb_my_featured_release: { Args: Record<PropertyKey, never>; Returns: Json };

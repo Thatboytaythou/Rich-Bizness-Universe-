@@ -21,6 +21,8 @@ const specs = [
    create schema auth; grant usage on schema auth to authenticated;
    create function auth.uid() returns uuid language sql stable as
      $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+   create function auth.jwt() returns jsonb language sql stable as
+     $$select jsonb_build_object('is_anonymous',coalesce(current_setting('request.jwt.claim.is_anonymous',true),'false')='true')$$;
    create table public.profiles(id uuid primary key,account_status text,username text,display_name text,avatar_url text);
    create table public.user_settings(user_id uuid primary key,profile_visibility text);
    create table public.uploads (id uuid primary key,user_id uuid,route_key text,visibility text,published_record jsonb,metadata jsonb,created_at timestamptz);
@@ -31,6 +33,7 @@ const specs = [
   await db.exec(fs.readFileSync(original,'utf8'));
   await db.exec(fs.readFileSync(proposal,'utf8'));
   await db.exec(fs.readFileSync(path.join(__dirname,'../latest-releases/proposal.sql'),'utf8'));
+  await db.exec(fs.readFileSync(path.join(__dirname,'../saved-releases/proposal.sql'),'utf8'));
   for(const who of [owner,other]){
    await db.query("insert into public.profiles values($1,'active','demo','Demo','/photo.png')",[who]);
    await db.query("insert into public.user_settings values($1,'public')",[who]);
@@ -121,6 +124,44 @@ const specs = [
   assert.deepEqual(Object.keys((await shelf()).latest[0]).sort(),['id','status','table','title']);
   await db.query('update public.uploads set visibility=$1 where id=$2',['private',more.at(-1).upload]);
   assert.deepEqual((await shelf()).latest.map(x=>x.id),more.slice(-7,-1).reverse().map(x=>x.release));
+  const saves=(who,creator=null,role='authenticated')=>call(role,who,'select public.rb_saved_releases($1) as out',[creator]);
+  const saveRelease=(who,x,on=true,creator=owner,role='authenticated')=>call(role,who,'select public.rb_set_saved_release($1,$2,$3,$4) as out',[creator,x.table,x.release,on]);
+  await assert.rejects(()=>saves(null,null,'anon'),{code:'42501'});
+  await assert.rejects(()=>saves(other,null,'service_role'),{code:'42501'});
+  await assert.rejects(()=>saves(null),{code:'42501'});
+  await assert.rejects(()=>db.transaction(async tx=>{
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.is_anonymous','true',true)",[other]);
+    await tx.exec('set local role authenticated');
+    await tx.query('select public.rb_saved_releases()');
+  }),{code:'42501'});
+  await assert.rejects(()=>call('authenticated',other,'select * from rb_shared_profile_private.saved_release'),{code:'42501'});
+  await assert.rejects(()=>saveRelease(other,podcast,true,other),{code:'42501'});
+  await assert.rejects(()=>saveRelease(other,clip),{code:'42501'});
+  assert.equal(await saveRelease(other,podcast),true);
+  assert.equal(await saveRelease(other,podcast),true);
+  assert.equal(await saveRelease(other,radio),true);
+  assert.equal(await saveRelease(other,more[0]),true);
+  assert.equal(await saveRelease(other,more[3]),true);
+  assert.deepEqual(new Set((await saves(other)).map(x=>x.id)),new Set([podcast.release,radio.release,more[0].release,more[3].release]));
+  assert.equal((await saves(other,owner)).length,4);
+  assert.deepEqual(await saves(owner),[]);
+  assert.deepEqual(await saves(other,other),[]);
+  assert.deepEqual(Object.keys((await saves(other))[0]).sort(),['creator_id','id','status','table','title']);
+  assert.equal(await saveRelease(owner,podcast,false),false);
+  assert.equal((await saves(other)).length,4);
+  await db.query("update public.uploads set visibility='private' where id=$1",[podcast.upload]);
+  assert.equal((await saves(other)).some(x=>x.id===podcast.release),false);
+  await db.query("update public.user_settings set profile_visibility='followers' where user_id=$1",[owner]);
+  assert.deepEqual(await saves(other),[]);
+  assert.equal(await saveRelease(other,podcast,false),false);
+  await db.query("update public.user_settings set profile_visibility='public' where user_id=$1",[owner]);
+  await db.query("update public.uploads set visibility='public' where id=$1",[podcast.upload]);
+  assert.equal((await saves(other)).some(x=>x.id===podcast.release),false);
+  await db.query('delete from public.uploads where id=$1',[radio.upload]);
+  assert.equal((await saves(other)).some(x=>x.id===radio.release),false);
+  assert.equal(await saveRelease(other,more[0],false),false);
+  assert.equal(await saveRelease(other,more[0],false),false);
+  console.log('Saved Releases SQL PASS: four content types, account isolation, no guest or raw table access, idempotent save and remove, live privacy and deletion checks.');
   console.log('Latest Releases SQL PASS: shared public shelf, no private or inactive profiles, live/current catalog only, no duplicate pin, six newest, no raw links or metadata.');
   console.log('Featured Release SQL PASS: four routes, ownership/backlinks, privacy, current titles, unpublished/deleted state, stale write, one pick, removal, unchanged Profile card.');
  } finally {await db.close();}
