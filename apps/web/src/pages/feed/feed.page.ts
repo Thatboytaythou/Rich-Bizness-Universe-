@@ -3,6 +3,7 @@ import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
 import './feed-universe.css';
+import {releasePlaybackLink} from '../../core/media/release-playback';
 import {reconcileFeedCards,releaseFeedMedia,makeFeedViewGate} from './feed.reconcile';
 
 type Row=Record<string,any>;
@@ -26,11 +27,39 @@ export async function mount():Promise<void>{
  const postsEl=root.querySelector<HTMLElement>('#posts')!,tabsEl=root.querySelector<HTMLElement>('#tabs')!,metrics=root.querySelector<HTMLElement>('#feedMetrics')!,status=root.querySelector<HTMLElement>('#status')!,modal=root.querySelector<HTMLElement>('#feedModal')!,modalPost=root.querySelector<HTMLElement>('#feedModalPost')!,modalComments=root.querySelector<HTMLElement>('#feedModalComments')!,modalForm=root.querySelector<HTMLFormElement>('#feedModalForm')!,composer=root.querySelector<HTMLFormElement>('#composer')!,bodyInput=root.querySelector<HTMLTextAreaElement>('#postBody')!,composerCount=root.querySelector<HTMLElement>('#composerCount')!,composerState=root.querySelector<HTMLElement>('#composerState')!,composerSubmit=root.querySelector<HTMLButtonElement>('#composerSubmit')!;
  let posts:Row[]=[],active:Row|null=null,filter=params.get('section')||'all',channels:Channel[]=[],refreshTimer=0,statusTimer=0,loading=false,posting=false,queued=false,commentBusy=false;
  const isFollowing=()=>filter==='following';
+ const isDiscover=()=>filter==='discover';
+ const isCreatorLane=()=>isFollowing()||isDiscover();
+ const laneLoading=()=>isDiscover()?'Finding creators…':isFollowing()?'Loading Following…':'Loading Feed…';
+ let discoveryMarkup='';
+ const renderDiscovery=(rows:unknown[])=>{
+  const cards:string[]=[];const seen=new Set<string>();
+  for(const row of rows.slice(0,12)){
+   if(!row||typeof row!=='object'||Array.isArray(row))continue;
+   const p=row as Row,id=String(p.profile_id??''),handle=typeof p.username==='string'?p.username.trim().slice(0,80):'';
+   if(!uuid(id)||!handle||seen.has(id))continue;
+   const name=(typeof p.display_name==='string'?p.display_name.trim().slice(0,100):'')||handle;
+   const post=typeof p.post_title==='string'?p.post_title.trim().slice(0,120):'';
+   const play=releasePlaybackLink(p.release);
+   const title=play&&typeof p.release?.title==='string'?p.release.title.trim().slice(0,120):'';
+   if(!post&&!title)continue;
+   seen.add(id);const initials=Array.from(name).slice(0,2).join('').toUpperCase();
+   cards.push(`<article class="feed-discover-card"><header><span aria-hidden="true">${esc(initials)}</span><div><h3>${esc(name)}</h3><p>@${esc(handle)}</p></div></header>
+    ${post?`<p class="feed-discover-activity"><small>LATEST PUBLIC POST</small>${esc(post)}</p>`:''}
+    ${title?`<p class="feed-discover-activity"><small>FEATURED RELEASE</small>${esc(title)}</p>`:''}
+    <div class="feed-discover-actions"><a class="feed-button primary" href="/profile.html?id=${encodeURIComponent(id)}" aria-label="Open profile for ${esc(name)}">Open profile</a>${play&&title?`<a class="feed-button" href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}">${esc(play.label)}</a>`:''}</div>
+   </article>`);
+  }
+  const markup=`<section class="feed-discover" aria-labelledby="feed-discover-title"><header><small>RICH BIZNESS COMMUNITY</small><h2 id="feed-discover-title">Discover Creators</h2><p>Explore public profiles with recent posts or featured releases. Follow from their profile if you like what you see.</p></header>
+   ${cards.length?`<div class="feed-discover-grid">${cards.join('')}</div>`:'<div class="feed-empty feed-following-empty"><p>No new creators to show right now.</p><button type="button" class="feed-button" data-discover-for-you>Back to For You</button></div>'}</section>`;
+  if(discoveryMarkup===markup && postsEl.querySelector('.feed-discover'))return;
+  discoveryMarkup=markup;postsEl.innerHTML=markup;
+  const back=postsEl.querySelector<HTMLButtonElement>('[data-discover-for-you]');if(back)back.onclick=()=>switchLane('all');
+ };
  const laneMessage=(text:string,retry=false)=>{
   releaseFeedMedia(postsEl);const empty=document.createElement('div');empty.className='feed-empty feed-following-empty';
   empty.setAttribute('role','status');const copy=document.createElement('p');copy.textContent=text;empty.append(copy);
   if(retry){const lane=filter;const button=document.createElement('button');button.type='button';button.className='feed-button';button.textContent='Try again';
-   button.onclick=()=>{if(filter!==lane||!isCurrent())return;laneMessage(isFollowing()?'Loading Following…':'Loading Feed…');void load();};empty.append(button);}
+   button.onclick=()=>{if(filter!==lane||!isCurrent())return;laneMessage(laneLoading());void load();};empty.append(button);}
   postsEl.replaceChildren(empty);
  };
  let rankPending=false,resetRanking=true;
@@ -46,32 +75,40 @@ export async function mount():Promise<void>{
  const observePosts=()=>{if(!isCurrent())return;observer?.disconnect();postsEl.querySelectorAll<HTMLElement>('[data-post]').forEach(n=>observer?.observe(n));};
  const bindMedia=()=>{if(!isCurrent())return;root.querySelectorAll<HTMLMediaElement|HTMLImageElement>('.feed-media-wrap > video,.feed-media-wrap > audio,.feed-media-wrap > img').forEach(m=>{if(boundMedia.has(m))return;boundMedia.add(m);const frame=m.closest<HTMLElement>('.feed-media-wrap')!,fallback=frame.querySelector<HTMLElement>('.feed-media-fallback')!;const failed=()=>{if(!isCurrent()||!m.isConnected)return;if(m instanceof HTMLMediaElement)m.pause();m.hidden=true;fallback.hidden=false;frame.dataset.mediaFailed='true';};m.addEventListener('error',failed);frame.querySelector<HTMLButtonElement>('[data-retry-media]')!.onclick=()=>{if(!isCurrent()||!m.isConnected)return;const source=frame.dataset.mediaSource;if(!source)return;m.hidden=false;fallback.hidden=true;delete frame.dataset.mediaFailed;if(m instanceof HTMLMediaElement){m.src=source;m.load();}else{m.src=source;}};if(m instanceof HTMLMediaElement){if(m.error)failed();m.addEventListener('play',()=>{if(!isCurrent())return;root.querySelectorAll<HTMLMediaElement>('video,audio').forEach(other=>{if(other!==m)other.pause();});});}else if(m.complete&&!m.naturalWidth)failed();});};
  const render=(forceOrder=false)=>{if(!isCurrent())return;const ranked=[...new Map(posts.map(p=>[String(p.id),p])).values()];const byId=new Map(ranked.map(p=>[String(p.id),p]));const displayed=Array.from(postsEl.querySelectorAll<HTMLElement>(':scope > [data-post]')).map(n=>n.dataset.post!);const retain=!forceOrder&&!resetRanking&&displayed.length>0&&reading();const kept=displayed.flatMap(id=>{const post=byId.get(id);return post?[post]:[];});const visible=retain&&(!isFollowing()||kept.length)?kept:ranked;showRankUpdate(retain&&JSON.stringify(visible.map(p=>String(p.id)))!==JSON.stringify(ranked.map(p=>String(p.id))));resetRanking=false;reconcileFeedCards(postsEl,visible.map(p=>({id:String(p.id),html:card(p)})));if(!visible.length){
-  if(isFollowing()){laneMessage('No posts from creators you follow yet. Find creators in For You.');const discover=document.createElement('button');discover.type='button';discover.className='feed-button';discover.textContent='Explore For You';discover.onclick=()=>switchLane('all');postsEl.firstElementChild?.append(discover);}
+  if(isFollowing()){laneMessage('No posts from creators you follow yet. Find someone new to follow.');const actions=document.createElement('div');actions.className='feed-discover-actions';for(const [label,lane] of ([['Discover Creators','discover'],['Explore For You','all']] as const)){const button=document.createElement('button');button.type='button';button.className=lane==='discover'?'feed-button primary':'feed-button';button.textContent=label;button.onclick=()=>switchLane(lane);actions.append(button);}postsEl.firstElementChild?.append(actions);}
   else postsEl.innerHTML='<div class="feed-empty">No drops in this lane yet.</div>';
  }postsEl.querySelectorAll<HTMLElement>('[data-post]').forEach(node=>{const p=posts.find(x=>String(x.id)===node.dataset.post);if(!p)return;node.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>{const action=String(b.dataset.action),id=String(p.id);b.disabled=pendingActions.has(actionKey(action,id));b.onclick=()=>void act(action,id,{},b);});const comments=node.querySelector<HTMLButtonElement>('[data-comments]'),follow=node.querySelector<HTMLButtonElement>('[data-follow]');if(comments)comments.onclick=()=>void open(p);if(follow){const id=String(p.user_id);follow.disabled=id===String(userId)||pendingActions.has(actionKey('toggle_follow',id));follow.onclick=()=>void act('toggle_follow',id,{},follow);}});observePosts();bindMedia();};
  rankButton.onclick=()=>{if(isCurrent()&&rankPending)render(true);};
  const onRankScroll=()=>{if(isCurrent()&&rankPending&&!resetRanking&&!reading())render(true);};window.addEventListener('scroll',onRankScroll,{passive:true});
  const switchLane=(next:string)=>{
   if(!isCurrent()||filter===next)return;
-  const changeFollowing=isFollowing()||next==='following';
+  const changeCreatorLane=isCreatorLane()||next==='following'||next==='discover';
   if(!modal.hidden)void close();
   filter=next;resetRanking=true;showRankUpdate(false);requestedPost=null;requestEpoch++;
   const u=new URL(location.href);filter==='all'?u.searchParams.delete('section'):u.searchParams.set('section',filter);u.searchParams.delete('post');history.replaceState({},'',u);
-  if(changeFollowing){posts=[];observer?.disconnect();metrics.classList.toggle('feed-lane-hidden',isFollowing());laneMessage(isFollowing()?'Loading Following…':'Loading Feed…');}
+  if(changeCreatorLane){posts=[];observer?.disconnect();metrics.classList.toggle('feed-lane-hidden',isCreatorLane());laneMessage(laneLoading());}
   renderTabs(next);void load();
  };
  const renderTabs=(focus?:string)=>{
   if(!isCurrent())return;
-  const lanes=['all','following','feed','gallery','watch','music','podcast','radio','live','sports','gaming','store','meta'];
+  const lanes=['all','following','discover','feed','gallery','watch','music','podcast','radio','live','sports','gaming','store','meta'];
   tabsEl.setAttribute('role','group');tabsEl.setAttribute('aria-label','Feed lanes');
-  tabsEl.innerHTML=lanes.map(v=>`<button type="button" class="feed-tab ${filter===v?'active':''}" aria-pressed="${filter===v}" data-filter="${v}">${v==='all'?'FOR YOU':v.toUpperCase()}</button>`).join('');
+  tabsEl.innerHTML=lanes.map(v=>`<button type="button" class="feed-tab ${filter===v?'active':''}" aria-pressed="${filter===v}" data-filter="${v}">${v==='all'?'FOR YOU':v==='discover'?'DISCOVER CREATORS':v.toUpperCase()}</button>`).join('');
   tabsEl.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach(b=>{b.onclick=()=>switchLane(b.dataset.filter||'all');if(focus&&b.dataset.filter===focus)b.focus({preventScroll:true});});
  };
  const reconcileComments=(rows:unknown)=>{const existing=new Map(Array.from(modalComments.querySelectorAll<HTMLElement>(':scope > [data-comment-id]')).map(n=>[n.dataset.commentId!,n]));const keep=new Set<string>();let cursor=modalComments.firstElementChild;for(const value of Array.isArray(rows)?rows:[]){if(!value||typeof value!=='object')continue;const c=value as Row,id=String(c.id??'');if(!id||keep.has(id))continue;keep.add(id);let node=existing.get(id);if(!node){node=document.createElement('article');node.className='feed-comment';node.dataset.commentId=id;node.append(document.createElement('strong'),document.createElement('small'),document.createElement('p'));}const fields=[String(c.display_name||c.username||'Rich Member'),ago(c.created_at),String(c.body??'')];fields.forEach((field,index)=>{const child=node!.children.item(index);if(child&&child.textContent!==field)child.textContent=field;});if(node!==cursor)modalComments.insertBefore(node,cursor);cursor=node.nextElementSibling;}for(const child of Array.from(modalComments.children)){if(!(child instanceof HTMLElement)||!keep.has(child.dataset.commentId??''))child.remove();}if(!keep.size){const empty=document.createElement('div');empty.className='feed-empty';empty.textContent='Start the conversation.';modalComments.append(empty);}};
- const load=async()=>{if(!userId||!isCurrent())return;if(loading){queued=true;return;}loading=true;const epoch=++requestEpoch;const following=isFollowing();const postId=active?.id||requestedPost||null;try{const {data,error}=await (following
+ const load=async()=>{if(!userId||!isCurrent())return;if(loading){queued=true;return;}loading=true;const epoch=++requestEpoch;const following=isFollowing(),discover=isDiscover();const postId=active?.id||requestedPost||null;try{
+  if(discover){
+   const {data,error}=await supabase.rpc('rb_feed_discover_creators',{p_limit:8});
+   if(!isCurrent()||epoch!==requestEpoch)return;
+   if(error||!Array.isArray(data))throw Error('Discover Creators unavailable');
+   renderDiscovery(data);return;
+  }
+  const {data,error}=await (following
   ? supabase.rpc('rb_feed_following_snapshot',{p_limit:100,p_post_id:postId})
   : supabase.rpc('rb_feed_snapshot',{p_section:filter,p_limit:100,p_post_id:postId}));if(error)throw error;if(!isCurrent()||epoch!==requestEpoch)return;const s=(data||{}) as Row;if(!Array.isArray(s.posts))throw Error('Feed response unavailable');posts=s.posts.filter((p:unknown)=>p&&typeof p==='object'&&uuid((p as Row).id)) as Row[];const m=s.metrics||{};if(!following)metrics.innerHTML=`<article><small>POSTS</small><strong>${Number(m.posts||0).toLocaleString()}</strong></article><article><small>CREATORS</small><strong>${Number(m.creators||0).toLocaleString()}</strong></article><article><small>LIKES</small><strong>${Number(m.likes||0).toLocaleString()}</strong></article><article><small>VIEWS</small><strong>${Number(m.views||0).toLocaleString()}</strong></article>`;render();if(active||requestedPost){const targetId=String(active?.id||requestedPost);const returned=(s.post||s.active_post||null) as Row|null;active=posts.find(p=>String(p.id)===targetId)||(returned&&String(returned.id)===targetId?returned:null);if(!active&&!modal.hidden){await close();msg('Post no longer available.');}if(active){reconcileFeedCards(modalPost,[{id:String(active.id),html:card(active,true)}]);bindMedia();reconcileComments(s.comments);}}}catch(error){if(isCurrent()&&epoch===requestEpoch){
-  if(following){if(!modal.hidden)void close();posts=[];observer?.disconnect();showRankUpdate(false);laneMessage('Following couldn’t load. Try again.',true);}
+  if(discover){laneMessage('Discover Creators couldn’t load. Try again.',true);}
+  else if(following){if(!modal.hidden)void close();posts=[];observer?.disconnect();showRankUpdate(false);laneMessage('Following couldn’t load. Try again.',true);}
   else if(postsEl.firstElementChild?.classList.contains('feed-following-empty'))laneMessage('Feed couldn’t load. Try again.',true);
   else msg(error instanceof Error?error.message:'Feed unavailable.');
  }}finally{loading=false;if(queued&&isCurrent()){queued=false;void load();}}};
@@ -98,7 +135,8 @@ export async function mount():Promise<void>{
   composer.querySelectorAll('button,select,.feed-composer-meter').forEach(el=>el.remove());
   return;
  }
- if(isFollowing()){metrics.classList.add('feed-lane-hidden');laneMessage('Loading Following…');}
+ if(isCreatorLane()){metrics.classList.add('feed-lane-hidden');laneMessage(laneLoading());}
+ if(isDiscover())requestedPost=null;
  renderTabs();await load();if(!isCurrent())return;
  const realtimeTables=['feed_posts','feed_post_likes','feed_comments','feed_post_saves','feed_reposts','followers'];
  const channel=supabase.channel(`rich-feed:${mountEpoch}`);

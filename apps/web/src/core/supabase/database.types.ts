@@ -86,6 +86,7 @@ export type Database = {
       rb_elite_minimum_level: { Args: { p_path: string }; Returns: number };
       rb_elite_verified_purchases: { Args: Record<string, never>; Returns: { item_key: string | null; product_id: string | null; order_id: string | null }[] };
       rb_feed_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };
+      rb_feed_discover_creators: { Args: { p_limit?: number }; Returns: Json };
       rb_feed_following_snapshot: { Args: { p_limit?: number; p_post_id?: string | null }; Returns: Json };
       rb_feed_snapshot: { Args: { p_section?: string; p_limit?: number; p_post_id?: string | null }; Returns: Json };
       rb_gallery_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };

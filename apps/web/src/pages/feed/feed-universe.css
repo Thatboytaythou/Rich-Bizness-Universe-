@@ -86,3 +86,17 @@
 .feed-following-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
 .feed-following-empty p{margin:0;letter-spacing:normal}
 .feed-following-empty .feed-button{min-height:44px}
+
+.feed-discover{display:grid;gap:16px;padding:clamp(14px,4vw,24px);border:1px solid #d6b77455;border-radius:22px;background:radial-gradient(ellipse at top left,#16382b 0%,#07140e 65%);overflow-wrap:anywhere}
+.feed-discover>header small,.feed-discover-activity small{display:block;color:#f2d698;font-size:.7rem;letter-spacing:.09em;font-weight:750}
+.feed-discover h2{color:#fff0cc;font:700 clamp(1.6rem,6vw,2.6rem)/1.1 Georgia,serif;margin:.3rem 0 .55rem}
+.feed-discover p{color:#d5e2d9;margin:0}
+.feed-discover-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.feed-discover-card{display:grid;align-content:start;gap:12px;min-width:0;padding:14px;border:1px solid #9ed7a645;border-radius:16px;background:#0d2118}
+.feed-discover-card header{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:9px}
+.feed-discover-card header span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#234a33;color:#e3ffe7;font-weight:750}
+.feed-discover-card h3{margin:0;color:#fff6e3;font-size:1rem}
+.feed-discover-card header p,.feed-discover-activity{font-size:.8rem;line-height:1.4}
+.feed-discover-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.feed-discover-actions .feed-button{min-height:44px;white-space:normal;text-align:center}
+.feed-discover-actions .feed-button:focus-visible{outline:2px solid #aaffc4;outline-offset:2px}
