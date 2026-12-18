@@ -112,6 +112,24 @@ function getViewSessionId(profileId: string): string {
   return created;}catch{return crypto.randomUUID();}
 }
 
+function renderSharedProfile(root: HTMLElement, profileId: string, card: unknown, failed: boolean): void {
+  const signIn = '/tap-in.html?next=' + encodeURIComponent('/profile.html?id=' + profileId);
+  const row = card && typeof card === 'object' && !Array.isArray(card) ? card as Record<string, unknown> : null;
+  const handle = typeof row?.username === 'string' ? row.username.trim() : '';
+  const name = typeof row?.display_name === 'string' ? row.display_name.trim() : '';
+  const avatar = safeMedia(row?.avatar_url);
+  const heading = handle ? name || handle : 'Open shared profile';
+  root.innerHTML = `<main class="pu-fail pu-shared"><a href="/">← Rich Bizness</a>
+    ${handle && avatar ? `<img src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : '<span class="pu-loading-mark" aria-hidden="true">RB</span>'}
+    <small>${handle ? 'PUBLIC RICH ID' : 'SHARED RICH ID'}</small><h1>${esc(heading)}</h1>
+    ${handle ? `<p>@${esc(handle)}</p>` : ''}
+    <p>${handle ? 'Sign in to open the full profile.' : failed ? 'Could not load the public preview. You can retry or sign in to open this profile.' : 'There’s no public preview for this link. Sign in to open it if you have access.'}</p>
+    <a class="pu-shared-signin" href="${esc(signIn)}">Sign in to view profile</a>
+    ${failed ? '<button id="puRetry" type="button">Retry preview</button>' : ''}
+  </main>`;
+  root.querySelector('#puRetry')?.addEventListener('click',()=>location.reload(),{once:true});
+}
+
 export async function mountProfilePage(): Promise<void> {
   const root = document.querySelector<HTMLElement>('#app');
   if (!root) throw new Error('Missing #app mount');
@@ -137,6 +155,17 @@ export async function mountProfilePage(): Promise<void> {
   window.addEventListener('pagehide',cleanup,{once:true});
   root.innerHTML='<main class="pu-fail" role="status"><span class="pu-loading-mark">RB</span><h1>Connecting Rich ID</h1><p>Loading your universe…</p></main>';
   const timer=window.setTimeout(()=>life.abort(),12000);
+  if (!session) {
+    try {
+      const { data, error } = await supabase.rpc('rb_shared_profile_card',{p_profile_id:profileId}).abortSignal(life.signal);
+      if (isCurrent()) renderSharedProfile(root,profileId,error ? null : data,!!error);
+    } catch {
+      if (isCurrent()) renderSharedProfile(root,profileId,null,true);
+    } finally {
+      clearTimeout(timer);
+    }
+    return;
+  }
   const [{ data, error }, { data: adminData, error: adminError }] = await Promise.all([
     supabase.rpc('rb_profile_universe_snapshot', { p_profile_id: profileId }).abortSignal(life.signal),
     session?.user.id===profileId ? supabase.rpc('rb_is_admin', { p_min_permission: 0 }).abortSignal(life.signal) : Promise.resolve({ data: false, error: null } as any),
