@@ -10,9 +10,26 @@ const {chromium}=require('playwright'),ts=require('typescript');
 const path='apps/web/src/pages/profile/';
 const playback=ts.transpileModule(readFileSync('apps/web/src/core/media/release-playback.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const src=ts.transpileModule(readFileSync(path+'profile.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace('../../core/media/release-playback','/release-playback.js').replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/mock';").replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/mock';").replace(/import ['"]\.\/profile-universe\.css['"];?/,'');
-const mock=`const ownerId='11111111-1111-4111-8111-111111111111',otherId='22222222-2222-4222-8222-222222222222';const mode=new URLSearchParams(location.search).get('fixture'),owner=mode==='owner';window.mockCalls=[];const guest=window.mockProfileGuest;export const getAuthSnapshot=()=>({session:guest?null:{user:{id:ownerId}}});const snapshot={restricted:mode==='restricted',viewer:{is_owner:owner,following:false},profile:{id:owner?ownerId:otherId,display_name:'Cinematic Rich Member with a long identity',username:'rich_member',bio:'A profile that spans music, gaming and creator content. '.repeat(10),balance_cents:1500},settings:{motion_level:'reduced',dm_privacy:'everyone',profile_visibility:'public'},counts:{followers:10,following:4,posts:2,views:90},avatar:{character_type:'male'},loadout:{outfit_config:{rig:'rb-original-human-v1'}},feed:[{id:'one',title:'Gold city'},{id:'two',title:'Emerald world'}],music:[{id:'track1',title:'Night drive'}],activity:[{event_key:'game_win',section:'gaming',xp_amount:12,created_at:'2026-11-27'}]};export const supabase={rpc(name){window.mockCalls.push(name);const result=()=>Promise.resolve(name==='rb_shared_profile_card'?{data:guest==='public'?{display_name:'Public Creator',username:'public_creator',avatar_url:'/brand/icons/profile-placeholder.svg'}:null,error:guest==='error'?{code:'PGRST202'}:null}:{data:name==='rb_profile_featured_release'&&guest==='public'?{title:'Public release <demo>',table:'music_tracks',status:'published',id:otherId}:name==='rb_profile_universe_snapshot'?snapshot:name==='rb_is_admin'?true:name==='rb_profile_follow_action'?{following:true,followers:11}:null,error:null});return {abortSignal:result,then:(resolve,reject)=>result().then(resolve,reject)};}};`;
+const transpileFile=(file)=>ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const tapIn=transpileFile('apps/web/src/pages/tap-in/tap-in.page.ts').replace('@rb/config/routes','/routes.js').replace('../../core/auth/auth-store','/mock').replace('../../core/supabase/client','/mock').replace('../../core/onboarding/start-here','/mock').replace(/import ['"]\.\/tap-in\.elite\.css['"];?/,'');
+const configModules=new Map(['routes','route-registry','games'].map(name=>['/'+name+'.js',transpileFile('packages/config/src/'+name+'.ts').replaceAll('.ts\"','.js\"').replaceAll(".ts'",".js'")]));
+const mock=`const ownerId='11111111-1111-4111-8111-111111111111',otherId='22222222-2222-4222-8222-222222222222';const mode=new URLSearchParams(location.search).get('fixture'),owner=mode==='owner';window.mockCalls=[];const guest=sessionStorage.getItem('fixture-signed-in')?null:window.mockProfileGuest;
+const member={id:ownerId};
+export const getAuthSnapshot=()=>({ready:true,user:guest?null:member,session:guest?null:{user:member}});
+export const subscribeAuth=()=>()=>{};export const initializeAuth=async()=>getAuthSnapshot();export const startHereUrl=()=>'/#start-here';
+window.followCalls=[];
+const snapshot={restricted:mode==='restricted',viewer:{is_owner:owner,following:sessionStorage.getItem('fixture-following')==='yes'},profile:{id:owner?ownerId:otherId,display_name:'Cinematic Rich Member with a long identity',username:'rich_member',bio:'A profile that spans music, gaming and creator content. '.repeat(10),balance_cents:1500},settings:{motion_level:'reduced',dm_privacy:'everyone',profile_visibility:'public'},counts:{followers:sessionStorage.getItem('fixture-following')==='yes'?11:10,following:4,posts:2,views:90},avatar:{character_type:'male'},loadout:{outfit_config:{rig:'rb-original-human-v1'}},feed:[{id:'one',title:'Gold city'},{id:'two',title:'Emerald world'}],music:[{id:'track1',title:'Night drive'}],activity:[{event_key:'game_win',section:'gaming',xp_amount:12,created_at:'2026-11-27'}]};export const supabase={auth:{async signInWithPassword(){sessionStorage.setItem('fixture-signed-in','yes');return {data:{session:{user:member}},error:null};}},rpc(name,payload){window.mockCalls.push(name);const result=async()=>{
+  if(name==='rb_profile_follow_action'){
+    window.followCalls.push(payload);
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const following=sessionStorage.getItem('fixture-following')!=='yes';
+    sessionStorage.setItem('fixture-following',following?'yes':'no');
+    if(mode==='lost-response')throw new Error('Fixture response lost');
+    return {data:{following,followers:following?11:10},error:null};
+  }
+  return (name==='rb_shared_profile_card'?{data:guest==='public'?{display_name:'Public Creator',username:'public_creator',avatar_url:'/brand/icons/profile-placeholder.svg'}:null,error:guest==='error'?{code:'PGRST202'}:null}:{data:name==='rb_profile_featured_release'&&guest==='public'?{title:'Public release <demo>',table:'music_tracks',status:'published',id:otherId}:name==='rb_profile_universe_snapshot'?snapshot:name==='rb_is_admin'?true:null,error:null});};return {abortSignal:result,then:(resolve,reject)=>result().then(resolve,reject)};}};`;
 const html='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/profile.css"></head><body data-page="profile"><div id="app" data-page-owner="rich-bizness-profile-v2" data-page-epoch="1"></div><script type="module">import {mountProfilePage} from "/profile";mountProfilePage();</script></body></html>';
-const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let body,type='text/javascript';if(p==='/'||p==='/profile.html'){type='text/html';body=html;}else if(p==='/profile')body=src;else if(p==='/release-playback.js')body=playback;else if(p==='/mock')body=mock;else if(p==='/profile.css'){type='text/css';body=readFileSync(path+'profile-universe.css');}else if(/^\/images\/brand\/rb-(?:universe|skyline)-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(p==='/brand/icons/profile-placeholder.svg'){type='image/svg+xml';body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#173e2a"/></svg>';}else{res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type});res.end(body);}catch{res.writeHead(500);res.end();}});
+const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let body,type='text/javascript';if(p==='/'||p==='/profile.html'){type='text/html';body=html;}else if(p==='/tap-in.html'){type='text/html';body='<main id="app" data-page-owner="rich-bizness-tap-in-v2" data-page-epoch="1"></main><script type="module">import {mountTapInPage} from "/tap-in.js";mountTapInPage();</script>';}else if(p==='/tap-in.js')body=tapIn;else if(configModules.has(p))body=configModules.get(p);else if(p==='/profile')body=src;else if(p==='/release-playback.js')body=playback;else if(p==='/mock')body=mock;else if(p==='/profile.css'){type='text/css';body=readFileSync(path+'profile-universe.css');}else if(/^\/images\/brand\/rb-(?:universe|skyline)-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(p==='/brand/icons/profile-placeholder.svg'){type='image/svg+xml';body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#173e2a"/></svg>';}else{res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type});res.end(body);}catch{res.writeHead(500);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{browser=await chromium.launch({headless:true});for(const width of [320,390,430,820,1440,1920]){
  const page=await browser.newPage({viewport:{width,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -41,8 +58,9 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
      assert.equal(await page.getByRole('link',{name:'Open track Public release <demo>'}).getAttribute('href'),'/music.html?track=22222222-2222-4222-8222-222222222222');
    }else assert.equal(await page.locator('[data-profile-feature]:visible').count(),0);
    assert.deepEqual(await page.evaluate(()=>window.mockCalls),guest==='public'?['rb_shared_profile_card','rb_profile_featured_release']:['rb_shared_profile_card']);
-   const signIn=await page.getByRole('link',{name:'Sign in to view profile'}).getAttribute('href');
-   assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111');
+   const signIn=await page.getByRole('link',{name:guest==='public'?'Sign in to follow':'Sign in to view profile'}).getAttribute('href');
+   assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111'+(guest==='public'?'#follow-creator':''));
+   assert.equal(await page.getByRole('link',{name:'Sign in to follow'}).count(),guest==='public'?1:0);
    assert.equal(await page.locator('.pu-library,.pu-owner-deck,.pu-activity').count(),0);
    assert.equal(await page.locator('#puRetry').count(),guest==='error'?1:0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -50,6 +68,54 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    await page.close();
  }
  await sharer.close();
+
+ // Real Profile → real Tap In → same Profile; only the transport is mocked.
+ const visitor=await browser.newPage({viewport:{width:390,height:844}}),visitorErrors=[];
+ visitor.on('pageerror',error=>visitorErrors.push(error.message));
+ await visitor.addInitScript(()=>{window.mockProfileGuest='public';});
+ const destination=origin+'/profile.html?id=22222222-2222-4222-8222-222222222222';
+ await visitor.goto(destination);
+ await visitor.getByRole('link',{name:'Sign in to follow'}).click();
+ await visitor.locator('#email').fill('fixture@example.test');
+ await visitor.locator('#password').fill('fixture-password');
+ await visitor.locator('#submitButton').click();
+ await visitor.waitForURL(destination+'#follow-creator');
+ const follow=visitor.getByRole('button',{name:'Follow creator',exact:true});
+ await follow.waitFor();
+ await visitor.waitForFunction(()=>document.activeElement?.id==='followButton');
+ assert.equal(await follow.getAttribute('aria-pressed'),'false');
+ assert.deepEqual(await visitor.evaluate(()=>window.followCalls),[]);
+ // A rapid repeat during the same request cannot send a second toggle.
+ await follow.evaluate(button=>{button.click();button.click();});
+ await visitor.getByRole('status').filter({hasText:'You’re following this creator.'}).waitFor();
+ assert.equal(await follow.getAttribute('aria-pressed'),'true');
+ assert.equal(await visitor.locator('#puFollowerCount').innerText(),'11');
+ assert.deepEqual(await visitor.evaluate(()=>window.followCalls),[{p_target_id:'22222222-2222-4222-8222-222222222222'}]);
+ await visitor.reload();
+ await follow.waitFor();
+ assert.equal(await follow.getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await visitor.evaluate(()=>window.followCalls),[]);
+ await follow.click();
+ await visitor.getByRole('status').filter({hasText:'You unfollowed this creator.'}).waitFor();
+ assert.equal(await follow.getAttribute('aria-pressed'),'false');
+ assert.equal(await visitor.locator('#puFollowerCount').innerText(),'10');
+
+ await visitor.goto(destination+'&fixture=lost-response#follow-creator');
+ await follow.click();
+ const refresh=visitor.getByRole('link',{name:'Refresh follow status'});
+ await refresh.waitFor();
+ assert.equal(await follow.isDisabled(),true);
+ assert.equal(await visitor.evaluate(()=>window.followCalls.length),1);
+ await Promise.all([visitor.waitForEvent('domcontentloaded'),refresh.click()]);
+ await follow.waitFor();
+ assert.equal(await follow.getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await visitor.evaluate(()=>window.followCalls),[]);
+ await visitor.goto(origin+'/?fixture=owner#follow-creator');
+ await visitor.waitForSelector('.profile-universe');
+ assert.equal(await follow.count(),0);
+ assert.deepEqual(visitorErrors,[]);
+ await visitor.close();
+ console.log('Follow Creator PASS: public prompt, real Tap In return, no automatic follow, single explicit toggle, persisted state, unfollow, and recovery after a lost response.');
  console.log('Profile Share PASS: Share button link, public guest card, private-safe fallback, failure fallback, exact sign-in return.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
 

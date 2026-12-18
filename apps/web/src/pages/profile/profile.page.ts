@@ -113,20 +113,22 @@ function getViewSessionId(profileId: string): string {
   return created;}catch{return crypto.randomUUID();}
 }
 
+const followAnchor = '#follow-creator';
+
 function renderSharedProfile(root: HTMLElement, profileId: string, card: unknown, failed: boolean): void {
-  const signIn = '/tap-in.html?next=' + encodeURIComponent('/profile.html?id=' + profileId);
   const row = card && typeof card === 'object' && !Array.isArray(card) ? card as Record<string, unknown> : null;
   const handle = typeof row?.username === 'string' ? row.username.trim() : '';
   const name = typeof row?.display_name === 'string' ? row.display_name.trim() : '';
   const avatar = safeMedia(row?.avatar_url);
   const heading = handle ? name || handle : 'Open shared profile';
+  const signIn = '/tap-in.html?next=' + encodeURIComponent('/profile.html?id=' + profileId + (handle ? followAnchor : ''));
   root.innerHTML = `<main class="pu-fail pu-shared"><a href="/">← Rich Bizness</a>
     ${handle && avatar ? `<img src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : '<span class="pu-loading-mark" aria-hidden="true">RB</span>'}
     <small>${handle ? 'PUBLIC RICH ID' : 'SHARED RICH ID'}</small><h1>${esc(heading)}</h1>
     ${handle ? `<p>@${esc(handle)}</p>` : ''}
-    <p>${handle ? 'Sign in to open the full profile.' : failed ? 'Could not load the public preview. You can retry or sign in to open this profile.' : 'There’s no public preview for this link. Sign in to open it if you have access.'}</p>
+    <p>${handle ? 'Sign in, then choose whether to follow this creator.' : failed ? 'Could not load the public preview. You can retry or sign in to open this profile.' : 'There’s no public preview for this link. Sign in to open it if you have access.'}</p>
     ${handle ? '<section class="pu-feature" data-profile-feature hidden></section>' : ''}
-    <a class="pu-shared-signin" href="${esc(signIn)}">Sign in to view profile</a>
+    <a class="pu-shared-signin" href="${esc(signIn)}">${handle ? 'Sign in to follow' : 'Sign in to view profile'}</a>
     ${failed ? '<button id="puRetry" type="button">Retry preview</button>' : ''}
   </main>`;
   root.querySelector('#puRetry')?.addEventListener('click',()=>location.reload(),{once:true});
@@ -297,7 +299,7 @@ export async function mountProfilePage(): Promise<void> {
     <section class="pu-feature" data-profile-feature hidden></section>
     <section class="pu-metrics"><article><small>FOLLOWERS</small><strong id="puFollowerCount">${esc(compact(counts.followers))}</strong></article>${stat('FOLLOWING', compact(counts.following))}${stat('DROPS', compact(counts.posts))}${stat('VIEWS', compact(counts.views))}</section>
 
-    ${!isOwner ? `<nav class="pu-actions" aria-label="Profile actions">${session?`<button type="button" id="followButton" class="primary" aria-pressed="${viewer.following===true}">${viewer.following ? 'FOLLOWING' : 'FOLLOW'}</button>`:`<a class="primary" href="/tap-in.html?next=${encodeURIComponent('/profile.html?id='+profileId)}">TAP IN TO FOLLOW</a>`}${canMessage?`<a href="/messages.html?to=${profileId}">MESSAGE</a>`:''}<a href="/creator.html?id=${profileId}">CREATOR</a><a href="/store.html?seller=${profileId}">STORE</a><span id="puFollowStatus" role="status"></span></nav>` : ''}
+    ${!isOwner ? `<nav class="pu-actions" aria-label="Profile actions">${session.user.id.toLowerCase() !== profileId.toLowerCase() ? `<button type="button" id="followButton" class="primary pu-follow-button" aria-label="Follow creator" aria-pressed="${viewer.following===true}">${viewer.following===true ? '✓ Following' : 'Follow creator'}</button>` : ''}${canMessage?`<a href="/messages.html?to=${profileId}">MESSAGE</a>`:''}<a href="/creator.html?id=${profileId}">CREATOR</a><a href="/store.html?seller=${profileId}">STORE</a><span id="puFollowStatus" role="status"></span><a id="puRefreshFollow" href="#follow-creator" hidden>Refresh follow status</a></nav>` : ''}
 
     <section class="pu-command">
       <article class="pu-command__avatar"><div><small>CHARACTER</small>${hasOriginal?'<img id="rbOriginalPortrait" hidden alt="Your saved Rich Bizness character" class="pu-original-portrait"><button type="button" id="puLoadPortrait">RENDER SAVED CHARACTER</button>':''}<h2>${esc((characterOutfit.character_type ?? avatar.character_type ?? 'CUSTOM').toUpperCase())}</h2><p>${esc(avatar.aura ?? 'Emerald Gold')} · ${hasOriginal?'Saved textured character':avatar.is_controllable ? 'Realtime controllable' : 'Ready'}${hasOriginal?' · '+esc(characterOutfit.style??'street'):''}</p></div>${isOwner?'<div class="pu-character-links"><a href="/avatar-characters.html">CUSTOMIZE</a><a href="/avatar.html">3D LOBBY</a></div>':''}</article>
@@ -350,18 +352,54 @@ export async function mountProfilePage(): Promise<void> {
   search?.addEventListener('input',()=>setTab(activeTab),{signal:life.signal});setTab(params.get('tab')??'feed');
 
   const follow = root.querySelector<HTMLButtonElement>('#followButton');
+  const followStatus = root.querySelector<HTMLElement>('#puFollowStatus');
+  const refreshFollow = root.querySelector<HTMLAnchorElement>('#puRefreshFollow');
+  refreshFollow?.addEventListener('click', event => {
+    event.preventDefault();
+    location.reload();
+  }, {signal:life.signal});
+
+  // The return anchor is presentation only. Only a deliberate press writes a follow.
+  if (follow && location.hash === followAnchor) {
+    requestAnimationFrame(() => {
+      if (!isCurrent() || !follow.isConnected) return;
+      follow.focus({preventScroll:true});
+      follow.scrollIntoView({block:'center',behavior:'instant'});
+    });
+  }
   follow?.addEventListener('click', async () => {
-    if(follow.disabled||!session)return;follow.disabled=true;
-    const status=root.querySelector('#puFollowStatus');if(status)status.textContent='Updating…';
-    try{const { data: followData, error: followError } = await supabase.rpc('rb_profile_follow_action', { p_target_id: profileId }).abortSignal(life.signal);
-    if (!isCurrent()) return;
-    if (followError) {
-      if(status)status.textContent='Could not update follow. Try again.';
-      return;
+    if (follow.disabled || !isCurrent()) return;
+    follow.disabled = true;
+    if (followStatus) followStatus.textContent = 'Updating…';
+    const request = new AbortController();
+    const abort = () => request.abort();
+    life.signal.addEventListener('abort', abort, {once:true});
+    const deadline = window.setTimeout(abort, 8000);
+    try {
+      const {data, error} = await supabase.rpc('rb_profile_follow_action', {p_target_id:profileId}).abortSignal(request.signal);
+      if (!isCurrent()) return;
+      const result = data as {following?:unknown; followers?:unknown} | null;
+      if (error || typeof result?.following !== 'boolean') throw new Error('Follow state unavailable');
+      follow.textContent = result.following ? '✓ Following' : 'Follow creator';
+      follow.setAttribute('aria-pressed', String(result.following));
+      const count = root.querySelector('#puFollowerCount');
+      if (count && typeof result.followers === 'number' && Number.isFinite(result.followers)) count.textContent = compact(result.followers);
+      if (followStatus) followStatus.textContent = result.following ? 'You’re following this creator.' : 'You unfollowed this creator.';
+      if (snap.settings?.profile_visibility === 'followers' || snap.settings?.dm_privacy === 'followers') {
+        location.reload();
+        return;
+      }
+      follow.disabled = false;
+    } catch {
+      if (!isCurrent()) return;
+      // A lost response may still mean the toggle committed. Refresh before another write.
+      if (followStatus) followStatus.textContent = 'Couldn’t confirm the change. Refresh to check before trying again.';
+      if (refreshFollow) refreshFollow.hidden = false;
+    } finally {
+      clearTimeout(deadline);
+      life.signal.removeEventListener('abort', abort);
     }
-    const result=followData as any;follow.textContent=result?.following?'FOLLOWING':'FOLLOW';follow.setAttribute('aria-pressed',String(result?.following===true));const count=root.querySelector('#puFollowerCount');if(count&&Number.isFinite(Number(result?.followers)))count.textContent=compact(result.followers);if(status)status.textContent='';if(snap.settings?.profile_visibility==='followers'||snap.settings?.dm_privacy==='followers')location.reload();
-    }catch{if(status&&isCurrent())status.textContent='Could not update follow.';}finally{if(isCurrent())follow.disabled=false;}
-  },{signal:life.signal});
+  }, {signal:life.signal});
 
   void loadProfileFeature(root,profileId,isCurrent,life.signal);
   root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
