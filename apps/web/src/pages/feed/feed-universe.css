@@ -81,3 +81,8 @@
 #app .feed-card .feed-card-actions{gap:7px;padding-block:9px}
 #app .feed-card-actions :is(a,button){min-height:44px}
 @media(max-width:650px){#app .feed-shell .feed-command{min-height:255px;padding:86px 16px 16px;gap:12px}#app .feed-shell .feed-command h2{font-size:clamp(23px,7.2vw,38px)}}
+
+.feed-metrics.feed-lane-hidden{display:none}
+.feed-following-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.feed-following-empty p{margin:0;letter-spacing:normal}
+.feed-following-empty .feed-button{min-height:44px}
