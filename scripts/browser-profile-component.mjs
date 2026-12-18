@@ -63,7 +63,7 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
  await sharer.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async payload=>{window.capturedProfileShare=payload.url;}});});
  await sharer.goto(origin+'/?fixture=owner');await sharer.getByRole('button',{name:'Share profile'}).click();
  const shared=await sharer.evaluate(()=>window.capturedProfileShare);
- assert.equal(shared,origin+'/profile.html?id=11111111-1111-4111-8111-111111111111');
+ assert.equal(shared,origin+'/profile.html?id=11111111-1111-4111-8111-111111111111&via=share');
  for(const guest of ['public','nonpublic','error']){
    const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
    await page.addInitScript(mode=>{window.mockProfileGuest=mode;},guest);
@@ -85,7 +85,7 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    }else assert.equal(await page.locator('[data-profile-feature]:visible,[data-profile-latest]:visible').count(),0);
    assert.deepEqual(await page.evaluate(()=>window.mockCalls),guest==='public'?['rb_shared_profile_card','rb_profile_release_shelf']:['rb_shared_profile_card']);
    const signIn=await page.getByRole('link',{name:guest==='public'?'Sign in to follow':'Sign in to view profile'}).getAttribute('href');
-   assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111'+(guest==='public'?'#follow-creator':''));
+   assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111&via=share'+(guest==='public'?'#follow-creator':''));
    assert.equal(await page.getByRole('link',{name:'Sign in to follow'}).count(),guest==='public'?1:0);
    assert.equal(await page.locator('.pu-library,.pu-owner-deck,.pu-activity,.pu-bookmark,#saved-releases').count(),0);
    assert.equal(await page.locator('#puRetry').count(),guest==='error'?1:0);

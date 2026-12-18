@@ -121,7 +121,7 @@ function renderSharedProfile(root: HTMLElement, profileId: string, card: unknown
   const name = typeof row?.display_name === 'string' ? row.display_name.trim() : '';
   const avatar = safeMedia(row?.avatar_url);
   const heading = handle ? name || handle : 'Open shared profile';
-  const signIn = '/tap-in.html?next=' + encodeURIComponent('/profile.html?id=' + profileId + (handle ? followAnchor : ''));
+  const signIn = '/tap-in.html?next=' + encodeURIComponent('/profile.html?id=' + profileId + (new URLSearchParams(location.search).get('via')==='share'?'&via=share':'') + (handle ? followAnchor : ''));
   root.innerHTML = `<main class="pu-fail pu-shared"><a href="/">← Rich Bizness</a>
     ${handle && avatar ? `<img src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : '<span class="pu-loading-mark" aria-hidden="true">RB</span>'}
     <small>${handle ? 'PUBLIC RICH ID' : 'SHARED RICH ID'}</small><h1>${esc(heading)}</h1>
@@ -246,7 +246,7 @@ function setupSavedReleases(root: HTMLElement, current: () => boolean, signal: A
 }
 
 const profileReleaseLink = ({play,title,category}: PlayableShelfRelease) =>
-  `<a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}"><span class="pu-latest-play" aria-hidden="true">▶</span><span><small>${esc(category)}</small><strong>${esc(title)}</strong></span></a>`;
+  `<a data-audience-play href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}"><span class="pu-latest-play" aria-hidden="true">▶</span><span><small>${esc(category)}</small><strong>${esc(title)}</strong></span></a>`;
 
 const profileReleaseSlots = '<section class="pu-feature" data-profile-feature hidden></section><section class="pu-latest" data-profile-latest aria-labelledby="puLatestTitle" hidden></section>';
 
@@ -263,7 +263,7 @@ async function loadProfileReleases(root: HTMLElement, profileId: string, current
     const release = parseShelfRelease(value);
     if (release) {
       const {play,title} = release;
-      slot.innerHTML = `<small>FEATURED RELEASE</small><h2>${esc(title)}</h2><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}">▶ ${esc(play.label)}</a>`;
+      slot.innerHTML = `<small>FEATURED RELEASE</small><h2>${esc(title)}</h2><a data-audience-play href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}">▶ ${esc(play.label)}</a>`;
       slot.hidden = false;
     }
     return release;
@@ -288,6 +288,27 @@ async function loadProfileReleases(root: HTMLElement, profileId: string, current
     }
     const shelf = result.data;
     if (!shelf || typeof shelf !== 'object' || Array.isArray(shelf)) return;
+    if (getAuthSnapshot().session?.user.id && uuid.test(profileId) && getAuthSnapshot().session?.user.id!==profileId) {
+      let source='direct';
+      if(new URLSearchParams(location.search).get('via')==='share')source='share';
+      else if(document.referrer){
+        try{
+          const ref=new URL(document.referrer);
+          if(ref.origin===location.origin){
+            if(ref.pathname==='/feed.html'||ref.pathname==='/feed'){
+              const lane=ref.searchParams.get('section');source=lane==='discover'?'discover':lane==='following'?'following':'feed';
+            }else if(ref.pathname==='/profile.html'||ref.pathname==='/profile')source='profile';
+          }
+        }catch{/* Unknown source is measured separately. */}
+      }
+      const record=(kind:string)=>void Promise.resolve(supabase.rpc('rb_record_audience_touch',{
+        p_creator_id:profileId,p_kind:kind,p_source:source,
+      })).catch(()=>{});
+      record('profile');
+      for(const el of [slot,latest])el.addEventListener('click',event=>{
+        if(current()&&event.target instanceof Element&&event.target.closest('[data-audience-play]'))record('play-link');
+      },{signal});
+    }
     const featured = renderFeatured(shelf.featured);
     const seen = new Set<string>(featured ? [featured.play.href] : []);
     const rows = (Array.isArray(shelf.latest) ? shelf.latest : []).slice(0,6).flatMap(value => {
@@ -572,7 +593,7 @@ export async function mountProfilePage(): Promise<void> {
   void loadProfileReleases(root,profileId,isCurrent,life.signal,!isOwner);
   if (isOwner) setupSavedReleases(root,isCurrent,life.signal);
   root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
-    const url = `${location.origin}/profile.html?id=${profileId}`;
+    const url = `${location.origin}/profile.html?id=${profileId}&via=share`;
     try {
       if (navigator.share) await navigator.share({ title: display, url });
       else {await navigator.clipboard.writeText(url);const status=root.querySelector('#puShareStatus');if(status)status.textContent='Profile link copied.';}
