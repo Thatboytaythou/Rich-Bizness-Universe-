@@ -57,3 +57,8 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
 .pu-shared>a{color:#b8f7e2;min-height:44px;display:grid;place-items:center}
 .pu-shared>.pu-shared-signin{margin-top:8px;background:#e5cb85;color:#102521;padding:0 16px;border-radius:12px;font-weight:750;text-decoration:none}
 .pu-shared :is(a,button):focus-visible{outline:2px solid #b4ffcb;outline-offset:3px}
+
+.pu-feature{width:min(100%,1460px);margin:14px auto;padding:16px;border:1px solid #d7b97465;border-radius:18px;background:linear-gradient(130deg,#173431,#0b1927);box-sizing:border-box;text-align:left;color:#fff4dd}
+.pu-shared .pu-feature{max-width:34rem}.pu-feature[hidden]{display:none!important}
+.pu-feature small{letter-spacing:.12em;font-weight:750;color:#ffe19a}.pu-feature h2{margin:6px 0 12px;overflow-wrap:anywhere;font:700 clamp(1.25rem,4vw,1.8rem) Georgia,serif}
+.pu-feature a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#c2f3de;color:#0b2622;text-decoration:none;font-weight:750}

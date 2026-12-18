@@ -1,6 +1,7 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './profile-universe.css';
+import { releasePlaybackLink, type Receipt } from '../../core/media/release-playback';
 
 type JsonRow = Record<string, any>;
 type Snapshot = {
@@ -124,10 +125,34 @@ function renderSharedProfile(root: HTMLElement, profileId: string, card: unknown
     <small>${handle ? 'PUBLIC RICH ID' : 'SHARED RICH ID'}</small><h1>${esc(heading)}</h1>
     ${handle ? `<p>@${esc(handle)}</p>` : ''}
     <p>${handle ? 'Sign in to open the full profile.' : failed ? 'Could not load the public preview. You can retry or sign in to open this profile.' : 'There’s no public preview for this link. Sign in to open it if you have access.'}</p>
+    ${handle ? '<section class="pu-feature" data-profile-feature hidden></section>' : ''}
     <a class="pu-shared-signin" href="${esc(signIn)}">Sign in to view profile</a>
     ${failed ? '<button id="puRetry" type="button">Retry preview</button>' : ''}
   </main>`;
   root.querySelector('#puRetry')?.addEventListener('click',()=>location.reload(),{once:true});
+}
+
+async function loadProfileFeature(root: HTMLElement, profileId: string, current: () => boolean, signal: AbortSignal): Promise<void> {
+  const slot = root.querySelector<HTMLElement>('[data-profile-feature]');
+  if (!slot || signal.aborted) return;
+  const request = new AbortController();
+  const abort = () => request.abort();
+  signal.addEventListener('abort',abort,{once:true});
+  const timer = window.setTimeout(abort,5000);
+  try {
+    const {data,error} = await supabase.rpc('rb_profile_featured_release',{p_profile_id:profileId}).abortSignal(request.signal);
+    if (!current() || request.signal.aborted || !slot.isConnected || error || !data || typeof data !== 'object' || Array.isArray(data)) return;
+    const release = data as Receipt & {title?: unknown};
+    const play = releasePlaybackLink(release);
+    if (!play || typeof release.title !== 'string' || !release.title.trim()) return;
+    slot.innerHTML = `<small>FEATURED RELEASE</small><h2>${esc(release.title.slice(0,120))}</h2><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+release.title.slice(0,120))}">▶ ${esc(play.label)}</a>`;
+    slot.hidden = false;
+  } catch {
+    // A missing feature or transient failure does not block the Profile.
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort',abort);
+  }
 }
 
 export async function mountProfilePage(): Promise<void> {
@@ -158,7 +183,10 @@ export async function mountProfilePage(): Promise<void> {
   if (!session) {
     try {
       const { data, error } = await supabase.rpc('rb_shared_profile_card',{p_profile_id:profileId}).abortSignal(life.signal);
-      if (isCurrent()) renderSharedProfile(root,profileId,error ? null : data,!!error);
+      if (isCurrent()) {
+        renderSharedProfile(root,profileId,error ? null : data,!!error);
+        void loadProfileFeature(root,profileId,isCurrent,life.signal);
+      }
     } catch {
       if (isCurrent()) renderSharedProfile(root,profileId,null,true);
     } finally {
@@ -266,6 +294,7 @@ export async function mountProfilePage(): Promise<void> {
 
     ${isOwner ? `<section class="pu-owner-deck"><header><small>YOUR RICH ID</small><h2>Your shortcuts</h2><p>Manage your profile, creations and connections.</p></header><div>${ownerActions}</div></section>` : ''}
 
+    <section class="pu-feature" data-profile-feature hidden></section>
     <section class="pu-metrics"><article><small>FOLLOWERS</small><strong id="puFollowerCount">${esc(compact(counts.followers))}</strong></article>${stat('FOLLOWING', compact(counts.following))}${stat('DROPS', compact(counts.posts))}${stat('VIEWS', compact(counts.views))}</section>
 
     ${!isOwner ? `<nav class="pu-actions" aria-label="Profile actions">${session?`<button type="button" id="followButton" class="primary" aria-pressed="${viewer.following===true}">${viewer.following ? 'FOLLOWING' : 'FOLLOW'}</button>`:`<a class="primary" href="/tap-in.html?next=${encodeURIComponent('/profile.html?id='+profileId)}">TAP IN TO FOLLOW</a>`}${canMessage?`<a href="/messages.html?to=${profileId}">MESSAGE</a>`:''}<a href="/creator.html?id=${profileId}">CREATOR</a><a href="/store.html?seller=${profileId}">STORE</a><span id="puFollowStatus" role="status"></span></nav>` : ''}
@@ -334,6 +363,7 @@ export async function mountProfilePage(): Promise<void> {
     }catch{if(status&&isCurrent())status.textContent='Could not update follow.';}finally{if(isCurrent())follow.disabled=false;}
   },{signal:life.signal});
 
+  void loadProfileFeature(root,profileId,isCurrent,life.signal);
   root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
     const url = `${location.origin}/profile.html?id=${profileId}`;
     try {

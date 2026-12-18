@@ -1,3 +1,5 @@
+import { releasePlaybackLink, type Receipt } from '../../core/media/release-playback';
+export { releasePlaybackLink } from '../../core/media/release-playback';
 import type { supabase } from '../../core/supabase/client';
 import { copyReleaseUrl, openReleaseShare, releaseSharePayload } from './release-share';
 
@@ -13,17 +15,6 @@ const keys = Object.keys(kinds) as Kind[];
 const pageSize = 16;
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-type Receipt = { table?: unknown; id?: unknown; status?: unknown };
-export function releasePlaybackLink(record?: Receipt) {
-  if (record?.status !== 'published' || !uuid(record.id)) return;
-  const id = encodeURIComponent(record.id);
-  switch (record.table) {
-    case 'game_clips': return {href:'/watch.html?lane=gaming&type=game_clip&id='+id,label:'Watch clip'};
-    case 'music_tracks': return {href:'/music.html?track='+id,label:'Open track'};
-    case 'podcast_episodes': return {href:'/podcast.html?episode='+id,label:'Open episode'};
-    case 'radio_stations': return {href:'/radio.html?id='+id,label:'Open radio show'};
-  }
-}
 type Upload = {
   id: string; user_id: string; route_key: string; title: string | null; created_at: string;
   visibility: string | null; published_record: Receipt | null;
@@ -50,7 +41,13 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     openEditor.form.remove(); openEditor = undefined;
   };
   const active = () => current() && !signal.aborted && !panel.hidden;
-  const abort = () => {request?.abort(); closeEditor(); clearCopy(); listing.replaceChildren();};
+  let featuredSelection: string | null | undefined;
+  const featuredControls = document.createElement('section');
+  featuredControls.className = 'release-feature-controls';
+  featuredControls.setAttribute('aria-label','Featured Release');
+  featuredControls.hidden = true;
+  listing.before(featuredControls);
+  const abort = () => {request?.abort(); closeEditor(); clearCopy(); featuredControls.hidden = true; featuredSelection = undefined; listing.replaceChildren();};
   signal.addEventListener('abort', abort, {once:true});
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string, className?: string) => {
     const el = document.createElement(tag);
@@ -58,7 +55,55 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     if (className) el.className = className;
     return el;
   };
-  function render(releases: Release[], canEdit: boolean, focusId?: string) {
+  function featureState(value: unknown): string | null | undefined {
+    if (!value || typeof value !== 'object' || !('upload_id' in value)) return;
+    return value.upload_id === null || uuid(value.upload_id) ? value.upload_id : undefined;
+  }
+
+  async function setFeatured(id: string | null, releases: Release[], canEdit: boolean, action: HTMLButtonElement) {
+    if (!active() || writing || featuredSelection === undefined || !action.isConnected) return;
+    if (openEditor) {notice.textContent = 'Save or cancel your open edit first.';return;}
+    writing = true;
+    action.setAttribute('aria-busy','true');
+    const controls = [filter,refresh,previous,next];
+    const disabled = controls.map(c=>c.disabled);
+    controls.forEach(c=>{c.disabled=true;});
+    notice.textContent = 'Saving Featured Release…';
+    try {
+      const {data,error} = await client.rpc('rb_set_featured_release', {p_upload_id:id,p_expected_upload_id:featuredSelection});
+      if (!active() || !action.isConnected) return;
+      if (error?.code === '40001') {notice.textContent = 'Your pick changed somewhere else. Refresh before trying again.';return;}
+      if (error?.code === '42501') {notice.textContent = 'This release is no longer eligible. Refresh to check its status.';return;}
+      if (error || featureState(data) !== id) throw new Error('Unconfirmed feature change');
+      featuredSelection = id;
+      render(releases,canEdit,undefined,id ?? undefined);
+      if (!id) featuredControls.focus({preventScroll:true});
+      notice.textContent = id ? 'Featured Release saved. It appears only on your Public profile.' : 'Featured Release removed. The release is still published.';
+    } catch {
+      if (active() && action.isConnected) notice.textContent = 'Couldn’t confirm the change. Refresh to see what was saved.';
+    } finally {
+      writing = false;
+      action.removeAttribute('aria-busy');
+      if (active()) controls.forEach((c,index)=>{c.disabled=disabled[index]??false;});
+    }
+  }
+
+  function render(releases: Release[], canEdit: boolean, focusId?: string, focusFeatureId?: string) {
+    featuredControls.hidden = featuredSelection === undefined;
+    featuredControls.tabIndex = -1;
+    featuredControls.replaceChildren();
+    if (featuredSelection !== undefined) {
+      featuredControls.append(node('h3','Featured Release'),
+        node('p',featuredSelection ? 'One release is pinned. It appears only on your Public profile while it stays published.' :
+          'Pick one published release below to put a Play link on your Public profile.'));
+      if (featuredSelection) {
+        const remove = node('button','Remove featured release');
+        remove.type = 'button';
+        remove.addEventListener('click',()=>void setFeatured(null,releases,canEdit,remove),{signal});
+        featuredControls.append(remove);
+      }
+    }
+
     closeEditor();
     let focus: HTMLButtonElement | undefined;
     const fragment = document.createDocumentFragment();
@@ -106,6 +151,17 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
           }
         });
         actions.append(play,share,copy);
+        if (featuredSelection !== undefined) {
+          const selected = featuredSelection === row.id;
+          const feature = node('button',selected ? 'Featured on Profile' : 'Feature on Profile','release-feature-pick');
+          feature.type = 'button';
+          feature.setAttribute('aria-label',(selected ? 'Featured on Profile: ' : 'Feature on Profile: ')+title);
+          feature.setAttribute('aria-pressed',String(selected));
+          feature.setAttribute('aria-disabled',String(selected));
+          if (row.id === focusFeatureId) focus = feature;
+          feature.addEventListener('click',()=>{if (!selected) void setFeatured(row.id,releases,canEdit,feature);},{signal});
+          actions.append(feature);
+        }
         const releaseId = row.published_record?.id;
         if (canEdit && details && uuid(releaseId)) {
           const edit = node('button','Edit details'); edit.type = 'button';
@@ -192,11 +248,13 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     const requestedKind = keys.find(key => key === filter.value);
     const selectedKinds = requestedKind ? [requestedKind] : keys;
     const routes = selectedKinds.flatMap(key => [...kinds[key].routes]);
-    closeEditor(); clearCopy(); listing.replaceChildren(); notice.textContent = 'Loading your releases…';
+    closeEditor(); clearCopy(); featuredControls.hidden = true; featuredSelection = undefined; listing.replaceChildren(); notice.textContent = 'Loading your releases…';
     listing.setAttribute('aria-busy','true');
     refresh.disabled = previous.disabled = next.disabled = true;
     hasMore = false;
     try {
+      const featured = Promise.resolve().then(()=>client.rpc('rb_my_featured_release',{}).abortSignal(run.signal))
+        .then(({data,error})=>error ? undefined : featureState(data)).catch(()=>undefined);
       const capability = Promise.resolve().then(()=>client.rpc('rb_release_edit_capability_v1',{})).then(({data,error})=>!error && data===true).catch(()=>false);
       const {data,error} = await client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record')
         .eq('user_id',user).eq('metadata->>publisher','creator-media-v1').in('route_key',routes)
@@ -241,8 +299,9 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
           for (const item of eligible) item.status = 'unknown';
         }
       }));
-      const canEdit = await capability;
+      const [canEdit,pick] = await Promise.all([capability,featured]);
       if (!valid()) return;
+      featuredSelection = pick;
       render(releases,canEdit);
       notice.textContent = releases.length ? (page ? 'Page '+(page+1)+' · Newest first' : 'Newest first') :
         page ? 'No more releases on this page. Go back or refresh.' :

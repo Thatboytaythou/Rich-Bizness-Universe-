@@ -1,0 +1,13 @@
+const uuid = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+export type Receipt = { table?: unknown; id?: unknown; status?: unknown };
+export function releasePlaybackLink(record?: Receipt) {
+  if (record?.status !== 'published' || !uuid(record.id)) return;
+  const id = encodeURIComponent(record.id);
+  switch (record.table) {
+    case 'game_clips': return {href:'/watch.html?lane=gaming&type=game_clip&id='+id,label:'Watch clip'};
+    case 'music_tracks': return {href:'/music.html?track='+id,label:'Open track'};
+    case 'podcast_episodes': return {href:'/podcast.html?episode='+id,label:'Open episode'};
+    case 'radio_stations': return {href:'/radio.html?id='+id,label:'Open radio show'};
+  }
+}

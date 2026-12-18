@@ -131,3 +131,8 @@ button.upload-playback{cursor:pointer}
 .upload-recovery p{margin:.3rem 0 0;font-size:.84rem;color:#d3e9df;overflow-wrap:anywhere}
 .upload-recovery>div{min-width:0}
 .upload-recovery #chooseRecovery{background:#96f5d3;color:#082019;font-weight:700}
+
+.release-feature-controls{margin:12px 0;padding:12px;border:1px solid #aac7aa66;border-radius:12px;background:#12291f;color:#f5f8f4}
+.release-feature-controls[hidden]{display:none!important}.release-feature-controls h3{margin:0 0 4px}.release-feature-controls p{margin:0 0 8px}
+.release-feature-controls button{min-height:44px;max-width:100%;border-radius:8px;padding:8px;color:#fdf3d4;background:#293e2c;border:1px solid #c9b579}
+.release-feature-pick[aria-pressed="true"]{color:#ffe09b}.release-feature-pick[aria-busy="true"]{opacity:.65}

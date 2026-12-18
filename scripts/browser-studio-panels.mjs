@@ -35,6 +35,13 @@ export const supabase={
     if(name==='rb_notifications_snapshot')return {data:{notifications:[
       {id:'n1',title:'A new set is live',body:'Catch the rooftop session in Live.',type:'live',is_seen:true,is_read:false,created_at:new Date().toISOString()},
       {id:'n2',title:'New follower',body:'Nova followed you.',type:'follow',is_seen:true,is_read:true,created_at:new Date().toISOString()}],counts:{all:2,unread:1}}};
+    if(name==='rb_my_featured_release')return {abortSignal:async()=>window.featureEnabled?{data:{upload_id:window.featuredId??null}}:{error:{code:'PGRST202'}}};
+    if(name==='rb_set_featured_release'){
+      if(params.p_expected_upload_id!==(window.featuredId??null))return {error:{code:'40001'}};
+      window.featuredId=params.p_upload_id;
+      window.featureAttempts.push(params);
+      return {data:{upload_id:window.featuredId}};
+    }
     if(name==='rb_release_edit_capability_v1')return {data:window.editEnabled===true};
     if(name==='rb_edit_release_details_v1'){
       window.editAttempts.push(params);
@@ -342,7 +349,8 @@ try{
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
-   const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll('./release-share','/release-share.js'):null;
+   const releasePlayback=ts.transpileModule(readFileSync('apps/web/src/core/media/release-playback.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+   const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll('./release-share','/release-share.js').replaceAll('../../core/media/release-playback','/release-playback.js'):null;
    const shareLink=name==='upload'?ts.transpileModule(readFileSync(base+'release-share.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadRecovery=name==='upload'?ts.transpileModule(readFileSync(base+'upload-recovery.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
@@ -362,6 +370,7 @@ try{
      if(path==='/upload-formats.js'&&uploadFormats!==null)return route.fulfill({contentType:'text/javascript',body:uploadFormats});
      if(path==='/upload-recovery.js'&&uploadRecovery!==null)return route.fulfill({contentType:'text/javascript',body:uploadRecovery});
      if(path==='/release-share.js'&&shareLink!==null)return route.fulfill({contentType:'text/javascript',body:shareLink});
+     if(path==='/release-playback.js')return route.fulfill({contentType:'text/javascript',body:releasePlayback});
      if(path==='/my-releases.js'&&myReleases!==null)return route.fulfill({contentType:'text/javascript',body:myReleases});
      if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
@@ -479,6 +488,30 @@ try{
      await page.getByRole('button',{name:'Edit details for Drop 5',exact:true}).click();
      await page.getByRole('form',{name:'Edit details for Drop 5'}).getByRole('button',{name:'Cancel'}).click();
      assert.equal(await page.evaluate(()=>window.editAttempts.length),6);
+     assert.equal(await page.getByRole('button',{name:/^Feature on Profile:/}).count(),0);
+     await page.evaluate(()=>{window.featureEnabled=true;window.featureAttempts=[];});
+     await page.locator('#refreshReleases').click();
+     const choose=title=>page.getByRole('button',{name:'Feature on Profile: '+title,exact:true});
+     const first=choose('Corrected 1');
+     await first.waitFor();
+     for(const i of [6,8,9])assert.equal(await choose('Drop '+i).count(),0);
+     await first.click();
+     await page.getByRole('button',{name:'Featured on Profile: Corrected 1',exact:true}).waitFor();
+     assert.equal(await page.getByRole('button',{name:/^Featured on Profile:/}).count(),1);
+     await choose('Corrected 3').click();
+     await page.getByRole('button',{name:'Featured on Profile: Corrected 3',exact:true}).waitFor();
+     assert.equal(await page.getByRole('button',{name:/^Featured on Profile:/}).count(),1);
+     await page.locator('#refreshReleases').click();
+     await page.getByRole('button',{name:'Featured on Profile: Corrected 3',exact:true}).waitFor();
+     await page.getByRole('button',{name:'Remove featured release',exact:true}).click();
+     await page.getByText('Featured Release removed. The release is still published.',{exact:true}).waitFor();
+     assert.equal(await page.getByRole('button',{name:/^Featured on Profile:/}).count(),0);
+     assert.deepEqual(await page.evaluate(()=>window.featureAttempts),[
+       {p_upload_id:'11111111-1111-4111-8111-000000000001',p_expected_upload_id:null},
+       {p_upload_id:'11111111-1111-4111-8111-000000000003',p_expected_upload_id:'11111111-1111-4111-8111-000000000001'},
+       {p_upload_id:null,p_expected_upload_id:'11111111-1111-4111-8111-000000000003'},
+     ]);
+     console.log('FEATURED_RELEASE_PASS: migration gate, eligible choices, one pick, reload, replace and removal without publishing');
      console.log('EDIT_RELEASE_DETAILS_PASS: migration gating, four save routes, unchanged links, conflict, uncertain save retains edit, cancel never writes');
 
      for(const i of [6,8,9])assert.equal(await page.getByRole('button',{name:'Share link for Drop '+i,exact:true}).count(),0);

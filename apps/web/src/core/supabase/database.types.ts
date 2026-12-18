@@ -151,6 +151,9 @@ export type Database = {
       rb_portal_universe_snapshot: { Args: Record<string, never>; Returns: Json };
       rb_profile_record_view: { Args: { p_profile_id: string; p_session_id?: string | null; p_source?: string }; Returns: undefined };
       rb_profile_toggle_follow: { Args: { p_profile_id: string }; Returns: Json };
+      rb_profile_featured_release: { Args: { p_profile_id: string }; Returns: Json };
+      rb_my_featured_release: { Args: Record<PropertyKey, never>; Returns: Json };
+      rb_set_featured_release: { Args: { p_upload_id: string | null; p_expected_upload_id: string | null }; Returns: Json };
       rb_shared_profile_card: { Args: { p_profile_id: string }; Returns: Json };
       rb_profile_universe_snapshot: { Args: { p_profile_id?: string | null }; Returns: Json };
       rb_rank_for_level: { Args: { p_level: number }; Returns: string };
