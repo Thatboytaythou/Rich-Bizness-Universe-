@@ -337,7 +337,8 @@ try{
    const base='apps/web/src/'+dir+'/';
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
-   const localModules={'./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js'};
+   const startGuide=ts.transpileModule(readFileSync('apps/web/src/core/onboarding/start-here.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+   const localModules={'../../core/onboarding/start-here':'/start-here.js','./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
@@ -347,7 +348,7 @@ try{
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
-   const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"][^'"]+['"]/g,"from '/mock'");
+   const xp=ts.transpileModule(readFileSync('apps/web/src/core/xp/xp-runtime.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${specifier==='../onboarding/start-here'?'/start-here.js':'/mock'}'`);
    const css='body{margin:0;background:#030b10;color:#fff;font-family:system-ui}*{box-sizing:border-box}'+(creator?readFileSync('apps/web/src/styles/xp-runtime.css','utf8'):'')+styles.map(f=>readFileSync(base+f+'.css','utf8')).join('\n');
    const page=await browser.newPage({viewport:{width:390,height:844}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -364,6 +365,7 @@ try{
      if(path==='/my-releases.js'&&myReleases!==null)return route.fulfill({contentType:'text/javascript',body:myReleases});
      if(path==='/clip-caption-paint.js'&&clipCaptionPaint!==null)return route.fulfill({contentType:'text/javascript',body:clipCaptionPaint});
      if(path==='/xp.js')return route.fulfill({contentType:'text/javascript',body:xp});
+     if(path==='/start-here.js')return route.fulfill({contentType:'text/javascript',body:startGuide});
      if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?mock:src});
      if(path==='/images/districts/vault.webp'||path==='/images/districts/'+name+'.webp')return route.fulfill({contentType:'image/webp',path:'apps/web/public'+path});
      if(path==='/brand/icons/profile-placeholder.svg')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="#365"/></svg>'});
@@ -394,6 +396,7 @@ try{
      await page.setViewportSize({width:390,height:844});
      await page.locator('#rbXpToggle').click();
      await page.locator('#rbXpPanel').waitFor({state:'visible'});
+     assert.match(await page.locator('#rbXpPanel').textContent(),/aren’t cash and can’t be withdrawn/);
      await page.locator('#rbXpClose').click();
    }
    if(name==='creator'){
@@ -402,6 +405,10 @@ try{
      await page.evaluate(()=>{window.balanceOffline=false});
      await page.locator('#creatorRetry').click();
      await page.waitForFunction(()=>document.querySelector('#creatorStatus').textContent==='Studio up to date');
+     assert.equal(await page.getByRole('link',{name:'MY RELEASES',exact:true}).getAttribute('href'),'/upload.html?view=releases');
+     await page.getByRole('button',{name:'Money',exact:true}).click();
+     await page.getByText('RECORDED EARNINGS',{exact:true}).waitFor();
+     assert.match(await page.locator('#creatorContent').textContent(),/not a guarantee of payout eligibility/);
    }
    if(name==='notifications')assert.match(await page.locator('#noticeList').textContent(),/Nova/);
    if(name==='upload'){
