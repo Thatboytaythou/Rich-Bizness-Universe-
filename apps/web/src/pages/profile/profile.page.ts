@@ -127,30 +127,80 @@ function renderSharedProfile(root: HTMLElement, profileId: string, card: unknown
     <small>${handle ? 'PUBLIC RICH ID' : 'SHARED RICH ID'}</small><h1>${esc(heading)}</h1>
     ${handle ? `<p>@${esc(handle)}</p>` : ''}
     <p>${handle ? 'Sign in, then choose whether to follow this creator.' : failed ? 'Could not load the public preview. You can retry or sign in to open this profile.' : 'There’s no public preview for this link. Sign in to open it if you have access.'}</p>
-    ${handle ? '<section class="pu-feature" data-profile-feature hidden></section>' : ''}
+    ${handle ? profileReleaseSlots : ''}
     <a class="pu-shared-signin" href="${esc(signIn)}">${handle ? 'Sign in to follow' : 'Sign in to view profile'}</a>
     ${failed ? '<button id="puRetry" type="button">Retry preview</button>' : ''}
   </main>`;
   root.querySelector('#puRetry')?.addEventListener('click',()=>location.reload(),{once:true});
 }
 
-async function loadProfileFeature(root: HTMLElement, profileId: string, current: () => boolean, signal: AbortSignal): Promise<void> {
+type ShelfRelease = Receipt & { title?: unknown };
+const releaseLabels: Record<string,string> = {
+  music_tracks: 'Music', podcast_episodes: 'Podcast', radio_stations: 'Recorded radio', game_clips: 'Gameplay',
+};
+function parseShelfRelease(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const release = value as ShelfRelease;
+  const play = releasePlaybackLink(release);
+  if (!play || typeof release.title !== 'string' || !release.title.trim()) return;
+  return { play, title: release.title.trim().slice(0,120), category: releaseLabels[String(release.table)] };
+}
+
+const profileReleaseSlots = '<section class="pu-feature" data-profile-feature hidden></section><section class="pu-latest" data-profile-latest aria-labelledby="puLatestTitle" hidden></section>';
+
+async function loadProfileReleases(root: HTMLElement, profileId: string, current: () => boolean, signal: AbortSignal): Promise<void> {
   const slot = root.querySelector<HTMLElement>('[data-profile-feature]');
-  if (!slot || signal.aborted) return;
+  const latest = root.querySelector<HTMLElement>('[data-profile-latest]');
+  if (!slot || !latest || signal.aborted) return;
   const request = new AbortController();
   const abort = () => request.abort();
   signal.addEventListener('abort',abort,{once:true});
   const timer = window.setTimeout(abort,5000);
-  try {
+  const canRender = () => current() && !request.signal.aborted && slot.isConnected && latest.isConnected;
+  const renderFeatured = (value: unknown) => {
+    const release = parseShelfRelease(value);
+    if (release) {
+      const {play,title} = release;
+      slot.innerHTML = `<small>FEATURED RELEASE</small><h2>${esc(title)}</h2><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}">▶ ${esc(play.label)}</a>`;
+      slot.hidden = false;
+    }
+    return release;
+  };
+  const oldFeature = async () => {
+    if (!canRender()) return;
     const {data,error} = await supabase.rpc('rb_profile_featured_release',{p_profile_id:profileId}).abortSignal(request.signal);
-    if (!current() || request.signal.aborted || !slot.isConnected || error || !data || typeof data !== 'object' || Array.isArray(data)) return;
-    const release = data as Receipt & {title?: unknown};
-    const play = releasePlaybackLink(release);
-    if (!play || typeof release.title !== 'string' || !release.title.trim()) return;
-    slot.innerHTML = `<small>FEATURED RELEASE</small><h2>${esc(release.title.slice(0,120))}</h2><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+release.title.slice(0,120))}">▶ ${esc(play.label)}</a>`;
-    slot.hidden = false;
+    if (canRender() && !error) renderFeatured(data);
+  };
+  try {
+    let result;
+    try {
+      result = await supabase.rpc('rb_profile_release_shelf',{p_profile_id:profileId}).abortSignal(request.signal);
+    } catch {
+      await oldFeature();
+      return;
+    }
+    if (!canRender()) return;
+    if (result.error) {
+      await oldFeature();
+      return;
+    }
+    const shelf = result.data;
+    if (!shelf || typeof shelf !== 'object' || Array.isArray(shelf)) return;
+    const featured = renderFeatured(shelf.featured);
+    if (!Array.isArray(shelf.latest)) return;
+    const seen = new Set<string>(featured ? [featured.play.href] : []);
+    const rows = shelf.latest.slice(0,6).flatMap(value => {
+      const row = parseShelfRelease(value);
+      if (!row || seen.has(row.play.href)) return [];
+      seen.add(row.play.href);
+      return [row];
+    });
+    if (rows.length === 0) return;
+    latest.innerHTML = `<h2 id="puLatestTitle">Latest Releases</h2><ul>${rows.map(({play,title,category}) =>
+      `<li><a href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}"><span class="pu-latest-play" aria-hidden="true">▶</span><span><small>${esc(category)}</small><strong>${esc(title)}</strong></span></a></li>`).join('')}</ul>`;
+    latest.hidden = false;
   } catch {
-    // A missing feature or transient failure does not block the Profile.
+    // An optional shelf outage must not prevent opening a Profile or following.
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort',abort);
@@ -187,7 +237,7 @@ export async function mountProfilePage(): Promise<void> {
       const { data, error } = await supabase.rpc('rb_shared_profile_card',{p_profile_id:profileId}).abortSignal(life.signal);
       if (isCurrent()) {
         renderSharedProfile(root,profileId,error ? null : data,!!error);
-        void loadProfileFeature(root,profileId,isCurrent,life.signal);
+        void loadProfileReleases(root,profileId,isCurrent,life.signal);
       }
     } catch {
       if (isCurrent()) renderSharedProfile(root,profileId,null,true);
@@ -296,7 +346,7 @@ export async function mountProfilePage(): Promise<void> {
 
     ${isOwner ? `<section class="pu-owner-deck"><header><small>YOUR RICH ID</small><h2>Your shortcuts</h2><p>Manage your profile, creations and connections.</p></header><div>${ownerActions}</div></section>` : ''}
 
-    <section class="pu-feature" data-profile-feature hidden></section>
+    ${profileReleaseSlots}
     <section class="pu-metrics"><article><small>FOLLOWERS</small><strong id="puFollowerCount">${esc(compact(counts.followers))}</strong></article>${stat('FOLLOWING', compact(counts.following))}${stat('DROPS', compact(counts.posts))}${stat('VIEWS', compact(counts.views))}</section>
 
     ${!isOwner ? `<nav class="pu-actions" aria-label="Profile actions">${session.user.id.toLowerCase() !== profileId.toLowerCase() ? `<button type="button" id="followButton" class="primary pu-follow-button" aria-label="Follow creator" aria-pressed="${viewer.following===true}">${viewer.following===true ? '✓ Following' : 'Follow creator'}</button>` : ''}${canMessage?`<a href="/messages.html?to=${profileId}">MESSAGE</a>`:''}<a href="/creator.html?id=${profileId}">CREATOR</a><a href="/store.html?seller=${profileId}">STORE</a><span id="puFollowStatus" role="status"></span><a id="puRefreshFollow" href="#follow-creator" hidden>Refresh follow status</a></nav>` : ''}
@@ -401,7 +451,7 @@ export async function mountProfilePage(): Promise<void> {
     }
   }, {signal:life.signal});
 
-  void loadProfileFeature(root,profileId,isCurrent,life.signal);
+  void loadProfileReleases(root,profileId,isCurrent,life.signal);
   root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
     const url = `${location.origin}/profile.html?id=${profileId}`;
     try {

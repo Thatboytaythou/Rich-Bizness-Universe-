@@ -27,7 +27,16 @@ const snapshot={restricted:mode==='restricted',viewer:{is_owner:owner,following:
     if(mode==='lost-response')throw new Error('Fixture response lost');
     return {data:{following,followers:following?11:10},error:null};
   }
-  return (name==='rb_shared_profile_card'?{data:guest==='public'?{display_name:'Public Creator',username:'public_creator',avatar_url:'/brand/icons/profile-placeholder.svg'}:null,error:guest==='error'?{code:'PGRST202'}:null}:{data:name==='rb_profile_featured_release'&&guest==='public'?{title:'Public release <demo>',table:'music_tracks',status:'published',id:otherId}:name==='rb_profile_universe_snapshot'?snapshot:name==='rb_is_admin'?true:null,error:null});};return {abortSignal:result,then:(resolve,reject)=>result().then(resolve,reject)};}};`;
+  const featured={title:'Public release <demo>',table:'music_tracks',status:'published',id:otherId};
+  if(name==='rb_profile_release_shelf'){
+    if(guest==='fallback')return {data:null,error:{code:'PGRST202'}};
+    if(guest==='empty')return {data:{featured:null,latest:[]},error:null};
+    const ep={title:'Studio episode',table:'podcast_episodes',status:'published',id:ownerId};
+    const radio={title:'Recorded radio show',table:'radio_stations',status:'published',id:ownerId};
+    const clip={title:'Game clip',table:'game_clips',status:'published',id:ownerId};
+    return {data:{featured,latest:[featured,ep,radio,clip,{...ep,title:'Duplicate episode'},{...ep,status:'draft',title:'Private draft'}]},error:null};
+  }
+  return (name==='rb_shared_profile_card'?{data:['public','fallback','empty'].includes(guest)?{display_name:'Public Creator',username:'public_creator',avatar_url:'/brand/icons/profile-placeholder.svg'}:null,error:guest==='error'?{code:'PGRST202'}:null}:{data:name==='rb_profile_featured_release'&&guest==='fallback'?featured:name==='rb_profile_universe_snapshot'?snapshot:name==='rb_is_admin'?true:null,error:null});};return {abortSignal:result,then:(resolve,reject)=>result().then(resolve,reject)};}};`;
 const html='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/profile.css"></head><body data-page="profile"><div id="app" data-page-owner="rich-bizness-profile-v2" data-page-epoch="1"></div><script type="module">import {mountProfilePage} from "/profile";mountProfilePage();</script></body></html>';
 const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let body,type='text/javascript';if(p==='/'||p==='/profile.html'){type='text/html';body=html;}else if(p==='/tap-in.html'){type='text/html';body='<main id="app" data-page-owner="rich-bizness-tap-in-v2" data-page-epoch="1"></main><script type="module">import {mountTapInPage} from "/tap-in.js";mountTapInPage();</script>';}else if(p==='/tap-in.js')body=tapIn;else if(configModules.has(p))body=configModules.get(p);else if(p==='/profile')body=src;else if(p==='/release-playback.js')body=playback;else if(p==='/mock')body=mock;else if(p==='/profile.css'){type='text/css';body=readFileSync(path+'profile-universe.css');}else if(/^\/images\/brand\/rb-(?:universe|skyline)-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(p==='/brand/icons/profile-placeholder.svg'){type='image/svg+xml';body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#173e2a"/></svg>';}else{res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type});res.end(body);}catch{res.writeHead(500);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
@@ -40,7 +49,7 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
  if(process.env.RB_VISUAL_DIR&&width===390)await page.screenshot({path:resolve(process.env.RB_VISUAL_DIR,'profile.png'),animations:'disabled'});
  await page.locator('#puContentSearch').fill('emerald');assert.equal(await page.locator('.pu-panel:not([hidden]) .pu-card').count(),1);await page.locator('#puContentSearch').fill('');await page.locator('#pu-tab-music').click();assert.equal(await page.locator('#pu-panel-music .pu-card').count(),1);assert.equal(await page.locator('#pu-panel-feed .pu-card').count(),0);
  await page.goto(origin+'/?fixture=visitor&id=22222222-2222-4222-8222-222222222222');await page.waitForSelector('.profile-universe');assert.equal(await page.locator('.pu-owner-deck,.pu-activity,#puLoadPortrait').count(),0);assert.ok(!(await page.locator('.pu-command').innerText()).includes('BALANCE'));assert.ok(!(await page.locator('.pu-kickers').innerText()).includes('ADMIN'));assert.ok(!(await page.evaluate(()=>window.mockCalls)).includes('rb_is_admin'));await page.locator('#followButton').click();await page.waitForFunction(()=>document.querySelector('#puFollowerCount')?.textContent==='11');
- await page.goto(origin+'/?fixture=restricted&id=22222222-2222-4222-8222-222222222222');await page.waitForSelector('.pu-restricted');assert.equal(await page.locator('.pu-library,.pu-owner-deck').count(),0);assert.deepEqual(errors,[]);await page.close();console.log('Real Chromium Profile PASS: '+width+'px, owner/visitor/restricted, responsive art, lazy tabs, search, follow count');}
+ await page.goto(origin+'/?fixture=restricted&id=22222222-2222-4222-8222-222222222222');await page.waitForSelector('.pu-restricted');assert.equal(await page.locator('.pu-library,.pu-owner-deck,[data-profile-latest]').count(),0);assert.ok(!(await page.evaluate(()=>window.mockCalls)).includes('rb_profile_release_shelf'));assert.deepEqual(errors,[]);await page.close();console.log('Real Chromium Profile PASS: '+width+'px, owner/visitor/restricted, responsive art, lazy tabs, search, follow count');}
  const sharer=await browser.newPage({viewport:{width:390,height:844}});
  await sharer.addInitScript(()=>{Object.defineProperty(navigator,'share',{value:async payload=>{window.capturedProfileShare=payload.url;}});});
  await sharer.goto(origin+'/?fixture=owner');await sharer.getByRole('button',{name:'Share profile'}).click();
@@ -56,8 +65,16 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    if(guest==='public'){
      await page.getByRole('heading',{name:'Public release <demo>',exact:true}).waitFor();
      assert.equal(await page.getByRole('link',{name:'Open track Public release <demo>'}).getAttribute('href'),'/music.html?track=22222222-2222-4222-8222-222222222222');
-   }else assert.equal(await page.locator('[data-profile-feature]:visible').count(),0);
-   assert.deepEqual(await page.evaluate(()=>window.mockCalls),guest==='public'?['rb_shared_profile_card','rb_profile_featured_release']:['rb_shared_profile_card']);
+     await page.getByRole('heading',{name:'Latest Releases'}).waitFor();
+     const links=page.locator('[data-profile-latest] a');
+     assert.deepEqual(await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))),[
+       '/podcast.html?episode=11111111-1111-4111-8111-111111111111',
+       '/radio.html?id=11111111-1111-4111-8111-111111111111',
+       '/watch.html?lane=gaming&type=game_clip&id=11111111-1111-4111-8111-111111111111',
+     ]);
+     assert.equal(await page.getByText('Public release <demo>',{exact:true}).count(),1);
+   }else assert.equal(await page.locator('[data-profile-feature]:visible,[data-profile-latest]:visible').count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.mockCalls),guest==='public'?['rb_shared_profile_card','rb_profile_release_shelf']:['rb_shared_profile_card']);
    const signIn=await page.getByRole('link',{name:guest==='public'?'Sign in to follow':'Sign in to view profile'}).getAttribute('href');
    assert.equal(new URL(signIn,origin).searchParams.get('next'),'/profile.html?id=11111111-1111-4111-8111-111111111111'+(guest==='public'?'#follow-creator':''));
    assert.equal(await page.getByRole('link',{name:'Sign in to follow'}).count(),guest==='public'?1:0);
@@ -67,6 +84,18 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    assert.deepEqual(errors,[]);
    await page.close();
  }
+ for(const mode of ['fallback','empty']){
+   const page=await browser.newPage({viewport:{width:320,height:844}});
+   await page.addInitScript(value=>{window.mockProfileGuest=value;},mode);
+   await page.goto(shared);
+   await page.getByRole('heading',{name:'Public Creator'}).waitFor();
+   if(mode==='fallback')await page.getByRole('heading',{name:'Public release <demo>'}).waitFor();
+   else await page.waitForFunction(()=>window.mockCalls.includes('rb_profile_release_shelf'));
+   assert.equal(await page.locator('[data-profile-latest]:visible').count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.mockCalls),['rb_shared_profile_card','rb_profile_release_shelf',...(mode==='fallback'?['rb_profile_featured_release']:[])]);
+   await page.close();
+ }
+ console.log('Latest Releases browser PASS: exact play links, escaped titles, no duplicate pin, private/empty shelves hidden and prior Featured retained on fallback.');
  await sharer.close();
 
  // Real Profile → real Tap In → same Profile; only the transport is mocked.

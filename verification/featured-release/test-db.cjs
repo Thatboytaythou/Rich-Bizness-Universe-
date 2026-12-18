@@ -23,13 +23,14 @@ const specs = [
      $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
    create table public.profiles(id uuid primary key,account_status text,username text,display_name text,avatar_url text);
    create table public.user_settings(user_id uuid primary key,profile_visibility text);
-   create table public.uploads (id uuid primary key,user_id uuid,route_key text,visibility text,published_record jsonb,metadata jsonb);
+   create table public.uploads (id uuid primary key,user_id uuid,route_key text,visibility text,published_record jsonb,metadata jsonb,created_at timestamptz);
    ${specs.map(([,table])=>`create table public.${table} (id uuid primary key,user_id uuid,
      title text,station_name text,audio_url text,video_url text,file_url text,stream_url text,clip_url text,metadata jsonb,
      visibility text,is_published boolean,is_public boolean,is_live boolean);`).join('\n')}
   `);
   await db.exec(fs.readFileSync(original,'utf8'));
   await db.exec(fs.readFileSync(proposal,'utf8'));
+  await db.exec(fs.readFileSync(path.join(__dirname,'../latest-releases/proposal.sql'),'utf8'));
   for(const who of [owner,other]){
    await db.query("insert into public.profiles values($1,'active','demo','Demo','/photo.png')",[who]);
    await db.query("insert into public.user_settings values($1,'public')",[who]);
@@ -37,7 +38,7 @@ const specs = [
   async function seed(index,spec,who=owner,options={}){
    const [route,table,title,source]=spec;
    const upload=id(index+10), release=id(index+100);
-   await db.query('insert into public.uploads values($1,$2,$3,$4,$5,$6)',[upload,who,route,options.visibility??'public',{id:options.badId?'bad-id':release,table,status:options.status??'published'},{publisher:'creator-media-v1'}]);
+   await db.query("insert into public.uploads values($1,$2,$3,$4,$5,$6,'2026-12-01'::timestamptz + $7 * interval '1 hour')",[upload,who,route,options.visibility??'public',{id:options.badId?'bad-id':release,table,status:options.status??'published'},{publisher:'creator-media-v1'},index]);
    await db.query(`insert into public.${table}(id,user_id,${title},${source},metadata,visibility,is_published,is_public,is_live)
      values($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[release,options.catalogOwner??who,'Release '+index,options.empty?null:'https://fixture.invalid/media',{upload_id:options.badBacklink?id(999):upload,recorded_show:!options.notRecorded},options.catalogVisibility??'public',!options.unpublished,!options.notPublic,!!options.live]);
    return {upload,release,table,title:'Release '+index,titleColumn:title};
@@ -96,6 +97,31 @@ const specs = [
   await db.query('delete from public.uploads where id=$1',[track.upload]);
   assert.deepEqual(await mine(),{upload_id:null});
   assert.deepEqual(await call('anon',null,'select public.rb_shared_profile_card($1) as out',[owner]),{display_name:'Demo',username:'demo',avatar_url:'/photo.png'});
+  const shelf=(who=owner,role='anon')=>call(role,role==='anon'?null:other,'select public.rb_profile_release_shelf($1) as out',[who]);
+  assert.deepEqual((await shelf()).latest.map(x=>x.id),[radio.release,podcast.release]);
+  assert.deepEqual(await shelf(),await shelf(owner,'authenticated'));
+  assert.deepEqual((await shelf(other)).latest.map(x=>x.id),[another.release]);
+  assert.equal(await shelf(id(999)),null);
+  await assert.rejects(()=>shelf(owner,'service_role'),{code:'42501'});
+  await pick(radio.upload,null);
+  assert.equal((await shelf()).featured.id,radio.release);
+  assert.deepEqual((await shelf()).latest.map(x=>x.id),[podcast.release]);
+  for(const visibility of ['private','followers',null,'public']){
+    await db.query('update public.user_settings set profile_visibility=$1 where user_id=$2',[visibility,owner]);
+    if(visibility!=='public'){assert.equal(await shelf(),null);assert.equal(await shelf(owner,'authenticated'),null);}
+    else assert.equal((await shelf()).featured.id,radio.release);
+  }
+  await db.query("update public.profiles set account_status='inactive' where id=$1",[owner]);
+  assert.equal(await shelf(),null);
+  await db.query("update public.profiles set account_status='active' where id=$1",[owner]);
+  const more=[];
+  for(let i=20;i<29;i++)more.push(await seed(i,specs[i%4]));
+  const expectedLatest=more.slice(-6).reverse().map(x=>x.release);
+  assert.deepEqual((await shelf()).latest.map(x=>x.id),expectedLatest);
+  assert.deepEqual(Object.keys((await shelf()).latest[0]).sort(),['id','status','table','title']);
+  await db.query('update public.uploads set visibility=$1 where id=$2',['private',more.at(-1).upload]);
+  assert.deepEqual((await shelf()).latest.map(x=>x.id),more.slice(-7,-1).reverse().map(x=>x.release));
+  console.log('Latest Releases SQL PASS: shared public shelf, no private or inactive profiles, live/current catalog only, no duplicate pin, six newest, no raw links or metadata.');
   console.log('Featured Release SQL PASS: four routes, ownership/backlinks, privacy, current titles, unpublished/deleted state, stale write, one pick, removal, unchanged Profile card.');
  } finally {await db.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
