@@ -14,7 +14,7 @@ const opt=(map:Record<string,string>,value:unknown)=>Object.entries(map).map(([k
 const fmt=(v:unknown)=>count(v).toLocaleString();
 
 export function audienceGrowthMarkup(value:Record<string,unknown>) {
- const timeline=rows(value.timeline).filter(x=>date(x.day)).slice(-30), totals=timeline.reduce((a,r)=>({view:a.view+count(r.profile_opens),play:a.play+count(r.play_links)}),{view:0,play:0});
+ const timeline=rows(value.timeline).filter(x=>date(x.day)).slice(-30), totals=timeline.reduce<{view:number;play:number}>((a,r)=>({view:a.view+count(r.profile_opens),play:a.play+count(r.play_links)}),{view:0,play:0});
  const max=Math.max(1,...timeline.flatMap(r=>[count(r.profile_opens),count(r.play_links)]));
  const traffic=rows(value.sources).filter(x=>label(sources,x.source));
  const places=rows(value.areas).filter(x=>label(areas,x.area)&&count(x.audience)>=10);
