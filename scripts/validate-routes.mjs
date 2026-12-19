@@ -23,7 +23,11 @@ const sourceRoot=resolve(root,'apps/web/src');const hashes=new Map();for(const e
 const vercel = JSON.parse(readFileSync(resolve(root, 'vercel.json'), 'utf8'));
 const vite = await resolveConfig({}, 'build');
 const buildInputs = Object.values(vite.build.rollupOptions.input);
-assert.deepEqual(buildInputs.sort(), actualEntries.map(entry => resolve(root, entry)).sort(), 'Vite build inputs must match every HTML entry exactly once');
+const arcadeCompanions = ['apps/web/arcade/portal-dash-switchback.html'];
+const arcadeEntries = readdirSync(resolve(root,'apps/web/arcade'),{withFileTypes:true})
+  .filter(e=>e.isFile()&&e.name.endsWith('.html')).map(e=>'apps/web/arcade/'+e.name).sort();
+assert.deepEqual(arcadeEntries,arcadeCompanions,'Unexpected companion arcade entry');
+assert.deepEqual(buildInputs.sort(), [...actualEntries,...arcadeEntries].map(entry => resolve(root, entry)).sort(), 'Vite build inputs must match every registered and companion HTML entry exactly once');
 assert.equal(resolve(vite.root, vite.build.outDir), resolve(root, vercel.outputDirectory), 'Vercel must publish the Vite output directory');
 for(const entry of implementedEntries){
  const name=entry.split('/').pop().replace(/\.html$/,'');

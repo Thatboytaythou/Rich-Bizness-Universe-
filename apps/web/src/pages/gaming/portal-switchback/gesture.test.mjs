@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {flightGesture} from './gesture.mjs';
+const begin=()=>({id:7,x:130,y:210,used:false});
+const event=(clientX,clientY,pointerId=7)=>({clientX,clientY,pointerId});
+let p=begin();
+assert.equal(flightGesture(p,event(133,210),390,true),null);
+assert.equal(flightGesture(p,event(167,211),390,true),'right');
+assert.equal(flightGesture(p,event(180,210),390,true),null);
+p=begin();
+assert.equal(flightGesture(p,event(130,166,8),390,true),null);
+assert.equal(flightGesture(p,event(132,165),390,true),'jump');
+p=begin();
+assert.equal(flightGesture(p,event(133,250),390,false),null);
+assert.equal(flightGesture(p,event(133,250),390,true),'slide');
+assert.equal(flightGesture(begin(),event(160,240),390,true),null);
+console.log('PASS: short swipes, quick releases, no double input, and vertical/directional boundaries.');

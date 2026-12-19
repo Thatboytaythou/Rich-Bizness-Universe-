@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b131d">
+<meta name="description" content="Run Portal Dash Switchback: sharp corners, branching flight paths, and a personal best on this device.">
+<title>Portal Dash | Rich Bizness</title>
+<link rel="stylesheet" href="/src/pages/gaming/portal-switchback/switchback.css">
+</head>
+<body>
+<main id="game" data-zone="city" data-mode="ready" data-release="switchback">
+  <div id="view" aria-label="Portal Dash flight arena"></div>
+  <div class="edge" aria-hidden="true"></div>
+  <header class="hud">
+    <div class="mast"><span>RICH BIZNESS ARCADE</span><h1>PORTAL DASH</h1></div>
+    <button id="pause" class="small" type="button" disabled>Pause</button>
+    <div class="flight"><span id="sector">ROOFTOP LAUNCH</span><strong id="time">60.0</strong><span id="shield" aria-label="Shields">3 / 3</span></div>
+    <div class="track" aria-hidden="true"><i id="leg1"></i><i id="leg2"></i><i id="leg3"></i><i id="leg4"></i><i id="leg5"></i></div>
+    <div class="telemetry" aria-label="Flight telemetry"><span>SCORE <b id="score">0</b></span><span id="ghost-pace" hidden></span><span id="chain">CHAIN ×0</span></div>
+  </header>
+  <div id="surge-target" class="surge-target" hidden><span id="surge-target-label"></span><i aria-hidden="true"></i></div>
+  <div id="pickup" aria-hidden="true"></div>
+  <div id="vault-warning" class="vault-warning" hidden>
+    <span id="vault-hint" aria-live="polite">Vault closing</span><b id="vault-timer" aria-hidden="true"></b>
+    <div class="lanes" aria-hidden="true"><i id="vault-l">Left</i><i id="vault-c">Center</i><i id="vault-r">Right</i></div>
+  </div>
+  <div id="portal-next" aria-hidden="true"></div>
+  <div id="relic-call" class="relic-call" hidden><span id="relic-alert" aria-live="polite"></span><small id="relic-beat" aria-hidden="true"></small></div>
+  <div id="cue" aria-live="polite"></div>
+  <div id="fx" aria-hidden="true"></div>
+  <section id="brief" class="brief" aria-labelledby="brief-title">
+    <div class="mission">SWITCHBACK / SOLO COURSE</div>
+    <h2 id="brief-title">One ship.<br>Five worlds.</h2>
+    <p id="brief-copy">Swipe across lanes, collect rift cores, and phase through a blocker when you’re boxed in.</p>
+    <div id="daily-banner" class="daily-banner" hidden><span id="daily-date"></span><span id="daily-medal"></span></div>
+    <dl id="surge-results" class="surge-results" hidden><div><dt>Points</dt><dd id="surge-points">0</dd></div><div><dt>Best chain</dt><dd id="surge-chain">0</dd></div><div><dt id="surge-gold-label">Gold cores</dt><dd id="surge-gold">0</dd></div></dl>
+    <div class="flightplan"><span>Rooftops</span><span>Cloud Ruins</span><span>Orbit</span><span>Prism Sea</span><span>Gold Vault</span></div>
+    <label class="quality course-select" for="course">Course <select id="course"><option value="standard">Standard flight</option><option value="vault">Gold Vault Escape</option><option value="endless">Endless Survival</option><option value="daily">Daily Circuit</option><option value="relic">Relic Run · hard</option><option value="switchback">Switchback Run · expert</option></select></label>
+    <div class="ghost-card"><label for="race-ghost"><input type="checkbox" id="race-ghost" checked disabled> Ghost Race</label><p id="ghost-note">Finish the route to unlock your ghost.</p></div>
+    <button id="launch" class="main" type="button">Launch flight</button>
+    <button id="rematch" class="small rematch" type="button" hidden>Rematch same route</button>
+    <button id="daily-copy" class="small rematch" type="button" hidden>Copy daily score</button>
+    <textarea id="daily-share" rows="2" readonly hidden aria-label="Daily score to copy"></textarea>
+    <p id="daily-copy-status" role="status" hidden></p>
+    <label class="quality" for="quality">Graphics <select id="quality"><option value="auto">Auto</option><option value="detail">Detail</option><option value="steady">Steady 30</option></select></label><p id="bestline" class="best">Practice scores stay on this device.</p>
+  </section>
+  <a class="switchback-return" href="/portal-dash.html">Back to Portal Dash</a>
+  <div id="countdown" aria-hidden="true"></div>
+  <footer class="controls" aria-label="Flight controls">
+    <button id="left" type="button" disabled><span aria-hidden="true">‹</span> Left</button>
+    <button id="phase" type="button" disabled><b>Phase</b><small id="charge">Ready</small></button>
+    <button id="jump" type="button" hidden disabled>Jump</button>
+    <button id="slide" type="button" hidden disabled>Slide</button>
+    <button id="right" type="button" disabled>Right <span aria-hidden="true">›</span></button>
+  </footer>
+</main>
+<script type="module" src="/src/pages/gaming/portal-switchback/flight.mjs"></script>
+</body>
+</html>

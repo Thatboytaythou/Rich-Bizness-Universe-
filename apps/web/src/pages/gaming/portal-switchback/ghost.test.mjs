@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {COURSE,DURATION,STEP,createRun,phase,steer,tick} from './rules.mjs';
+import {GHOST_HZ,createRecorder,readGhost,ghostAt,preferGhost} from './ghost.mjs';
+const run=createRun(),rec=createRecorder();
+rec.sample(run);
+while(!run.ended){
+ const next=COURSE[run.next];
+ if(next)while(run.lane!==next.cores[0])steer(run,Math.sign(next.cores[0]-run.lane));
+ if(run.t>2.45&&run.t<2.5)phase(run);
+ tick(run,STEP);
+ rec.sample(run);
+}
+const g=rec.complete(run);
+assert.ok(g&&run.won&&g.x.length===DURATION*GHOST_HZ+1);
+assert.equal(ghostAt(g,0).x,0);
+assert.equal(ghostAt(g,2.6).phase,true);
+assert.equal(ghostAt(g,60).score,run.score);
+assert.ok(Math.abs(ghostAt(g,4.51).x-ghostAt(g,4.52).x)<.2);
+assert.deepEqual(readGhost(JSON.stringify(g)),g);
+assert.equal(readGhost(JSON.stringify({...g,course:'old-course'})),null);
+assert.equal(readGhost(JSON.stringify({...g,flags:g.flags.slice(0,30)})),null);
+assert.equal(readGhost(JSON.stringify({...g,x:[...g.x.slice(0,-1),2000]})),null);
+assert.equal(readGhost(JSON.stringify({...g,scores:[0,700,50,...g.scores.slice(3)]})),null);
+assert.equal(readGhost('f'.repeat(26001)),null);
+assert.equal(rec.complete({...run,won:false}),null);
+assert.equal(createRecorder().complete({...run,ended:false}),null);
+assert.equal(preferGhost(g,null),g);
+assert.equal(preferGhost(g,{...g,score:g.score-1}),g);
+assert.equal(preferGhost(g,{...g,score:g.score+1}).score,g.score+1);
+console.log('PASS: complete-run ghost, interpolated playback, Phase markers, version checks, and personal-best retention.');

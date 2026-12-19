@@ -23,3 +23,6 @@
  .pd-controls .pd-btn{min-height:44px;font-size:.65rem;padding:5px 2px}
  .pd-controls .primary,.pd-controls .gold{grid-column:span 2}
 }
+
+.pd-switchback{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;text-decoration:none}
+.pd-hero .pd-switchback-note{margin:.5rem 0 0;font-size:.82rem}

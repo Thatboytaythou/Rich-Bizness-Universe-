@@ -256,6 +256,25 @@ try{
  }
  console.log('Real Chromium network route matrix: 56/56 exact source page owners and '+entryAssets.size+' reachable nonempty compiled entry scripts on '+url.origin);
  const visit=async(path,selector)=>{const result=await page.goto(new URL(path,url).href,{waitUntil:'domcontentloaded',timeout:30000});assert.ok(result?.ok(),'Navigation failed: '+path);assert.equal(new URL(page.url()).origin,url.origin,'Unexpected external navigation: '+path);await page.locator(selector).waitFor({state:'visible',timeout:30000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow: '+path);};
+ // Guest solo Switchback: exercise the real Classic entry, not a direct test fixture.
+ await visit('/portal-dash.html','.pd-switchback');
+ const switchback=page.getByRole('link',{name:'Play 3D Switchback'});
+ assert.equal(await switchback.count(),1);
+ assert.ok(sameRoute(await switchback.getAttribute('href'),'/arcade/portal-dash-switchback.html'));
+ await switchback.click();
+ await page.locator('#game[data-release="switchback"][data-course="switchback"]').waitFor({state:'visible',timeout:15000});
+ assert.ok(sameRoute(page.url(),'/arcade/portal-dash-switchback.html'),'Switchback link left the intended route');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Switchback overflows phone viewport');
+ assert.ok(await page.locator('#view canvas').count()===1,'Switchback renderer did not mount');
+ assert.ok(sameRoute(await page.getByRole('link',{name:'Back to Portal Dash'}).getAttribute('href'),'/portal-dash.html'));
+ await page.getByRole('button',{name:'Start Switchback Run'}).tap();
+ await page.getByText('TURN NOW: RIGHT',{exact:true}).waitFor({state:'visible',timeout:20000});
+ await page.locator('#right').tap({timeout:1000});
+ await page.getByText('CORNER CLEARED',{exact:true}).waitFor({state:'visible',timeout:3000});
+ await page.getByRole('button',{name:'Pause',exact:true}).tap();
+ await page.getByRole('heading',{name:'Flight paused'}).waitFor({state:'visible',timeout:3000});
+ console.log('PORTAL_SWITCHBACK_PASS: classic entry, phone layout, turn, pause and classic return on exact build.');
+
  await visit('/','.rb-home h1');
  assert.equal(await page.locator('.rb-home').count(),1,'Duplicate Home mount');
  const verifyGateway=async()=>{

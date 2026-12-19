@@ -81,6 +81,8 @@ export default defineConfig(({ mode }) => {
     const key = game.slug.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
     inputs[key] = resolve(webRoot, game.slug + '.html');
   }
+  // Companion solo course. The canonical Portal Dash arcade and its game ID stay intact.
+  inputs.portalDashSwitchback = resolve(webRoot, 'arcade/portal-dash-switchback.html');
   inputs.onTheGoDash = resolve(webRoot, 'on-the-go-dash.html');
   inputs.secretDoor = resolve(webRoot, 'rb-secret-door.html');
   return {

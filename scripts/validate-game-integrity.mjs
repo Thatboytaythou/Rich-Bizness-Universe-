@@ -191,3 +191,7 @@ for (const game of GAME_MANIFESTS) {
   assert.ok(readFileSync('apps/web/'+game.entry,'utf8').includes('data-page="'+game.slug+'"'));
 }
 console.log('All 28 game placements match the shared catalog, legacy grid and real HTML owners.');
+
+for (const test of ['rules','quality','ghost','vault','realms','endless','surge','daily','relic','switchback','gesture']) {
+ await import('../apps/web/src/pages/gaming/portal-switchback/'+test+'.test.mjs');
+}

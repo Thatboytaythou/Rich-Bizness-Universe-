@@ -252,3 +252,16 @@ console.log('Deployment asset inventory: '+JSON.stringify({
 
 // All original paths must pass the inventory above before packaging Vercel aliases.
 await import("./pack-shared-images.mjs");
+
+// Switchback is a companion course, not a new canonical game or progression owner.
+const switchbackPath='arcade/portal-dash-switchback.html';
+const switchbackHtml=read(switchbackPath);
+assert.match(switchbackHtml,/data-release="switchback"/,'Missing Switchback course identity');
+assert.ok(switchbackHtml.includes('href="/portal-dash.html"'),'Missing link to classic and ranked Portal Dash');
+const switchbackRefs=[...switchbackHtml.matchAll(/\b(?:src|href)=["'](\/assets\/[^"']+)["']/gi)].map(m=>m[1]);
+assert.ok(switchbackRefs.some(ref=>ref.endsWith('.js'))&&switchbackRefs.some(ref=>ref.endsWith('.css')),'Switchback build missing JS or CSS');
+for(const ref of switchbackRefs)assert.ok(statSync(resolve(dist,ref.slice(1))).size>0,'Missing Switchback asset: '+ref);
+const classicPortalDash=closure(findModule('/gaming/portal-dash.ts'));
+assert.ok([...classicPortalDash].some(file=>file.endsWith('.js')&&read(file).includes('/'+switchbackPath)),'Classic game does not link to Switchback');
+assert.ok([...classicPortalDash].every(file=>!file.includes('vendor-three')),'Classic game eagerly loads the Switchback renderer');
+console.log('Portal Dash: separately bundled Switchback course, classic navigation and cold runtime verified.');
