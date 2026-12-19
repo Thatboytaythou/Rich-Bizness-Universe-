@@ -1,0 +1,14 @@
+.rb-post-editor{background:#101c16;color:#f7f5eb;border:1px solid #547460;border-radius:18px;padding:18px;inline-size:min(90vw,32rem);max-block-size:85dvh;overflow:auto;box-sizing:border-box}
+.rb-post-editor::backdrop{background:#030906c9}
+.rb-post-editor form,.rb-post-editor label{display:grid;gap:10px;min-width:0}
+.rb-post-editor h2,.rb-post-editor p{margin:0}
+.rb-post-editor textarea{width:100%;box-sizing:border-box;resize:vertical;border:1px solid #769785;background:#07130e;color:inherit;padding:10px;border-radius:9px;font:inherit;font-size:16px}
+.rb-post-editor form>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.rb-post-editor button{min-height:44px;padding:6px 14px;background:#193526;border:1px solid #769785;border-radius:9px;color:inherit;font:inherit}
+.rb-post-editor button[type=submit]{background:#e3ce89;color:#13170e;border-color:#e3ce89;font-weight:700}
+.rb-post-editor button:disabled{opacity:.6}
+.rb-post-editor-help{color:#c3d3c9;font-size:.88rem}
+.rb-post-editor [role=status]{min-height:1.2em}
+
+.rb-gallery-editor-trigger[hidden],#viewerCaption[hidden]{display:none}
+#viewerCaption{white-space:pre-wrap;overflow-wrap:anywhere}
