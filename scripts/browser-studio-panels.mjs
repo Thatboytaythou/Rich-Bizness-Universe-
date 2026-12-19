@@ -19,6 +19,7 @@ export const supabase={
   channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
   auth:{getSession:async()=>({data:{session:{user:{id:'isolated'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
   rpc(name,params){
+    if(name==='rb_release_playback_snapshot')return {abortSignal:async()=>({data:[],error:null})};
     if(name==='rb_audience_growth_snapshot')return {abortSignal:async()=>({data:{timeline:[{day:'2026-12-18',profile_opens:2,play_links:1}],sources:[{source:'discover',profile_opens:2,play_links:1}],areas:[],preferences:null},error:null})};
     if(name==='rb_xp_snapshot')return {abortSignal:async()=>({data:{level:8,progress_percent:32,xp_total:4200}})};
     if(name==='rb_creator_dimension_snapshot'){
@@ -172,18 +173,20 @@ try{
      return {data:{tracks:rows,episodes:location.hash==='#empty'?[]:episodes,shows,stations:rows,active_id:args.p_station_id||'one',comments:[],metrics:{}}};
     }
    };`;
+  const playbackStats=ts.transpileModule(readFileSync('apps/web/src/core/media/playback-stats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
   const guestRoom=ts.transpileModule(readFileSync('apps/web/src/core/audio-room.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'');
   for(const room of ['music','podcast','radio']){
    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const src=ts.transpileModule(readFileSync('apps/web/src/pages/'+room+'/'+room+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>specifier.endsWith('/audio-room')?"from '/guest-room.js'":"from '/mock'");
+     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>specifier.endsWith('/audio-room')?"from '/guest-room.js'":specifier.endsWith('/playback-stats')?"from '/playback-stats.js'":"from '/mock'");
    const css=['styles/audio-room.css','styles/rich-sound.css',...(room==='podcast'?['pages/podcast/podcast-sound.css']:[])].map(path=>readFileSync('apps/web/src/'+path,'utf8')).join('\n');
    await page.route('**/*',route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!=='http://localhost')return route.abort();
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#030b10;color:white;font-family:system-ui}'+css+'</style><div id="app" data-page-owner="rich-bizness-'+room+'-v4" data-page-epoch="1"></div>'});
     if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?audioMock:src});
+    if(path==='/playback-stats.js')return route.fulfill({contentType:'text/javascript',body:playbackStats});
     if(path==='/guest-room.js')return route.fulfill({contentType:'text/javascript',body:guestRoom});
     if(path==='/fixture.webm')return route.fulfill({contentType:'video/webm',body:sampleVideo});
     if(path==='/one.wav'||path==='/two.wav'){
@@ -536,7 +539,7 @@ try{
      });
      const shareRadio=page.getByRole('button',{name:'Share link for Corrected 2',exact:true});
      await shareRadio.click();
-     assert.deepEqual(await page.evaluate(()=>window.releaseShares),[{title:'Corrected 2',url:'http://localhost/radio.html?id=11111111-1111-4111-8111-000000000102'}]);
+     assert.deepEqual(await page.evaluate(()=>window.releaseShares),[{title:'Corrected 2',url:'http://localhost/radio.html?id=11111111-1111-4111-8111-000000000102&rb_from=share'}]);
      await page.evaluate(()=>{window.cancelShare=true;});
      await shareRadio.click();
      assert.equal(await page.evaluate(()=>window.copyAttempts),0,'Dismissing the share sheet should not copy');

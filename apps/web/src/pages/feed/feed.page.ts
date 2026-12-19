@@ -38,7 +38,7 @@ export async function mount():Promise<void>{
    if(!row||typeof row!=='object'||Array.isArray(row))continue;
    const p=row as Row,id=String(p.profile_id??''),handle=typeof p.username==='string'?p.username.trim().slice(0,80):'';
    const name=(typeof p.display_name==='string'?p.display_name.trim().slice(0,100):'')||handle;
-   const play=releasePlaybackLink(p.release);
+   const play=releasePlaybackLink(p.release,'following');
    const title=typeof p.release?.title==='string'?p.release.title.trim().slice(0,120):'';
    if(!uuid(id)||!handle||!title||!play||seen.has(play.href))continue;
    seen.add(play.href);
@@ -58,7 +58,7 @@ export async function mount():Promise<void>{
    if(!uuid(id)||!handle||seen.has(id))continue;
    const name=(typeof p.display_name==='string'?p.display_name.trim().slice(0,100):'')||handle;
    const post=typeof p.post_title==='string'?p.post_title.trim().slice(0,120):'';
-   const play=releasePlaybackLink(p.release);
+   const play=releasePlaybackLink(p.release,'discover');
    const title=play&&typeof p.release?.title==='string'?p.release.title.trim().slice(0,120):'';
    if(!post&&!title)continue;
    seen.add(id);const initials=Array.from(name).slice(0,2).join('').toUpperCase();

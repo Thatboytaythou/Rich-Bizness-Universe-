@@ -832,7 +832,7 @@ try{
    await page.locator('#uploadShareRelease').click();
    const shared=await page.evaluate(()=>window.releaseShares);
    assert.equal(shared.length,1);
-   assert.equal(shared[0].url,'https://offline.invalid'+expected[route]+exact);
+   assert.equal(shared[0].url,'https://offline.invalid'+expected[route]+exact+'&rb_from=share');
    assert.equal(shared[0].title,route==='gaming'?'gaming':'studio');
    assert.deepEqual(Object.keys(shared[0]).sort(),['title','url']);
 

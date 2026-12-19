@@ -158,6 +158,8 @@ export type Database = {
       rb_saved_releases: { Args: { p_creator_id?: string }; Returns: Json };
       rb_set_saved_release: { Args: { p_creator_id: string; p_catalog: string; p_release_id: string; p_saved: boolean }; Returns: boolean };
       rb_audience_growth_snapshot: { Args: Record<string, never>; Returns: Json };
+      rb_record_release_playback: { Args: { p_catalog: string; p_release_id: string; p_kind: string; p_source: string }; Returns: boolean };
+      rb_release_playback_snapshot: { Args: Record<PropertyKey, never>; Returns: Json };
       rb_record_audience_touch: { Args: { p_creator_id: string; p_kind: string; p_source: string }; Returns: boolean };
       rb_save_audience_preferences: { Args: { p_focus: string; p_niche: string; p_cadence: number; p_area: string | null }; Returns: boolean };
       rb_profile_release_shelf: { Args: { p_profile_id: string }; Returns: Json };

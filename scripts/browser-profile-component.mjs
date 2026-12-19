@@ -73,13 +73,13 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
    assert.equal(await page.locator('h1').innerText(),guest==='public'?'Public Creator':'Open shared profile');
    if(guest==='public'){
      await page.getByRole('heading',{name:'Public release <demo>',exact:true}).waitFor();
-     assert.equal(await page.getByRole('link',{name:'Open track Public release <demo>'}).getAttribute('href'),'/music.html?track=22222222-2222-4222-8222-222222222222');
+     assert.equal(await page.getByRole('link',{name:'Open track Public release <demo>'}).getAttribute('href'),'/music.html?track=22222222-2222-4222-8222-222222222222&rb_from=share');
      await page.getByRole('heading',{name:'Latest Releases'}).waitFor();
      const links=page.locator('[data-profile-latest] a');
      assert.deepEqual(await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))),[
-       '/podcast.html?episode=11111111-1111-4111-8111-111111111111',
-       '/radio.html?id=11111111-1111-4111-8111-111111111111',
-       '/watch.html?lane=gaming&type=game_clip&id=11111111-1111-4111-8111-111111111111',
+       '/podcast.html?episode=11111111-1111-4111-8111-111111111111&rb_from=share',
+       '/radio.html?id=11111111-1111-4111-8111-111111111111&rb_from=share',
+       '/watch.html?lane=gaming&type=game_clip&id=11111111-1111-4111-8111-111111111111&rb_from=share',
      ]);
      assert.equal(await page.getByText('Public release <demo>',{exact:true}).count(),1);
    }else assert.equal(await page.locator('[data-profile-feature]:visible,[data-profile-latest]:visible').count(),0);

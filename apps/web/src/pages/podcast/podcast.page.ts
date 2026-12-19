@@ -1,3 +1,4 @@
+import {createPlaybackStats} from '../../core/media/playback-stats';
 import {audioRoom} from '../../core/audio-room';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
@@ -87,6 +88,7 @@ export async function mount(): Promise<void> {
   let rate = 1;
 
   let snapshot: Snapshot = {};
+  const releaseStats=createPlaybackStats(event=>supabase.rpc('rb_record_release_playback',event),()=>!!userId&&isCurrent());
   let active: Row | null = null;
   let showId = 'all';
   let networkChannel: Channel | null = null;
@@ -189,11 +191,11 @@ export async function mount(): Promise<void> {
     commentChannel = supabase.channel(`podcast-comments:${mountEpoch}:${episodeId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'podcast_comments', filter: `episode_id=eq.${episodeId}` }, () => scheduleLoad(episodeId)).subscribe();
   };
 
-  const syncUrl = (episodeId: string) => { if (!isCurrent()) return; const url = new URL(location.href); if ((url.searchParams.get('episode') ?? url.searchParams.get('id')) !== episodeId) url.searchParams.delete('t'); url.searchParams.set('episode', episodeId); url.searchParams.delete('id'); history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); };
+  const syncUrl = (episodeId: string) => { if (!isCurrent()) return; const url = new URL(location.href); if ((url.searchParams.get('episode') ?? url.searchParams.get('id')) !== episodeId) {url.searchParams.delete('t');url.searchParams.delete('rb_from');} url.searchParams.set('episode', episodeId); url.searchParams.delete('id'); history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); };
 
   const openEpisode = async (episode: Row, shouldPlay = false, refresh = false) => {
     if (!isCurrent()) return;
-    const selection=++selectionEpoch;const old=getMedia();if(old){old.pause();old.onplay=null;old.onpause=null;old.ontimeupdate=null;old.onended=null;old.removeAttribute('src');old.load();}
+    const selection=++selectionEpoch;releaseStats.dispose();const old=getMedia();if(old){old.pause();old.onplay=null;old.onpause=null;old.ontimeupdate=null;old.onended=null;old.removeAttribute('src');old.load();}
     active = episode;
     updateTransport(null);
     if (String(episode.id) !== startEpisode) startPending = false;
@@ -208,12 +210,13 @@ export async function mount(): Promise<void> {
     const video = safe(current.video_url || (current.media_type === 'video' ? current.file_url : ''));
     const audio = safe(current.audio_url || (current.media_type !== 'video' ? current.file_url : ''));
     const poster = safe(current.thumbnail_url || current.cover_url || current.show_cover_url) || '/images/districts/air-studio.webp';
+    const statsSource=releaseStats.sourceFor('podcast_episodes',current.id);
     const mediaType = video ? 'video' : audio ? 'audio' : 'processing';
     stage.dataset.format = mediaType;
     const toggle = root.querySelector<HTMLButtonElement>('#podcastToggle')!;
     toggle.textContent = '▶'; toggle.setAttribute('aria-label', 'Play episode'); toggle.disabled = mediaType === 'processing';
     const episodeLabel = video ? 'VIDEO EPISODE' : audio ? 'AUDIO EPISODE' : 'UPLOAD PROCESSING';
-    stage.innerHTML = `${video ? `<video id="podcastMedia" src="${esc(video)}" poster="${esc(poster)}" controls playsinline preload="metadata"></video>` : `<img src="${esc(poster)}" alt="">`}<div class="sound-copy"><div class="podcast-episode-tag"><b>${episodeLabel}</b><span>${esc(current.show_title || 'RICH ORIGINALS')}</span></div><h2>${esc(current.title || 'Rich Podcast')}</h2><p>${esc(current.description || 'Long-form conversation, culture, business and creator stories from the Rich Bizness universe.')}</p>${audio && !video ? `<details class="podcast-native"><summary>Device audio controls</summary><audio id="podcastMedia" src="${esc(audio)}" controls preload="metadata"></audio></details>` : mediaType === 'processing' ? '<p>Episode processing.</p>' : ''}<div class="sound-actions"><button id="podcastPlayBtn" class="sound-btn primary" ${mediaType === 'processing' ? 'disabled' : ''}>▶ PLAY EPISODE</button><button type="button" id="podcastCopyMoment" class="sound-btn" ${mediaType === 'processing' ? 'disabled' : ''}>COPY MOMENT</button></div><details class="podcast-native podcast-episode-extras"><summary>More from this episode</summary><div class="sound-actions"><button id="podcastLikeBtn" class="sound-btn">${snapshot.liked ? '♥ LIKED' : '♡ LIKE'}</button><a class="sound-btn" href="/profile.html?id=${encodeURIComponent(String(current.creator_id || current.user_id || ''))}">HOST PROFILE</a><a class="sound-btn" aria-label="Open WE LIT Live" href="/live.html?category=podcast">WE LIT 🔥</a><a class="sound-btn" aria-label="Open episode in Watch" href="/watch.html?lane=podcast&type=podcast&id=${encodeURIComponent(String(current.id))}">WE 🔥 📺</a></div></details></div>`;
+    stage.innerHTML = `${video ? `<video id="podcastMedia" src="${esc(video)}" poster="${esc(poster)}" controls playsinline preload="metadata"></video>` : `<img src="${esc(poster)}" alt="">`}<div class="sound-copy"><div class="podcast-episode-tag"><b>${episodeLabel}</b><span>${esc(current.show_title || 'RICH ORIGINALS')}</span></div><h2>${esc(current.title || 'Rich Podcast')}</h2><p>${esc(current.description || 'Long-form conversation, culture, business and creator stories from the Rich Bizness universe.')}</p>${audio && !video ? `<details class="podcast-native"><summary>Device audio controls</summary><audio id="podcastMedia" src="${esc(audio)}" controls preload="metadata"></audio></details>` : mediaType === 'processing' ? '<p>Episode processing.</p>' : ''}<div class="sound-actions"><button id="podcastPlayBtn" class="sound-btn primary" ${mediaType === 'processing' ? 'disabled' : ''}>▶ PLAY EPISODE</button><button type="button" id="podcastCopyMoment" class="sound-btn" ${mediaType === 'processing' ? 'disabled' : ''}>COPY MOMENT</button></div><details class="podcast-native podcast-episode-extras"><summary>More from this episode</summary><div class="sound-actions"><button id="podcastLikeBtn" class="sound-btn">${snapshot.liked ? '♥ LIKED' : '♡ LIKE'}</button><a class="sound-btn" href="/profile.html?id=${encodeURIComponent(String(current.creator_id || current.user_id || ''))}">HOST PROFILE</a><a class="sound-btn" aria-label="Open WE LIT Live" href="/live.html?category=podcast">WE LIT 🔥</a><a class="sound-btn" aria-label="Open episode in Watch" href="/watch.html?lane=podcast&type=podcast&id=${encodeURIComponent(String(current.id))}${statsSource!=='direct'?'&amp;rb_from='+statsSource:''}">WE 🔥 📺</a></div></details></div>`;
     detail.innerHTML = [['FORMAT', `${mediaType.toUpperCase()} · ${runtime(current.duration_seconds)}`], ['SHOW', `${current.show_title || 'Rich Original'} · ${current.show_category || 'Podcast'}`], ['AUDIENCE', `${fmt(current.play_count)} plays · ${fmt(current.like_count)} likes · ${fmt(current.comment_count)} comments`], ['LISTEN OR WATCH', 'Browse this show in the episode queue or open the video in Watch.']].map(([name, value]) => `<div class="sound-comment"><div><h5>${name}</h5><p>${esc(value)}</p></div></div>`).join('');
     player.hidden = false;
     root.querySelector<HTMLImageElement>('#podcastPlayerCover')!.src = poster;
@@ -222,6 +225,7 @@ export async function mount(): Promise<void> {
     renderQueue(); syncUrl(String(current.id)); await subscribeComments(String(current.id));
     if(!isCurrent()||selection!==selectionEpoch)return;
     const media = getMedia();
+    releaseStats.bind(media,'podcast_episodes',current.id);
     if (media) {
       try { media.playbackRate = rate; } catch {}
       const redraw = () => {
@@ -247,6 +251,7 @@ export async function mount(): Promise<void> {
       url.searchParams.set('episode', String(current.id));
       const time = Math.floor(selectedMedia.currentTime);
       if (time > 0) url.searchParams.set('t', String(time));
+      url.searchParams.set('rb_from','share');
       try {
         await navigator.clipboard.writeText(url.href);
         if (!isCurrent() || selection !== selectionEpoch) return;
@@ -322,7 +327,7 @@ export async function mount(): Promise<void> {
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup = async () => {
     if (destroyed) return;
-    destroyed = true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
+    destroyed = true;releaseStats.dispose();identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
     requestEpoch++;selectionEpoch++;commentEpoch++;
     window.clearTimeout(refreshTimer);
     window.clearTimeout(statusTimer);

@@ -19,6 +19,7 @@ export const supabase={async removeChannel(){},auth:{},channel(){return{on(){ret
   const r={data,count:0,error:null};return {select(){return this;},eq(){return this;},order(){return this;},limit(){return this;},abortSignal(){return this;},maybeSingle(){return r;},then(resolve){return Promise.resolve(r).then(resolve);}};
  },rpc(name,args){return {async abortSignal(){
   if(name==='rb_save_audience_preferences'){pref={focus:args.p_focus,niche:args.p_niche,cadence:args.p_cadence,area:args.p_area};return {data:true,error:null};}
+  if(name==='rb_release_playback_snapshot')return {data:[{release:{title:'Night Shift <fixture>',table:'music_tracks'},opens:12,plays:7,sources:[{source:'following',opens:8,plays:4},{source:'share',opens:4,plays:3}]}],error:null};
   if(name==='rb_audience_growth_snapshot')return {data:{preferences:pref,timeline:[{day:'2026-12-18',profile_opens:3,play_links:2}],sources:[{source:'discover',profile_opens:3,play_links:2}],areas:[{area:'charlotte',audience:10},{area:'london',audience:1}],new_active_follows:1,repeat_viewers:1},error:null};
   return {data:null,error:null};
  }}}};
@@ -51,6 +52,11 @@ try{
  await page.getByRole('button',{name:'Audience',exact:true}).click();
  await page.getByRole('heading',{name:'Reach over time'}).waitFor({state:'attached'});
  assert.match(await page.locator('.creator-audience-list').first().textContent(),/Discover Creators/);
+ await page.getByRole('heading',{name:'Release playback'}).waitFor();
+ await page.getByText('Night Shift <fixture>',{exact:true}).click();
+ assert.match(await page.locator('[aria-labelledby=creator-playback-title]').textContent(),/12 link openers · 7 10-second/);
+ assert.match(await page.locator('[aria-labelledby=creator-playback-title]').textContent(),/Following/);
+ assert.match(await page.locator('[aria-labelledby=creator-playback-title]').textContent(),/Shared link/);
  assert.match(await page.locator('.creator-audience-list').last().textContent(),/Charlotte metro/);
  assert.doesNotMatch(await page.locator('.creator-audience-list').last().textContent(),/London/);
  await page.locator('[name=focus]').selectOption('repeat');await page.locator('[name=niche]').selectOption('podcast');

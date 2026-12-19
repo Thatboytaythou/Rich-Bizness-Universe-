@@ -141,7 +141,7 @@ const releaseLabels: Record<string,string> = {
 function parseShelfRelease(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const release = value as ShelfRelease;
-  const play = releasePlaybackLink(release);
+  const play = releasePlaybackLink(release,new URLSearchParams(location.search).get('via')==='share'?'share':'profile');
   if (!play || typeof release.title !== 'string' || !release.title.trim()) return;
   return { play, title: release.title.trim().slice(0,120), category: releaseLabels[String(release.table)], table: String(release.table), id: String(release.id) };
 }

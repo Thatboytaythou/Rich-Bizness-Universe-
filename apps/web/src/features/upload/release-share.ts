@@ -1,6 +1,8 @@
 // Use only a confirmed public playback route, never a storage URL or draft URL.
 export function releaseSharePayload(href: string, title: string): ShareData & {url:string} {
-  return { title, url: new URL(href, location.origin).href };
+  const url=new URL(href,location.origin);
+  url.searchParams.set('rb_from','share');
+  return {title,url:url.href};
 }
 
 // Call directly from the click, before awaiting anything, to retain user activation.

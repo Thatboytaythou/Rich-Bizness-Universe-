@@ -1,3 +1,4 @@
+import {createPlaybackStats} from '../../core/media/playback-stats';
 import {mediaUrl as safeUrl, playableItems} from './watch.media';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
@@ -100,6 +101,7 @@ export async function mount(): Promise<void> {
     url.searchParams.set('lane', lane);
     if (item) {
       url.searchParams.set('type', String(item.source_type));
+      if(url.searchParams.get('id')!==String(item.source_id)||url.searchParams.get('type')!==item.source_type)url.searchParams.delete('rb_from');
       url.searchParams.set('id', String(item.source_id));
     } else {
       url.searchParams.delete('type');
@@ -224,7 +226,9 @@ export async function mount(): Promise<void> {
     if (item) await action('end_session', item, { session_id: sessionId });
   };
 
+  const releaseStats=createPlaybackStats(event=>supabase.rpc('rb_record_release_playback',event),()=>!!userId&&isCurrent());
   const teardown = async (save = true) => {
+    releaseStats.dispose();
     if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
     if (player) {
       if (save) await sync(true);
@@ -270,6 +274,7 @@ export async function mount(): Promise<void> {
       heroEl.innerHTML = hero(item, liked.has(itemKey(item)), saved.has(itemKey(item)), Boolean(userId));
       detail.innerHTML = [['TITLE', `${item.title || 'Rich Cinema'} · ${item.section || 'watch'}`], ['CREATOR', item.creator_name || 'Rich Creator'], ['AUDIENCE', `${Number(item.view_count ?? 0).toLocaleString()} views`], ['PROGRESS', `${progressPercent(progress.get(itemKey(item)))}% watched · ${progress.get(itemKey(item))?.completed ? 'completed' : 'in progress'}`], ['LIBRARY', `${liked.has(itemKey(item)) ? 'liked' : 'not liked'} · ${saved.has(itemKey(item)) ? 'saved' : 'not saved'}`]].map(([label, value]) => `<div class="media-ultimate__row"><div><h5>${label}</h5><p>${esc(value)}</p></div></div>`).join('');
       player = q<HTMLVideoElement>('#watchPlayer');
+      if(item.source_type==='game_clip'||item.source_type==='podcast')releaseStats.bind(player,item.source_type==='game_clip'?'game_clips':'podcast_episodes',item.source_id);
       if (player) {
         player.disablePictureInPicture = true;
         player.disableRemotePlayback = true;

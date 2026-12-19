@@ -1,3 +1,4 @@
+import {createPlaybackStats} from '../../core/media/playback-stats';
 import {audioRoom} from '../../core/audio-room';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
@@ -56,6 +57,7 @@ export async function mount(): Promise<void> {
   const status = q<HTMLElement>('#musicStatus');
 
   let snapshot: Snapshot = {};
+  const releaseStats=createPlaybackStats(event=>supabase.rpc('rb_record_release_playback',event),()=>!!userId&&isCurrent());
   let active: Row | null = null;
   let catalogChannel: Channel | null = null;
   let commentChannel: Channel | null = null;
@@ -76,7 +78,7 @@ export async function mount(): Promise<void> {
     return rotation.flatMap(id=>{const track=byId.get(id);return track?[track]:[];});
   };
   const activeIndex = () => queue().findIndex((row) => String(row.id) === String(active?.id ?? ''));
-  const syncUrl = (trackId: string | null) => { if (!isCurrent()) return; const url = new URL(location.href); url.searchParams.delete('id'); if (trackId) url.searchParams.set('track', trackId); else url.searchParams.delete('track'); history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); };
+  const syncUrl = (trackId: string | null) => { if (!isCurrent()) return; const url = new URL(location.href); if((url.searchParams.get('track')??url.searchParams.get('id'))!==trackId)url.searchParams.delete('rb_from'); url.searchParams.delete('id'); if (trackId) url.searchParams.set('track', trackId); else url.searchParams.delete('track'); history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`); };
   const scheduleLoad = () => { clearTimeout(refreshTimer); refreshTimer = window.setTimeout(() => { if (isCurrent()) void load(active?.id ?? null); }, 160); };
 
   const renderCatalog = () => {
@@ -139,7 +141,7 @@ export async function mount(): Promise<void> {
 
   const openTrack = async (track: Row, shouldPlay = false) => {
     if (!isCurrent()) return;
-    const revision=++selection;rotationRequest++;if(active?.id!==track.id){audio.pause();countedTrack=null;player.hidden=true;}active = track;
+    const revision=++selection;rotationRequest++;if(active?.id!==track.id){releaseStats.dispose();audio.pause();countedTrack=null;player.hidden=true;}active = track;
     await load(track.id);
     if (!isCurrent()||revision!==selection||String(active?.id)!==String(track.id)) return;
     const state = snapshot.active_state ?? {};
@@ -150,6 +152,7 @@ export async function mount(): Promise<void> {
     q<HTMLElement>('#musicPlayerTitle').textContent = track.title || 'Untitled Track';
     q<HTMLElement>('#musicPlayerMeta').textContent = `${track.display_name || track.username || 'Rich Bizness Artist'} · ${track.genre || 'Music'}`;
     const source=safeMedia(track.audio_url||track.file_url);if(source!==audio.getAttribute('src')){audio.pause();if(source)audio.src=source;else{audio.removeAttribute('src');audio.load();}}
+    releaseStats.bind(source?audio:null,'music_tracks',track.id);
     q<HTMLButtonElement>('#musicPlayBtn').onclick = () => audio.paused ? void playActive() : audio.pause();playback();
     q<HTMLButtonElement>('#musicLikeBtn').onclick = async () => { if (!requireUser()||actions.has('like')) return;actions.add('like');try{await action('toggle_like',{track_id:track.id});if(isCurrent()&&String(active?.id)===String(track.id))await openTrack(track,false);}catch{setStatus('Like not confirmed.',true);}finally{actions.delete('like');} };
     q<HTMLButtonElement>('#musicRotationBtn').onclick = async () => { if (!requireUser()||actions.has('rotation')) return;actions.add('rotation');try{await action('toggle_rotation',{track_id:track.id});rotationRequest++;rotation=null;if(isCurrent()&&String(active?.id)===String(track.id))await openTrack(track,false);}catch{setStatus('Rotation not confirmed.',true);}finally{actions.delete('rotation');} };
@@ -184,7 +187,7 @@ export async function mount(): Promise<void> {
   if (userId) listenerChannel = supabase.channel(`music-listener:${mountEpoch}:${userId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'playlists', filter: `user_id=eq.${userId}` }, scheduleLoad).subscribe();
 
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
-  const cleanup = async () => { if (destroyed) return; destroyed = true;identity.dispose();selection++;window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover); clearTimeout(refreshTimer); clearTimeout(statusTimer); audio.pause(); audio.removeAttribute('src');audio.load(); if (catalogChannel) await supabase.removeChannel(catalogChannel); if (commentChannel) await supabase.removeChannel(commentChannel); if (listenerChannel) await supabase.removeChannel(listenerChannel); if (host.__rbPageCleanup === cleanup) host.__rbPageCleanup = null; };
+  const cleanup = async () => { if (destroyed) return; destroyed = true;releaseStats.dispose();identity.dispose();selection++;window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover); clearTimeout(refreshTimer); clearTimeout(statusTimer); audio.pause(); audio.removeAttribute('src');audio.load(); if (catalogChannel) await supabase.removeChannel(catalogChannel); if (commentChannel) await supabase.removeChannel(commentChannel); if (listenerChannel) await supabase.removeChannel(listenerChannel); if (host.__rbPageCleanup === cleanup) host.__rbPageCleanup = null; };
   host.__rbPageCleanup = cleanup;window.addEventListener('pagehide',()=>void cleanup(),{once:true});
 
   await load(requestedTrack);

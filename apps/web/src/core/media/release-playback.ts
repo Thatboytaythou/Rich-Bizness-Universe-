@@ -1,9 +1,9 @@
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export type Receipt = { table?: unknown; id?: unknown; status?: unknown };
-export function releasePlaybackLink(record?: Receipt) {
+export function releasePlaybackLink(record?: Receipt, from?:'following'|'discover'|'profile'|'share') {
   if (record?.status !== 'published' || !uuid(record.id)) return;
-  const id = encodeURIComponent(record.id);
+  const id = encodeURIComponent(record.id)+(from?'&rb_from='+from:'');
   switch (record.table) {
     case 'game_clips': return {href:'/watch.html?lane=gaming&type=game_clip&id='+id,label:'Watch clip'};
     case 'music_tracks': return {href:'/music.html?track='+id,label:'Open track'};

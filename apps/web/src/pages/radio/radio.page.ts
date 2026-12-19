@@ -1,3 +1,4 @@
+import {createPlaybackStats} from '../../core/media/playback-stats';
 import {audioRoom} from '../../core/audio-room';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
@@ -56,6 +57,7 @@ export async function mount(): Promise<void> {
 
   let snapshot: Snapshot = {};
   let stations: Row[] = [];
+  const releaseStats=createPlaybackStats(event=>supabase.rpc('rb_record_release_playback',event),()=>!!userId&&isCurrent());
   let active: Row | null = null;
   let sessionId: string | null = null;
   let sessionStartedAt = 0;
@@ -138,6 +140,7 @@ export async function mount(): Promise<void> {
     q<HTMLElement>('#radioPlayerTitle').textContent = active.station_name || 'Rich Radio';
     q<HTMLElement>('#radioPlayerMeta').textContent = `${active.is_live ? 'LIVE' : active.station_tag==='Recorded show' ? 'ON DEMAND' : 'RADIO'} · ${active.station_tag || active.genre || 'Rich Bizness'}`;
     if(source){if(audio.getAttribute('src')!==source)audio.src=source;}else if(audio.hasAttribute('src')){audio.pause();audio.removeAttribute('src');audio.load();}
+    releaseStats.bind(source&&active.is_live!==true?audio:null,'radio_stations',active.id);
     status.innerHTML = source ? `<strong>${active.is_live ? 'LIVE SIGNAL' : active.station_tag==='Recorded show' ? 'RECORDED SHOW READY' : 'STREAM READY'}</strong><br>${fmt(active.listener_count)} listeners · ${fmt(active.peak_listeners)} peak · ${fmt(active.play_count)} total connects` : 'STREAM URL NOT AVAILABLE';
     q<HTMLButtonElement>('#radioPlayBtn').onclick = () => void playActive();
     q<HTMLButtonElement>('#radioLikeBtn').onclick = async () => { if (!requireUser()) return; try { await action('toggle_like', { station_id: active!.id }); await load(active!.id); } catch (error) { setMessage(error instanceof Error ? error.message : 'Favorite failed.', true); } };
@@ -153,11 +156,12 @@ export async function mount(): Promise<void> {
   const selectStation = async (station: Row, shouldPlay = false) => {
     if (!isCurrent()) return;
     const selection=++selectionEpoch;
-    if (active && String(active.id) !== String(station.id)) { audio.pause(); await closeSession(); }
+    if (active && String(active.id) !== String(station.id)) { releaseStats.dispose();audio.pause(); await closeSession(); }
     if(!isCurrent()||selection!==selectionEpoch)return;
     active = station;
     autoplayAfterSelect = shouldPlay;
     const url = new URL(location.href);
+    if((url.searchParams.get('id')??url.searchParams.get('station'))!==String(station.id))url.searchParams.delete('rb_from');
     url.searchParams.set('id', String(station.id));
     url.searchParams.delete('station');
     history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
@@ -238,7 +242,7 @@ export async function mount(): Promise<void> {
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup = async () => {
     if (destroyed) return;
-    destroyed = true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);selectionEpoch++;commentEpoch++;
+    destroyed = true;releaseStats.dispose();identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);selectionEpoch++;commentEpoch++;
     window.clearTimeout(refreshTimer); window.clearTimeout(messageTimer);
     audio.pause(); audio.removeAttribute('src'); audio.load();
     await closeSession();

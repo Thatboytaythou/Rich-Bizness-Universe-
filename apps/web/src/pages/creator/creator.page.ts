@@ -140,9 +140,14 @@ export async function mount():Promise<void>{
   lifetime.signal.addEventListener('abort',stop,{once:true});
   const timer=window.setTimeout(stop,8000);
   try {
-   const {data,error}=await supabase.rpc('rb_audience_growth_snapshot',{}).abortSignal(ctrl.signal);
+   const [primary,playback]=await Promise.allSettled([
+    supabase.rpc('rb_audience_growth_snapshot',{}).abortSignal(ctrl.signal),
+    supabase.rpc('rb_release_playback_snapshot',{}).abortSignal(ctrl.signal),
+   ]);
+   if(!isCurrent()||primary.status!=='fulfilled')throw Error('Audience unavailable');
+   const {data,error}=primary.value;
    if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error('Audience unavailable');
-   audienceData=data;audienceState='ready';
+   audienceData={...data,playbackStats:playback.status==='fulfilled'&&!playback.value.error&&Array.isArray(playback.value.data)?playback.value.data:null};audienceState='ready';
   }catch{audienceState='error';}
   finally{
    clearTimeout(timer);lifetime.signal.removeEventListener('abort',stop);
