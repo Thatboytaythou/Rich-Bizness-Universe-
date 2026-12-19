@@ -109,6 +109,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
         let id;
         return {select(){return this;},eq(key,value){if(key==='id')id=value;return this;},async maybeSingle(){
           window.calls.push({name:table,args:{id}});
+          if(id==='da1e1b57-1fb0-4dbb-8969-48b9062eb702')return {data:{id,title:'First drop (renamed)',user_id:'host',clip_url:'/media/exact.webm'},error:null};
           return {data:id==='11111111-2222-4333-8444-555555555555'?{id,title:'Exact community clip',user_id:'host',clip_url:'/media/exact.webm'}:null,error:null};
         }};
       }
@@ -211,6 +212,20 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
  return {page,async close(){await page.evaluate(()=>window.__rbPageCleanup());await page.close();assert.deepEqual(unexpected,[]);}};
 }
 try{
+ for(const signedIn of [false,true]){
+   const firstDrop=await pageFor('watch',signedIn,'?lane=gaming&type=game_clip&id=da1e1b57-1fb0-4dbb-8969-48b9062eb702');
+   const playGame=firstDrop.page.getByRole('link',{name:'Play Portal Dash',exact:true});
+   await playGame.waitFor();
+   assert.equal(await playGame.getAttribute('href'),'/portal-dash');
+   assert.equal(await firstDrop.page.locator('#watchPlayer').getAttribute('src'),'https://offline.invalid/media/exact.webm');
+   assert.equal(await firstDrop.page.locator('#watchPlayBtn').count(),1);
+   if(!signedIn){
+     await playGame.click();
+     assert.equal(new URL(firstDrop.page.url()).pathname,'/portal-dash');
+     await firstDrop.page.close();
+   }else await firstDrop.close();
+ }
+ console.log('WATCH_PORTAL_DASH_CTA_PASS: exact share-link clip, known game route, guest and member controls remain.');
  const guest=await pageFor('watch',false,'?lane=live&type=live_recording&id=two');
  const p=guest.page;
  assert.equal(await p.locator('#watchRail [data-key]').count(),2);
@@ -915,6 +930,7 @@ try{
  const exactWatch=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=11111111-2222-4333-8444-555555555555');
  await exactWatch.page.route('**/media/exact.webm',route=>route.fulfill({contentType:'video/webm',body:Buffer.from(source)}));
  await exactWatch.page.locator('#watchHero').getByText('Exact community clip',{exact:true}).waitFor();
+ assert.equal(await exactWatch.page.getByRole('link',{name:'Play Portal Dash',exact:true}).count(),0);
  await exactWatch.page.locator('#watchPlayer').evaluate(video=>video.load());
  await exactWatch.page.locator('#watchPlayBtn').click();
  await exactWatch.page.waitForFunction(()=>document.querySelector('#watchPlayer').currentTime>.1);

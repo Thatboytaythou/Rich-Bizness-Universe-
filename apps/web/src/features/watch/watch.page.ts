@@ -1,3 +1,4 @@
+import {GAME_BY_SLUG} from '../../../../../packages/config/src/games';
 import {manageReleaseHref} from '../../core/media/release-playback';
 import {createPlaybackStats} from '../../core/media/playback-stats';
 import {mediaUrl as safeUrl, playableItems} from './watch.media';
@@ -15,6 +16,9 @@ type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | n
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
 const uuid = (value:unknown): value is string => typeof value==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+// This first-drop clip has no game metadata. Bind the link to its public release ID,
+// not its editable title (or to similarly named clips).
+const PORTAL_DASH_FIRST_DROP = 'da1e1b57-1fb0-4dbb-8969-48b9062eb702';
 const itemKey = (row: Row) => `${row.source_type}:${row.source_id}`;
 const progressPercent = (row: Row | undefined) => row && Number(row.duration_seconds) > 0 ? Math.min(100, Math.round(Number(row.position_seconds) / Number(row.duration_seconds) * 100)) : 0;
 export async function mount(): Promise<void> {
@@ -571,5 +575,10 @@ export async function mount(): Promise<void> {
 function hero(item: Row, isLiked: boolean, isSaved: boolean, signedIn: boolean, manage?:string) {
   const poster = safeUrl(item.thumbnail_url) || '/images/districts/watch.webp';
   const media = safeUrl(item.media_url);
-  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><p id="watchPlaybackStatus" class="watch-playback-status" role="status"></p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button><button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a>${manage?`<a class="media-ultimate__btn" data-manage-release href="${esc(manage)}">MANAGE RELEASE</a>`:''}</div></div>`;
+  const clipGame = item.source_type === 'game_clip' && item.source_id === PORTAL_DASH_FIRST_DROP
+    ? GAME_BY_SLUG['portal-dash'] : null;
+  const playGame = clipGame
+    ? `<a class="media-ultimate__btn" href="${esc(clipGame.route)}">Play ${esc(clipGame.title)}</a>`
+    : '';
+  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><p id="watchPlaybackStatus" class="watch-playback-status" role="status"></p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button>${playGame}<button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a>${manage?`<a class="media-ultimate__btn" data-manage-release href="${esc(manage)}">MANAGE RELEASE</a>`:''}</div></div>`;
 }
