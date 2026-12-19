@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
+import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -21,7 +22,7 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
-   if(game.slug==='vault-unlock'){
+   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
     await p.clock.install();
    }
    if(game.slug==='market-flip')await p.addInitScript(()=>{
@@ -417,7 +418,9 @@ try{
        assert.match(await p.locator('#alignment').textContent(),/Aligned/);
        await p.clock.runFor(1000);
        assert.match(await p.locator('#alignment').textContent(),/Aligned/,'timer must not reset the ring');
-       await press('[data-tool=jammer]');
+       // Freeze real time while asserting the five-second in-game window.
+       await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+100));
+       await p.locator('[data-tool=jammer]').dispatchEvent('click');
        assert.equal(await p.locator('#vault').getAttribute('data-jammed'),'true');
        const frozen=await p.locator('#alarm').textContent(), remaining=Number(await p.locator('#time').textContent());
        await p.clock.runFor(2500);
@@ -426,6 +429,7 @@ try{
        await p.clock.runFor(4000);
        assert.equal(await p.locator('#vault').getAttribute('data-jammed'),'false');
        assert.ok(parseInt(await p.locator('#alarm').textContent())>parseInt(frozen));
+       await p.clock.resume();
        await press('#submit');
        assert.equal(await p.locator('#round').textContent(),'2/5');
        assert.ok(Number((await p.locator('#score').textContent()).replaceAll(',',''))>0);
@@ -440,6 +444,10 @@ try{
          assert.equal(await p.evaluate(()=>localStorage.getItem('vu-best')),null);
        }
      }
+   }
+   if(['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
+     await testFighterGameplay(p,game.slug);
+     await testFighterTactics(p,game.slug);
    }
    const evidence=await p.evaluate(()=>({page:document.body.dataset.page,heading:document.querySelector('#app h1')?.textContent,controls:[...document.querySelectorAll('#app button,#app select,#app [role=button]')].filter(x=>x.getBoundingClientRect().width>0).length,canvas:[...document.querySelectorAll('#app canvas')].filter(c=>c.width>0&&c.height>0).length,overflow:document.documentElement.scrollWidth-innerWidth}));
    assert.equal(evidence.page,game.slug,'wrong game owner');assert.ok(evidence.heading?.trim(),'heading missing');assert.ok(evidence.controls>0||evidence.canvas>0,'game surface has no controls or canvas');assert.ok(evidence.overflow<=2,'mobile overflow '+evidence.overflow);assert.deepEqual(errors,[],'uncaught JavaScript error');
