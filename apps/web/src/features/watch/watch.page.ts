@@ -7,12 +7,14 @@ import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
 import { supabase } from '../../core/supabase/client';
 import '../../styles/broadcast-cinema-podcast.css';
 import './watch.css';
+import '../../core/media/edit-post.css';
 
 type Row = Record<string, any>;
 type Channel = ReturnType<typeof supabase.channel>;
 type CleanupHost = Window & { __rbPageCleanup?: (() => void | Promise<void>) | null };
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
+const uuid = (value:unknown): value is string => typeof value==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const itemKey = (row: Row) => `${row.source_type}:${row.source_id}`;
 const progressPercent = (row: Row | undefined) => row && Number(row.duration_seconds) > 0 ? Math.min(100, Math.round(Number(row.position_seconds) / Number(row.duration_seconds) * 100)) : 0;
 export async function mount(): Promise<void> {
@@ -33,6 +35,8 @@ export async function mount(): Promise<void> {
   let liked = new Set<string>();
   let saved = new Set<string>();
   let comments: Row[] = [];
+  let ownedComments = new Set<string>(), ownerEpoch = 0, commentWrite = false;
+  let commentRenderKey = '', commentRenderSource = '';
   let metrics: Row = {};
   const entryParams = new URLSearchParams(location.search);
   const replayType = entryParams.get('type');
@@ -111,19 +115,20 @@ export async function mount(): Promise<void> {
     history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   };
 
-  const apply = (data: unknown) => {
+  const apply = (data: unknown, refreshOwners = true) => {
     if (!isCurrent()) return;
     const snapshot = (data ?? {}) as Row;
     items = playableItems(snapshot.items);
     progress = new Map(((snapshot.progress ?? []) as Row[]).map((row) => [`${row.source_type}:${row.source_id}`, row]));
     liked = new Set(((snapshot.likes ?? []) as Row[]).map((row) => `${row.source_type}:${row.source_id}`));
     saved = new Set(((snapshot.watchlist ?? []) as Row[]).map((row) => `${row.source_type}:${row.source_id}`));
-    comments = (snapshot.comments ?? []) as Row[];
+    comments = Array.isArray(snapshot.comments) ? (snapshot.comments as Row[]).filter(c=>c&&typeof c==='object') : [];
     metrics = snapshot.metrics ?? {};
     if (active && !items.some((item) => itemKey(item) === itemKey(active!))) {
       active = null;
-      comments = [];
+      comments = [];ownedComments.clear();ownerEpoch++;closeCommentEditor();
     }
+    if(refreshOwners)void refreshCommentOwnership();
   };
 
   root.innerHTML = `<main class="media-ultimate watch-universe"><div class="media-ultimate__wrap">
@@ -133,9 +138,12 @@ export async function mount(): Promise<void> {
     <section class="media-ultimate__metrics"><article><small>GLOBAL LIBRARY</small><strong id="watchLibraryCount">0</strong></article><article><small>CONTINUE WATCHING</small><strong id="watchContinueCount">0</strong></article><article><small>MY LIST</small><strong id="watchSavedCount">0</strong></article><article><small>COMPLETED</small><strong id="watchCompletedCount">0</strong></article></section>
     <nav class="media-ultimate__tabs">${[['featured','FEATURED'],['continue','CONTINUE'],['live','LIVE REPLAYS'],['podcast','PODCAST'],['gaming','GAMING'],['sports','SPORTS'],['feed','CREATOR FEED'],['saved','MY LIST']].map(([value,label])=>`<button class="${lane===value?'active':''}" data-lane="${value}">${label}</button>`).join('')}</nav>
     <section class="media-ultimate__section"><header><div><h3 id="watchLaneTitle">WE 🔥 📺</h3><p>Finished video only: live replays, video podcasts, creator films, game clips and sports replays.</p></div></header><div id="watchRail" class="cinema-rail"></div></section>
-    <section class="media-ultimate__split"><article class="media-ultimate__panel"><header><h4>NOW WATCHING INTELLIGENCE</h4></header><div id="watchDetail" class="media-ultimate__list"></div></article><article class="media-ultimate__panel"><header><h4>RICH REACTIONS</h4></header><div id="watchComments" class="media-ultimate__chat"><div class="media-ultimate__empty">Choose a video.</div></div><form id="watchCommentForm" class="media-ultimate__form"><input id="watchCommentInput" maxlength="2000" placeholder="React to this drop..." ${user?'':'disabled'}><button class="media-ultimate__btn primary">${user?'POST':'TAP IN'}</button></form></article></section>
+    <section class="media-ultimate__split"><article class="media-ultimate__panel"><header><h4>NOW WATCHING INTELLIGENCE</h4></header><div id="watchDetail" class="media-ultimate__list"></div></article><article class="media-ultimate__panel"><header><h4>RICH REACTIONS</h4></header><div id="watchComments" class="media-ultimate__chat"><div class="media-ultimate__empty">Choose a video.</div></div><p id="watchCommentStatus" class="watch-comment-status" role="status"></p><form id="watchCommentForm" class="media-ultimate__form"><input id="watchCommentInput" maxlength="2000" placeholder="React to this drop..." ${user?'':'disabled'}><button class="media-ultimate__btn primary">${user?'POST':'TAP IN'}</button></form></article></section>
     <section class="media-ultimate__section"><header><div><h3>Because You Watch</h3><p>More finished video from the sections and creators already in your history.</p></div></header><div id="recommendGrid" class="media-ultimate__grid"></div></section>
-  </div></main>`;
+  </div></main><dialog id="watchCommentEditor" class="rb-post-editor" aria-label="Edit comment"><form>
+    <h2>Edit comment</h2><label>Comment text<textarea maxlength="2000" rows="4"></textarea></label>
+    <p role="status"></p><div><button type="button">Cancel</button><button type="submit">Save comment</button></div>
+  </form></dialog>`;
 
   const rail = q<HTMLElement>('#watchRail');
   const detail = q<HTMLElement>('#watchDetail');
@@ -180,17 +188,122 @@ export async function mount(): Promise<void> {
     q<HTMLElement>('#watchCompletedCount').textContent = String(metrics.completed_count ?? [...progress.values()].filter((row) => row.completed).length);
   };
 
+  const commentStatus = q<HTMLElement>('#watchCommentStatus');
+  const commentDialog = q<HTMLDialogElement>('#watchCommentEditor');
+  const editForm = commentDialog.querySelector('form')!;
+  const editField = editForm.querySelector('textarea')!;
+  const editStatus = editForm.querySelector<HTMLElement>('[role=status]')!;
+  const editCancel = editForm.querySelector<HTMLButtonElement>('[type=button]')!;
+  const editSave = editForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  let editContext: {item:Row; comment:Row; trigger:HTMLButtonElement} | undefined;
+  const closeCommentEditor = () => { if (!commentWrite && commentDialog.open) commentDialog.close(); };
+  editCancel.onclick = closeCommentEditor;
+  commentDialog.addEventListener('cancel',event=>{event.preventDefault();closeCommentEditor();});
+  commentDialog.addEventListener('close',()=>{
+    if(commentDialog.open)return;
+    const old=editContext;editContext=undefined;
+    if(old&&isCurrent()&&old.trigger.isConnected)old.trigger.focus({preventScroll:true});
+  });
+
+  async function refreshCommentOwnership(){
+    const epoch=++ownerEpoch, source=active;
+    if(!userId||!source||!uuid(source.source_id))return;
+    const ids=[...new Set(comments.map(c=>c.id).filter(uuid))];
+    const chunks=Array.from({length:Math.ceil(ids.length/200)},(_,index)=>ids.slice(index*200,index*200+200));
+    try {
+      const result=await Promise.all(chunks.map(ids=>supabase.rpc('rb_watch_owned_comment_ids_v1',{
+        p_source_type:String(source.source_type),p_source_id:String(source.source_id),p_ids:ids
+      })));
+      if(!isCurrent()||epoch!==ownerEpoch||active!==source)return;
+      const allowed=new Set(ids);
+      ownedComments=new Set(result.flatMap(r=>!r.error&&Array.isArray(r.data)?r.data.filter(id=>allowed.has(id)):[]));
+      renderComments();
+    }catch{
+      if(isCurrent()&&epoch===ownerEpoch&&active===source){ownedComments.clear();renderComments();}
+    }
+  }
+
+  async function mutateComment(mode:'edit'|'delete',source:Row,comment:Row,body:string|null){
+    if(!isCurrent()||switching||commentWrite||!userId||active!==source||!uuid(comment.id)||!ownedComments.has(comment.id)||!uuid(source.source_id)||typeof comment.body!=='string')return;
+    const id=comment.id, feedback=mode==='edit'?editStatus:commentStatus;
+    commentWrite=true;editCancel.disabled=editSave.disabled=editField.disabled=true;
+    feedback.textContent=mode==='edit'?'Saving…':'Deleting…';
+    renderComments();
+    let confirmed=false;
+    try{
+      const {data,error}=await supabase.rpc('rb_watch_manage_comment_v1',{
+        p_action:mode,p_source_type:String(source.source_type),p_source_id:source.source_id,
+        p_comment_id:id,p_expected_body:comment.body,p_body:body
+      });
+      if(!isCurrent()||active!==source)return;
+      if(error?.code==='40001'){
+        feedback.textContent=mode==='edit'?'This comment changed or is unavailable. Copy your draft before closing.':'Comment changed or is unavailable. Refresh before trying again.';
+        return;
+      }
+      const result=data as {id?:unknown;action?:unknown;body?:unknown}|null;
+      if(error||result?.id!==id||result.action!==mode||result.body!==body)throw Error('Unconfirmed comment change');
+      requestEpoch++;ownerEpoch++;
+      comments=mode==='edit'?comments.map(c=>c.id===id?{...c,body}:c):comments.filter(c=>c.id!==id);
+      if(mode==='delete')ownedComments.delete(id);
+      confirmed=true;
+    }catch{
+      if(isCurrent()&&active===source)feedback.textContent=mode==='edit'?'Save not confirmed. Your draft is still here.':'Delete not confirmed. Refresh before trying again.';
+    }finally{
+      commentWrite=false;editCancel.disabled=editSave.disabled=editField.disabled=false;
+      if(isCurrent())renderComments();
+    }
+    if(confirmed&&isCurrent()&&active===source){
+      if(mode==='edit')closeCommentEditor();
+      commentStatus.textContent=mode==='edit'?'Comment updated.':'Comment deleted.';
+      (commentsEl.querySelector<HTMLButtonElement>('[data-comment-id="'+id+'"] [data-edit-comment]')??q<HTMLInputElement>('#watchCommentInput')).focus({preventScroll:true});
+      void load(source);
+    }
+  }
+
+  editForm.onsubmit=event=>{
+    event.preventDefault();
+    const context=editContext,body=editField.value.trim();
+    if(!context||!commentDialog.open)return;
+    if(!body||body.length>2000){editStatus.textContent='Enter a comment between 1 and 2,000 characters.';return;}
+    if(body===context.comment.body){closeCommentEditor();return;}
+    void mutateComment('edit',context.item,context.comment,body);
+  };
+
   const renderComments = () => {
     if (!isCurrent()) return;
+    const source=active?itemKey(active):'';
+    const visibleComments=active?comments:[];
+    const key=JSON.stringify([source,commentWrite,visibleComments.map(c=>[c.id,c.body,c.display_name,c.username,c.created_at,ownedComments.has(c.id)])]);
+    if(key===commentRenderKey)return;
+    const follow=commentRenderSource!==source||commentsEl.scrollHeight-commentsEl.clientHeight-commentsEl.scrollTop<24;
+    commentRenderSource=source;commentRenderKey=key;
+    const top=commentsEl.scrollTop;
     if (!userId) {
       commentsEl.innerHTML = '<div class="media-ultimate__empty">Tap In to read and post comments.</div>';
       return;
     }
-    commentsEl.innerHTML = comments.length
-      ? comments.map((comment) => `<article><p>${esc(comment.body)}</p><small>${esc(comment.display_name || comment.username || 'Rich Viewer')} · ${new Date(comment.created_at).toLocaleString()}</small></article>`).join('')
-      : '<div class="media-ultimate__empty">Start the conversation.</div>';
-    commentsEl.scrollTop = commentsEl.scrollHeight;
+    commentsEl.innerHTML = visibleComments.length
+      ? visibleComments.map(c=>{
+          const own=uuid(c.id)&&ownedComments.has(c.id)&&typeof c.body==='string';
+          return `<article data-comment-id="${esc(c.id)}"><p>${esc(c.body)}</p><small>${esc(c.display_name||c.username||'Rich Viewer')} · ${new Date(c.created_at).toLocaleString()}</small>${own?`<div class="watch-comment-actions"><button type="button" data-edit-comment ${commentWrite?'disabled':''}>Edit comment</button><button type="button" data-delete-comment ${commentWrite?'disabled':''}>Delete comment</button></div>`:''}</article>`;
+        }).join('')
+      : `<div class="media-ultimate__empty">${active?'Start the conversation.':'Choose a video.'}</div>`;
+    commentsEl.scrollTop=follow?commentsEl.scrollHeight:top;
   };
+  commentsEl.addEventListener('click',event=>{
+    const button=(event.target as Element|null)?.closest<HTMLButtonElement>('button[data-edit-comment],button[data-delete-comment]');
+    const id=button?.closest<HTMLElement>('[data-comment-id]')?.dataset.commentId;
+    const comment=comments.find(c=>c.id===id),source=active;
+    if(!isCurrent()||switching||!button||!source||!comment||!id||!ownedComments.has(id)||commentWrite)return;
+    if(button.hasAttribute('data-edit-comment')){
+      if(commentDialog.open)return;
+      editContext={item:source,comment,trigger:button};
+      editField.value=String(comment.body);editStatus.textContent='';
+      commentDialog.showModal();editField.focus();
+    }else if(window.confirm('Delete your comment? This can’t be undone.')){
+      void mutateComment('delete',source,comment,null);
+    }
+  });
 
   const render = () => {
     if (!isCurrent()) return;
@@ -260,16 +373,21 @@ export async function mount(): Promise<void> {
     try {
       await teardown(savePrevious);
       if (!isCurrent()) return;
+      if(active!==item){
+        ownerEpoch++;ownedComments.clear();comments=[];commentStatus.textContent='';
+        closeCommentEditor();
+      }
       active = item;
       setWatchUrl(item);
       if (userId && refreshComments) {
         const epoch = ++requestEpoch;
         const { data, error } = await readCatalog(item);
         if(!isCurrent()||epoch!==requestEpoch)return;if(error){active=null;heroEl.innerHTML='<div class="media-ultimate__empty">Video connection unavailable. Select a video to retry.</div>';return;}
-        apply(data);
+        apply(data,false);
         const updated = items.find(candidate => itemKey(candidate) === itemKey(item));
         if (!active || !updated) {heroEl.innerHTML=unavailable(item.source_type === 'live_recording');detail.replaceChildren();render();return;}
         active = item = updated;
+        void refreshCommentOwnership();
       }
       if (!isCurrent()) return;
       const kind=item.source_type==='game_clip'?'gaming':item.source_type==='podcast'?'podcast':null;
@@ -382,7 +500,7 @@ export async function mount(): Promise<void> {
       void teardown(true).then(() => {
         if (!isCurrent() || epoch !== requestEpoch) return;
         active = null;
-        comments = [];
+        comments = [];ownedComments.clear();ownerEpoch++;commentStatus.textContent='';closeCommentEditor();
         detail.replaceChildren();
         if (interactionChannel) void supabase.removeChannel(interactionChannel);
         interactionChannel = null;
@@ -401,14 +519,14 @@ export async function mount(): Promise<void> {
     if (!body) return;
     const submit = event.submitter as HTMLButtonElement | null;
     commentBusy=true;const selected=active;if (submit) submit.disabled = true;
-    try { const { error } = await action('comment', selected, { body }); if (error) throw error; if(isCurrent()&&active===selected){input.value = ''; await load(selected);} }catch{if(isCurrent())detail.textContent='Comment delivery not confirmed. Please check before retrying.';}
+    try { const { error } = await action('comment', selected, { body }); if (error) throw error; if(isCurrent()&&active===selected){input.value = ''; await load(selected);} }catch{if(isCurrent()&&active===selected)commentStatus.textContent='Comment delivery not confirmed. Please check before retrying.';}
     finally {commentBusy=false; if (submit) submit.disabled = false; }
   };
 
   const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')void load(active);};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
   const cleanup = async () => {
     if (disposed) return;
-    disposed = true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
+    disposed = true;ownerEpoch++;if(commentDialog.open)commentDialog.close();identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);
     requestEpoch++;
     queued = false;
     await teardown(true);

@@ -14,3 +14,9 @@
 
 .watch-playback-status:empty{display:none}
 .watch-playback-status:not(:empty){color:#ffe7a8}
+
+.watch-comment-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.watch-comment-actions button{min-height:44px;border-radius:8px;border:1px solid #617c6c;background:#102019;color:#f4f1e0;padding:4px 10px;font:inherit}
+.watch-comment-actions button:disabled{opacity:.6}
+.watch-comment-status{color:#e0e9df;overflow-wrap:anywhere}
+.watch-comment-status:empty{display:none}

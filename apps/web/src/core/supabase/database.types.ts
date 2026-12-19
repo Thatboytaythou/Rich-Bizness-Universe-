@@ -127,6 +127,8 @@ export type Database = {
       rb_creator_media_capability_v1: { Args: Record<string, never>; Returns: boolean };
       rb_publish_creator_media_v1: { Args: { p_route_key: string; p_title: string; p_description: string; p_file_path: string; p_mime_type: string; p_file_size: number }; Returns: Json };
       rb_upload_snapshot: { Args: { p_limit?: number }; Returns: Json };
+      rb_watch_owned_comment_ids_v1: { Args: { p_source_type: string; p_source_id: string; p_ids: string[] }; Returns: string[] };
+      rb_watch_manage_comment_v1: { Args: { p_action: 'edit' | 'delete'; p_source_type: string; p_source_id: string; p_comment_id: string; p_expected_body: string; p_body: string | null }; Returns: Json };
       rb_watch_action: { Args: { p_action: string; p_source_type: string; p_source_id: string; p_payload?: Json }; Returns: Json };
       rb_watch_snapshot: { Args: { p_source_type?: string | null; p_source_id?: string | null }; Returns: Json };
       rb_apply_xp_queue_row: { Args: { p_queue_id: string }; Returns: Json };

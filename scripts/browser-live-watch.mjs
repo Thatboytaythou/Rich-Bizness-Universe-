@@ -83,6 +83,11 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
    const replay={source_type:'live_recording',source_id:'one',section:'live',title:'First',media_url:'/media/one.webm'};
    window.items=[replay,replay,{...replay,source_id:'two',media_url:'/media/two.webm'},
      {...replay,source_id:'bad',media_url:'javascript:void(0)'},{...replay,source_id:'empty',media_url:' '}];
+   const controlled=location.search.includes('commentControls');
+   const videoId='11111111-1111-4111-8111-111111111111';
+   const ownId='22222222-2222-4222-8222-222222222222', otherId='33333333-3333-4333-8333-333333333333';
+   if(controlled)window.items=[{...replay,source_id:videoId,media_url:'/media/comment.webm'}];
+   window.watchComments=[{id:ownId,body:'Own comment',display_name:'Fixture',created_at:'2026-12-18T01:00:00Z'},{id:otherId,body:'Another viewer',display_name:'Guest',created_at:'2026-12-18T01:01:00Z'}];
    window.calls=[];window.tracks=[];
    const audioHints=[];
    let audioType='auto';
@@ -159,7 +164,18 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
           break;
         }
         case 'rb_watch_feed':data=window.items;break;
-        case 'rb_watch_snapshot':data={items:window.items,comments:[{body:'Member comment'}]};break;
+        case 'rb_watch_snapshot':data={items:window.items,comments:controlled?(args.p_source_id===videoId?window.watchComments.map(c=>({...c})):[]):[{body:'Member comment'}]};break;
+        case 'rb_watch_owned_comment_ids_v1':
+          if(window.commentMigrationMissing)return Promise.resolve({error:{code:'PGRST202'}});
+          data=controlled&&owner==='host'&&args.p_source_id===videoId&&args.p_ids.includes(ownId)&&window.watchComments.some(c=>c.id===ownId)?[ownId]:[];break;
+        case 'rb_watch_manage_comment_v1': {
+          const c=window.watchComments.find(c=>owner==='host'&&args.p_comment_id===ownId&&c.id===ownId&&c.body===args.p_expected_body);
+          if(!c||args.p_source_type!=='live_recording'||args.p_source_id!==videoId||window.commentConflict)
+            return Promise.resolve({error:{code:'40001'}});
+          if(args.p_action==='edit')c.body=args.p_body;
+          else window.watchComments=window.watchComments.filter(comment=>comment.id!==c.id);
+          data={id:c.id,action:args.p_action,body:args.p_body};break;
+        }
         case 'rb_watch_action':data={active:true};break;
         case 'rb_live_snapshot':data={live:[],metrics:{live_count:3,viewer_count:8,member_count:2}};break;
         case 'rb_go_live_bootstrap':data={categories:[],active_stream:location.hash==='#already-live'?stream:null};break;
@@ -184,6 +200,10 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
      ? Promise.resolve(Response.json({ok:true,role:'host',url:'wss://offline.invalid',token:'fixture',roomName:'fixture'}))
      : fetch(url,opts);
  },{signedIn,owner});
+ if(kind==='watch'){
+   await page.addStyleTag({path:'apps/web/src/features/watch/watch.css'});
+   await page.addStyleTag({path:'apps/web/src/core/media/edit-post.css'});
+ }
  if(kind==='live')await page.addStyleTag({path:'apps/web/src/styles/live-studio.css'});
  if(kind==='upload')await page.addStyleTag({path:'apps/web/src/features/upload/upload.css'});
  await page.addScriptTag({content:output.outputFiles[0].text});
@@ -229,6 +249,47 @@ try{
  assert.ok(await member.page.locator('#watchComments').innerText().then(x=>x.includes('Member comment')));
  assert.deepEqual(await member.page.evaluate(()=>window.calls.map(x=>x.name)),['rb_watch_snapshot','rb_watch_snapshot','rb_watch_action']);
  await member.close();
+ const watchEdit=await pageFor('watch',true,'?commentControls=on');
+ const w=watchEdit.page;
+ await w.route('**/media/comment.webm',route=>route.fulfill({contentType:'video/webm',body:retryMedia}));
+ await w.locator('#watchPlayBtn').click();
+ await w.waitForFunction(()=>document.querySelector('#watchPlayer')?.videoWidth===32);
+ await w.evaluate(()=>{window.currentWatchPlayer=document.querySelector('#watchPlayer');});
+ await w.getByRole('button',{name:'Edit comment',exact:true}).click();
+ const commentEditor=w.getByRole('dialog',{name:'Edit comment'});
+ await commentEditor.getByLabel('Comment text').fill('Draft on Watch');
+ await commentEditor.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.equal(await w.evaluate(()=>window.calls.filter(c=>c.name==='rb_watch_manage_comment_v1').length),0);
+ await w.getByRole('button',{name:'Edit comment',exact:true}).click();
+ await commentEditor.getByLabel('Comment text').fill('New <comment>');
+ await w.evaluate(()=>{window.commentConflict=true;window.refresh();});
+ await w.waitForFunction(()=>window.calls.filter(c=>c.name==='rb_watch_owned_comment_ids_v1').length>=2);
+ assert.equal(await commentEditor.getByLabel('Comment text').inputValue(),'New <comment>');
+ await commentEditor.getByRole('button',{name:'Save comment'}).click();
+ await commentEditor.getByText(/This comment changed/).waitFor();
+ assert.equal(await commentEditor.getByLabel('Comment text').inputValue(),'New <comment>');
+ await w.evaluate(()=>{window.commentConflict=false;});
+ await commentEditor.getByRole('button',{name:'Save comment'}).click();
+ await w.getByText('New <comment>',{exact:true}).waitFor();
+ await w.getByText('Comment updated.',{exact:true}).waitFor();
+ assert.equal(await w.getByRole('button',{name:'Delete comment',exact:true}).count(),1);
+ w.once('dialog',d=>d.dismiss());
+ await w.getByRole('button',{name:'Delete comment',exact:true}).click();
+ assert.equal(await w.evaluate(()=>window.calls.filter(c=>c.args?.p_action==='delete').length),0);
+ w.once('dialog',d=>d.accept());
+ await w.getByRole('button',{name:'Delete comment',exact:true}).click();
+ await w.getByText('Comment deleted.',{exact:true}).waitFor();
+ assert.equal(await w.getByText('New <comment>',{exact:true}).count(),0);
+ assert.match(await w.locator('#watchComments').innerText(),/Another viewer/);
+ assert.ok(await w.evaluate(()=>window.currentWatchPlayer===document.querySelector('#watchPlayer')));
+ await watchEdit.close();
+ const nonowner=await pageFor('watch',true,'?commentControls=on',undefined,'visitor');
+ await nonowner.page.getByText('Own comment',{exact:true}).waitFor();
+ assert.equal(await nonowner.page.getByRole('button',{name:'Edit comment',exact:true}).count(),0);
+ assert.equal(await nonowner.page.getByRole('button',{name:'Delete comment',exact:true}).count(),0);
+ await nonowner.close();
+ console.log('WATCH_COMMENT_CONTROLS_PASS: owner-only, drafts retained during refresh, confirm/cancel, exact save/delete, unchanged player.');
+
  const roomId='11111111-2222-4333-8444-555555555555';
  const visitor=await pageFor('live',false,'?stream='+roomId);
  assert.equal(await visitor.page.locator('#buyAccessBtn').count(),0);
