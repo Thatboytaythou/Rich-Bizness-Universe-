@@ -104,7 +104,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
         let id;
         return {select(){return this;},eq(key,value){if(key==='id')id=value;return this;},async maybeSingle(){
           window.calls.push({name:table,args:{id}});
-          return {data:id==='11111111-2222-4333-8444-555555555555'?{id,title:'Exact community clip',clip_url:'/media/exact.webm'}:null,error:null};
+          return {data:id==='11111111-2222-4333-8444-555555555555'?{id,title:'Exact community clip',user_id:'host',clip_url:'/media/exact.webm'}:null,error:null};
         }};
       }
       if(table==='live_streams'){
@@ -859,7 +859,13 @@ try{
  await exactWatch.page.waitForFunction(()=>document.querySelector('#watchPlayer').currentTime>.1);
  assert.deepEqual(await exactWatch.page.evaluate(()=>window.calls.filter(x=>x.name==='game_clips').map(x=>x.args.id)),['11111111-2222-4333-8444-555555555555']);
  assert.deepEqual(await exactWatch.page.evaluate(()=>window.transfers),[]);
+
+ assert.equal(await exactWatch.page.locator('[data-manage-release]').count(),0);
  await exactWatch.close();
+ const ownedWatch=await pageFor('watch',true,'?lane=gaming&type=game_clip&id=11111111-2222-4333-8444-555555555555');
+ await ownedWatch.page.getByRole('link',{name:'MANAGE RELEASE',exact:true}).waitFor();
+ assert.equal(await ownedWatch.page.locator('[data-manage-release]').getAttribute('href'),'/upload.html?view=releases&manage_kind=gaming&manage_release=11111111-2222-4333-8444-555555555555');
+ await ownedWatch.close();
  const unknownClip=await pageFor('watch',false,'?lane=gaming&type=game_clip&id=99999999-2222-4333-8444-555555555555');
  assert.equal(await unknownClip.page.locator('#watchPlayer').count(),0);
  await unknownClip.close();

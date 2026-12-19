@@ -31,6 +31,19 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
   const previous = panel.querySelector<HTMLButtonElement>('#releasePrevious')!;
   const copyBox = panel.querySelector<HTMLDivElement>('#releaseCopyFallback')!;
   const copyInput = panel.querySelector<HTMLInputElement>('#releaseCopyUrl')!;
+  const params=new URLSearchParams(location.search);
+  const managedKind=keys.find(key=>key===params.get('manage_kind'));
+  const managedId=params.get('manage_release');
+  let managed=managedKind&&uuid(managedId)?{kind:managedKind,id:managedId}:null;
+  const all=document.createElement('button');all.textContent='Back to all releases';
+  all.type='button';all.className=refresh.className;all.hidden=!managed;
+  refresh.after(all);
+  const clearManaged=()=>{
+    if(!managed)return;
+    managed=null;all.hidden=true;
+    const url=new URL(location.href);url.searchParams.delete('manage_kind');url.searchParams.delete('manage_release');
+    history.replaceState({},'',url);
+  };
   const clearCopy = () => { copyBox.hidden = true; copyInput.value = ''; };
   let page = 0, hasMore = false, request: AbortController | undefined;
   let writing = false;
@@ -245,7 +258,8 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     request?.abort();
     const run = new AbortController(); request = run;
     const valid = () => request === run && !run.signal.aborted && active();
-    const requestedKind = keys.find(key => key === filter.value);
+    const exact=managed;
+    const requestedKind = exact?.kind??keys.find(key => key === filter.value);
     const selectedKinds = requestedKind ? [requestedKind] : keys;
     const routes = selectedKinds.flatMap(key => [...kinds[key].routes]);
     closeEditor(); clearCopy(); featuredControls.hidden = true; featuredSelection = undefined; listing.replaceChildren(); notice.textContent = 'Loading your releases…';
@@ -256,14 +270,18 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       const featured = Promise.resolve().then(()=>client.rpc('rb_my_featured_release',{}).abortSignal(run.signal))
         .then(({data,error})=>error ? undefined : featureState(data)).catch(()=>undefined);
       const capability = Promise.resolve().then(()=>client.rpc('rb_release_edit_capability_v1',{})).then(({data,error})=>!error && data===true).catch(()=>false);
-      const {data,error} = await client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record')
+      let historyQuery=client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record')
         .eq('user_id',user).eq('metadata->>publisher','creator-media-v1').in('route_key',routes)
-        .order('created_at',{ascending:false}).order('id',{ascending:false})
-        .range(page*pageSize,(page+1)*pageSize).abortSignal(run.signal);
+        .order('created_at',{ascending:false}).order('id',{ascending:false});
+      if(exact)historyQuery=historyQuery.eq('published_record->>table',kinds[exact.kind].table)
+        .eq('published_record->>id',exact.id).eq('published_record->>status','published');
+      const {data,error}=await historyQuery.range(exact?0:page*pageSize,exact?1:(page+1)*pageSize).abortSignal(run.signal);
       if (!valid()) return;
       if (error || !Array.isArray(data)) throw new Error('Release history unavailable');
-      const rows = (data as Upload[]).filter(row => row.user_id === user && uuid(row.id));
-      hasMore = data.length > pageSize;
+      const rows = (data as Upload[]).filter(row => row.user_id === user && uuid(row.id)
+        && (!exact||(row.published_record?.table===kinds[exact.kind].table&&row.published_record?.id===exact.id)));
+      if(exact&&rows.length!==1){notice.textContent="This release isn’t available to manage from this account.";return;}
+      hasMore = !exact&&data.length > pageSize;
       const releases: Release[] = rows.slice(0,pageSize).flatMap(row => {
         const kind = selectedKinds.find(key => (kinds[key].routes as readonly string[]).includes(row.route_key));
         return kind ? [{row,kind,status:'unavailable'}] : [];
@@ -303,6 +321,11 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       if (!valid()) return;
       featuredSelection = pick;
       render(releases,canEdit);
+      if(exact){
+        const editor=listing.querySelector<HTMLButtonElement>('button[aria-label^="Edit details for "]');
+        notice.textContent=editor?'Editing this release. Nothing changes until you save.':'Editing isn’t available for this release right now.';
+        editor?.click();return;
+      }
       notice.textContent = releases.length ? (page ? 'Page '+(page+1)+' · Newest first' : 'Newest first') :
         page ? 'No more releases on this page. Go back or refresh.' :
           requestedKind ? 'No '+kinds[requestedKind].label.toLowerCase()+' releases here yet.' : 'No releases yet. Music, podcasts, recorded radio and gameplay clips published through Upload will appear here.';
@@ -315,7 +338,8 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       }
     }
   }
-  filter.addEventListener('change',()=>{page=0; void load();},{signal});
+  all.addEventListener('click',()=>{clearManaged();filter.value='';page=0;void load();},{signal});
+  filter.addEventListener('change',()=>{clearManaged();page=0; void load();},{signal});
   refresh.addEventListener('click',()=>{page=0; void load();},{signal});
   previous.addEventListener('click',()=>{if (page>0) {page--; void load();}},{signal});
   next.addEventListener('click',()=>{if (hasMore) {page++; void load();}},{signal});

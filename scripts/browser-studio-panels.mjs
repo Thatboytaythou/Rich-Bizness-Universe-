@@ -174,18 +174,20 @@ try{
     }
    };`;
   const playbackStats=ts.transpileModule(readFileSync('apps/web/src/core/media/playback-stats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+  const managePlayback=ts.transpileModule(readFileSync('apps/web/src/core/media/release-playback.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
   const guestRoom=ts.transpileModule(readFileSync('apps/web/src/core/audio-room.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'');
   for(const room of ['music','podcast','radio']){
    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const src=ts.transpileModule(readFileSync('apps/web/src/pages/'+room+'/'+room+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>specifier.endsWith('/audio-room')?"from '/guest-room.js'":specifier.endsWith('/playback-stats')?"from '/playback-stats.js'":"from '/mock'");
+     .replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>specifier.endsWith('/audio-room')?"from '/guest-room.js'":specifier.endsWith('/playback-stats')?"from '/playback-stats.js'":specifier.endsWith('/release-playback')?"from '/manage-playback.js'":"from '/mock'");
    const css=['styles/audio-room.css','styles/rich-sound.css',...(room==='podcast'?['pages/podcast/podcast-sound.css']:[])].map(path=>readFileSync('apps/web/src/'+path,'utf8')).join('\n');
    await page.route('**/*',route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!=='http://localhost')return route.abort();
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#030b10;color:white;font-family:system-ui}'+css+'</style><div id="app" data-page-owner="rich-bizness-'+room+'-v4" data-page-epoch="1"></div>'});
     if(path==='/mock'||path==='/app.js')return route.fulfill({contentType:'text/javascript',body:path==='/mock'?audioMock:src});
+    if(path==='/manage-playback.js')return route.fulfill({contentType:'text/javascript',body:managePlayback});
     if(path==='/playback-stats.js')return route.fulfill({contentType:'text/javascript',body:playbackStats});
     if(path==='/guest-room.js')return route.fulfill({contentType:'text/javascript',body:guestRoom});
     if(path==='/fixture.webm')return route.fulfill({contentType:'video/webm',body:sampleVideo});
@@ -586,6 +588,28 @@ try{
      await page.getByText(/^No releases yet/).waitFor();
      await page.getByRole('button',{name:'Create a release',exact:true}).click();
      console.log('MY_RELEASES_PASS: ownership, four exact play targets, unavailable records, copy fallback, paging, filter, retry, mobile layout and preserved editor');
+     await page.addInitScript(()=>{
+       const owner='isolated',catalog='11111111-2222-4333-8444-555555555555',upload='11111111-2222-4333-8444-555555555556';
+       const mine={id:upload,user_id:owner,title:'Owner exact clip',route_key:'game-clips',visibility:'public',metadata:{publisher:'creator-media-v1'},published_record:{table:'game_clips',id:catalog,status:'published'}};
+       window.releaseRows=[...Array.from({length:17},(_,i)=>({...mine,id:upload.slice(0,-2)+i.toString().padStart(2,'0'),title:'More recent',published_record:null})),mine];
+       window.releaseCatalog={game_clips:[{id:catalog,user_id:owner,title:'Owner exact clip',caption:'Original caption',metadata:{upload_id:upload}}]};
+       window.editEnabled=true;window.editAttempts=[];
+     });
+     await page.goto('http://localhost/?view=releases&manage_kind=gaming&manage_release=11111111-2222-4333-8444-555555555555');
+     await page.evaluate(async()=>{await (await import('/app.js')).mount();});
+     const quick=page.getByRole('form',{name:'Edit details for Owner exact clip'});
+     await quick.waitFor();assert.equal(await quick.getByLabel('Title',{exact:true}).inputValue(),'Owner exact clip');
+     assert.equal(await page.locator('#releaseList .release-card').count(),1);
+     assert.deepEqual(await page.evaluate(()=>window.editAttempts),[]);
+     await page.getByRole('button',{name:'Back to all releases',exact:true}).click();
+     await page.getByRole('heading',{name:'More recent',exact:true}).first().waitFor();
+     assert.equal(new URL(page.url()).searchParams.has('manage_release'),false);
+     await page.goto('http://localhost/?view=releases&manage_kind=gaming&manage_release=99999999-2222-4333-8444-555555555555');
+     await page.evaluate(async()=>{await (await import('/app.js')).mount();});
+     await page.getByText('This release isn’t available to manage from this account.').waitFor();
+     assert.equal(await page.locator('#releaseList form').count(),0);
+     console.log('MANAGE_RELEASE_PASS: exact owned release outside first page, no save on open and unavailable guard.');
+
    }
    await page.evaluate(async n=>{const img=new Image();img.src='/images/districts/'+n+'.webp';await img.decode()},name==='creator-dimensions'?'vault':name);
    await page.screenshot({path:resolve(output,name+'.png')});

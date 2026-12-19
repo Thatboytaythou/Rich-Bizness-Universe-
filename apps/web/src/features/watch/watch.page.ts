@@ -1,3 +1,4 @@
+import {manageReleaseHref} from '../../core/media/release-playback';
 import {createPlaybackStats} from '../../core/media/playback-stats';
 import {mediaUrl as safeUrl, playableItems} from './watch.media';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
@@ -271,7 +272,9 @@ export async function mount(): Promise<void> {
         active = item = updated;
       }
       if (!isCurrent()) return;
-      heroEl.innerHTML = hero(item, liked.has(itemKey(item)), saved.has(itemKey(item)), Boolean(userId));
+      const kind=item.source_type==='game_clip'?'gaming':item.source_type==='podcast'?'podcast':null;
+      const manage=kind?manageReleaseHref(userId,item.creator_id,kind,item.source_id):undefined;
+      heroEl.innerHTML = hero(item, liked.has(itemKey(item)), saved.has(itemKey(item)), Boolean(userId),manage);
       detail.innerHTML = [['TITLE', `${item.title || 'Rich Cinema'} · ${item.section || 'watch'}`], ['CREATOR', item.creator_name || 'Rich Creator'], ['AUDIENCE', `${Number(item.view_count ?? 0).toLocaleString()} views`], ['PROGRESS', `${progressPercent(progress.get(itemKey(item)))}% watched · ${progress.get(itemKey(item))?.completed ? 'completed' : 'in progress'}`], ['LIBRARY', `${liked.has(itemKey(item)) ? 'liked' : 'not liked'} · ${saved.has(itemKey(item)) ? 'saved' : 'not saved'}`]].map(([label, value]) => `<div class="media-ultimate__row"><div><h5>${label}</h5><p>${esc(value)}</p></div></div>`).join('');
       player = q<HTMLVideoElement>('#watchPlayer');
       if(item.source_type==='game_clip'||item.source_type==='podcast')releaseStats.bind(player,item.source_type==='game_clip'?'game_clips':'podcast_episodes',item.source_id);
@@ -447,8 +450,8 @@ export async function mount(): Promise<void> {
   }
 }
 
-function hero(item: Row, isLiked: boolean, isSaved: boolean, signedIn: boolean) {
+function hero(item: Row, isLiked: boolean, isSaved: boolean, signedIn: boolean, manage?:string) {
   const poster = safeUrl(item.thumbnail_url) || '/images/districts/watch.webp';
   const media = safeUrl(item.media_url);
-  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><p id="watchPlaybackStatus" class="watch-playback-status" role="status"></p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button><button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a></div></div>`;
+  return `<video id="watchPlayer" class="media-ultimate__hero-media" controls playsinline webkit-playsinline disablePictureInPicture disableRemotePlayback preload="metadata" poster="${esc(poster)}" src="${esc(media)}"></video><div class="media-ultimate__hero-copy"><span class="media-ultimate__eyebrow">WE 🔥 📺 · ${esc((item.section || 'WATCH').toUpperCase())}</span><h2>${esc(item.title || 'Rich Cinema')}</h2><p>${esc(item.description || 'Premium finished video from across the Rich Bizness universe.')}</p><p id="watchPlaybackStatus" class="watch-playback-status" role="status"></p><div class="media-ultimate__actions"><button id="watchPlayBtn" class="media-ultimate__btn primary" type="button">▶ WATCH NOW</button><button id="watchLikeBtn" class="media-ultimate__btn" type="button">${isLiked ? '♥ LIKED' : '♡ LIKE'}</button><button id="watchSaveBtn" class="media-ultimate__btn" type="button">${isSaved ? '✓ MY LIST' : '+ MY LIST'}</button><a class="media-ultimate__btn" href="${signedIn ? '/messages.html' : '/tap-in.html?next=%2Fmessages.html'}">SHARE IN RICH-DM’S</a>${manage?`<a class="media-ultimate__btn" data-manage-release href="${esc(manage)}">MANAGE RELEASE</a>`:''}</div></div>`;
 }

@@ -11,3 +11,10 @@ export function releasePlaybackLink(record?: Receipt, from?:'following'|'discove
     case 'radio_stations': return {href:'/radio.html?id='+id,label:'Open radio show'};
   }
 }
+
+
+export type ReleaseKind = 'music' | 'podcast' | 'radio' | 'gaming';
+export function manageReleaseHref(viewer:unknown,owner:unknown,kind:ReleaseKind,id:unknown) {
+  if(typeof viewer!=='string'||!viewer||viewer!==owner||!uuid(id))return;
+  return '/upload.html?view=releases&manage_kind='+kind+'&manage_release='+encodeURIComponent(id);
+}

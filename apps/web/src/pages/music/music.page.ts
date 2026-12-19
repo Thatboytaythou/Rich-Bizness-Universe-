@@ -1,3 +1,4 @@
+import {manageReleaseHref} from '../../core/media/release-playback';
 import {createPlaybackStats} from '../../core/media/playback-stats';
 import {audioRoom} from '../../core/audio-room';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
@@ -122,7 +123,7 @@ export async function mount(): Promise<void> {
       synced=true;
       snapshot = (data ?? {}) as Snapshot;
       if(trackId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trackId) && !tracks().some(row=>String(row.id)===trackId)){
-        const exact=await supabase.from('music_tracks').select('id,title,description,username,display_name,audio_url,file_url,cover_url,genre,play_count')
+        const exact=await supabase.from('music_tracks').select('id,user_id,title,description,username,display_name,audio_url,file_url,cover_url,genre,play_count')
           .eq('id',trackId).eq('visibility','public').eq('is_published',true).maybeSingle();
         if(exact.error)throw exact.error;
         if(!isCurrent()||epoch!==request)return;
@@ -146,7 +147,8 @@ export async function mount(): Promise<void> {
     if (!isCurrent()||revision!==selection||String(active?.id)!==String(track.id)) return;
     const state = snapshot.active_state ?? {};
     const cover = safeMedia(track.cover_url) || '/images/districts/vinyl.webp';
-    hero.innerHTML = `<img src="${esc(cover)}" alt=""><div class="sound-copy"><span>RICH SOUND · ${esc(track.genre || 'MUSIC')}</span><h2>${esc(track.title || 'Untitled Track')}</h2><p>${esc(track.description || track.display_name || track.username || 'Rich Bizness Artist')}</p><div class="sound-actions"><button id="musicPlayBtn" class="sound-btn primary">▶ PLAY</button><button id="musicLikeBtn" class="sound-btn">${state.liked ? '♥ LIKED' : '♡ LIKE'}</button><button id="musicRotationBtn" class="sound-btn">${state.in_rotation ? 'REMOVE ROTATION' : 'ADD ROTATION'}</button></div></div>`;
+    const manage=manageReleaseHref(userId,track.user_id,'music',track.id);
+    hero.innerHTML = `<img src="${esc(cover)}" alt=""><div class="sound-copy"><span>RICH SOUND · ${esc(track.genre || 'MUSIC')}</span><h2>${esc(track.title || 'Untitled Track')}</h2><p>${esc(track.description || track.display_name || track.username || 'Rich Bizness Artist')}</p><div class="sound-actions"><button id="musicPlayBtn" class="sound-btn primary">▶ PLAY</button><button id="musicLikeBtn" class="sound-btn">${state.liked ? '♥ LIKED' : '♡ LIKE'}</button><button id="musicRotationBtn" class="sound-btn">${state.in_rotation ? 'REMOVE ROTATION' : 'ADD ROTATION'}</button>${manage?`<a class="sound-btn" data-manage-release href="${esc(manage)}">MANAGE RELEASE</a>`:''}</div></div>`;
     player.hidden = false;
     q<HTMLImageElement>('#musicPlayerCover').src = cover;
     q<HTMLElement>('#musicPlayerTitle').textContent = track.title || 'Untitled Track';
