@@ -364,7 +364,7 @@ try{
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
    const startGuide=ts.transpileModule(readFileSync('apps/web/src/core/onboarding/start-here.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    const audienceGrowth=name==='creator'?ts.transpileModule(readFileSync(base+'audience-growth.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
-   const localModules={'./audience-growth':'/audience-growth.js','../../core/onboarding/start-here':'/start-here.js','./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js'};
+   const localModules={'./audience-growth':'/audience-growth.js','../../core/onboarding/start-here':'/start-here.js','./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js','./upload-receipt':'/upload-receipt.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
@@ -372,6 +372,7 @@ try{
    const myReleases=name==='upload'?ts.transpileModule(readFileSync(base+'my-releases.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replaceAll('./release-share','/release-share.js').replaceAll('../../core/media/release-playback','/release-playback.js'):null;
    const shareLink=name==='upload'?ts.transpileModule(readFileSync(base+'release-share.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadRecovery=name==='upload'?ts.transpileModule(readFileSync(base+'upload-recovery.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const uploadReceipt=name==='upload'?ts.transpileModule(readFileSync(base+'upload-receipt.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const clipCaptionPaint=name==='upload'?ts.transpileModule(readFileSync(base+'clip-caption-paint.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const src=ts.transpileModule(readFileSync(base+name+'.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/import ['"][^'"]+\.css['"];?/g,'').replace(/from ['"]([^'"]+)['"]/g,(_,specifier)=>`from '${localModules[specifier]??'/mock'}'`);
    const creator=name==='creator'||name==='creator-dimensions';
@@ -389,6 +390,7 @@ try{
      if(path==='/upload-drafts.js'&&uploadDrafts!==null)return route.fulfill({contentType:'text/javascript',body:uploadDrafts});
      if(path==='/upload-formats.js'&&uploadFormats!==null)return route.fulfill({contentType:'text/javascript',body:uploadFormats});
      if(path==='/upload-recovery.js'&&uploadRecovery!==null)return route.fulfill({contentType:'text/javascript',body:uploadRecovery});
+     if(path==='/upload-receipt.js'&&uploadReceipt!==null)return route.fulfill({contentType:'text/javascript',body:uploadReceipt});
      if(path==='/release-share.js'&&shareLink!==null)return route.fulfill({contentType:'text/javascript',body:shareLink});
      if(path==='/release-playback.js')return route.fulfill({contentType:'text/javascript',body:releasePlayback});
      if(path==='/my-releases.js'&&myReleases!==null)return route.fulfill({contentType:'text/javascript',body:myReleases});

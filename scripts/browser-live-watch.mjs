@@ -121,7 +121,7 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
             return {data:{id:'11111111-2222-4333-8444-555555555555',creator_id:'other',status:'live',currency:'usd',access_type:'vip',price_cents:500},error:null};
           }};
       }
-      return {async insert(payload){window.calls.push({name:table,args:payload});return {error:null};}};
+      return {insert(payload){window.calls.push({name:table,args:payload});const response=Promise.resolve({error:null});response.abortSignal=()=>response;return response;}};
     },
     rpc(name,args){
       if(name==='rb_creator_media_capability_v1') return Promise.resolve({data:location.search.includes('creator=on'),error:null});
@@ -148,8 +148,8 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
           }
           break;
         case 'rb_register_upload':
-          data={user_id:'host',file_path:args.p_file_path,bucket:'general-uploads',route_key:'feed',
-            published_record:{table:'feed_posts',id:'post',status:window.failReceipt?'pending':'published'}};
+          data={user_id:'host',file_path:args.p_file_path,bucket:args.p_route_key==='gallery'?'gallery-media':'general-uploads',route_key:args.p_route_key,
+            published_record:{table:'feed_posts',id:'11111111-2222-4333-8444-555555555556',status:window.failReceipt?'pending':'published'}};
           break;
         case 'rb_publish_creator_media_v1': {
           const route=args.p_route_key;
@@ -454,7 +454,7 @@ try{
  assert.deepEqual(await u.evaluate(()=>window.transfers),[]);
  u.once('dialog',dialog=>dialog.accept());
  await u.locator('#uploadButton').click();
- await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent==='Published to the public feed.');
+ await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent==='Published to Feed.');
  const {transfers,calls}=await u.evaluate(()=>({transfers:window.transfers,calls:window.calls.filter(x=>x.name!=='rb_upload_snapshot')}));
  assert.equal(transfers.length,1);assert.equal(transfers[0].bytes,evidence.bytes);
  assert.equal(transfers[0].bucket,'general-uploads');assert.equal(transfers[0].upsert,false);
@@ -479,7 +479,9 @@ try{
  await u.locator('#fileInput').setInputFiles(file);
  u.once('dialog',dialog=>dialog.accept());
  await u.locator('#uploadButton').click();
- await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent.includes('unconfirmed'));
+ await u.waitForFunction(()=>document.querySelector('#uploadMessage').textContent==='The file was sent, but its final status is unknown. Check upload status before retrying.');
+ assert.equal(await u.locator('#checkUpload').isVisible(),true);
+ assert.equal(await u.locator('#finishUpload').isHidden(),true);
  assert.ok(await u.locator('#uploadButton').isDisabled());
  assert.equal(await u.evaluate(()=>window.transfers.length),3);
  await upload.close();
@@ -513,7 +515,7 @@ try{
  assert.deepEqual(await editor.evaluate(()=>window.transfers),[]);
  editor.once('dialog',dialog=>dialog.accept());
  await editor.locator('#uploadButton').click();
- await editor.getByText('Published to the public feed.').waitFor();
+ await editor.getByText('Published to Feed.').waitFor();
  assert.deepEqual(await editor.evaluate(()=>window.transfers.map(x=>x.bytes)),[cut.bytes]);
  assert.equal(await editor.evaluate(()=>window.calls.find(x=>x.name==='rb_register_upload').args.p_mime_type),cut.mime);
  await trimmed.close();
