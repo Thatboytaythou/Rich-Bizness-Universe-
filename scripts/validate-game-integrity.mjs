@@ -10,6 +10,16 @@ const arcade=createArcadeLifecycle();arcade.frame(()=>{});arcade.frame(()=>{});a
 console.log('V1 arcade owner: one animation frame, one heartbeat, escaped text, idempotent exit cleanup');
 
 import {readFileSync} from 'node:fs';
+import {thumbstickVector} from '../apps/web/src/pages/games/arcade-thumbstick.ts';
+assert.deepEqual(thumbstickVector(3,-4,40),{dx:0,dy:0},'center must not drift');
+assert.deepEqual(thumbstickVector(0,0,0),{dx:0,dy:0},'ignore invalid control size');
+assert.deepEqual(thumbstickVector(80,0,40),{dx:1,dy:0});
+const stickDiagonal=thumbstickVector(40,-40,40);
+assert.ok(stickDiagonal.dx>0&&stickDiagonal.dy<0&&Math.abs(Math.hypot(stickDiagonal.dx,stickDiagonal.dy)-1)<1e-9);
+const stickSlow=thumbstickVector(20,0,40);
+assert.ok(stickSlow.dx>0&&stickSlow.dx<1,'partial travel must move slower');
+console.log('COURT_THUMBSTICK_VECTOR_PASS: dead zone, analog range, and normalized diagonal.');
+
 import {courtReleaseOffsetMs,shotPower,shotTarget,judgeCourtShot} from '../apps/web/src/pages/games/rich-court-shot.ts';
 assert.equal(shotPower(800),84);
 assert.equal(shotPower(-1),0);
