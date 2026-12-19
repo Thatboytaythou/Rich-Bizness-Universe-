@@ -21,6 +21,12 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+   if(game.slug==='vault-unlock'){
+    await p.clock.install();
+   }
+   if(game.slug==='market-flip')await p.addInitScript(()=>{
+    localStorage.setItem('rb-market-flip',JSON.stringify({cash:10000,intel:6}));
+   });
    const sceneId=game.slug==='money-road-runner'?'game':game.slug==='dj-radio-run'?'gameCanvas':null;
    if(sceneId)await p.addInitScript(id=>{
     window.__arcadePaintCount=0;
@@ -287,7 +293,24 @@ try{
    }
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
-     await p.setViewportSize({width:390,height:844});await p.locator('#start').click();await p.locator('#buy1').click();assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);await p.locator('#sell1').click();assert.match(await p.locator('#portfolio').innerText(),/No positions/);await p.locator('#next').click();assert.equal(await p.locator('#day').innerText(),'2');
+     await p.setViewportSize({width:390,height:844});
+     const clickMarket=selector=>p.locator(selector).click({timeout:5000});
+     await clickMarket('#start');await clickMarket('#buy1');assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);
+     assert.equal(await p.locator('#trendSignal').isVisible(),false);
+     await clickMarket('[data-upgrade=scanner]');
+     assert.match(await p.locator('#trendSignal').textContent(),/SMOKE TECH.*bias/);
+     await clickMarket('[data-asset=gold]');
+     assert.match(await p.locator('#trendSignal').textContent(),/RICH GOLD.*bias/);
+     await clickMarket('[data-upgrade=hedge]');
+     assert.equal(await p.locator('#intel').textContent(),'0');
+     await p.evaluate(()=>{Math.random=()=>.05});
+     const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-market-flip')).cash);
+     await clickMarket('#next');
+     const after=await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-market-flip')).cash);
+     assert.ok(after>before,'risk hedge should credit an actual loss');
+     assert.match(await p.locator('#log').textContent(),/Risk Hedge absorbed/);
+     assert.equal(await p.locator('#day').textContent(),'2');
+     await clickMarket('[data-asset=smoke]');await clickMarket('#sell1');assert.match(await p.locator('#portfolio').innerText(),/No positions/);
    }
    if(game.slug==='smoke-room-cards'){
      const mini=p.locator('#rb-omni-mini'),stand=p.locator('#stand'),deal=p.locator('#deal');
@@ -375,6 +398,38 @@ try{
      for(const selector of actions[game.slug]??['#start'])await press(selector);
      await mini('hidden');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     if(game.slug==='vault-unlock'){
+       assert.ok(await p.locator('#vault').evaluate(el=>{
+         const door=el.querySelector('.vu-door').getBoundingClientRect(), keys=el.querySelector('#grid').getBoundingClientRect();
+         return door.bottom<=keys.top||door.right<=keys.left;
+       }),'vault ring and keypad must not overlap');
+       const sequence=(await p.locator('#sequence').textContent()).split(' · ').map(Number);
+       assert.ok(sequence.length>=4&&sequence.every(n=>n>=1&&n<=16),'vault must reveal a playable sequence');
+       const target=Number((await p.locator('#alignment').textContent()).split(' / ')[1]);
+       const node=p.locator('[data-node="'+(sequence[0]-1)+'"]');
+       const first=await node.elementHandle();
+       for(const key of sequence)await p.locator('[data-node="'+(key-1)+'"]').tap();
+       assert.ok(await first.evaluate(el=>el.isConnected),'keypad should not replace controls when tapping');
+       await press('#submit');
+       assert.match(await p.locator('#feedback').textContent(),/Align the ring/);
+       assert.equal(await p.locator('#round').textContent(),'1/5');
+       for(let i=1;i<target;i++)await press('#rotateR');
+       assert.match(await p.locator('#alignment').textContent(),/Aligned/);
+       await p.clock.runFor(1000);
+       assert.match(await p.locator('#alignment').textContent(),/Aligned/,'timer must not reset the ring');
+       await press('[data-tool=jammer]');
+       assert.equal(await p.locator('#vault').getAttribute('data-jammed'),'true');
+       const frozen=await p.locator('#alarm').textContent(), remaining=Number(await p.locator('#time').textContent());
+       await p.clock.runFor(2500);
+       assert.equal(await p.locator('#alarm').textContent(),frozen);
+       assert.ok(Number(await p.locator('#time').textContent())<remaining,'jammer must not stop the clock');
+       await p.clock.runFor(4000);
+       assert.equal(await p.locator('#vault').getAttribute('data-jammed'),'false');
+       assert.ok(parseInt(await p.locator('#alarm').textContent())>parseInt(frozen));
+       await press('#submit');
+       assert.equal(await p.locator('#round').textContent(),'2/5');
+       assert.ok(Number((await p.locator('#score').textContent()).replaceAll(',',''))>0);
+     }
      const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign'};
      const end=endings[game.slug];
      if(end){
