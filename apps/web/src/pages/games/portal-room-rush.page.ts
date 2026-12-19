@@ -39,12 +39,43 @@ function saveLocal(){writeArcadeSave('rb-portal-room-rush',{chapter,upgradePoint
 function restore(){try{const s=JSON.parse(localStorage.getItem('rb-portal-room-rush')||'{}');chapter=Number(s.chapter||1);upgradePoints=Number(s.upgradePoints||0);unlocked=new Set(s.unlocked||[]);best=Number(s.best||best)}catch{}renderUpgrades();syncHud()}
 async function persist(points:number,won:boolean){const epoch=matchEpoch;const state=await cloudGame.complete(points,mode,won?'won':'defeat',{chapter,upgradePoints,unlocked:[...unlocked],best});if(!disposed&&epoch===matchEpoch){$('#log').textContent+=state==='synced'?' • CLOUD SAVED':state==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(state==='synced')await loadStats();}}
 async function loadStats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug','portal-room-rush').order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Portal Commander')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="prr-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('xp,current_level').eq('game_id',GAME_ID).eq('user_id',user.id).maybeSingle();$('#xp').textContent=String(Number(p?.xp||0))}}
-async function createRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=Math.random().toString(36).slice(2,8).toUpperCase();const {data:r}=await supabase.from('game_rooms').insert({game_id:GAME_ID,game_key:'portal-room-rush',room_code:code,name:`Portal War ${code}`,room_type:'ranked',status:'waiting',host_user_id:user.id,max_players:2,metadata:{difficulty}}).select().single();if(!r)return;await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'host',status:'active'});room=r;($('#roomCode') as HTMLInputElement).value=code;$('#roomState').textContent=`ROOM ${code} READY`;subscribe()}
-async function joinRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=($('#roomCode') as HTMLInputElement).value.trim().toUpperCase();const {data:r}=await supabase.from('game_rooms').select('*').eq('room_code',code).eq('game_key','portal-room-rush').maybeSingle();if(!r)return $('#roomState').textContent='Room not found.';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'guest',status:'active'});room=r;mode='online';($('#mode') as HTMLSelectElement).value='online';$('#roomState').textContent=`JOINED ${code}`;subscribe();reset()}
-function subscribe(){if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`portal-rush:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(p:any)=>{if(p.new.user_id===user?.id)return;const s=p.new.move_data?.state;if(!s||!Array.isArray(s.rooms)||s.rooms.length!==SIZE||!s.rooms.every((r:any,i:number)=>r&&r.id===i&&['empty','portal','resource','trap','enemy','core'].includes(r.type)&&['player','enemy','neutral'].includes(r.owner)&&Number.isFinite(r.energy)&&Number.isFinite(r.squad)&&r.squad>=0&&typeof r.revealed==='boolean')||![s.turn,s.energy,s.squad,s.score].every(Number.isFinite))return;rooms=s.rooms;turn=s.turn;energy=s.energy;squad=s.squad;score=s.score;renderBoard();syncHud()}).subscribe(s=>$('#net').textContent=s==='SUBSCRIBED'?'REALTIME READY':'SYNCING')}
-async function sendState(){if(!room||!user)return;await supabase.from('game_moves').insert({room_id:room.id,game_key:'portal-room-rush',user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:Date.now(),move_data:{state:{rooms,turn,energy,squad,score}},turn:String(turn),metadata:{chapter}})}
+let roomPending=false;
+async function openRoom(action:'create'|'join'){
+  const status=$('#roomState'),input=$<HTMLInputElement>('#roomCode');
+  if(roomPending||disposed)return;
+  if(!user){status.textContent='Tap In required.';return}
+  const code=input.value.trim().toUpperCase();
+  if(action==='join'&&!code){status.textContent='Enter a room code.';return}
+  roomPending=true;
+  status.textContent=action==='create'?'Creating room…':'Joining room…';
+  try{
+    const {data,error}=await supabase.rpc('rb_game_room_action',{
+      p_action:action,p_game_slug:'portal-room-rush',
+      p_payload:action==='create'?{max_players:2,room_type:'ranked',metadata:{difficulty}}:{room_code:code}
+    });
+    if(disposed)return;
+    const result=data as {ok?:boolean;room?:{id:string;room_code:string;game_key:string}}|null;
+    const next=result?.room;
+    if(error||!result?.ok||!next?.id||!next.room_code||next.game_key!=='portal-room-rush')throw new Error('Room unavailable');
+    room=next;
+    input.value=next.room_code;
+    $<HTMLSelectElement>('#mode').value='online';
+    status.textContent=action==='create'?`ROOM ${next.room_code} READY`:`JOINED ${next.room_code}`;
+    subscribe();
+    if(action==='join')reset();
+    else status.textContent+=' • START MISSION';
+  }catch{
+    if(!disposed)status.textContent=action==='create'?'Could not create room. Try again.':'Could not join. Check the code and room availability.';
+  }finally{roomPending=false}
+}
+function subscribe(){
+ const joined=room;
+ if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`portal-rush:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(p:any)=>{
+ if(disposed||room!==joined||!running||mode!=='online'||p.new.room_id!==joined.id||p.new.user_id===user?.id)return;const s=p.new.move_data?.state;if(!s||!Number.isSafeInteger(s.turn)||s.turn<=turn||!Array.isArray(s.rooms)||s.rooms.length!==SIZE||!s.rooms.every((r:any,i:number)=>r&&r.id===i&&['empty','portal','resource','trap','enemy','core'].includes(r.type)&&['player','enemy','neutral'].includes(r.owner)&&Number.isFinite(r.energy)&&Number.isFinite(r.squad)&&r.squad>=0&&typeof r.revealed==='boolean')||![s.turn,s.energy,s.squad,s.score].every(Number.isFinite))return;if(Number.isInteger(s.intel)&&s.intel>=0&&s.intel<=4)intel=s.intel;
+ rooms=s.rooms;turn=s.turn;energy=s.energy;squad=s.squad;score=s.score;renderBoard();syncHud()}).subscribe(s=>{if(!disposed&&room===joined)$('#net').textContent=s==='SUBSCRIBED'?'REALTIME READY':'SYNCING'})}
+async function sendState(){if(!room||!user)return;const current=room,epoch=matchEpoch;try{const {error}=await supabase.from('game_moves').insert({room_id:room.id,game_key:'portal-room-rush',user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:turn,move_data:{state:{rooms,turn,energy,squad,score,intel}},turn:String(turn),metadata:{chapter}});if(error)throw error}catch{if(!disposed&&room===current&&epoch===matchEpoch)$('#roomState').textContent='Move could not sync.'}}
 async function boot(){restore();makeRooms();renderBoard();const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();profile=p;$('#net').textContent='SIGNED IN'}await loadStats()}
-app.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>act(b.dataset.action!));$('#start').onclick=reset;$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();const gameplayKeys=new Map([['m','move'],['s','scan'],['p','stabilize'],['r','rush']]);
+app.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>act(b.dataset.action!));$('#start').onclick=reset;$('#createRoom').onclick=()=>void openRoom('create');$('#joinRoom').onclick=()=>void openRoom('join');const gameplayKeys=new Map([['m','move'],['s','scan'],['p','stabilize'],['r','rush']]);
 const onKey=(e:KeyboardEvent)=>{
  if(!running||e.defaultPrevented||e.isComposing||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
  const target=e.composedPath()[0];
