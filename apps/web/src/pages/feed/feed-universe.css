@@ -100,3 +100,12 @@
 .feed-discover-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .feed-discover-actions .feed-button{min-height:44px;white-space:normal;text-align:center}
 .feed-discover-actions .feed-button:focus-visible{outline:2px solid #aaffc4;outline-offset:2px}
+
+/* Keep playable drops in one row so Following posts remain close on phones. */
+#followingReleases{min-width:0;margin-bottom:16px}
+#followingReleases[hidden]{display:none}
+#followingReleases .following-release-rail{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(80%,17rem);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:inline proximity;scrollbar-width:thin;padding:2px 2px 10px}
+#followingReleases .following-release-rail:focus-visible{outline:2px solid #e8c15b;outline-offset:2px}
+#followingReleases .feed-discover-card{min-width:0;scroll-snap-align:start}
+#followingReleases .feed-discover-card h3,#followingReleases .feed-discover-card p{overflow-wrap:anywhere}
+#followingReleases .feed-discover-card a{color:inherit}

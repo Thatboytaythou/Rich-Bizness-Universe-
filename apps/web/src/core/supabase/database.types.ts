@@ -89,6 +89,7 @@ export type Database = {
       rb_feed_discover_creators_v2: { Args: { p_limit?: number }; Returns: Json };
       rb_feed_discover_creators: { Args: { p_limit?: number }; Returns: Json };
       rb_feed_following_snapshot: { Args: { p_limit?: number; p_post_id?: string | null }; Returns: Json };
+      rb_feed_following_snapshot_v2: { Args: { p_limit?: number; p_post_id?: string | null }; Returns: Json };
       rb_feed_snapshot: { Args: { p_section?: string; p_limit?: number; p_post_id?: string | null }; Returns: Json };
       rb_gallery_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };
       rb_gallery_snapshot: { Args: { p_active_id?: string | null; p_limit?: number }; Returns: Json };
