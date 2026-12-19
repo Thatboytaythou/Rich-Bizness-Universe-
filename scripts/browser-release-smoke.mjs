@@ -303,6 +303,25 @@ try{
    await page.screenshot({path:process.env.RB_VISUAL_DIR+'/tap-in.png',scale:'css',animations:'disabled',fullPage:true});
  }
  assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Home lost Portal return route');
+ // Switch modes without creating accounts or sending any recovery email.
+ const signInTab=page.getByRole('tab',{name:'SIGN IN',exact:true});
+ const signUpTab=page.getByRole('tab',{name:'CREATE RICH ID',exact:true});
+ await signUpTab.click();
+ assert.equal(await signUpTab.getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#displayName').isVisible(),true);
+ assert.equal(await page.locator('#password').getAttribute('autocomplete'),'new-password');
+ assert.equal(await page.locator('#recoverButton').isVisible(),false);
+ assert.equal(await page.locator('#rbResumeSession').isVisible(),false);
+ await signUpTab.press('ArrowLeft');
+ assert.equal(await signInTab.getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#displayName').isVisible(),false);
+ assert.equal(await page.locator('#password').getAttribute('autocomplete'),'current-password');
+ await page.locator('#recoverButton').click();
+ assert.match(await page.locator('#authStatus').textContent(),/Enter a valid email/);
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'email');
+ assert.ok(sameRoute(new URL(page.url()).searchParams.get('next'),'/portal.html'),'Mode switching changed the return route');
+ console.log('TAP_IN_MODES_PASS: Home handoff, distinct sign-in/signup, keyboard switching and local recovery validation.');
+
  await visit('/','.rb-home h1');
  const art=await page.evaluate(async()=>{const home=document.querySelector('.rb-home');const css=getComputedStyle(home).getPropertyValue('--rb-universe-art');const source=css.match(/url\(["']?([^"')]+)["']?\)/)?.[1];if(!source)return null;const image=new Image();image.src=source;await image.decode();return {source,width:image.naturalWidth,height:image.naturalHeight};});assert.ok(art&&art.width===1080&&art.height>650&&art.source.includes('rb-universe-mobile.webp'),'Mobile artwork missing or wrong variant');
  if(!authRequired){

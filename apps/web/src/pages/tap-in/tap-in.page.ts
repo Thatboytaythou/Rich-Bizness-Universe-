@@ -50,26 +50,28 @@ export async function mountTapInPage(): Promise<void> {
         <div class="auth-card-scan" aria-hidden="true"></div>
         <header>
           <p class="eyebrow">Rich ID · Secure access</p>
-          <h2>${recoveryMode ? 'Reset your password' : 'Welcome'}</h2>
-          <span>${recoveryMode ? 'Lock a new password to your verified Rich ID.' : 'Sign in or create a Rich ID to enter.'}</span>
+          <h2 id="rbAccessTitle">${recoveryMode ? 'Reset your password' : 'Sign in to Rich Bizness'}</h2>
+          <span id="rbAccessIntro">${recoveryMode ? 'Choose a new password for your Rich ID.' : 'Use your email and password to enter the Universe.'}</span>
         </header>
         ${recoveryMode ? `
           <form id="recoveryForm" class="auth-form">
-            <label>New password<div class="auth-input"><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter password"><button type="button" data-toggle-password="newPassword">SHOW</button></div></label>
+            <label>New password<div class="auth-input"><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter password"><button type="button" data-toggle-password="newPassword" aria-controls="newPassword" aria-label="Show password" aria-pressed="false">SHOW</button></div></label>
             <button id="recoverySubmit" class="auth-primary" type="submit">LOCK IT IN</button>
           </form>
         ` : `
           <div class="auth-tabs" role="tablist" aria-label="Rich ID access mode">
-            <button class="active" type="button" role="tab" aria-selected="true" data-auth-mode="signin">TAP IN</button>
-            <button type="button" role="tab" aria-selected="false" data-auth-mode="signup">CREATE RICH ID</button>
+            <button id="rbSignInTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="rbAccessPanel" data-auth-mode="signin">SIGN IN</button>
+            <button id="rbSignUpTab" type="button" role="tab" aria-selected="false" aria-controls="rbAccessPanel" tabindex="-1" data-auth-mode="signup">CREATE RICH ID</button>
           </div>
+          <div id="rbAccessPanel" role="tabpanel" aria-labelledby="rbSignInTab">
           <form id="authForm" class="auth-form">
-            <label id="displayNameLabel" hidden>Display name<div class="auth-input"><input id="displayName" name="displayName" autocomplete="name" maxlength="80" placeholder="ThatboyTayThou"></div></label>
+            <label id="displayNameLabel" hidden>Display name<div class="auth-input"><input id="displayName" name="displayName" autocomplete="name" maxlength="80" placeholder="Your display name"></div></label>
             <label>Email<div class="auth-input"><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="you@example.com"></div></label>
-            <label>Password<div class="auth-input"><input id="password" name="password" type="password" required autocomplete="current-password" placeholder="8 characters minimum"><button type="button" data-toggle-password="password">SHOW</button></div></label>
-            <button id="submitButton" class="auth-primary" type="submit">TAP IN</button>
+            <label>Password<div class="auth-input"><input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"><button type="button" data-toggle-password="password" aria-controls="password" aria-label="Show password" aria-pressed="false">SHOW</button></div></label>
+            <button id="submitButton" class="auth-primary" type="submit">SIGN IN</button>
             <button id="recoverButton" class="auth-link" type="button">Forgot password?</button>
           </form>
+          </div>
         `}
         <p id="authStatus" class="auth-status" role="status" aria-live="polite">${reason === 'session' ? 'YOUR SESSION EXPIRED — TAP BACK IN' : 'SECURE GATEWAY READY'}</p>
         ${recoveryMode?'':'<button type="button" id="rbResumeSession" class="auth-link auth-resume">Continue existing session</button>'}
@@ -182,25 +184,54 @@ export async function mountTapInPage(): Promise<void> {
     // Never redirect within an SDK auth event callback.
     if(current.session&&current.user&&reason!=='session'&&!pending)window.setTimeout(()=>{if(!pending&&!navigating&&getAuthSnapshot().ready&&getAuthSnapshot().user?.id===current.user?.id&&getAuthSnapshot().session)enter();},0);
   });
-  app.querySelectorAll<HTMLButtonElement>('[data-auth-mode]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (!isCurrent() || pending || navigating) return;
-      mode = button.dataset.authMode === 'signup' ? 'signup' : 'signin';
-      app.querySelectorAll<HTMLButtonElement>('[data-auth-mode]').forEach((node) => {
-        const active = node === button;
-        node.classList.toggle('active', active);
-        node.setAttribute('aria-selected', String(active));
-      });
-      displayNameLabel.hidden = mode !== 'signup';
-      displayName.required = mode === 'signup';
-      password.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-      password.minLength=mode==='signup'?8:0;
-      submitButton.textContent = mode === 'signup' ? 'BUILD MY RICH ID' : 'TAP IN';
-      setStatus(mode === 'signup' ? 'BUILD YOUR VERIFIED PROFILE LOCK' : 'SECURE GATEWAY READY');
+  const modeTabs = Array.from(app.querySelectorAll<HTMLButtonElement>('[data-auth-mode]'));
+  const modePanel = app.querySelector<HTMLElement>('#rbAccessPanel');
+  const title = app.querySelector<HTMLElement>('#rbAccessTitle');
+  const intro = app.querySelector<HTMLElement>('#rbAccessIntro');
+  const reveal = app.querySelector<HTMLButtonElement>('[data-toggle-password="password"]');
+  const chooseMode = (button: HTMLButtonElement, focus = false) => {
+    if (!isCurrent() || pending || navigating) return;
+    const selected = button.dataset.authMode === 'signup' ? 'signup' : 'signin';
+    if (mode !== selected) {
+      // Keep the email, but do not carry a typed or revealed password into the other flow.
+      password.value = '';
+      password.type = 'password';
+      if (reveal) { reveal.textContent = 'SHOW'; reveal.setAttribute('aria-pressed', 'false'); }
+    }
+    mode = selected;
+    const signup = mode === 'signup';
+    for (const tab of modeTabs) {
+      const active = tab === button;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+    if (focus) button.focus();
+    modePanel?.setAttribute('aria-labelledby', button.id);
+    if (title) title.textContent = signup ? 'Create your Rich ID' : 'Sign in to Rich Bizness';
+    if (intro) intro.textContent = signup ? 'Set up one account for your avatar, saves and creator tools.' : 'Use your email and password to enter the Universe.';
+    displayNameLabel.hidden = !signup;
+    displayName.required = signup;
+    password.autocomplete = signup ? 'new-password' : 'current-password';
+    password.minLength = signup ? 8 : 0;
+    password.placeholder = signup ? 'At least 8 characters' : 'Enter your password';
+    recoverButton.hidden = signup;
+    if (resume) resume.hidden = signup;
+    submitButton.textContent = signup ? 'CREATE MY RICH ID' : 'SIGN IN';
+    setStatus(signup ? 'We’ll ask you to verify your email.' : reason === 'session' ? 'Your session expired. Sign in again.' : 'Ready to sign in.');
+  };
+  modeTabs.forEach((button, index) => {
+    button.addEventListener('click', () => chooseMode(button), { signal });
+    button.addEventListener('keydown', event => {
+      const target = event.key === 'Home' ? 0 : event.key === 'End' ? modeTabs.length - 1 :
+        event.key === 'ArrowRight' ? (index+1)%modeTabs.length :
+        event.key === 'ArrowLeft' ? (index+modeTabs.length-1)%modeTabs.length : -1;
+      const nextTab = modeTabs[target];
+      if (nextTab && !pending && !navigating) { event.preventDefault(); chooseMode(nextTab, true); }
     }, { signal });
   });
-
-  if(startInSignup)app.querySelector<HTMLButtonElement>('[data-auth-mode="signup"]')?.click();
+  const initialTab = modeTabs.find(button => button.dataset.authMode === (startInSignup ? 'signup' : 'signin'));
+  if (initialTab) chooseMode(initialTab);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -232,8 +263,8 @@ export async function mountTapInPage(): Promise<void> {
   }, { signal });
 
   recoverButton.addEventListener('click', async () => {
-    if (!isCurrent() || pending || navigating) return;
-    if (!email.value.trim()) return setStatus('DROP YOUR EMAIL FIRST', true);
+    if (!isCurrent() || pending || navigating || mode !== 'signin') return;
+    if (!email.validity.valid) { setStatus('Enter a valid email to get a password reset link.', true); email.focus(); return; }
     pending = true;
     recoverButton.disabled = true;
     submitButton.disabled = true;
