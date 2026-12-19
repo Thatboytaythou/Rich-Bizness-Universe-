@@ -292,6 +292,73 @@ try{
      assert.equal(await p.evaluate(()=>localStorage.getItem('rb.avatar-free-roam.save.v1')),historicalRaw);
      console.log('Avatar Free Roam real controller PASS: historical recovery read-only, current zero coordinates, upgrade persistence and expedition shards reset without inventory loss.');
    }
+   if(game.slug==='portal-room-rush'){
+     const start=async()=>{
+       // Rooms 1–12 receive the fixed fixture layout. The enemy then holds
+       // position so energy and turns can be asserted through real controls.
+       await p.evaluate(()=>{window.__prrOriginalRandom??=Math.random;let draw=0;Math.random=()=>((draw++%18)+1.25)/36;});
+       await p.locator('#start').tap();
+       await p.evaluate(()=>{Math.random=()=>.99;});
+     };
+     const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-portal-room-rush')));
+     const number=async selector=>Number(await p.locator(selector).textContent());
+     const rush=p.locator('[data-action="rush"]');
+     const select=room=>p.locator('[data-room="'+room+'"]').tap();
+     const toast=()=>p.locator('.prr-toast').last().textContent();
+     const scan=p.locator('[data-action="scan"]');
+     await start();
+     const code=p.getByRole('textbox',{name:'Room code'});
+     await code.pressSequentially('MSPR12');
+     assert.equal(await code.inputValue(),'MSPR12','every gameplay key must be accepted in the invite field');
+     await code.press('Home');await code.press('Delete');await code.press('M');
+     assert.equal(await code.inputValue(),'MSPR12','editing and caret movements must work');
+     assert.equal(await number('#turn'),1,'typing must not advance the mission');
+     assert.equal(await number('#energy'),120,'typing must not spend energy');
+     assert.equal(await number('#intel'),3,'typing must not scan');
+     await p.keyboard.press('Control+a');await p.keyboard.insertText('RPSM34');
+     assert.equal(await code.inputValue(),'RPSM34','the field must also accept pasted text');
+     await select(20);
+     await p.keyboard.press('s');
+     assert.equal(await number('#turn'),2,'scan shortcut must still work on the board');
+     assert.match(await p.locator('#log').textContent(),/ROOM SCANNED/);
+     assert.ok((await rush.textContent()).includes('45 ENERGY'));
+     await select(0);
+     const originalEnergy=await number('#energy'), originalTurn=await number('#turn');
+     await rush.tap();
+     assert.equal(await toast(),'ROOM ALREADY CONTROLLED');
+     assert.equal(await number('#energy'),originalEnergy,'owned target must not cost energy');
+     assert.equal(await number('#turn'),originalTurn);
+     for(let i=0;i<6;i++)await p.locator('[data-action="stabilize"]').tap();
+     await select(20);
+     const baseEnergy=await number('#energy'),baseTurn=await number('#turn');
+     assert.ok(baseEnergy<45);
+     await rush.tap();
+     assert.equal(await toast(),'NEED 45 ENERGY');
+     assert.equal(await number('#energy'),baseEnergy);
+     assert.equal(await number('#turn'),baseTurn);
+     assert.ok((await saved()).chapter>=1);
+     await p.evaluate(()=>localStorage.setItem('rb-portal-room-rush',JSON.stringify({chapter:4,upgradePoints:2,unlocked:['warp'],best:5000})));
+     await p.reload();await start();
+     assert.ok((await rush.textContent()).includes('25 ENERGY'));
+     for(let i=0;i<7;i++)await p.locator('[data-action="stabilize"]').tap();
+     await select(20);await scan.tap();
+     const warpEnergy=await number('#energy'),warpTurn=await number('#turn');
+     assert.equal(warpEnergy,20);
+     await rush.tap();
+     assert.equal(await toast(),'NEED 25 ENERGY');
+     assert.equal(await number('#energy'),warpEnergy);
+     assert.equal(await number('#turn'),warpTurn);
+     await p.evaluate(()=>{Math.random=window.__prrOriginalRandom;});
+     await start();await select(20);await scan.tap();
+     const chargedFrom=await number('#energy'),chargedTurn=await number('#turn');
+     await rush.tap();
+     assert.match(await p.locator('#log').textContent(),/ROOM CAPTURED/);
+     assert.equal(await number('#energy'),chargedFrom-25+5,'warp charges 25 before the 5-energy turn refill');
+     assert.equal(await number('#turn'),chargedTurn+1);
+     const preserved=await saved();
+     assert.deepEqual([preserved.chapter,preserved.upgradePoints,preserved.unlocked,preserved.best],[4,2,['warp'],5000]);
+     console.log('PORTAL_ROOM_RUSH_PASS: typing, board shortcut, rejected targets, both energy costs, successful warp and preserved save');
+   }
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
      // The real launch button must be reachable before any automatic test scrolling.
