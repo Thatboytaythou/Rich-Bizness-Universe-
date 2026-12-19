@@ -53,9 +53,21 @@ export function portalDashSprites(){
  const warning=(laser:boolean)=>sprite(80,80,c=>{
   const color=laser?'#ffae79':'#fc80bf';
   c.fillStyle=gradient(c,40,40,39,color+'67',color+'00');c.fillRect(0,0,80,80);
-  const hex=laser?[[-.88,-.53],[.71,-.6],[.94,-.02],[.71,.6],[-.88,.53],[-.94,.02]]:[[0,-1],[1,0],[0,1],[-1,0]];
-  shape(c,hex,40,40,31,31);c.fillStyle='#251126';c.fill();c.lineWidth=3;c.strokeStyle=color;c.stroke();
-  c.fillStyle=color;c.font='900 33px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(laser?'≋':'×',40,40);
+  if(laser){
+   shape(c,[[-.88,-.53],[.71,-.6],[.94,-.02],[.71,.6],[-.88,.53],[-.94,.02]],40,40,31,31);
+   c.fillStyle='#251126';c.fill();c.lineWidth=3;c.strokeStyle=color;c.stroke();
+   c.fillStyle=color;c.font='900 33px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('≋',40,40);
+   return;
+  }
+  // A physical mine silhouette reads as an obstacle, not a broken-asset X.
+  const spikes=Array.from({length:24},(_,i)=>{
+   const angle=i*Math.PI/12-Math.PI/2,r=i%3===0?1:.69;
+   return [Math.cos(angle)*r,Math.sin(angle)*r];
+  });
+  shape(c,spikes,40,40,31,31);c.fillStyle='#301327';c.fill();
+  c.lineJoin='round';c.lineWidth=3.6;c.strokeStyle=color;c.stroke();
+  c.beginPath();c.arc(40,40,13,0,Math.PI*2);c.fillStyle='#54244a';c.fill();c.lineWidth=2.4;c.stroke();
+  c.beginPath();c.arc(40,40,5,0,Math.PI*2);c.fillStyle='#fff0f8';c.fill();
  });
  return {gate:seal('#80ffd1'),crown:seal('#ffe08a'),ship:ship('#72e8ff'),dash:ship('#ffe184'),mine:warning(false),laser:warning(true)};
 }
