@@ -85,6 +85,8 @@ export type Database = {
       rb_dm_toggle_reaction: { Args: { p_message_id: string; p_emoji: string }; Returns: Json };
       rb_elite_minimum_level: { Args: { p_path: string }; Returns: number };
       rb_elite_verified_purchases: { Args: Record<string, never>; Returns: { item_key: string | null; product_id: string | null; order_id: string | null }[] };
+      rb_feed_owned_comment_ids_v1: { Args: {p_post_id:string; p_ids:string[]}; Returns: string[] };
+      rb_feed_manage_comment_v1: { Args: {p_action:'edit'|'delete'; p_post_id:string; p_comment_id:string; p_expected_body:string; p_body:string|null}; Returns: Json };
       rb_feed_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };
       rb_feed_discover_creators_v2: { Args: { p_limit?: number }; Returns: Json };
       rb_feed_discover_creators: { Args: { p_limit?: number }; Returns: Json };

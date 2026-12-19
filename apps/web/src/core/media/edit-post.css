@@ -12,3 +12,9 @@
 
 .rb-gallery-editor-trigger[hidden],#viewerCaption[hidden]{display:none}
 #viewerCaption{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.rb-comment-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.rb-comment-actions button{min-height:44px;border-radius:8px;border:1px solid #617c6c;background:#102019;color:#f4f1e0;padding:4px 10px;font:inherit}
+.rb-comment-actions button:disabled{opacity:.6}
+.rb-comment-notice{color:#dfece4;overflow-wrap:anywhere}
+.rb-comment-notice:empty{display:none}
