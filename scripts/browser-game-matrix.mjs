@@ -294,9 +294,26 @@ try{
    }
    if(game.slug==='market-flip'){
      for(const width of [320,390,430,820,1440]){await p.setViewportSize({width,height:844});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const geometry=await p.evaluate(()=>{const tape=document.querySelector('.mf-tape'),market=document.querySelector('.mf-market');return {overflow:document.documentElement.scrollWidth-innerWidth,tapeWidth:tape.clientWidth,scrollWidth:tape.scrollWidth,marketWidth:market.getBoundingClientRect().width};});assert.ok(geometry.overflow<=2,'Market Flip viewport '+width+' overflow '+JSON.stringify(geometry));assert.ok(geometry.tapeWidth<=geometry.marketWidth,'ticker strip escapes its container');if(width<=430)assert.ok(geometry.scrollWidth>geometry.tapeWidth,'ticker strip must remain locally scrollable');}
+     // The real launch button must be reachable before any automatic test scrolling.
+     for(const [width,height] of [[320,568],[390,844],[430,932]]){
+       await p.setViewportSize({width,height});
+       await p.evaluate(()=>window.scrollTo(0,0));
+       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+       const launch=await p.locator('#start').evaluate(button=>{
+         const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+         return {firstScreen:r.top>=0&&r.bottom<=innerHeight,canTap:button.contains(hit),scrollY};
+       });
+       assert.deepEqual(launch,{firstScreen:true,canTap:true,scrollY:0},'Market Start not reachable at '+width+'×'+height);
+     }
      await p.setViewportSize({width:390,height:844});
      const clickMarket=selector=>p.locator(selector).click({timeout:5000});
-     await clickMarket('#start');await clickMarket('#buy1');assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);
+     assert.equal(await p.locator('#buy1').isDisabled(),true,'orders must wait until the market opens');
+     await p.locator('#start').tap({timeout:5000});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     assert.equal(await p.locator('#start').isDisabled(),true,'cannot start a duplicate market');
+     assert.equal(await p.locator('#start').textContent(),'MARKET OPEN');
+     assert.equal(await p.evaluate(()=>document.activeElement?.id),'mfPlayfield','focus should move to the trading board');
+     await clickMarket('#buy1');assert.match(await p.locator('#portfolio').innerText(),/SMOKE TECH/);
      assert.equal(await p.locator('#trendSignal').isVisible(),false);
      await clickMarket('[data-upgrade=scanner]');
      assert.match(await p.locator('#trendSignal').textContent(),/SMOKE TECH.*bias/);
