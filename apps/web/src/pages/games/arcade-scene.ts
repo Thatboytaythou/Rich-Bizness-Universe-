@@ -7,18 +7,49 @@ function surface(w:number,h:number,brush:Brush,opaque=false){
  if(ctx)brush(ctx,w,h);
  return layer;
 }
+// Change only the backing buffer, never the logical court, input, or clocks.
+const DRAW_SCALES=[1,.82,.66] as const;
+const DRAW_QUALITIES=['sharp','balanced','steady'] as const;
+const PACE_WINDOW=24;
 export function createArcadeScene(canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,paint:Brush,densityCap:number){
- let width=0,height=0,density=0,layer:HTMLCanvasElement|null=null;
+ let width=0,height=0,baseDensity=0,layer:HTMLCanvasElement|null=null;
+ let quality=0,previousFrame:number|undefined,frames=0,late=0,transition=0,cleanWindows=0;
+ const setBuffer=()=>{
+  const d=Math.min(baseDensity,Math.max(1,baseDensity*DRAW_SCALES[quality]!));
+  const nextWidth=Math.max(1,Math.floor(width*d)),nextHeight=Math.max(1,Math.floor(height*d));
+  if(canvas.width!==nextWidth)canvas.width=nextWidth;
+  if(canvas.height!==nextHeight)canvas.height=nextHeight;
+  ctx.setTransform(nextWidth/width,0,0,nextHeight/height,0,0);
+  canvas.dataset.sceneQuality=DRAW_QUALITIES[quality]!;
+ };
+ const resetSample=()=>{previousFrame=undefined;frames=late=transition=cleanWindows=0;};
+ function sample(time:number){
+  const previous=previousFrame;
+  previousFrame=time;
+  if(previous===undefined)return;
+  const delta=time-previous;
+  if(delta<=0||delta>450){frames=late=transition=cleanWindows=0;return;}
+  if(delta>=25)late++;
+  if(delta>=21)transition++;
+  if(++frames<PACE_WINDOW)return;
+  // Downshift on sustained jank, recover only after multiple clean windows.
+  // A skipped frame, a resize, or returning from a background tab can't change quality alone.
+  if(late>=9){
+   cleanWindows=0;
+   if(quality<DRAW_SCALES.length-1){quality++;setBuffer();}
+  }else if(transition<=2){
+   if(quality>0&&++cleanWindows>=4){quality--;cleanWindows=0;setBuffer();}
+  }else cleanWindows=0;
+  frames=late=transition=0;
+ }
  return {
   get box():CanvasBox{return {width,height}},
   resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(w<1||h<1)return false;
    const d=Math.min(window.devicePixelRatio||1,densityCap,Math.sqrt(1100000/(w*h)));
-   if(width===w&&height===h&&density===d)return false;
-   width=w;height=h;density=d;
-   canvas.width=Math.max(1,Math.floor(w*d));canvas.height=Math.max(1,Math.floor(h*d));
-   ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+   if(width===w&&height===h&&baseDensity===d)return false;
+   width=w;height=h;baseDensity=d;resetSample();setBuffer();
    const s=Math.min(d,1.5,Math.sqrt(580000/(w*h)));
    layer=surface(Math.max(1,Math.floor(w*s)),Math.max(1,Math.floor(h*s)),(c,x,y)=>{
     c.scale(x/w,y/h);paint(c,w,h);
@@ -26,7 +57,12 @@ export function createArcadeScene(canvas:HTMLCanvasElement,ctx:CanvasRenderingCo
    canvas.dataset.sceneReady='true';
    return true;
   },
-  draw(){if(layer)ctx.drawImage(layer,0,0,width,height);}
+  draw(activeFrameTime?:number){
+   if(!layer)return;
+   if(activeFrameTime!==undefined&&Number.isFinite(activeFrameTime))sample(activeFrameTime);
+   else resetSample();
+   ctx.drawImage(layer,0,0,width,height);
+  }
  };
 }
 const poly=(c:CanvasRenderingContext2D,points:number[],fill:string|CanvasGradient)=>{

@@ -25,9 +25,9 @@ function addDrop(){const r=Math.random();const type:Drop['type']=r<.58?'cash':r<
 function startGame(){if(arcade.disposed)return;arcade.clearFrame();resetInput();last=performance.now();running=true;app.dataset.gameplayActive='true';score=0;combo=1;time=($('#mode') as HTMLSelectElement).value==='endless'?9999:60;shield=0;magnet=0;dash=0;difficulty=Number(($('#difficulty') as HTMLSelectElement).value);drops.length=0;spawn=0;x=640;lastHud=0;sync();$('#log').textContent='Storm active. Catch value and avoid debt hazards.';cloudGame.begin(user?.id);arcade.frame(loop)}
 function catchDrop(d:Drop){if(d.type==='hazard'){if(shield)shield--;else{score=Math.max(0,score-400);combo=1}return}if(d.type==='shield'){shield+=2;return}if(d.type==='magnet'){magnet=7;return}combo=Math.min(20,combo+1);score+=(d.type==='gold'?220:80)*combo}
 function update(dt:number){time-=dt;spawn-=dt;if(spawn<=0){addDrop();spawn=Math.max(.09,.42-difficulty*.06-(60-Math.min(60,time))*.004)}const speed=420*(dash>0?1.8:1);let left=keys.has('arrowleft')||keys.has('a'),right=keys.has('arrowright')||keys.has('d');for(const direction of pointerMoves.values()){if(direction<0)left=true;else right=true;}x+=(Number(right)-Number(left))*speed*dt;x=clampX(x);dash=Math.max(0,dash-dt);magnet=Math.max(0,magnet-dt);for(let i=drops.length-1;i>=0;i--){const d=drops[i];if(!d)continue;if(magnet>0&&d.type!=='hazard')d.x+=(x-d.x)*Math.min(1,dt*3);d.y+=d.speed*dt;if(Math.abs(d.x-x)<85&&d.y>650&&d.y<760){catchDrop(d);drops.splice(i,1)}else if(d.y>840){if(d.type==='cash'||d.type==='gold')combo=1;drops.splice(i,1)}}if(time<=0)void finish()}
-function draw(){
+function draw(activeFrameTime?:number){
  const {width:w,height:h}=scene.box;if(!w||!h)return;
- scene.draw();ctx.save();ctx.scale(w/1280,h/800);
+ scene.draw(activeFrameTime);ctx.save();ctx.scale(w/1280,h/800);
  for(const d of drops){
   const size=d.type==='cash'?74:d.type==='hazard'?78:68;
   ctx.drawImage(sprites[d.type],d.x-size/2,d.y-size/2,size,size*(d.type==='cash'?.75:1));
@@ -41,7 +41,7 @@ function loop(t:number){
  if(!running)return;
  const dt=Math.max(0,Math.min(.034,(t-last)/1000||0));last=t;
  if(nextX!==null){x=nextX;nextX=null;}
- update(dt);draw();
+ update(dt);draw(running?t:undefined);
  if(running){if(t-lastHud>=80){sync();lastHud=t;}arcade.frame(loop);}
 }
 async function finish(){if(!running)return;running=false;resetInput();app.dataset.gameplayActive='false';best=Math.max(best,score);if(score>2500*difficulty)wins++;const gain=Math.max(60,Math.round(score/15));xp+=gain;level=1+Math.floor(xp/1200);writeArcadeSave(SAVE,{best,xp,level,wins});sync();$('#log').textContent=`Storm complete • +${gain} XP`;const cloud=await cloudGame.complete(score,$<HTMLSelectElement>('#mode').value,'completed',readArcadeSave(SAVE));if(!arcade.disposed){$('#log').textContent+=cloud==='synced'?' • CLOUD SAVED':cloud==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(cloud==='synced')void leaders();}}

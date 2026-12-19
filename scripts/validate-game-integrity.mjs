@@ -40,7 +40,7 @@ for(const game of GAMES){
  const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');
  if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
-  assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\(/);cachedScenes.push(game.slug);canvas++;
+  assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\((?:activeFrameTime|sampleFrame\?t:undefined)\)/);cachedScenes.push(game.slug);canvas++;
  }else{assert.ok(materials.includes('data-page="'+game.slug+'"][data-rb-visual]'),'Missing game material '+game.slug);dom++;}
 }
 assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
@@ -59,6 +59,29 @@ assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-
   assert.equal(paints,1,'Repeated frames must reuse the painted layer');assert.equal(blits,10);assert.equal(layers.length,1);
   assert.ok(onscreen.width*onscreen.height<=1100000);
   assert.ok(layers[0].width*layers[0].height<=580000);
+  const sharp=onscreen.width*onscreen.height;
+  assert.equal(onscreen.dataset.sceneQuality,'sharp');
+  let time=0;
+  const feed=(count,step)=>{for(let i=0;i<count;i++){time+=step;scene.draw(time);}};
+  feed(12,16);feed(1,210);feed(36,16);
+  assert.equal(onscreen.dataset.sceneQuality,'sharp','one hitch must not change quality');
+  scene.draw();feed(25,34);
+  assert.equal(onscreen.dataset.sceneQuality,'balanced');
+  assert.ok(onscreen.width*onscreen.height<sharp*.70);
+  feed(24,34);
+  const steady=onscreen.width*onscreen.height;
+  assert.equal(onscreen.dataset.sceneQuality,'steady');
+  assert.ok(steady<sharp*.46,'under load the renderer must use less than 46% of its starting pixels');
+  assert.deepEqual(scene.box,{width:390,height:700},'quality must not change interaction coordinates');
+  feed(1,2500);feed(71,16);
+  assert.equal(onscreen.dataset.sceneQuality,'steady','resume and short recovery must not cause thrashing');
+  feed(26,16);
+  assert.equal(onscreen.dataset.sceneQuality,'balanced');
+  feed(96,16);
+  assert.equal(onscreen.dataset.sceneQuality,'sharp');
+  assert.equal(onscreen.width*onscreen.height,sharp);
+  assert.equal(paints,1,'adaptive buffer resizing must never repaint the static art');
+  console.log('ARCADE_FRAME_PACING_PASS: '+sharp+' to '+steady+' pixels, unchanged game coordinates, and stable recovery in all five canvas integrations.');
   onscreen.clientWidth=740;assert.equal(scene.resize(),true);assert.equal(paints,2,'Resizing must rebuild the correct artwork');
   assert.ok(onscreen.width*onscreen.height<=1100000);
  }finally{delete globalThis.window;delete globalThis.document;}

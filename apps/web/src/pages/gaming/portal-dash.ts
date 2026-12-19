@@ -68,9 +68,9 @@ function update(dt:number){
  if(Math.hypot(player.x-gate.x,player.y-gate.y)<player.r+gate.r)hitGate();
  if(running)collide();if(running&&timeLeft<=0)void finish(false);
 }
-function draw(){
+function draw(activeFrameTime?:number){
  const {width:w,height:h}=scene.box;if(!w||!h)return;
- scene.draw();ctx.save();ctx.scale(w/1280,h/800);
+ scene.draw(activeFrameTime);ctx.save();ctx.scale(w/1280,h/800);
  if(dashTime>0&&!reduced.matches){
   ctx.strokeStyle='#c08eff65';ctx.lineWidth=2;ctx.beginPath();
   for(let i=0;i<9;i++){
@@ -90,7 +90,7 @@ function draw(){
 }
 function loop(t:number){
  if(!running)return;
- const dt=Math.max(0,Math.min(.034,(t-last)/1000||0));last=t;update(dt);draw();
+ const dt=Math.max(0,Math.min(.034,(t-last)/1000||0));last=t;update(dt);draw(running?t:undefined);
  if(running){if(t-lastHud>=80){syncHud();lastHud=t;}arcade.frame(loop);}
 }
 async function finish(won:boolean){if(!running)return;running=false;resetInput();app.dataset.gameplayActive='false';const final=Math.max(0,score+(won?2200:300)+gateIndex*180);best=Math.max(best,final);if(won)wins++;const gain=Math.max(80,Math.round(final/15));xp+=gain;level=1+Math.floor(xp/1200);save();renderUpgrades();syncHud();$('#log').textContent=won?`DIMENSION CONQUERED • +${gain} XP`:`RUN COMPLETE • +${gain} XP`;const cloud=await cloudGame.complete(final,mode,won?'won':'completed',readArcadeSave(SAVE));if(!arcade.disposed){$('#log').textContent+=cloud==='synced'?' • CLOUD SAVED':cloud==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(cloud==='synced')void loadLeaders();}}

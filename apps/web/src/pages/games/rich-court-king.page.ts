@@ -97,9 +97,9 @@ function update(dt:number){
  const d=Math.hypot(player.x-rival.x,player.y-rival.y);rival.x+=(player.x-rival.x)/Math.max(d,1)*rival.speed*dt;rival.y+=(player.y-rival.y)/Math.max(d,1)*rival.speed*dt;
  if(Math.random()<dt*(.18+difficulty*.08)){const defense=keys.has('e')||defendButtons.size>0||upgrades.has('clamp');const make=Math.random()>.48-difficulty*.08-(defense?.18:0);if(make)rScore+=Math.random()>.6?3:2;}
 }
-function drawCourt(t=performance.now()){
+function drawCourt(t=performance.now(),sampleFrame=false){
  const {width:w,height:h}=scene.box;if(!w||!h)return;
- scene.draw();ctx.save();ctx.scale(w/1280,h/720);ctx.translate(0,92);ctx.scale(1,.86);
+ scene.draw(sampleFrame?t:undefined);ctx.save();ctx.scale(w/1280,h/720);ctx.translate(0,92);ctx.scale(1,.86);
  const f=flight,p=f?Math.min(1,Math.max(0,(t-f.started)/SHOT_FLIGHT_MS)):0;
  const playerShift=reduceMotion.matches?0:hold?Math.min(7,Math.max(0,(t-hold.at)/24)):f&&p<.62?-Math.sin(p/.62*Math.PI)*13:0;
  ctx.drawImage(sprites.player,player.x-40,player.y-43+playerShift,80,80);
@@ -120,7 +120,7 @@ function loop(t:number){
  if(!running)return;const dt=Math.max(0,Math.min(.035,(t-last)/1000||0));last=t;
  update(dt);if(flight&&t-flight.started>=SHOT_FLIGHT_MS)settleShot();
  if(running){if(hold||flight)updateMeter(t);if(t-lastHud>=100){syncHud();lastHud=t;}arcade.frame(loop);}
- drawCourt(t);
+ drawCourt(t,running);
 }
 async function finish(){if(!running)return;running=false;resetInput();settleShot();updateMeter(performance.now());app.dataset.gameplayActive='false';const won=pScore>rScore;const final=pScore*650+combo*180+(won?3500:500)+career*220;best=Math.max(best,final);if(won){wins++;career++;coins+=600}else coins+=120;const earned=Math.max(75,Math.floor(final/55));xp+=earned;level=1+Math.floor(xp/1200);save();renderSide();syncHud();$('#log').textContent=`${won?'COURT WON':'MATCH ENDED'} • ${pScore}-${rScore} • +${earned} XP`;const cloud=await cloudGame.complete(final,mode,won?'won':'completed',readArcadeSave(SAVE));if(!arcade.disposed){$('#log').textContent+=cloud==='synced'?' • CLOUD SAVED':cloud==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(cloud==='synced')void loadLeaders();}}
 async function auth(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(!u)return;const {data}=await supabase.from('profiles').select('username,display_name').eq('id',u.id).maybeSingle();profile=data;$('#playerName').textContent=String(data?.display_name||data?.username||'COURT KING').toUpperCase();$('#net').textContent='ONLINE RANKED READY';loadLeaders()}
