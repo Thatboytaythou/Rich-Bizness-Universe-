@@ -45,7 +45,8 @@ function sample(delta,dir,out){
  const angle=clamp(delta/RADIUS,0,Math.PI/2),tail=Math.max(0,delta-ARC);
  out.a=dir*angle;
  out.x=dir*(RADIUS*(1-Math.cos(angle))+tail);
- out.z=-RADIUS*Math.sin(angle)+Math.min(0,delta);
+ // Before the junction, negative distance is behind the bend (+z).
+ out.z=-RADIUS*Math.sin(angle)-Math.min(0,delta);
  return out;
 }
 export function routeFrame(s){

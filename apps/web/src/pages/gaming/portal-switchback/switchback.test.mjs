@@ -42,6 +42,23 @@ for(const seed of [0,1,7,991,0xfffffffe])for(const choice of [-1,1]){
 }
 const a=pilot(createRun(SWITCHBACK,302),47),b=pilot(createRun(SWITCHBACK,302),47);
 assert.deepEqual(a,b);
+// Before a bend, the road must extend away from the chase camera. A reversed
+// approach hides the front faces of the road and puts future hazards behind us.
+for(const t of [0,2,4]){
+ const run=createRun(SWITCHBACK);run.t=t;
+ const f=routeFrame(run);
+ for(const depth of [1,4,8]){
+  assert.ok(depth<-f.offset);
+  assert.ok(Math.abs(f.project(depth,0,{}).z+depth)<1e-8,
+    'look-ahead must put the opening road ahead of the ship');
+ }
+ assert.ok(f.project(-2,0,{}).z>0,'road behind the ship must stay behind');
+ const junctionDepth=-f.offset;
+ const approach=f.project(junctionDepth-.01,0,{});
+ const entry=f.project(junctionDepth,0,{});
+ const bend=f.project(junctionDepth+.01,0,{});
+ assert.ok(approach.z>entry.z&&entry.z>bend.z,'bend entry must continue forward');
+}
 const start=createRun(SWITCHBACK);
 start.t=4;
 const frame=routeFrame(start),at=distanceAt(turnTime(0))-distanceAt(start.t);
