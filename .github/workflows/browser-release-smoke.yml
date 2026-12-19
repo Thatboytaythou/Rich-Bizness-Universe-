@@ -52,7 +52,7 @@ jobs:
       - name: Install application and isolated browser runner
         run: |
           npm ci --no-audit --no-fund
-          npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1 @electric-sql/pglite@0.6.3
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build exact checked-out commit using nonfunctional public fixture configuration
         env:
@@ -78,6 +78,7 @@ jobs:
           done
           node scripts/browser-release-smoke.mjs
           node scripts/browser-upload-receipt.mjs
+          node verification/spades-invites/verify.mjs
   # Both trusted development and release pushes require exact hosted verification.
   hosted-browser:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'

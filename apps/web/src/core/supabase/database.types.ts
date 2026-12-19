@@ -96,6 +96,7 @@ export type Database = {
       rb_gallery_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };
       rb_gallery_snapshot: { Args: { p_active_id?: string | null; p_limit?: number }; Returns: Json };
       rb_game_action: { Args: { p_action: string; p_game_slug: string; p_payload?: Json }; Returns: Json };
+      rb_spades_invite_v1: { Args: { p_action: string; p_code?: string | null; p_value?: number | null; p_revision?: number | null }; Returns: Json };
       rb_game_room_action: { Args: { p_action: string; p_game_slug: string; p_payload?: Json }; Returns: Json };
       rb_game_save_action: { Args: { p_action: string; p_game_slug: string; p_payload?: Json }; Returns: Json };
       rb_gaming_snapshot: { Args: Record<string, never> | { p_game_id?: string | null; p_limit?: number; p_user_id?: string | null }; Returns: Json };
