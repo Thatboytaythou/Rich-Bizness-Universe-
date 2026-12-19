@@ -44,6 +44,18 @@ export const supabase={
       window.featureAttempts.push(params);
       return {data:{upload_id:window.featuredId}};
     }
+    if(name==='rb_release_publication_capability_v1')return {data:window.publicationEnabled===true};
+    if(name==='rb_set_release_publication_v1'){
+      window.publicationAttempts.push(params);
+      if(window.publicationOffline)return {error:{code:'network'}};
+      const upload=window.releaseRows.find(row=>row.id===params.p_upload_id && row.user_id==='isolated');
+      const item=window.releaseCatalog[upload?.published_record?.table]?.find(row=>row.id===params.p_release_id && row.metadata.upload_id===upload.id);
+      if(!item)return {error:{code:'42501'}};
+      upload.visibility=params.p_publish?'public':'private';
+      if(params.p_publish){delete upload.metadata.rb_unpublished_v1;delete item.metadata.rb_unpublished_v1;}
+      else {upload.metadata.rb_unpublished_v1=true;item.metadata.rb_unpublished_v1=true;}
+      return {data:{upload_id:upload.id, release_id:item.id, published:params.p_publish}};
+    }
     if(name==='rb_release_edit_capability_v1')return {data:window.editEnabled===true};
     if(name==='rb_edit_release_details_v1'){
       window.editAttempts.push(params);
@@ -70,7 +82,7 @@ export const supabase={
       return {select(){return this},eq(key,value){equals.push([key,value]);return this},in(key,values){any.push([key,values]);return this},order(){return this},range(from,to){range=[from,to];return this},abortSignal(){return this},
         then(ok,bad){
           const column=(row,key)=>key.includes('->>')?String(row[key.split('->>')[0]]?.[key.split('->>')[1]]):row[key];
-          let data=rows.filter(row=>equals.every(([key,value])=>column(row,key)===value)&&any.every(([key,values])=>values.includes(row[key])));
+          let data=rows.filter(row=>(table==='uploads'||row.metadata?.rb_unpublished_v1!==true)&&equals.every(([key,value])=>column(row,key)===value)&&any.every(([key,values])=>values.includes(row[key])));
           if(range)data=data.slice(range[0],range[1]+1);
           if(window.releaseOffline===table)return Promise.resolve({data:null,error:{message:'offline'}}).then(ok,bad);
           return Promise.resolve({data,error:null}).then(ok,bad);
@@ -567,6 +579,38 @@ try{
        await page.setViewportSize({width,height:844});
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'My Releases overflow at '+width);
      }
+     assert.equal(await page.getByRole('button',{name:/^Unpublish /}).count(),0,'Unpublish stays off before migration');
+     await page.evaluate(()=>{window.publicationEnabled=true;window.publicationAttempts=[];});
+     await page.locator('#refreshReleases').click();
+     const unpublish=page.getByRole('button',{name:'Unpublish Corrected 3',exact:true});
+     const republish=page.getByRole('button',{name:'Republish Corrected 3',exact:true});
+     await unpublish.waitFor();
+     const clipLink=await page.getByRole('link',{name:'Play Corrected 3',exact:true}).getAttribute('href');
+     for(const i of [6,8,9])assert.equal(await page.getByRole('button',{name:'Unpublish Drop '+i,exact:true}).count(),0);
+     page.once('dialog',async dialog=>{
+       assert.match(dialog.message(),/Direct file URLs and downloaded copies are not revoked/);
+       await dialog.dismiss();
+     });
+     await unpublish.click();
+     assert.equal(await page.evaluate(()=>window.publicationAttempts.length),0);
+     await page.evaluate(()=>{window.publicationOffline=true;});
+     page.once('dialog',dialog=>dialog.accept());
+     await unpublish.click();
+     await page.getByText('Couldn’t confirm the change. Refresh to see the current status.',{exact:true}).waitFor();
+     assert.equal(await page.getByRole('link',{name:'Play Corrected 3',exact:true}).count(),1);
+     await page.evaluate(()=>{window.publicationOffline=false;});
+     page.once('dialog',dialog=>dialog.accept());
+     await unpublish.click();
+     await republish.waitFor();
+     assert.equal(await page.getByRole('link',{name:'Play Corrected 3',exact:true}).count(),0);
+     assert.equal(await page.getByRole('button',{name:'Share link for Corrected 3',exact:true}).count(),0);
+     await page.locator('#refreshReleases').click();
+     await republish.waitFor();
+     page.once('dialog',dialog=>dialog.accept());
+     await republish.click();
+     await unpublish.waitFor();
+     assert.equal(await page.getByRole('link',{name:'Play Corrected 3',exact:true}).getAttribute('href'),clipLink);
+     console.log('RELEASE_PUBLICATION_PASS: capability gate, confirmation, cancel, error, persistent hidden state and original link after republish');
      await page.locator('#releaseNext').click();
      await page.getByRole('heading',{name:'Drop 19',exact:true}).waitFor();
      assert.equal(await page.locator('.release-card').count(),3);

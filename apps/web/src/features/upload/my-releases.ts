@@ -17,10 +17,10 @@ const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 type Upload = {
   id: string; user_id: string; route_key: string; title: string | null; created_at: string;
-  visibility: string | null; published_record: Receipt | null;
+  visibility: string | null; published_record: Receipt | null; metadata?: {rb_unpublished_v1?: unknown} | null;
 };
 type Details = {title: string | null; description: string | null};
-type Release = { row: Upload; details?: Details; kind: Kind; target?: string | undefined; status: 'published' | 'unavailable' | 'unknown' };
+type Release = { row: Upload; details?: Details; kind: Kind; target?: string | undefined; status: 'published' | 'unpublished' | 'unavailable' | 'unknown' };
 
 export function mountMyReleases(panel: HTMLElement, client: Client, user: string, current: () => boolean, signal: AbortSignal) {
   const listing = panel.querySelector<HTMLDivElement>('#releaseList')!;
@@ -101,6 +101,46 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
     }
   }
 
+  let canPublish = false;
+  async function changePublication(item: Release, control: HTMLButtonElement) {
+    if (!canPublish || !active() || writing || !control.isConnected) return;
+    const {row,status} = item;
+    const releaseId = row.published_record?.id;
+    if (!uuid(releaseId) || (status !== 'published' && status !== 'unpublished')) return;
+    if (openEditor) { notice.textContent = 'Save or cancel your open edit first.'; return; }
+    const publish = status === 'unpublished';
+    const prompt = publish
+      ? 'Republish this release? The same playback link will work again.'
+      : 'Unpublish this release? It will be removed from public playback in Rich Bizness and its share link will stop playing it. The upload is kept so you can republish. Direct file URLs and downloaded copies are not revoked.';
+    if (!window.confirm(prompt)) return;
+    writing = true; clearCopy();
+    const controls = [control,filter,refresh,previous,next];
+    const disabled = controls.map(el=>el.disabled);
+    controls.forEach(el=>{el.disabled=true;});
+    notice.textContent = publish ? 'Republishing…' : 'Unpublishing…';
+    let message: string | undefined;
+    try {
+      const {data,error} = await client.rpc('rb_set_release_publication_v1',{
+        p_upload_id:row.id,p_release_id:releaseId,p_publish:publish
+      });
+      if (!active()) return;
+      if (error?.code === '42501') {
+        notice.textContent = 'This release can’t be changed from this account or its status changed. Refresh My Releases.';
+        return;
+      }
+      const result = data as {upload_id?: unknown; release_id?: unknown; published?: unknown} | null;
+      if (error || result?.upload_id !== row.id || result.release_id !== releaseId || result.published !== publish)
+        throw new Error('Publication change was not confirmed');
+      message = publish ? 'Republished. Your original playback link works again.' : 'Unpublished from Rich Bizness. Your upload is kept and can be republished.';
+    } catch {
+      if (active()) notice.textContent = 'Couldn’t confirm the change. Refresh to see the current status.';
+    } finally {
+      writing = false;
+      if (active()) controls.forEach((el,index)=>{el.disabled=disabled[index]??false;});
+    }
+    if (message && active()) await load(message,row.id);
+  }
+
   function render(releases: Release[], canEdit: boolean, focusId?: string, focusFeatureId?: string) {
     featuredControls.hidden = featuredSelection === undefined;
     featuredControls.tabIndex = -1;
@@ -129,7 +169,7 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       const title = (details?.title ?? row.title)?.trim() || 'Untitled release';
       const date = new Date(row.created_at);
       body.append(node('p',kinds[kind].label + (Number.isFinite(date.getTime()) ? ' · '+date.toLocaleDateString() : ''),'release-meta'),
-        node('h3',title),node('span',status === 'published' ? 'Published' : status === 'unknown' ? 'Status unavailable' : 'Playback unavailable','release-state'));
+        node('h3',title),node('span',status === 'published' ? 'Published' : status === 'unpublished' ? 'Unpublished' : status === 'unknown' ? 'Status unavailable' : 'Playback unavailable','release-state'));
       card.append(icon,body);
       if (target) {
         const actions = node('div','','release-actions');
@@ -247,14 +287,23 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
         }
         card.append(actions);
       }
+      if (canPublish && (status === 'published' || status === 'unpublished')) {
+        const change = node('button',status === 'published' ? 'Unpublish' : 'Republish');
+        change.type = 'button'; change.dataset.releasePublication = row.id;
+        change.setAttribute('aria-label', change.textContent + ' ' + title);
+        change.addEventListener('click',()=>void changePublication({row,kind,status},change),{signal});
+        const controls = card.querySelector('.release-actions') ?? node('div','','release-actions');
+        controls.append(change);
+        if (controls.parentElement !== card) card.append(controls);
+      }
       fragment.append(card);
     }
     listing.replaceChildren(fragment);
     focus?.focus({preventScroll:true});
   }
 
-  async function load() {
-    if (!active()) return;
+  async function load(afterWrite?: string, focusPublication?: string) {
+    if (!active() || writing) return;
     request?.abort();
     const run = new AbortController(); request = run;
     const valid = () => request === run && !run.signal.aborted && active();
@@ -270,7 +319,9 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       const featured = Promise.resolve().then(()=>client.rpc('rb_my_featured_release',{}).abortSignal(run.signal))
         .then(({data,error})=>error ? undefined : featureState(data)).catch(()=>undefined);
       const capability = Promise.resolve().then(()=>client.rpc('rb_release_edit_capability_v1',{})).then(({data,error})=>!error && data===true).catch(()=>false);
-      let historyQuery=client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record')
+      const publication = Promise.resolve().then(()=>client.rpc('rb_release_publication_capability_v1',{}))
+        .then(({data,error})=>!error && data===true).catch(()=>false);
+      let historyQuery=client.from('uploads').select('id,user_id,route_key,title,created_at,visibility,published_record,metadata')
         .eq('user_id',user).eq('metadata->>publisher','creator-media-v1').in('route_key',routes)
         .order('created_at',{ascending:false}).order('id',{ascending:false});
       if(exact)historyQuery=historyQuery.eq('published_record->>table',kinds[exact.kind].table)
@@ -284,7 +335,9 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
       hasMore = !exact&&data.length > pageSize;
       const releases: Release[] = rows.slice(0,pageSize).flatMap(row => {
         const kind = selectedKinds.find(key => (kinds[key].routes as readonly string[]).includes(row.route_key));
-        return kind ? [{row,kind,status:'unavailable'}] : [];
+        return kind ? [{row,kind,status:row.visibility === 'private' && row.metadata?.rb_unpublished_v1 === true
+          && row.published_record?.table === kinds[kind].table && releasePlaybackLink(row.published_record)
+          ? 'unpublished' : 'unavailable'}] : [];
       });
       // Verify the current catalog entry before offering a public link. A receipt
       // is historical: deleting or unpublishing media must not leave a Play action.
@@ -317,20 +370,25 @@ export function mountMyReleases(panel: HTMLElement, client: Client, user: string
           for (const item of eligible) item.status = 'unknown';
         }
       }));
-      const [canEdit,pick] = await Promise.all([capability,featured]);
+      const [canEdit,pick,publicationEnabled] = await Promise.all([capability,featured,publication]);
       if (!valid()) return;
-      featuredSelection = pick;
+      featuredSelection = pick; canPublish = publicationEnabled;
       render(releases,canEdit);
+      if(afterWrite && focusPublication){
+        listing.querySelector<HTMLButtonElement>('button[data-release-publication="'+focusPublication+'"]')?.focus({preventScroll:true});
+        notice.textContent=afterWrite;return;
+      }
       if(exact){
         const editor=listing.querySelector<HTMLButtonElement>('button[aria-label^="Edit details for "]');
-        notice.textContent=editor?'Editing this release. Nothing changes until you save.':'Editing isn’t available for this release right now.';
+        notice.textContent=editor?'Editing this release. Nothing changes until you save.':releases.some(item=>item.status==='unpublished')
+          ? 'This release is unpublished. Republish when you’re ready.' : 'Editing isn’t available for this release right now.';
         editor?.click();return;
       }
       notice.textContent = releases.length ? (page ? 'Page '+(page+1)+' · Newest first' : 'Newest first') :
         page ? 'No more releases on this page. Go back or refresh.' :
           requestedKind ? 'No '+kinds[requestedKind].label.toLowerCase()+' releases here yet.' : 'No releases yet. Music, podcasts, recorded radio and gameplay clips published through Upload will appear here.';
     } catch {
-      if (valid()) notice.textContent = 'Couldn’t load your releases. Try Refresh.';
+      if (valid()) notice.textContent = afterWrite ? afterWrite+' Refresh to reload the list.' : 'Couldn’t load your releases. Try Refresh.';
     } finally {
       if (valid()) {
         listing.setAttribute('aria-busy','false');
