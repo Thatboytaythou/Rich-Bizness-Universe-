@@ -10,8 +10,11 @@ const arcade=createArcadeLifecycle();arcade.frame(()=>{});arcade.frame(()=>{});a
 console.log('V1 arcade owner: one animation frame, one heartbeat, escaped text, idempotent exit cleanup');
 
 import {readFileSync} from 'node:fs';
-import {shotPower,shotTarget,judgeCourtShot} from '../apps/web/src/pages/games/rich-court-shot.ts';
-assert.equal(shotPower(800),76);
+import {courtReleaseOffsetMs,shotPower,shotTarget,judgeCourtShot} from '../apps/web/src/pages/games/rich-court-shot.ts';
+assert.equal(shotPower(800),84);
+assert.equal(shotPower(-1),0);
+assert.equal(shotPower(2200),100,'late holds stop at full charge instead of looping');
+assert.equal(shotPower(1200),shotPower(2200));
 assert.equal(shotTarget(421,true),70);
 assert.equal(shotTarget(420,true),76);
 assert.deepEqual(judgeCourtShot(76,76,false,false),{timing:'green',chance:1});
@@ -19,6 +22,9 @@ assert.equal(judgeCourtShot(70,76,false,false).timing,'green');
 assert.equal(judgeCourtShot(69.9,76,false,false).timing,'early');
 assert.equal(judgeCourtShot(82.1,76,false,false).timing,'late');
 assert.equal(judgeCourtShot(76,76,true,false).chance,.78);
+assert.equal(courtReleaseOffsetMs(524,76),200);
+assert.equal(courtReleaseOffsetMs(924,76),200);
+assert.equal(courtReleaseOffsetMs(1800,76),1076,'report the real release offset even after meter saturation');
 console.log('Rich Court timing: wall-clock meter, range upgrade, green window, and honest feedback verified.');
 
 import {GAMES} from '../packages/config/src/games.ts';

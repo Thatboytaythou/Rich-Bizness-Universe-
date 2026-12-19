@@ -123,7 +123,7 @@ try{
      const court=p.locator('#court[data-scene-ready="true"]');await court.waitFor();
      assert.ok(await court.evaluate(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Court fits the opening phone screen and stays under the pixel cap');
      const shot=p.locator('[data-act="shoot"]'),feedback=p.locator('#shotFeedback');
-     const meter=p.locator('#meterText');
+     const meter=p.locator('#meterText'), detail=p.locator('#shotDetail'), marker=p.locator('#meter');
      await p.evaluate(()=>{Math.random=()=>.99;});
      await p.locator('#start').tap();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      await shot.scrollIntoViewIfNeeded();
@@ -133,19 +133,30 @@ try{
      await touch('touchStart');await touch('touchCancel');
      await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent?.startsWith('Shot canceled'));
      assert.equal(await p.locator('#pScore').textContent(),'0','cancel must never shoot');
+     await p.evaluate(()=>document.addEventListener('pointerup',()=>{window.__courtReleaseFeedback=document.querySelector('#shotFeedback').textContent;},{once:true}));
      await touch('touchStart');await touch('touchEnd');
+     assert.equal(await p.evaluate(()=>window.__courtReleaseFeedback),'Early release · In the air','timing feedback must be available in the release event');
+     assert.match(await detail.textContent(),/\d+ ms later/);
      await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Early release · Miss');
      await touch('touchStart');
-     await p.waitForFunction(()=>parseFloat(document.querySelector('#meter').style.left)>88);
+     await p.waitForFunction(()=>document.querySelector('#meter').style.left==='99%');
+     await p.waitForTimeout(150);
+     assert.equal(await marker.evaluate(el=>el.style.left),'99%','holding too long must not wrap into another green window');
+     assert.equal(await meter.textContent(),'PAST GREEN');
      await touch('touchEnd');
      await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Late release · Miss');
+     assert.match(await detail.textContent(),/\d+ ms earlier/);
      await p.locator('#start').tap(); // Return the defender to midcourt.
-     await touch('touchStart');
-     await touch('touchMove',box.x+box.width/2,box.y-18); // Captured; leaving the button must not release.
+     await shot.scrollIntoViewIfNeeded();
+     const greenBox=await shot.boundingBox();assert.ok(greenBox);
+     await touch('touchStart',greenBox.x+greenBox.width/2,greenBox.y+greenBox.height/2);
+     await touch('touchMove',greenBox.x+greenBox.width/2,greenBox.y-18); // Captured; leaving the button must not release.
      await p.waitForFunction(()=>document.querySelector('#meterText')?.textContent==='RELEASE NOW');
      await touch('touchEnd');
      await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Green release · +3 points');
      assert.equal(await p.locator('#pScore').textContent(),'3');
+     assert.match(await detail.textContent(),/Inside the green window\. Open shot\./);
+     assert.equal(await p.locator('#shotReadout').getAttribute('data-timing'),'green');
      assert.equal(await meter.textContent(),'SHOT METER READY');
      await p.locator('#roomCode').fill('ABC');
      await p.locator('#roomCode').press('Space');
