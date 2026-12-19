@@ -79,6 +79,7 @@ jobs:
           node scripts/browser-release-smoke.mjs
           node scripts/browser-upload-receipt.mjs
           node verification/spades-invites/verify.mjs
+          node verification/color-clash-invites/verify.mjs
   # Both trusted development and release pushes require exact hosted verification.
   hosted-browser:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'
