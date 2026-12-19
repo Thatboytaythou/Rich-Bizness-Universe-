@@ -42,7 +42,7 @@ export async function testFighterGameplay(page, slug){
  await freeze();
  await input('heavy');
  assert.equal(await health(),afterLight,'heavy attack must not apply damage before its windup');
- assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),'heavy');
+ assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),'heavy','guard timing setup must begin the heavy windup');
  await page.clock.runFor(170);
  await page.keyboard.press(smoke?'k':'l');
  await page.clock.runFor(125);
@@ -74,12 +74,20 @@ export async function testFighterGameplay(page, slug){
  assert.ok(anchorError<12,'impact must anchor to the target on a narrow screen');
  await page.clock.runFor(600);
 
- await press('heavy');
- assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),'heavy');
- await page.locator('#start').tap();
+ // Keep the windup pending across browser round trips under CI contention.
+ // Use a real touchscreen event, then restart before advancing game time.
+ const heavy=button('heavy');
+ await heavy.scrollIntoViewIfNeeded();
+ const heavyBox=await heavy.boundingBox();
+ assert.ok(heavyBox,'heavy attack control must be visible');
+ await freeze();
+ await page.touchscreen.tap(heavyBox.x+heavyBox.width/2,heavyBox.y+heavyBox.height/2);
+ assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),'heavy','touch must begin the heavy windup before restart');
+ await page.locator('#start').dispatchEvent('click');
  await page.clock.runFor(500);
  assert.equal(await health(),full,'an old attack must not land in a restarted round');
  assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),null);
+ await page.clock.resume();
  const startingX=await page.locator('#player').evaluate(el=>parseFloat(el.style.left));
  await press('dash');
  assert.equal(await page.locator('#player').evaluate(el=>parseFloat(el.style.left)),startingX+14,'dash closes distance once');
