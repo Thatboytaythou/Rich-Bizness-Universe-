@@ -45,11 +45,11 @@ export async function mount():Promise<void>{
    seen.add(id);const initials=Array.from(name).slice(0,2).join('').toUpperCase();
    cards.push(`<article class="feed-discover-card"><header><span aria-hidden="true">${esc(initials)}</span><div><h3>${esc(name)}</h3><p>@${esc(handle)}</p></div></header>
     ${post?`<p class="feed-discover-activity"><small>LATEST PUBLIC POST</small>${esc(post)}</p>`:''}
-    ${title?`<p class="feed-discover-activity"><small>FEATURED RELEASE</small>${esc(title)}</p>`:''}
+    ${title?`<p class="feed-discover-activity"><small>${p.release_kind==='latest'?'LATEST RELEASE':'FEATURED RELEASE'}</small>${esc(title)}</p>`:''}
     <div class="feed-discover-actions"><a class="feed-button primary" href="/profile.html?id=${encodeURIComponent(id)}" aria-label="Open profile for ${esc(name)}">Open profile</a>${play&&title?`<a class="feed-button" href="${esc(play.href)}" aria-label="${esc(play.label+' '+title)}">${esc(play.label)}</a>`:''}</div>
    </article>`);
   }
-  const markup=`<section class="feed-discover" aria-labelledby="feed-discover-title"><header><small>RICH BIZNESS COMMUNITY</small><h2 id="feed-discover-title">Discover Creators</h2><p>Explore public profiles with recent posts or featured releases. Follow from their profile if you like what you see.</p></header>
+  const markup=`<section class="feed-discover" aria-labelledby="feed-discover-title"><header><small>RICH BIZNESS COMMUNITY</small><h2 id="feed-discover-title">Discover Creators</h2><p>Explore public profiles with recent posts or playable releases. Follow from their profile if you like what you see.</p></header>
    ${cards.length?`<div class="feed-discover-grid">${cards.join('')}</div>`:'<div class="feed-empty feed-following-empty"><p>No new creators to show right now.</p><button type="button" class="feed-button" data-discover-for-you>Back to For You</button></div>'}</section>`;
   if(discoveryMarkup===markup && postsEl.querySelector('.feed-discover'))return;
   discoveryMarkup=markup;postsEl.innerHTML=markup;
@@ -99,7 +99,9 @@ export async function mount():Promise<void>{
  const reconcileComments=(rows:unknown)=>{const existing=new Map(Array.from(modalComments.querySelectorAll<HTMLElement>(':scope > [data-comment-id]')).map(n=>[n.dataset.commentId!,n]));const keep=new Set<string>();let cursor=modalComments.firstElementChild;for(const value of Array.isArray(rows)?rows:[]){if(!value||typeof value!=='object')continue;const c=value as Row,id=String(c.id??'');if(!id||keep.has(id))continue;keep.add(id);let node=existing.get(id);if(!node){node=document.createElement('article');node.className='feed-comment';node.dataset.commentId=id;node.append(document.createElement('strong'),document.createElement('small'),document.createElement('p'));}const fields=[String(c.display_name||c.username||'Rich Member'),ago(c.created_at),String(c.body??'')];fields.forEach((field,index)=>{const child=node!.children.item(index);if(child&&child.textContent!==field)child.textContent=field;});if(node!==cursor)modalComments.insertBefore(node,cursor);cursor=node.nextElementSibling;}for(const child of Array.from(modalComments.children)){if(!(child instanceof HTMLElement)||!keep.has(child.dataset.commentId??''))child.remove();}if(!keep.size){const empty=document.createElement('div');empty.className='feed-empty';empty.textContent='Start the conversation.';modalComments.append(empty);}};
  const load=async()=>{if(!userId||!isCurrent())return;if(loading){queued=true;return;}loading=true;const epoch=++requestEpoch;const following=isFollowing(),discover=isDiscover();const postId=active?.id||requestedPost||null;try{
   if(discover){
-   const {data,error}=await supabase.rpc('rb_feed_discover_creators',{p_limit:8});
+   let {data,error}=await supabase.rpc('rb_feed_discover_creators_v2',{p_limit:8});
+   if(!isCurrent()||epoch!==requestEpoch)return;
+   if(error?.code==='PGRST202')({data,error}=await supabase.rpc('rb_feed_discover_creators',{p_limit:8}));
    if(!isCurrent()||epoch!==requestEpoch)return;
    if(error||!Array.isArray(data))throw Error('Discover Creators unavailable');
    renderDiscovery(data);return;
