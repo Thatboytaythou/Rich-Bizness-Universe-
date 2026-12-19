@@ -423,7 +423,7 @@ try{
     await mini.getByText(/Saved character:|Customize your character/).waitFor({state:'visible',timeout:20000});
   }
   await visit('/creator.html','#creatorTabs .creator-tab:first-child');
-  assert.equal(await page.locator('#creatorTabs .creator-tab').count(),5);
+  assert.deepEqual(await page.locator('#creatorTabs .creator-tab').evaluateAll(nodes=>nodes.map(node=>node.dataset.lane)),['overview','brand','content','audience','money','dimensions']);
   await page.locator('#creatorTabs [data-lane="brand"]').click();
   await page.locator('#creatorForm').waitFor({state:'visible',timeout:10000});
   const creatorHealth=await page.evaluate(()=>document.querySelector('#creatorStatus')?.textContent==='Studio up to date');

@@ -19,6 +19,7 @@ export const supabase={
   channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},
   auth:{getSession:async()=>({data:{session:{user:{id:'isolated'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
   rpc(name,params){
+    if(name==='rb_audience_growth_snapshot')return {abortSignal:async()=>({data:{timeline:[{day:'2026-12-18',profile_opens:2,play_links:1}],sources:[{source:'discover',profile_opens:2,play_links:1}],areas:[],preferences:null},error:null})};
     if(name==='rb_xp_snapshot')return {abortSignal:async()=>({data:{level:8,progress_percent:32,xp_total:4200}})};
     if(name==='rb_creator_dimension_snapshot'){
       const rules=['on_the_go','dash_businesses','private_world','movies'].map((key,i)=>({route_key:'dimension_'+key,entry_cost_cents:5000+i*2500}));
@@ -345,7 +346,8 @@ try{
    const dimensionRoutes=ts.transpileModule(readFileSync('apps/web/src/pages/creator/dimension-routes.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
    // Keep the actual trim UI module; compiled media export is covered by browser-live-watch.
    const startGuide=ts.transpileModule(readFileSync('apps/web/src/core/onboarding/start-here.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-   const localModules={'../../core/onboarding/start-here':'/start-here.js','./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js'};
+   const audienceGrowth=name==='creator'?ts.transpileModule(readFileSync(base+'audience-growth.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
+   const localModules={'./audience-growth':'/audience-growth.js','../../core/onboarding/start-here':'/start-here.js','./dimension-routes':'/dimension-routes.js','./clip-editor':'/clip-editor.js','./upload-drafts':'/upload-drafts.js','./upload-formats':'/upload-formats.js','./my-releases':'/my-releases.js','./release-share':'/release-share.js','./upload-recovery':'/upload-recovery.js'};
    const clipEditor=name==='upload'?ts.transpileModule(readFileSync(base+'clip-editor.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace("./clip-caption-paint", "/clip-caption-paint.js"):null;
    const uploadDrafts=name==='upload'?ts.transpileModule(readFileSync(base+'upload-drafts.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
    const uploadFormats=name==='upload'?ts.transpileModule(readFileSync(base+'upload-formats.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText:null;
@@ -364,6 +366,7 @@ try{
      const path=new URL(route.request().url()).pathname;
      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><body data-page="'+name+'"><div id="app" data-page-owner="'+owner+'" data-page-epoch="1"></div></body>'});
      if(path==='/style.css')return route.fulfill({contentType:'text/css',body:css});
+     if(path==='/audience-growth.js'&&audienceGrowth!==null)return route.fulfill({contentType:'text/javascript',body:audienceGrowth});
      if(path==='/dimension-routes.js')return route.fulfill({contentType:'text/javascript',body:dimensionRoutes});
      if(path==='/clip-editor.js'&&clipEditor!==null)return route.fulfill({contentType:'text/javascript',body:clipEditor});
      if(path==='/upload-drafts.js'&&uploadDrafts!==null)return route.fulfill({contentType:'text/javascript',body:uploadDrafts});
@@ -409,12 +412,15 @@ try{
      await page.locator('#rbXpClose').click();
    }
    if(name==='creator'){
-     assert.equal(await page.locator('#creatorTabs .creator-tab').count(),5);
+     assert.deepEqual(await page.locator('#creatorTabs .creator-tab').evaluateAll(nodes=>nodes.map(node=>node.dataset.lane)),['overview','brand','content','audience','money','dimensions']);
      assert.match(await page.locator('#creatorStatus').textContent(),/Balances/);
      await page.evaluate(()=>{window.balanceOffline=false});
      await page.locator('#creatorRetry').click();
      await page.waitForFunction(()=>document.querySelector('#creatorStatus').textContent==='Studio up to date');
      assert.equal(await page.getByRole('link',{name:'MY RELEASES',exact:true}).getAttribute('href'),'/upload.html?view=releases');
+     await page.getByRole('button',{name:'Audience',exact:true}).click();
+     await page.getByRole('heading',{name:'Reach over time',exact:true}).waitFor();
+     assert.match(await page.locator('.creator-audience-list').textContent(),/Discover Creators/);
      await page.getByRole('button',{name:'Money',exact:true}).click();
      await page.getByText('RECORDED EARNINGS',{exact:true}).waitFor();
      assert.match(await page.locator('#creatorContent').textContent(),/not a guarantee of payout eligibility/);
