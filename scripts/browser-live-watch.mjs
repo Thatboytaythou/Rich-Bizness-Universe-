@@ -105,9 +105,26 @@ async function pageFor(kind,signedIn,search='',context,owner='host'){
       getPublicUrl(path){return {data:{publicUrl:'https://offline.invalid/'+bucket+'/'+path}};}
     };}},
     from(table){
+      if(location.search.includes('exactLink=')&&['feed_posts','live_recordings','podcast_episodes','sports_uploads','sports_broadcasts','game_clips'].includes(table)){
+        const eq={},filters=[];
+        return {select(){return this;},eq(k,v){eq[k]=v;return this;},or(value){filters.push(value);return this;},not(){return this;},
+          async maybeSingle(){
+            window.calls.push({name:'exact:'+table,args:{...eq,filters}});
+            const mode=new URLSearchParams(location.search).get('exactLink');
+            if(mode==='missing')return {data:null,error:null};
+            const closed=mode==='restricted'||window.exactRevoked;
+            const row={id:eq.id,user_id:'host',title:'Archived '+table,visibility:closed?'private':'public',
+              media_type:'video/webm',moderation_state:closed?'blocked':'approved',status:table==='sports_broadcasts'?'ended':'ready',
+              is_published:!closed,access_type:closed?'paid':'free',rb_unpublished_v1:!!closed};
+            const column={feed_posts:'media_url',live_recordings:'recording_url',podcast_episodes:'video_url',
+              sports_uploads:'file_url',sports_broadcasts:'replay_url',game_clips:'clip_url'}[table];
+            row[column]='/media/exact.webm';
+            return {data:row,error:null};
+          }};
+      }
       if(table==='game_clips'){
         let id;
-        return {select(){return this;},eq(key,value){if(key==='id')id=value;return this;},async maybeSingle(){
+        return {select(){return this;},eq(key,value){if(key==='id')id=value;return this;},not(){return this;},or(){return this;},async maybeSingle(){
           window.calls.push({name:table,args:{id}});
           if(id==='da1e1b57-1fb0-4dbb-8969-48b9062eb702')return {data:{id,title:'First drop (renamed)',user_id:'host',clip_url:'/media/exact.webm'},error:null};
           return {data:id==='11111111-2222-4333-8444-555555555555'?{id,title:'Exact community clip',user_id:'host',clip_url:'/media/exact.webm'}:null,error:null};
@@ -259,6 +276,44 @@ try{
  assert.equal(await missingReplay.page.locator('#watchPlayer, #watchPlayBtn').count(),0);
  await missingReplay.close();
  console.log('WATCH_AVAILABILITY_PASS: missing, empty, and playback failure states');
+ const archived='11111111-2222-4333-8444-555555555556';
+ for(const [type,table,guards,member] of [
+   ['feed_video','feed_posts',{visibility:'public'},false],
+   ['live_recording','live_recordings',{visibility:'public',status:'ready'},false],
+   ['podcast_episode','podcast_episodes',{visibility:'public',is_published:true},true],
+   ['game_clip','game_clips',{},false],
+   ['sports_clip','sports_uploads',{},false],
+   ['sports_replay','sports_broadcasts',{status:'ended'},true]
+ ]){
+   const exact=await pageFor('watch',member,'?exactLink=public&type='+type+'&id='+archived);
+   await exact.page.locator('#watchHero h2').getByText('Archived '+table,{exact:true}).waitFor();
+   assert.equal(await exact.page.locator('#watchPlayer').getAttribute('src'),'https://offline.invalid/media/exact.webm');
+   const reads=await exact.page.evaluate(()=>window.calls.filter(c=>c.name.startsWith('exact:')));
+   assert(reads.length>0);
+   for(const {name,args} of reads){
+     assert.equal(name,'exact:'+table);
+     assert.equal(args.id,archived);
+     for(const [field,value] of Object.entries(guards))assert.equal(args[field],value);
+     if(['game_clip','podcast_episode'].includes(type))assert.match(args.filters.join(' '),/rb_unpublished_v1/);
+   }
+   if(type==='feed_video'){
+     await exact.page.evaluate(()=>{window.exactRevoked=true;window.refresh();});
+     await exact.page.locator('#watchPlayer').waitFor({state:'detached'});
+     await exact.page.locator('#watchHero').getByText(/isn’t available/).waitFor();
+   }
+   await exact.close();
+   if(type==='sports_clip')continue;
+   const denied=await pageFor('watch',true,'?exactLink=restricted&type='+type+'&id='+archived);
+   await denied.page.locator('#watchHero').getByText(/isn’t available/).waitFor();
+   assert.equal(await denied.page.locator('#watchPlayer').count(),0);
+   await denied.close();
+ }
+ const malformed=await pageFor('watch',false,'?exactLink=public&type=feed_video&id=bad-id');
+ await malformed.page.locator('#watchHero').getByText(/isn’t available/).waitFor();
+ assert.equal(await malformed.page.evaluate(()=>window.calls.some(c=>c.name.startsWith('exact:'))),false);
+ await malformed.close();
+ console.log('WATCH_EXACT_LINK_PASS: six catalog types outside the recent feed; private, blocked, hidden, paid, revoked and malformed links never play');
+
  const member=await pageFor('watch',true);
  await member.page.locator('#watchSaveBtn').click();
  assert.ok(await member.page.locator('#watchComments').innerText().then(x=>x.includes('Member comment')));

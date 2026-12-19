@@ -2,6 +2,7 @@ import {GAME_BY_SLUG} from '../../../../../packages/config/src/games';
 import {manageReleaseHref} from '../../core/media/release-playback';
 import {createPlaybackStats} from '../../core/media/playback-stats';
 import {mediaUrl as safeUrl, playableItems} from './watch.media';
+import {readPublicWatchLink} from './watch-link';
 import {browserSessionId} from '../../core/lifecycle/browser-capabilities';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import {bindSectionIdentity} from '../../core/lifecycle/section-identity';
@@ -44,7 +45,8 @@ export async function mount(): Promise<void> {
   let metrics: Row = {};
   const entryParams = new URLSearchParams(location.search);
   const replayType = entryParams.get('type');
-  const replayId = entryParams.get('id');
+  const rawReplayId = entryParams.get('id');
+  const replayId = uuid(rawReplayId) ? rawReplayId.toLowerCase() : rawReplayId;
   const hasReplayLink = entryParams.has('type') || entryParams.has('id');
   let awaitingEntry = true;
   let lane = entryParams.get('lane') || 'featured';
@@ -78,18 +80,11 @@ export async function mount(): Promise<void> {
     const data:Row = userId ? (result.data??{}) as Row : {items:result.data};
     const type = item?.source_type ?? (awaitingEntry ? replayType : null);
     const id = item?.source_id ?? (awaitingEntry ? replayId : null);
-    // Resolve a public clip by ID when it is outside the bounded discovery feed.
-    if(type==='game_clip' && typeof id==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) &&
-        !playableItems(data.items).some(row=>row.source_type===type && String(row.source_id)===id)){
-      const {data:clip,error} = await supabase.from('game_clips')
-        .select('id,user_id,display_name,username,title,caption,clip_url,thumbnail_url,view_count,created_at')
-        .eq('id',id).maybeSingle();
-      if(error) return {data:null,error};
-      if(clip?.id===id&&clip.clip_url) data.items=[{
-        source_type:'game_clip',source_id:clip.id,creator_id:clip.user_id,creator_name:clip.display_name||clip.username||'Rich Gamer',
-        title:clip.title||'Game Clip',description:clip.caption||'',media_url:clip.clip_url,thumbnail_url:clip.thumbnail_url,
-        duration_seconds:0,view_count:clip.view_count??0,created_at:clip.created_at,section:'gaming'
-      },...playableItems(data.items)];
+    const recent=playableItems(data.items);
+    if(type && id && !recent.some(row=>row.source_type===type && String(row.source_id)===id)){
+      const {item:exact,error}=await readPublicWatchLink(supabase,type,id);
+      if(error)return {data:null,error};
+      if(exact)data.items=[exact,...recent];
     }
     return {data,error:null};
   };
@@ -394,12 +389,12 @@ export async function mount(): Promise<void> {
         void refreshCommentOwnership();
       }
       if (!isCurrent()) return;
-      const kind=item.source_type==='game_clip'?'gaming':item.source_type==='podcast'?'podcast':null;
+      const kind=item.source_type==='game_clip'?'gaming':item.source_type==='podcast_episode'||item.source_type==='podcast'?'podcast':null;
       const manage=kind?manageReleaseHref(userId,item.creator_id,kind,item.source_id):undefined;
       heroEl.innerHTML = hero(item, liked.has(itemKey(item)), saved.has(itemKey(item)), Boolean(userId),manage);
       detail.innerHTML = [['TITLE', `${item.title || 'Rich Cinema'} · ${item.section || 'watch'}`], ['CREATOR', item.creator_name || 'Rich Creator'], ['AUDIENCE', `${Number(item.view_count ?? 0).toLocaleString()} views`], ['PROGRESS', `${progressPercent(progress.get(itemKey(item)))}% watched · ${progress.get(itemKey(item))?.completed ? 'completed' : 'in progress'}`], ['LIBRARY', `${liked.has(itemKey(item)) ? 'liked' : 'not liked'} · ${saved.has(itemKey(item)) ? 'saved' : 'not saved'}`]].map(([label, value]) => `<div class="media-ultimate__row"><div><h5>${label}</h5><p>${esc(value)}</p></div></div>`).join('');
       player = q<HTMLVideoElement>('#watchPlayer');
-      if(item.source_type==='game_clip'||item.source_type==='podcast')releaseStats.bind(player,item.source_type==='game_clip'?'game_clips':'podcast_episodes',item.source_id);
+      if(item.source_type==='game_clip'||item.source_type==='podcast_episode'||item.source_type==='podcast')releaseStats.bind(player,item.source_type==='game_clip'?'game_clips':'podcast_episodes',item.source_id);
       if (player) {
         player.disablePictureInPicture = true;
         player.disableRemotePlayback = true;
