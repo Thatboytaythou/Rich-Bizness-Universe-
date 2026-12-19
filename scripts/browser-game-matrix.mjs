@@ -478,7 +478,9 @@ try{
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
        'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
-       'market-flip':[]
+       // The dedicated Rush flow already starts a mission and leaves it running.
+       // Still assert the Mini Omni lifecycle and active gameplay below.
+       'market-flip':[],'portal-room-rush':[]
      };
      for(const selector of actions[game.slug]??['#start'])await press(selector);
      await mini('hidden');
