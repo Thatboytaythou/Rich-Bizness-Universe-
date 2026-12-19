@@ -9,8 +9,39 @@ const require=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.
 const {chromium}=require('playwright'),ts=require('typescript');
 const path='apps/web/src/pages/profile/';
 const playback=ts.transpileModule(readFileSync('apps/web/src/core/media/release-playback.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const src=ts.transpileModule(readFileSync(path+'profile.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace('../../core/media/release-playback','/release-playback.js').replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/mock';").replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/mock';").replace(/import ['"]\.\/profile-universe\.css['"];?/,'');
+const src=ts.transpileModule(readFileSync(path+'profile.page.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace('../../core/media/release-playback','/release-playback.js').replace('./profile-share','/profile-share.js').replace(/import .*?from ['"][^'"]*auth-store['"];?/,"import {getAuthSnapshot} from '/mock';").replace(/import .*?from ['"][^'"]*supabase\/client['"];?/,"import {supabase} from '/mock';").replace(/import ['"]\.\/profile-universe\.css['"];?/,'');
 const transpileFile=(file)=>ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const profileShare=transpileFile(path+'profile-share.ts');
+const settingsPath='apps/web/src/features/communications/';
+const signOut=transpileFile(settingsPath+'settings-signout.ts');
+const settings=transpileFile(settingsPath+'settings.page.ts').replace('../../core/config/routes','/routes.js')
+ .replace('../../core/auth/auth-store','/settings-mock.js').replace('../../core/supabase/client','/settings-mock.js')
+ .replace('./settings-signout','/settings-signout.js').replace(/import ['"][^'"]+\.css['"];?/g,'');
+const settingsMock=`
+const user={id:'11111111-1111-4111-8111-111111111111',email:'settings-fixture@example.invalid'};
+const query=new URLSearchParams(location.search);
+const mode=query.get('fixture');
+const reply=(table)=>table==='user_settings' && !sessionStorage.getItem('retry-settings')
+ ? mode==='rejected-load'?Promise.reject(new Error('Fixture network rejection')):mode==='failed-load'?Promise.resolve({data:null,error:{message:'Fixture settings down'}}):Promise.resolve({data:{},error:null})
+ : Promise.resolve({data:table==='profiles'?{display_name:'Settings fixture'}:{},error:null});
+export const getAuthSnapshot=()=>({user});
+export const supabase={
+ from(table){return {select(){return this;},eq(key,value){if(value!==user.id)throw Error('Unscoped settings request');return this;},
+    single(){return reply(table);},maybeSingle(){return reply(table);}};},
+ auth:{
+  async getUser(){return {data:{user},error:null};},
+  async signOut(){
+   const count=Number(sessionStorage.getItem('sign-outs')||0)+1;
+   sessionStorage.setItem('sign-outs',String(count));
+   await new Promise(resolve=>setTimeout(resolve,160));
+   if(count===1 && mode==='failed-load')throw new Error('Fixture logout network rejection');
+   if(count===1 && mode==='rejected-load')return {error:{message:'Fixture logout unsuccessful'}};
+   return {error:null};
+  }
+ }
+};
+`;
+const settingsHtml='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/settings.css"><main id="app" data-page-owner="rich-bizness-settings-v2" data-page-epoch="1"></main><script type="module">import {mount} from "/settings.js";mount();</script>';
 const tapIn=transpileFile('apps/web/src/pages/tap-in/tap-in.page.ts').replace('@rb/config/routes','/routes.js').replace('../../core/auth/auth-store','/mock').replace('../../core/supabase/client','/mock').replace('../../core/onboarding/start-here','/mock').replace(/import ['"]\.\/tap-in\.elite\.css['"];?/,'');
 const configModules=new Map(['routes','route-registry','games'].map(name=>['/'+name+'.js',transpileFile('packages/config/src/'+name+'.ts').replaceAll('.ts\"','.js\"').replaceAll(".ts'",".js'")]));
 const mock=`const ownerId='11111111-1111-4111-8111-111111111111',otherId='22222222-2222-4222-8222-222222222222';const mode=new URLSearchParams(location.search).get('fixture'),owner=mode==='owner';window.mockCalls=[];const guest=sessionStorage.getItem('fixture-signed-in')?null:window.mockProfileGuest;
@@ -47,7 +78,7 @@ const snapshot={restricted:mode==='restricted',viewer:{is_owner:owner,following:
   }
   return (name==='rb_shared_profile_card'?{data:['public','fallback','empty'].includes(guest)?{display_name:'Public Creator',username:'public_creator',avatar_url:'/brand/icons/profile-placeholder.svg'}:null,error:guest==='error'?{code:'PGRST202'}:null}:{data:name==='rb_profile_featured_release'&&guest==='fallback'?featured:name==='rb_profile_universe_snapshot'?snapshot:name==='rb_is_admin'?true:null,error:null});};return {abortSignal:result,then:(resolve,reject)=>result().then(resolve,reject)};}};`;
 const html='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/profile.css"></head><body data-page="profile"><div id="app" data-page-owner="rich-bizness-profile-v2" data-page-epoch="1"></div><script type="module">import {mountProfilePage} from "/profile";mountProfilePage();</script></body></html>';
-const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let body,type='text/javascript';if(p==='/'||p==='/profile.html'){type='text/html';body=html;}else if(p==='/tap-in.html'){type='text/html';body='<main id="app" data-page-owner="rich-bizness-tap-in-v2" data-page-epoch="1"></main><script type="module">import {mountTapInPage} from "/tap-in.js";mountTapInPage();</script>';}else if(p==='/tap-in.js')body=tapIn;else if(configModules.has(p))body=configModules.get(p);else if(p==='/profile')body=src;else if(p==='/release-playback.js')body=playback;else if(p==='/mock')body=mock;else if(p==='/profile.css'){type='text/css';body=readFileSync(path+'profile-universe.css');}else if(/^\/images\/brand\/rb-(?:universe|skyline)-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(p==='/brand/icons/profile-placeholder.svg'){type='image/svg+xml';body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#173e2a"/></svg>';}else{res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type});res.end(body);}catch{res.writeHead(500);res.end();}});
+const server=createServer((req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname;let body,type='text/javascript';if(p==='/'||p==='/profile.html'){type='text/html';body=html;}else if(p==='/tap-in.html'){type='text/html';body='<main id="app" data-page-owner="rich-bizness-tap-in-v2" data-page-epoch="1"></main><script type="module">import {mountTapInPage} from "/tap-in.js";mountTapInPage();</script>';}else if(p==='/tap-in.js')body=tapIn;else if(configModules.has(p))body=configModules.get(p);else if(p==='/settings.html'){type='text/html';body=settingsHtml;}else if(p==='/settings.js')body=settings;else if(p==='/settings-signout.js')body=signOut;else if(p==='/settings-mock.js')body=settingsMock;else if(p==='/settings.css'){type='text/css';body=readFileSync(settingsPath+'communications.css','utf8')+readFileSync(settingsPath+'settings-universe.css','utf8');}else if(p==='/profile-share.js')body=profileShare;else if(p==='/profile')body=src;else if(p==='/release-playback.js')body=playback;else if(p==='/mock')body=mock;else if(p==='/profile.css'){type='text/css';body=readFileSync(path+'profile-universe.css');}else if(/^\/images\/brand\/rb-(?:universe|skyline)-(mobile|hd|4k)\.webp$/.test(p)){type='image/webp';body=readFileSync('apps/web/public'+p);}else if(p==='/brand/icons/profile-placeholder.svg'){type='image/svg+xml';body='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#173e2a"/></svg>';}else{res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':type});res.end(body);}catch{res.writeHead(500);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{browser=await chromium.launch({headless:true});for(const width of [320,390,430,820,1440,1920]){
  const page=await browser.newPage({viewport:{width,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -64,6 +95,67 @@ try{browser=await chromium.launch({headless:true});for(const width of [320,390,4
  await sharer.goto(origin+'/?fixture=owner');await sharer.getByRole('button',{name:'Share profile'}).click();
  const shared=await sharer.evaluate(()=>window.capturedProfileShare);
  assert.equal(shared,origin+'/profile.html?id=11111111-1111-4111-8111-111111111111&via=share');
+ for(const mode of ['clipboard','cancelled','manual']){
+   const page=await browser.newPage({viewport:{width:320,height:844},hasTouch:true,isMobile:true});
+   await page.addInitScript(mode=>{
+     window.copyCalls=[];
+     Object.defineProperty(navigator,'share',{value:async()=>{throw new DOMException('Fixture share',mode==='cancelled'?'AbortError':'NotAllowedError');}});
+     Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){window.copyCalls.push(value);if(mode==='manual')throw new Error('Fixture clipboard denied');}}});
+   },mode);
+   await page.goto(origin+'/?fixture=owner');
+   const control=page.getByRole('button',{name:'Share profile'});
+   await control.tap();
+   await page.waitForFunction(()=>!document.querySelector('#shareButton').disabled);
+   if(mode==='clipboard') await page.getByText('Profile link copied.',{exact:true}).waitFor();
+   if(mode==='manual'){
+     const input=page.getByRole('textbox',{name:'Profile link'});
+     assert.equal(await input.inputValue(),shared);
+     assert.equal(await input.evaluate(e=>e.readOnly&&document.activeElement===e&&e.selectionEnd-e.selectionStart===e.value.length),true);
+     await page.locator('#puCloseShare').tap();
+     assert.equal(await control.evaluate(e=>document.activeElement===e),true);
+   }
+   assert.equal(await page.locator('#puShareOptions').isHidden(),true);
+   assert.deepEqual(await page.evaluate(()=>window.copyCalls),mode==='cancelled'?[]:[shared]);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   await page.close();
+ }
+ console.log('PROFILE_SHARE_FALLBACKS_PASS: 320px native cancellation, clipboard copy and selectable link with focus return');
+ for(const mode of ['normal','failed-load','rejected-load']){
+   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+   await page.goto(origin+'/settings.html?fixture='+mode);
+   const button=page.getByRole('button',{name:/^Sign Out$/i});
+   await button.waitFor();
+   const home=await page.evaluate(async()=>new URL((await import('/routes.js')).ROUTES.home,location.origin).href);
+   if(mode==='normal'){
+     assert.equal(await page.getByRole('link',{name:'ACCOUNT & SIGN OUT',exact:true}).getAttribute('href'),'#security');
+     await page.locator('select[name=default_theme]').selectOption('emerald-night');
+     page.once('dialog',dialog=>dialog.dismiss());
+     await button.tap();
+     assert.equal(await page.evaluate(()=>sessionStorage.getItem('sign-outs')),null);
+     assert.equal(await page.locator('#saveState').textContent(),'UNSAVED');
+     page.once('dialog',dialog=>dialog.accept());
+   }else{
+     await page.getByRole('heading',{name:'Settings unavailable'}).waitFor();
+     assert.equal(await page.getByRole('link',{name:'Return to Profile'}).getAttribute('href'),'/profile.html');
+     assert.equal(await page.locator('#saveButton').count(),0);
+     assert.equal(await page.getByRole('button',{name:'Retry connection'}).isVisible(),true);
+   }
+   await button.tap();
+   if(mode!=='normal'){
+     await page.getByText('Sign-out couldn’t be confirmed. Check your connection and try again.',{exact:true}).waitFor();
+     assert.equal(await button.isEnabled(),true);
+     assert.equal(new URL(page.url()).pathname,'/settings.html');
+     await button.tap();
+   }
+   await page.waitForURL(home);
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('sign-outs')),mode==='normal'?'1':'2');
+   assert.deepEqual(errors,[]);
+   await page.close();
+ }
+ console.log('SETTINGS_SIGN_OUT_BROWSER_PASS: visible when Settings fails, retry after return or transport error, dirty edits require consent, then exit');
+
  for(const guest of ['public','nonpublic','error']){
    const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
    await page.addInitScript(mode=>{window.mockProfileGuest=mode;},guest);

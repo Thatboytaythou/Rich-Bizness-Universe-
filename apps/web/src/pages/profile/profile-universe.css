@@ -90,3 +90,10 @@ body[data-page="profile"]{margin:0;background:#010201;overflow-x:hidden;color:#f
 .pu-saves summary small{display:inline;margin-inline-start:6px;font:.8rem system-ui}
 .pu-saves ul:empty,.pu-bookmark-status:empty,.pu-saves [role=status]:empty{display:none}
 .pu-bookmark-status,.pu-saves [role=status]{color:#d0edde;font-size:.85rem}
+
+body[data-page="profile"] .pu-top{grid-template-columns:62px minmax(0,1fr) 62px}
+.pu-top #shareButton{min-width:62px;border-radius:14px;font-size:.8rem;font-weight:800}
+.pu-share-fallback[hidden],.pu-share-status:empty{display:none}
+.pu-share-fallback{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:10px 0}
+.pu-share-fallback label{grid-column:1/-1;color:#daefe4;font-size:.86rem}
+.pu-share-fallback input,.pu-share-fallback button{min-height:44px;min-width:0;padding:8px 10px;border:1px solid #719e8c;border-radius:9px;background:#132921;color:#f2fff8}

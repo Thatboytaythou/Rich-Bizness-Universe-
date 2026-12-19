@@ -1,3 +1,4 @@
+import {shareProfileLink} from './profile-share';
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { supabase } from '../../core/supabase/client';
 import './profile-universe.css';
@@ -450,7 +451,7 @@ export async function mountProfilePage(): Promise<void> {
 
   const ownerActions = [
     ownerControl('/edit-profile.html', '✎', 'EDIT PROFILE', 'Identity, bio, avatar and banner', 'is-primary'),
-    ownerControl('/settings.html', '⚙', 'SETTINGS', 'Privacy, motion, theme and notifications'),
+    ownerControl('/settings.html', '⚙', 'SETTINGS', 'Account, sign out, privacy and appearance'),
     ownerControl('/avatar-characters.html', '◆', 'CHARACTER STUDIO', 'Customize your persistent Rich ID'),
     ownerControl('/avatar.html', '◉', 'STREET DISTRICT', 'Enter the controllable avatar environment'),
     ownerControl('/creator.html', '✦', 'CREATOR', 'Open your creator dimensions'),
@@ -466,8 +467,14 @@ export async function mountProfilePage(): Promise<void> {
     <header class="pu-top">
       <a href="/portal.html" aria-label="Return to Portal">←</a>
       <div class="profile-brand"><small>RICH BIZNESS</small><strong>${isOwner ? 'MY PROFILE' : 'PROFILE'}</strong></div>
-      <button type="button" id="shareButton" aria-label="Share profile">↗</button>
+      <button type="button" id="shareButton" aria-label="Share profile" aria-controls="puShareOptions">Share</button>
     </header>
+    <div id="puShareOptions" class="pu-share-fallback" hidden>
+      <label for="puShareLink">Profile link</label>
+      <input id="puShareLink" readonly inputmode="none">
+      <button type="button" id="puCloseShare">Done</button>
+    </div>
+    <p id="puShareStatus" role="status" class="pu-share-status"></p>
 
     <section class="pu-hero">
       <div class="pu-banner">${banner?`<img src="${esc(banner)}" alt="" decoding="async" fetchpriority="high">`:'<picture><source media="(min-width:1601px)" srcset="/images/brand/rb-skyline-4k.webp"><source media="(min-width:601px)" srcset="/images/brand/rb-skyline-hd.webp"><img src="/images/brand/rb-skyline-mobile.webp" alt="" decoding="async" fetchpriority="high"></picture>'}</div>
@@ -498,7 +505,7 @@ export async function mountProfilePage(): Promise<void> {
     ${(snap.badges ?? []).length ? `<section class="pu-badges"><header><div><small>BADGES</small><h2>ACHIEVEMENTS</h2></div><span>${compact(counts.badges)} UNLOCKED</span></header><div>${(snap.badges ?? []).map(badge => `<article class="${badge.equipped ? 'equipped' : ''}"><i>${esc(badge.icon ?? '◆')}</i><div><strong>${esc(badge.title)}</strong><small>${esc(badge.rarity)}</small></div></article>`).join('')}</div></section>` : ''}
 
     <section class="pu-library"><header><div><small>CONTENT</small><h2>PROFILE DROPS</h2></div><div class="pu-tabs" role="tablist" aria-label="Content categories">${tabs.map(([key, label, items]) => `<button type="button" role="tab" id="pu-tab-${key}" aria-controls="pu-panel-${key}" data-tab="${key}">${label}<span>${compact(items.length)}</span></button>`).join('')}</div></header><label class="pu-search">Find content in this category<input id="puContentSearch" type="search" placeholder="Search titles, genres and captions"></label><div id="puContentStatus" role="status"></div>${tabs.map(([key]) => `<div class="pu-panel" id="pu-panel-${key}" data-panel="${key}" role="tabpanel" aria-labelledby="pu-tab-${key}" hidden></div>`).join('')}</section>
-    ${isOwner&&(snap.activity??[]).length?`<section class="pu-activity"><header><div><small>YOUR PROGRESS</small><h2>Recent activity</h2></div></header><div>${(snap.activity??[]).map(item=>`<article><span>${esc(item.section??'UNIVERSE')}</span><div><strong>${esc(String(item.event_key??'Activity').replaceAll('_',' '))}</strong><small>${esc(relative(item.created_at))}</small></div><em>${esc(compact(item.xp_amount))} XP</em></article>`).join('')}</div></section>`:''}<div id="puShareStatus" role="status" class="pu-share-status"></div>
+    ${isOwner&&(snap.activity??[]).length?`<section class="pu-activity"><header><div><small>YOUR PROGRESS</small><h2>Recent activity</h2></div></header><div>${(snap.activity??[]).map(item=>`<article><span>${esc(item.section??'UNIVERSE')}</span><div><strong>${esc(String(item.event_key??'Activity').replaceAll('_',' '))}</strong><small>${esc(relative(item.created_at))}</small></div><em>${esc(compact(item.xp_amount))} XP</em></article>`).join('')}</div></section>`:''}
   </main>`;
 
   // Render one still from the same saved runtime; no continuous WebGL context on Profile.
@@ -592,11 +599,32 @@ export async function mountProfilePage(): Promise<void> {
 
   void loadProfileReleases(root,profileId,isCurrent,life.signal,!isOwner);
   if (isOwner) setupSavedReleases(root,isCurrent,life.signal);
-  root.querySelector<HTMLButtonElement>('#shareButton')?.addEventListener('click', async () => {
-    const url = `${location.origin}/profile.html?id=${profileId}&via=share`;
-    try {
-      if (navigator.share) await navigator.share({ title: display, url });
-      else {await navigator.clipboard.writeText(url);const status=root.querySelector('#puShareStatus');if(status)status.textContent='Profile link copied.';}
-    } catch {const status=root.querySelector('#puShareStatus');if(status)status.textContent='Share unavailable or cancelled.';}
+  const shareButton=root.querySelector<HTMLButtonElement>('#shareButton')!;
+  const shareStatus=root.querySelector<HTMLElement>('#puShareStatus')!;
+  const shareOptions=root.querySelector<HTMLElement>('#puShareOptions')!;
+  const shareLink=root.querySelector<HTMLInputElement>('#puShareLink')!;
+  root.querySelector<HTMLButtonElement>('#puCloseShare')?.addEventListener('click',()=>{
+    shareOptions.hidden=true;shareStatus.textContent='';shareButton.focus();
+  },{signal:life.signal});
+  shareButton.addEventListener('click', async () => {
+    if(!isCurrent()||shareButton.disabled)return;
+    const url=new URL('/profile.html',location.origin);
+    url.searchParams.set('id',profileId);url.searchParams.set('via','share');
+    const href=url.href;
+    shareStatus.textContent='';
+    shareOptions.hidden=true;
+    shareButton.disabled=true;
+    const result=await shareProfileLink({
+      ...(navigator.share?{native:()=>navigator.share({title:display,url:href})}:{}),
+      ...(navigator.clipboard?.writeText?{copy:()=>navigator.clipboard.writeText(href)}:{})
+    });
+    if(!isCurrent())return;
+    shareButton.disabled=false;
+    if(result==='copied')shareStatus.textContent='Profile link copied.';
+    if(result==='manual'){
+      shareLink.value=href;shareOptions.hidden=false;
+      shareStatus.textContent='Copy this profile link to share it.';
+      shareLink.focus();shareLink.select();
+    }
   },{signal:life.signal});
 }

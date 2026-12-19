@@ -1,6 +1,7 @@
 import { getAuthSnapshot } from '../../core/auth/auth-store';
 import { ROUTES } from '../../core/config/routes';
 import { supabase } from '../../core/supabase/client';
+import { bindSettingsSignOut } from './settings-signout';
 import './communications.css';
 import './settings-universe.css';
 
@@ -34,15 +35,26 @@ export async function mount(): Promise<void> {
     return;
   }
 
-  const [{ data: profileData, error: profileError }, { data: settingsData, error: settingsError }, { data: themeData, error: themeError }] = await Promise.all([
+  const responses = await Promise.all([
     supabase.from('profiles').select('display_name,username,avatar_url,privacy_config,notification_config,online_status').eq('id', user.id).single(),
     supabase.from('user_settings').select('language,timezone,default_theme,profile_visibility,dm_privacy,motion_level,notification_level,accent_color,cinema_mode,tv_mode').eq('user_id', user.id).maybeSingle(),
     supabase.from('profile_theme_settings').select('background_style,banner_overlay,profile_layout,avatar_frame,font_style,button_style,smoke_fx,glow_fx,depth_3d').eq('user_id', user.id).maybeSingle()
-  ]);
+  ]).catch(()=>null);
   if (!isCurrent()) return;
-  const loadError = profileError ?? settingsError ?? themeError;
-  if (loadError) { root.innerHTML='<main class="comm-shell"><h1>Settings unavailable</h1><p role="status">Your saved settings could not be loaded. No defaults have been saved.</p><button type="button" id="retrySettings">Retry connection</button><a href="/profile.html">Return to Profile</a></main>';root.querySelector<HTMLButtonElement>('#retrySettings')!.onclick=()=>location.reload();return; }
-
+  const authActions=(button:HTMLButtonElement,status:HTMLElement,canStart:()=>boolean,onSuccess:()=>void)=>
+    bindSettingsSignOut({button,status,canStart,onSuccess,isCurrent,signOut:()=>supabase.auth.signOut()});
+  if (!responses || responses.some(result=>result.error)) {
+    root.innerHTML='<main class="comm-shell settings-shell"><div class="comm-wrap"><section class="comm-card"><h1>Settings unavailable</h1><p role="status">Your saved settings could not be loaded. Nothing was changed.</p><button type="button" id="retrySettings" class="comm-button">Retry connection</button> <a class="comm-button" href="/profile.html">Return to Profile</a> <button type="button" id="signOut" class="comm-button danger">Sign Out</button><p id="sessionActionStatus" role="status"></p></section></div></main>';
+    const retry=root.querySelector<HTMLButtonElement>('#retrySettings')!;
+    const reload=()=>location.reload();
+    retry.addEventListener('click',reload);
+    const unbind=authActions(root.querySelector<HTMLButtonElement>('#signOut')!,root.querySelector<HTMLElement>('#sessionActionStatus')!,()=>true,()=>location.replace(ROUTES.home));
+    const cleanup=()=>{destroyed=true;unbind();retry.removeEventListener('click',reload);};
+    (window as CleanupHost).__rbPageCleanup=cleanup;
+    window.addEventListener('pagehide',cleanup,{once:true});
+    return;
+  }
+  const [{data:profileData},{data:settingsData},{data:themeData}]=responses;
   const profile = (profileData ?? {}) as JsonMap;
   const privacy = (profile.privacy_config ?? {}) as JsonMap;
   const notify = (profile.notification_config ?? {}) as JsonMap;
@@ -55,7 +67,7 @@ export async function mount(): Promise<void> {
   root.innerHTML = `<main class="comm-shell settings-shell"><div class="comm-wrap">
     <header class="comm-head settings-head"><a href="${ROUTES.profile}" aria-label="Back to profile">←</a><div><p>RICH BIZNESS CONTROL CENTER</p><h1>Settings</h1></div><span id="saveState" class="comm-pill">READY</span></header>
     <section class="settings-hero"><div class="settings-identity"><img src="${esc(avatarUrl)}" alt="${esc(displayName)}"><div><small>ACTIVE RICH ID</small><h2>${esc(displayName)}</h2><span>${esc(user.email ?? 'SIGNED-IN ACCOUNT')}</span></div></div><div class="settings-health"><article><small>SESSION</small><strong>VERIFIED</strong></article><article><small>PROFILE</small><strong>${esc(String(settings.profile_visibility ?? 'public').toUpperCase())}</strong></article><article><small>MOTION</small><strong>${esc(String(settings.motion_level ?? 'full').toUpperCase())}</strong></article><article><small>ALERTS</small><strong>${esc(String(settings.notification_level ?? 'all').toUpperCase())}</strong></article></div></section>
-    <nav class="settings-jump" aria-label="Settings shortcuts"><a href="#notifications">NOTIFICATIONS</a><a href="#privacy">PRIVACY</a><a href="#experience">EXPERIENCE</a><a href="#design">PROFILE DESIGN</a><a href="#security">SECURITY</a><a href="${ROUTES.editProfile}">EDIT PROFILE</a><a href="${ROUTES.notifications}">INBOX</a><a href="${ROUTES.messages}">RICH-DM</a><a href="${ROUTES.avatar}">AVATAR</a><a href="${ROUTES.portal}">PORTAL</a></nav>
+    <nav class="settings-jump" aria-label="Settings shortcuts"><a href="#notifications">NOTIFICATIONS</a><a href="#privacy">PRIVACY</a><a href="#experience">EXPERIENCE</a><a href="#design">PROFILE DESIGN</a><a href="#security">ACCOUNT &amp; SIGN OUT</a><a href="${ROUTES.editProfile}">EDIT PROFILE</a><a href="${ROUTES.notifications}">INBOX</a><a href="${ROUTES.messages}">RICH-DM</a><a href="${ROUTES.avatar}">AVATAR</a><a href="${ROUTES.portal}">PORTAL</a></nav>
     <form id="settingsForm" class="comm-card comm-form settings-grid" novalidate>
       <section id="notifications" class="settings-section"><header><small>ALERT ENGINE</small><h2>Notifications</h2><p>Control what reaches you across Rich-DM, Live, Music, Store, Sports and Gaming.</p></header>
         <label class="toggle-row"><span><strong>Direct messages</strong><br>Rich-DM alerts, replies, reactions, and calls.</span><input type="checkbox" name="dm"${checked(bool(notify,'dm',true))}></label>
@@ -89,7 +101,7 @@ export async function mount(): Promise<void> {
         <label><span>BUTTON STYLE</span><select name="button_style"><option value="glass"${selected(theme.button_style ?? 'glass','glass')}>GLASS</option><option value="solid"${selected(theme.button_style,'solid')}>SOLID</option><option value="neon"${selected(theme.button_style,'neon')}>NEON</option></select></label>
         ${([['smoke_fx','Smoke FX','Enable profile atmosphere effects.'],['glow_fx','Glow FX','Enable neon profile lighting.'],['depth_3d','3D depth','Enable layered cinematic profile depth.']] as const).map(([key,title,copy])=>`<label class="toggle-row"><span><strong>${title}</strong><br>${copy}</span><input type="checkbox" name="${key}"${checked((theme as any)[key] !== false)}></label>`).join('')}
       </section>
-      <section id="security" class="settings-security settings-section"><header><small>ACCOUNT CORE</small><h2>Account & Security</h2><p>Your session is protected by the shared Supabase Auth bootstrap.</p></header><div class="settings-account"><strong>${esc(user.email ?? 'SIGNED-IN ACCOUNT')}</strong><span>Session verified · Rich ID connected · Auth mirror active</span></div><div class="settings-account-actions"><a class="comm-button" href="${ROUTES.editProfile}">EDIT IDENTITY</a><button id="sessionState" class="comm-button" type="button">VERIFY SESSION</button><button id="signOut" class="comm-button danger" type="button">SIGN OUT</button></div></section>
+      <section id="security" class="settings-security settings-section"><header><small>ACCOUNT CORE</small><h2>Account & Security</h2><p>Your session is protected by the shared Supabase Auth bootstrap.</p></header><div class="settings-account"><strong>${esc(user.email ?? 'SIGNED-IN ACCOUNT')}</strong><span>Session verified · Rich ID connected · Auth mirror active</span></div><div class="settings-account-actions"><a class="comm-button" href="${ROUTES.editProfile}">EDIT IDENTITY</a><button id="sessionState" class="comm-button" type="button">VERIFY SESSION</button><button id="signOut" class="comm-button danger" type="button">SIGN OUT</button></div><p id="sessionActionStatus" role="status" aria-live="polite"></p></section>
       <div class="settings-save-zone"><div><strong id="saveSummary">ALL SYSTEMS READY</strong><p id="status" class="status-line" role="status" aria-live="polite">Changes synchronize across Profile, Rich-DM, Notifications, Calls, Comments and the full visual universe.</p></div><button id="saveButton" class="comm-button primary" type="submit">SAVE UNIVERSE SETTINGS</button></div>
     </form></div></main>`;
 
@@ -123,15 +135,23 @@ export async function mount(): Promise<void> {
     updatePreview();
   };
   const guard = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } };
-  const verifySession = async () => { if (!isCurrent()||sessionButton.disabled) return; sessionButton.disabled=true; saveSummary.textContent='VERIFYING SESSION'; try{const {data,error}=await supabase.auth.getUser();if(!isCurrent())return;if(error||data.user?.id!==user.id)throw Error('Session unavailable');saveSummary.textContent='SESSION VERIFIED';status.textContent='Your Rich ID was verified by the authentication service.';}catch{if(isCurrent()){saveSummary.textContent='SESSION UNVERIFIED';status.textContent='Could not verify this session. Reconnect before making account changes.';}}finally{if(isCurrent())sessionButton.disabled=false;} };
-  const signOut = async () => {
-    signOutButton.disabled = true;
-    status.textContent = 'Signing out…';
-    const { error } = await supabase.auth.signOut();
-    if (!isCurrent()) return;
-    if (error) { status.textContent = error.message; signOutButton.disabled = false; return; }
-    location.replace(ROUTES.home);
+  const sessionStatus=root.querySelector<HTMLElement>('#sessionActionStatus')!;
+  const verifySession = async () => {
+    if(!isCurrent()||sessionButton.disabled||signOutButton.disabled)return;
+    sessionButton.disabled=true;
+    sessionStatus.textContent='Checking your session…';
+    try {
+      const {data,error}=await supabase.auth.getUser();
+      if(!isCurrent()||signOutButton.disabled)return;
+      if(error||data.user?.id!==user.id)throw Error('Session unavailable');
+      sessionStatus.textContent='Your Rich ID session is verified.';
+    }catch{
+      if(isCurrent()&&!signOutButton.disabled)sessionStatus.textContent='Could not verify this session. Reconnect and try again.';
+    }finally{if(isCurrent())sessionButton.disabled=false;}
   };
+  const unbindSignOut=authActions(signOutButton,sessionStatus,
+    ()=>!saving&&(!dirty||window.confirm('Sign out and discard unsaved settings?')),
+    ()=>{dirty=false;location.replace(ROUTES.home);});
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (saving || !isCurrent()) return;
@@ -171,7 +191,6 @@ export async function mount(): Promise<void> {
 
   accentInput.addEventListener('input', onAccent);
   sessionButton.addEventListener('click', verifySession);
-  signOutButton.addEventListener('click', () => void signOut());
   form.addEventListener('input', markDirty);
   form.addEventListener('change', markDirty);
   form.addEventListener('submit', submit);
@@ -180,6 +199,7 @@ export async function mount(): Promise<void> {
   const cleanup = () => {
     if (destroyed) return;
     destroyed = true;
+    unbindSignOut();
     window.removeEventListener('beforeunload', guard);
     accentInput.removeEventListener('input', onAccent);
     sessionButton.removeEventListener('click', verifySession);

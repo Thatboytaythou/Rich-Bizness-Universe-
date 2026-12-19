@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {shareProfileLink} from '../apps/web/src/pages/profile/profile-share.ts';
+const pass=async()=>{},fail=async()=>{throw Error('Unavailable');};
+let copied=0;const copy=async()=>{copied++;};
+assert.equal(await shareProfileLink({native:pass,copy}),'shared');
+assert.equal(await shareProfileLink({native:async()=>{throw new DOMException('Cancelled','AbortError');},copy}),'cancelled');
+assert.equal(copied,0);
+assert.equal(await shareProfileLink({native:fail,copy}),'copied');assert.equal(copied,1);
+assert.equal(await shareProfileLink({copy:fail}),'manual');
+assert.equal(await shareProfileLink({native:fail,copy:fail}),'manual');
+assert.equal(await shareProfileLink({}),'manual');
+console.log('PROFILE_SHARE_PASS: native share, cancellation, clipboard and manual link fallback.');

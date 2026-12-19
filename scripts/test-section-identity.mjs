@@ -108,3 +108,7 @@ console.log('Standalone game entry PASS: verified identity before controller eva
  }finally{delete globalThis.window;delete globalThis.__rbAuthFixture;}
  console.log('AUTH_REJECTION_PASS: missing refresh token returns to sign-in and ambiguous errors retain retry.');
 }
+
+await import('./test-settings-signout.mjs');
+
+await import('./test-profile-share-action.mjs');
