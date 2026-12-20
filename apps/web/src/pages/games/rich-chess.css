@@ -42,3 +42,9 @@
 .rc-board-shell{perspective:900px}
 .rc-angled .rc-board-frame{transform:rotateX(22deg);transform-origin:50% 66%}
 @media(max-width:620px){.rc-game > .rc-board-shell{padding:9px}.rc-table-head{font-size:.55rem;letter-spacing:.05em;margin-bottom:4px}.rc-table-head strong{padding:4px 6px}}
+.rc-promotion{width:min(420px,calc(100% - 28px));border:1px solid #e7bd62;border-radius:18px;background:#122824;color:#f9e7ba;padding:18px;box-shadow:0 16px 70px #000c}
+.rc-promotion::backdrop{background:#03120cc7}
+.rc-promotion h2{margin:0 0 14px;font:700 1.4rem Georgia,serif}
+.rc-promotion div{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.rc-promotion button{min-height:44px;border-radius:8px;border:1px solid #a5864f;background:#284c3b;color:#fff4d9;cursor:pointer}
+.rc-promotion #cancelPromotion{background:transparent;margin-top:8px;padding-inline:12px}

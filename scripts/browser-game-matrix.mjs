@@ -486,6 +486,21 @@ try{
        assert.equal(await p.locator('#board .rc-square').first().getAttribute('data-i'),'63','flip must survive reloading the local game');
        await press('#undo');
        assert.equal(await p.locator('[data-i="52"] [data-kind="p"]').count(),1);
+       await p.evaluate(()=>{
+         const board=Array(64).fill(null);
+         board[4]={c:'b',k:'k'};board[60]={c:'w',k:'k'};board[8]={c:'w',k:'p'};board[55]={c:'b',k:'p'};
+         localStorage.setItem('rb-rich-chess',JSON.stringify({board,turn:'w',mode:'local',history:[]}));
+       });
+       await p.reload({waitUntil:'domcontentloaded'});
+       await p.waitForFunction(()=>document.querySelector('[data-mode="local"]')?.getAttribute('aria-pressed')==='true');
+       await square(8).tap();await square(0).tap();await p.locator('#promotion').waitFor({state:'visible'});
+       assert.match(await square(8).getAttribute('aria-label'),/White pawn/,'pawn stays put until promoted');
+       await p.locator('#cancelPromotion').tap();
+       await square(0).tap();await p.locator('[data-promote=n]').tap();
+       assert.match(await square(0).getAttribute('aria-label'),/White knight/);
+       await press('#undo');
+       assert.match(await square(8).getAttribute('aria-label'),/White pawn/,'underpromotion undo must restore the pawn');
+       console.log('CHESS_PLAY_PASS: touch drag and cancel, keyboard, tilted hit target, reload, undo and promotion choice.');
        await press('[data-mode="solo"]');
      }
      if(game.slug==='rich-checkers-elite'){

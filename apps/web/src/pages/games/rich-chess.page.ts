@@ -1,3 +1,4 @@
+import {OfflineChess,type Board,type ChessMove,type Color,type Kind,type Piece} from './rich-chess-rules';
 import {bindChessBoardInput} from './rich-chess-input';
 import {chessPiece} from './rich-chess-pieces';
 import {enterGameRoom} from './room-gateway';
@@ -9,22 +10,45 @@ import {createArcadePersistence} from './arcade-persistence';
 const cloudGame=createArcadePersistence('rich-chess');
 let disposed=false,matchEpoch=0,roomEpoch=0,aiTimer=0,roomBusy=false;
 
-type C='w'|'b'; type K='k'|'q'|'r'|'b'|'n'|'p'; type P={c:C;k:K}; type M={from:number;to:number;piece:P;capture?:P|null;promotion?:K|undefined};
+type C=Color;type K=Kind;type P=Piece;type M=ChessMove;
 const G='d23b71a5-86ea-4164-9057-7d688b9e1af6';
 const vals:Record<K,number>={p:100,n:320,b:330,r:500,q:900,k:20000};
 const name=(i:number)=>`${'abcdefgh'[i%8]}${8-Math.floor(i/8)}`;
 const fresh=()=>{const b:Array<P|null>=Array(64).fill(null), back=['r','n','b','q','k','b','n','r'] as const;for(let i=0;i<8;i++){b[i]={c:'b',k:back[i]!};b[i+8]={c:'b',k:'p'};b[i+48]={c:'w',k:'p'};b[i+56]={c:'w',k:back[i]!};}return b;};
+let offline=new OfflineChess(),pendingPromotion:M[]=[];
 let board=fresh(),turn:C='w',pick:number|null=null,legal:M[]=[],history:M[]=[],mode='solo',difficulty=2,over=false,last:M|null=null,user:any=null,profile:any=null,started=Date.now(),room:any=null,channel:any=null,flipped=false;
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<main class="rc-shell"><div class="rc-wrap"><header class="rc-top"><a href="/gaming">←</a><div class="rc-brand"><small>RICH BIZNESS ELITE GAME 01 / 28</small><h1>RICH CHESS</h1></div><span id="netState" class="rc-status">SYNCING</span></header><div class="rc-hero-stats"><article hidden style="display:none"><small>RICH XP</small><strong id="xp">0</strong></article><article><small>BEST</small><strong id="best">0</strong></article><article><small>WINS</small><strong id="wins">0</strong></article><article><small>MODE</small><strong id="modeStat">SOLO</strong></article></div><section class="rc-layout"><div class="rc-game"><div class="rc-board-shell"><div class="rc-table-head"><span>THE EMERALD TABLE</span><strong id="boardTurn" role="status" aria-atomic="true">White to move</strong><button type="button" id="boardView" aria-pressed="false">Tilt board</button></div><div class="rc-player" data-side="b"><b id="blackName">RICH AI</b><span>BLACK</span></div><div class="rc-board-frame"><div id="board" class="rc-board" role="group" aria-label="Chess board" aria-describedby="boardHelp"></div></div><div class="rc-player bottom" data-side="w"><b id="whiteName">YOU</b><span>WHITE</span></div><p id="boardHelp" class="rc-board-help">Tap a piece and a square, or drag to move. Arrow keys move focus.</p></div><aside class="rc-side"><section class="rc-card"><h3>PLAY MODE</h3><div class="rc-mode"><button class="rc-btn active" data-mode="solo">SOLO</button><button class="rc-btn" data-mode="local">LOCAL</button><button class="rc-btn" data-mode="online">ONLINE</button></div><select id="difficulty" class="rc-select"><option value="1">ROOKIE AI</option><option value="2" selected>ELITE AI</option><option value="3">BOSS AI</option></select><div class="rc-controls"><button id="newGame" class="rc-btn primary">NEW GAME</button><button id="undo" class="rc-btn">UNDO</button><button id="resign" class="rc-btn danger">RESIGN</button><button id="flip" class="rc-btn">FLIP</button></div><p id="log" class="rc-log">Make the first move.</p></section><section class="rc-card"><h3>MOVE HISTORY</h3><div id="moves" class="rc-moves"></div></section></aside></div><aside class="rc-network"><section class="rc-card"><h3>ONLINE ROOM</h3><input id="roomCode" class="rc-input" maxlength="8" placeholder="ROOM CODE"><div class="rc-controls"><button id="createRoom" class="rc-btn primary">CREATE</button><button id="joinRoom" class="rc-btn">JOIN</button></div><p id="roomState" class="rc-log">Tap In required for realtime multiplayer.</p></section><section class="rc-card"><h3>ELITE LEADERBOARD</h3><div id="leaders" class="rc-leaderboard"></div></section><section class="rc-card"><h3>TOURNAMENT READY</h3><p class="rc-log">Verified sessions, ranked scores and Rich XP sync through Gaming.</p><a class="rc-btn primary" style="display:grid;place-items:center;text-decoration:none" href="/gaming">GAMING HQ</a></section></aside></section><footer class="rc-footer">RICH CHESS v1.1 • 28-WORLD NETWORK • OFFLINE SAVE • SUPABASE REALTIME</footer></div></main>`;
+root.innerHTML=`<main class="rc-shell"><div class="rc-wrap"><header class="rc-top"><a href="/gaming">←</a><div class="rc-brand"><small>RICH BIZNESS ELITE GAME 01 / 28</small><h1>RICH CHESS</h1></div><span id="netState" class="rc-status">SYNCING</span></header><div class="rc-hero-stats"><article hidden style="display:none"><small>RICH XP</small><strong id="xp">0</strong></article><article><small>BEST</small><strong id="best">0</strong></article><article><small>WINS</small><strong id="wins">0</strong></article><article><small>MODE</small><strong id="modeStat">SOLO</strong></article></div><section class="rc-layout"><div class="rc-game"><div class="rc-board-shell"><div class="rc-table-head"><span>THE EMERALD TABLE</span><strong id="boardTurn" role="status" aria-atomic="true">White to move</strong><button type="button" id="boardView" aria-pressed="false">Tilt board</button></div><div class="rc-player" data-side="b"><b id="blackName">RICH AI</b><span>BLACK</span></div><div class="rc-board-frame"><div id="board" class="rc-board" role="group" aria-label="Chess board" aria-describedby="boardHelp"></div></div><div class="rc-player bottom" data-side="w"><b id="whiteName">YOU</b><span>WHITE</span></div><p id="boardHelp" class="rc-board-help">Tap a piece and a square, or drag to move. Arrow keys move focus.</p><dialog id="promotion" class="rc-promotion" aria-labelledby="promotionTitle"><h2 id="promotionTitle">Promote your pawn</h2><div><button type="button" data-promote="q">Queen</button><button type="button" data-promote="r">Rook</button><button type="button" data-promote="b">Bishop</button><button type="button" data-promote="n">Knight</button></div><button type="button" id="cancelPromotion">Cancel</button></dialog></div><aside class="rc-side"><section class="rc-card"><h3>PLAY MODE</h3><div class="rc-mode"><button class="rc-btn active" data-mode="solo">SOLO</button><button class="rc-btn" data-mode="local">LOCAL</button><button class="rc-btn" data-mode="online">ONLINE</button></div><select id="difficulty" class="rc-select"><option value="1">ROOKIE AI</option><option value="2" selected>ELITE AI</option><option value="3">BOSS AI</option></select><div class="rc-controls"><button id="newGame" class="rc-btn primary">NEW GAME</button><button id="undo" class="rc-btn">UNDO</button><button id="resign" class="rc-btn danger">RESIGN</button><button id="flip" class="rc-btn">FLIP</button></div><p id="log" class="rc-log">Make the first move.</p></section><section class="rc-card"><h3>MOVE HISTORY</h3><div id="moves" class="rc-moves"></div></section></aside></div><aside class="rc-network"><section class="rc-card"><h3>ONLINE ROOM</h3><input id="roomCode" class="rc-input" maxlength="8" placeholder="ROOM CODE"><div class="rc-controls"><button id="createRoom" class="rc-btn primary">CREATE</button><button id="joinRoom" class="rc-btn">JOIN</button></div><p id="roomState" class="rc-log">Tap In required for realtime multiplayer.</p></section><section class="rc-card"><h3>ELITE LEADERBOARD</h3><div id="leaders" class="rc-leaderboard"></div></section><section class="rc-card"><h3>TOURNAMENT READY</h3><p class="rc-log">Verified sessions, ranked scores and Rich XP sync through Gaming.</p><a class="rc-btn primary" style="display:grid;place-items:center;text-decoration:none" href="/gaming">GAMING HQ</a></section></aside></section><footer class="rc-footer">RICH CHESS v1.1 • 28-WORLD NETWORK • OFFLINE SAVE • SUPABASE REALTIME</footer></div></main>`;
 loadCourt(root.querySelector<HTMLElement>('.rc-shell')!);
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const valid=(r:number,c:number)=>r>=0&&r<8&&c>=0&&c<8;
 function pseudo(b:Array<P|null>,from:number){const p=b[from];if(!p)return[] as M[];const out:M[]=[],r=Math.floor(from/8),c=from%8;const add=(rr:number,cc:number)=>{if(!valid(rr,cc))return false;const to=rr*8+cc,t=b[to];if(!t){out.push({from,to,piece:p});return true}if(t.c!==p.c&&t.k!=='k')out.push({from,to,piece:p,capture:t});return false};if(p.k==='p'){const d=p.c==='w'?-1:1,s=p.c==='w'?6:1,one=(r+d)*8+c;if(valid(r+d,c)&&!b[one]){out.push({from,to:one,piece:p,promotion:r+d===0||r+d===7?'q':undefined});const two=(r+2*d)*8+c;if(r===s&&!b[two])out.push({from,to:two,piece:p})}for(const dc of[-1,1]){const rr=r+d,cc=c+dc;if(valid(rr,cc)){const to=rr*8+cc,t=b[to];if(t&&t.c!==p.c&&t.k!=='k')out.push({from,to,piece:p,capture:t,promotion:rr===0||rr===7?'q':undefined})}}}if(p.k==='n')for(const[a,z]of([[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]] as const))add(r+a,c+z);if(p.k==='k')for(let a=-1;a<=1;a++)for(let z=-1;z<=1;z++)if(a||z)add(r+a,c+z);if('brq'.includes(p.k)){const ds:[number,number][]=[];if(p.k!=='r')ds.push([1,1],[1,-1],[-1,1],[-1,-1]);if(p.k!=='b')ds.push([1,0],[-1,0],[0,1],[0,-1]);for(const[a,z]of ds){let rr=r+a,cc=c+z;while(valid(rr,cc)){if(!add(rr,cc))break;rr+=a;cc+=z}}}return out}
-function apply(b:Array<P|null>,m:M){const n=b.map(p=>p?{...p}:null);n[m.to]={...m.piece,k:m.promotion||m.piece.k};n[m.from]=null;return n}
+function apply(b:Array<P|null>,m:M){const n=b.map(p=>p?{...p}:null);n[m.to]={...m.piece,k:m.promotion||m.piece.k};n[m.from]=null;
+if(m.piece.k==='p'&&m.capture&&!b[m.to])n[Math.floor(m.from/8)*8+m.to%8]=null;
+if(m.piece.k==='k'&&Math.abs(m.to-m.from)===2){
+ const lane=Math.floor(m.from/8)*8,kingSide=m.to>m.from,rookFrom=lane+(kingSide?7:0),rookTo=m.from+(kingSide?1:-1);
+ n[rookTo]=n[rookFrom]??null;n[rookFrom]=null;
+}return n}
 function attacked(b:Array<P|null>,i:number,c:C){const e=c==='w'?'b':'w',target=b[i];const probe=b.slice();if(target?.k==='k')probe[i]={c:target.c,k:'q'};return probe.some((p,x)=>{if(p?.c!==e)return false;if(p.k==='p')return Math.floor(i/8)-Math.floor(x/8)===(e==='w'?-1:1)&&Math.abs(i%8-x%8)===1;return pseudo(probe,x).some(m=>m.to===i)})}
 function check(b:Array<P|null>,c:C){const k=b.findIndex(p=>p?.c===c&&p.k==='k');return k<0||attacked(b,k,c)}
 function all(b:Array<P|null>,c:C){const out:M[]=[];b.forEach((p,i)=>{if(p?.c===c)for(const m of pseudo(b,i))if(!check(apply(b,m),c))out.push(m)});return out}
+const activeMoves=(from?:number)=>mode==='online'?all(board,turn).filter(m=>from===undefined||m.from===from):offline.moves(from);
+const promotion=$<HTMLDialogElement>('#promotion');
+function closePromotion(){pendingPromotion=[];if(promotion.open)promotion.close();}
+function requestMove(from:number,to:number){
+ const choices=activeMoves(from).filter(m=>m.to===to);
+ if(choices.length>1&&choices.every(m=>m.promotion)){
+   pendingPromotion=choices;promotion.showModal();return true;
+ }
+ if(choices[0]){void move(choices[0],false);return true;}
+ return false;
+}
+promotion.querySelectorAll<HTMLButtonElement>('[data-promote]').forEach(button=>button.onclick=()=>{
+ const moveChoice=pendingPromotion.find(m=>m.promotion===button.dataset.promote);
+ closePromotion();if(moveChoice)void move(moveChoice,false);
+});
+$('#cancelPromotion').onclick=closePromotion;
+promotion.addEventListener('cancel',()=>{pendingPromotion=[];});
 const boardRoot=$('#board');
 const boardView=$<HTMLButtonElement>('#boardView');
 boardView.onclick=()=>{
@@ -40,12 +64,10 @@ const cells=Array.from({length:64},(_,i)=>{
 });
 const pieceNames:Record<K,string>={k:'king',q:'queen',n:'knight',b:'bishop',r:'rook',p:'pawn'};
 let visualFlip=false;
-const canLift=(i:number)=>!disposed&&!over&&board[i]?.c===turn&&!(mode==='solo'&&turn==='b')&&(mode!=='online'||room?.color===turn);
+const canLift=(i:number)=>!disposed&&!over&&!promotion.open&&board[i]?.c===turn&&!(mode==='solo'&&turn==='b')&&(mode!=='online'||room?.color===turn);
 const clearBoardInput=bindChessBoardInput(boardRoot,canLift,(from,to)=>{
  if(!canLift(from))return;
- const candidate=all(board,turn).find(m=>m.from===from&&m.to===to);
- if(candidate)void move(candidate,false);
- else {pick=from;legal=all(board,turn).filter(m=>m.from===from);render();}
+ if(!requestMove(from,to)){pick=from;legal=activeMoves(from);render();}
 },tap,()=>{pick=null;legal=[];render();});
 function render(){
  const shell=$('.rc-shell'),table=$('.rc-board-shell');
@@ -87,7 +109,7 @@ function render(){
    log.scrollTop=log.scrollHeight;
  }
 }
-function clearMatchInput(){clearBoardInput();pick=null;legal=[];}
+function clearMatchInput(){clearBoardInput();closePromotion();pick=null;legal=[];}
 function slidePiece(from:number,to:number){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const piece=root.querySelector<HTMLElement>(`[data-i="${to}"] .rc-piece`);
@@ -98,22 +120,65 @@ function slidePiece(from:number,to:number){
  piece.animate([{transform:`translate(${a.x-b.x}px,${a.y-b.y}px)`},{transform:'translate(0,0)'}],
    {duration:190,easing:'cubic-bezier(.2,.6,.28,1)'});
 }
-function tap(i:number){if(disposed||over||!Number.isInteger(i)||i<0||i>=64||(mode==='solo'&&turn==='b')||(mode==='online'&&(!room||room.color!==turn)))return;const p=board[i];if(pick!==null){const m=legal.find(x=>x.to===i);if(m){void move(m,false);return}}if(p?.c===turn){pick=i;legal=all(board,turn).filter(m=>m.from===i)}else{pick=null;legal=[]}render()}
+function tap(i:number){
+ if(disposed||over||promotion.open||!Number.isInteger(i)||i<0||i>=64||(mode==='solo'&&turn==='b')||(mode==='online'&&(!room||room.color!==turn)))return;
+ if(pick!==null&&requestMove(pick,i))return;
+ if(board[i]?.c===turn){pick=i;legal=activeMoves(i);}else{pick=null;legal=[];}
+ render();
+}
 function score(b:Array<P|null>){return b.reduce((s,p)=>s+(p?(p.c==='w'?1:-1)*vals[p.k]:0),0)}
-function ai(){const list=all(board,'b');if(!list.length)return;let best=list[0];if(!best)return;let low=Infinity;for(const m of list){let n=score(apply(board,m));if(difficulty>1){const reply=all(apply(board,m),'w');if(reply.length)n=Math.max(...reply.slice(0,30).map(x=>score(apply(apply(board,m),x))))}n+=Math.random()*15;if(n<low){low=n;best=m}}clearTimeout(aiTimer);const own=matchEpoch,selected=best;aiTimer=window.setTimeout(()=>{if(!disposed&&own===matchEpoch&&mode==='solo'&&turn==='b'&&!over)void move(selected,true)},380)}
-async function move(m:M,remote:boolean){if(disposed||over)return;clearBoardInput();const own=matchEpoch;const verified=all(board,turn).find(x=>x.from===m?.from&&x.to===m?.to);if(!verified)return;m=verified;board=apply(board,m);history.push(m);last=m;pick=null;legal=[];turn=turn==='w'?'b':'w';save();render();slidePiece(m.from,m.to);if(mode==='online'&&room&&!remote)await sendMove(m);if(disposed||own!==matchEpoch)return;const next=all(board,turn);if(!next.length){over=true;render();const result=check(board,turn)?`${turn==='w'?'BLACK':'WHITE'} WINS`:'STALEMATE';$('#log').textContent=result;await finish(result,result.includes('WHITE')?1200:result.includes('BLACK')?800:400);return}$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE${check(board,turn)?' — CHECK':''}`;if(mode==='solo'&&turn==='b')ai()}
-function reset(){if(disposed)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);board=fresh();turn='w';pick=null;legal=[];history=[];last=null;over=false;started=Date.now();save();render();$('#log').textContent='New match started.';cloudGame.begin(user?.id);}
-function save(){if(mode==='online')return;try{localStorage.setItem('rb-rich-chess',JSON.stringify({board,turn,history,last,mode,difficulty,flipped}))}catch{}}
+function ai(){const list=offline.moves();if(!list.length)return;let best=list[0];if(!best)return;let low=Infinity;for(const m of list){let n=score(apply(board,m));if(difficulty>1){const reply=all(apply(board,m),'w');if(reply.length)n=Math.max(...reply.slice(0,30).map(x=>score(apply(apply(board,m),x))))}n+=Math.random()*15;if(n<low){low=n;best=m}}clearTimeout(aiTimer);const own=matchEpoch,selected=best;aiTimer=window.setTimeout(()=>{if(!disposed&&own===matchEpoch&&mode==='solo'&&turn==='b'&&!over)void move(selected,true)},380)}
+async function move(m:M,remote:boolean){
+ if(disposed||over)return;
+ clearBoardInput();const own=matchEpoch;
+ if(mode==='online'){
+   const verified=all(board,turn).find(x=>x.from===m?.from&&x.to===m?.to);if(!verified)return;
+   m=verified;board=apply(board,m);turn=turn==='w'?'b':'w';
+ }else{
+   const verified=offline.move(m.from,m.to,m.promotion);if(!verified)return;
+   m=verified;board=offline.board();turn=offline.turn();
+ }
+ history.push(m);last=m;pick=null;legal=[];
+ save();render();slidePiece(m.from,m.to);
+ if(mode==='online'&&room&&!remote)await sendMove(m);
+ if(disposed||own!==matchEpoch)return;
+ const result=mode==='online'
+   ?all(board,turn).length?null:check(board,turn)?`${turn==='w'?'BLACK':'WHITE'} WINS`:'STALEMATE'
+   :offline.outcome();
+ if(result){
+   over=true;render();$('#boardTurn').textContent=result;$('#log').textContent=result;
+   if(result.includes('WINS')||result.includes('STALEMATE'))await finish(result,result.includes('WHITE')?1200:result.includes('BLACK')?800:400);
+   return;
+ }
+ $('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE${check(board,turn)?' — CHECK':''}`;
+ if(mode==='solo'&&turn==='b')ai();
+}
+function reset(){if(disposed)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);offline=new OfflineChess();board=fresh();turn='w';pick=null;legal=[];history=[];last=null;over=false;started=Date.now();save();render();$('#log').textContent='New match started.';cloudGame.begin(user?.id);}
+function save(){if(mode==='online')return;try{localStorage.setItem('rb-rich-chess',JSON.stringify({board,turn,history,last,mode,difficulty,flipped,ruleStart:offline.start}))}catch{}}
 function parseChessBoard(raw:unknown):Array<P|null>|null{if(!Array.isArray(raw)||raw.length!==64)return null;const result:Array<P|null>=[];for(const value of raw){if(value===null){result.push(null);continue;}if(!value||typeof value!=='object'||(value.c!=='w'&&value.c!=='b')||!['k','q','r','b','n','p'].includes(value.k))return null;result.push({c:value.c,k:value.k});}if(['w','b'].some(c=>result.filter(p=>p?.c===c&&p.k==='k').length!==1))return null;return result;}
-function validatedHistory(raw:unknown,target:Array<P|null>,targetTurn:C):M[]{if(!Array.isArray(raw)||raw.length>1000)return [];let state=fresh(),side:C='w';const moves:M[]=[];for(const entry of raw){if(!entry||typeof entry!=='object'||!Number.isInteger(entry.from)||!Number.isInteger(entry.to))return [];const move=all(state,side).find(m=>m.from===entry.from&&m.to===entry.to);if(!move)return [];moves.push(move);state=apply(state,move);side=side==='w'?'b':'w';}return side===targetTurn&&state.every((piece,i)=>piece?.c===target[i]?.c&&piece?.k===target[i]?.k)?moves:[];}
-function restore(){clearMatchInput();try{const s=JSON.parse(localStorage.getItem('rb-rich-chess')||'null');const restored=parseChessBoard(s?.board);if(restored&&(s.turn==='w'||s.turn==='b')){board=restored;turn=s.turn;history=validatedHistory(s.history,board,turn);last=history.at(-1)??null;over=!all(board,turn).length;mode=s.mode==='local'?'local':'solo';if([1,2,3].includes(s.difficulty))difficulty=s.difficulty;flipped=s.flipped===true;$<HTMLSelectElement>('#difficulty').value=String(difficulty);$('#modeStat').textContent=mode.toUpperCase();$('#log').textContent=over?(check(board,turn)?(turn==='w'?'BLACK WINS':'WHITE WINS'):'STALEMATE'):`${turn==='w'?'WHITE':'BLACK'} TO MOVE${check(board,turn)?' — CHECK':''}`;}}catch{}render()}
+function restore(){
+ clearMatchInput();
+ try{
+   const s=JSON.parse(localStorage.getItem('rb-rich-chess')||'null');
+   const restored=parseChessBoard(s?.board);
+   if(restored&&(s.turn==='w'||s.turn==='b')){
+     const restoredGame=OfflineChess.restore(restored as Board,s.turn,s.history,s.ruleStart);
+     offline=restoredGame;board=offline.board();turn=offline.turn();history=offline.history();last=history.at(-1)??null;
+     const result=offline.outcome();over=!!result;mode=s.mode==='local'?'local':'solo';
+     if([1,2,3].includes(s.difficulty))difficulty=s.difficulty;
+     flipped=s.flipped===true;$<HTMLSelectElement>('#difficulty').value=String(difficulty);
+     $('#modeStat').textContent=mode.toUpperCase();$('#log').textContent=result??`${turn==='w'?'WHITE':'BLACK'} TO MOVE${offline.check()?' — CHECK':''}`;
+   }
+ }catch{/* Leave unrecognized saved data untouched. */}
+ render();if(over&&mode!=='online')$('#boardTurn').textContent=offline.outcome()??'Match ended';
+}
 async function finish(result:string,points:number){const own=matchEpoch;const status=await cloudGame.complete(points,mode,result,{board,turn,history,last});if(!disposed&&own===matchEpoch){$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await stats();}}
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug','rich-chess').order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rc-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',G).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
 async function enterRoom(action:'create'|'join'){if(!user)return $('#roomState').textContent='Tap In required.';if(disposed||roomBusy)return;roomBusy=true;const own=++roomEpoch;try{const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const r=await enterGameRoom('rich-chess',action,action==='create'?{max_players:2,room_type:'board',board_state:fresh(),game_state:{history:[]}}:{room_code:code});if(disposed||own!==roomEpoch)return;const next=parseChessBoard(r.board_state);if(!next)return $('#roomState').textContent='Invalid room board.';room={...r,color:r.host_user_id===user.id?'w':'b'};clearMatchInput();matchEpoch++;clearTimeout(aiTimer);board=next;turn=r.current_turn==='b'?'b':'w';history=[];last=null;pick=null;legal=[];over=!all(board,turn).length;mode='online';document.querySelectorAll<HTMLElement>('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode==='online'));$<HTMLInputElement>('#roomCode').value=r.room_code;render();$('#roomState').textContent='ROOM '+r.room_code+' · '+(room.color==='w'?'WHITE':'BLACK');subscribe();}catch(e){if(!disposed&&own===roomEpoch)$('#roomState').textContent=e instanceof Error?e.message:'Room unavailable';}finally{roomBusy=false;}}
 function createRoom(){return enterRoom('create')}
 function joinRoom(){return enterRoom('join')}
-function subscribe(){const own=roomEpoch;if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`rich-chess:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(x:any)=>{if(disposed||own!==roomEpoch||x.new.user_id===user.id||room?.color===turn)return;void move(x.new.move_data as M,true)}).subscribe()}
+function subscribe(){const own=roomEpoch;if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`rich-chess:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(x:any)=>{if(disposed||mode!=='online'||own!==roomEpoch||x.new.user_id===user.id||room?.color===turn)return;void move(x.new.move_data as M,true)}).subscribe()}
 async function sendMove(m:M){await supabase.from('game_moves').insert({room_id:room.id,game_key:'rich-chess',user_id:user.id,move_number:history.length,move_data:m,board_state:board})}
 async function init(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p;$('#whiteName').textContent=String(p?.display_name||p?.username||'YOU');$('#netState').textContent='ONLINE'}else $('#netState').textContent='OFFLINE';if(disposed)return;restore();cloudGame.begin(user?.id);if(mode==='solo'&&turn==='b'&&!over)ai();await stats()}
-root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode||'solo';root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=reset;$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++){const m=history.pop();if(!m)break;board[m.from]=m.piece;board[m.to]=m.capture||null}turn=history.length%2===0?'w':'b';over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();render();void init();
+root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode||'solo';root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=reset;$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++)offline.undo();board=offline.board();turn=offline.turn();history=offline.history();over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();render();void init();
 addEventListener('pagehide',()=>{disposed=true;matchEpoch++;roomEpoch++;clearTimeout(aiTimer);const previous=channel;channel=null;if(previous)void supabase.removeChannel(previous)},{once:true});addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
