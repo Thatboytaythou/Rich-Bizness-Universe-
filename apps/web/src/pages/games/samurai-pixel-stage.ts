@@ -1,4 +1,5 @@
-type View={x:number;y:number;face:number;pose:string};
+import {palettes,type FighterProfile} from './samurai-pixel-roster';
+type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile};
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
  const c=canvas.getContext('2d',{alpha:false})!;
@@ -25,7 +26,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
  for(let i=1;i<9;i++){b.strokeStyle='#43504c';b.beginPath();b.moveTo(128+i*15,149);b.lineTo(i*53-45,175);b.stroke()}
  for(const y of [156,167])block(0,y,384,1,'#43504c');
  function sprite(f:View,index:number,t:number,reduced:boolean){
-  const x=Math.round(f.x),y=Math.round(FLOOR-f.y),vivid=index===0?'#82eaca':'#f1a886',deep=index===0?'#255b61':'#76506a';
+  const x=Math.round(f.x),y=Math.round(FLOOR-f.y),[vivid,deep]=palettes[f.profile?.palette??(index===0?'mint':'ember')];
   const bob=!reduced&&f.pose==='walk'?Math.floor(t/75)%2:0;
   const rect=(x0:number,y0:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x0,y0,w,h)};
   c.fillStyle='#060f19a0';c.beginPath();c.ellipse(x,FLOOR+1,13-f.y*.07,3,0,0,Math.PI*2);c.fill();
@@ -35,7 +36,9 @@ export function pixelStage(canvas:HTMLCanvasElement){
   rect(-8,-3+bob,6,3,'#12172a');rect(4,-2-bob,7,2,'#12172a');
   rect(-7,-36,13,12,'#151a2b');rect(-5,-34,12,9,deep);rect(-5,-32,11,3,vivid);rect(2,-28,4,2,'#fff0c1');
   rect(-11,-31,6,2,vivid);rect(-13,-29,5,2,deep);
-  if(f.pose==='guard'){
+  if(f.pose==='flight'){
+   rect(-17,-24,4,15,vivid);rect(-19,-20,2,7,'#fff2b5');rect(12,-23,5,13,vivid);rect(14,-19,2,5,'#fff2b5');
+  }else if(f.pose==='guard'){
    rect(8,-30,4,22,vivid);rect(12,-27,3,15,'#e7f9ff');
   }else if(f.pose==='wind'){
    rect(6,-24,9,6,vivid);rect(11,-30,8,2,'#fff3c9');rect(15,-34,2,10,'#fff3c9');
@@ -46,7 +49,9 @@ export function pixelStage(canvas:HTMLCanvasElement){
    if(f.pose==='special'){
     rect(18,-25,18,10,'#ebdfa5');rect(23,-28,16,16,vivid);rect(26,-24,15,8,'#fff8db');
    }else{
-    rect(15,-21,18,3,'#fdf2c7');rect(24,-25,8,3,vivid);
+    if(f.profile?.form==='pulse gloves'||f.profile?.form==='bare hands'){rect(14,-23,7,7,vivid);rect(22,-22,6,3,'#fdf2c7');}
+    else if(f.profile?.form==='orbit staff'){rect(12,-28,20,2,vivid);rect(31,-30,5,5,'#fdf2c7');}
+    else{rect(15,-21,18,3,'#fdf2c7');rect(24,-25,8,3,vivid);}
     if(f.pose==='heavy'){rect(21,-16,10,2,vivid);rect(30,-19,6,2,'#f6d69f')}
    }
   }else if(f.pose==='hit'){rect(3,-28,12,3,'#ffda9d');rect(8,-34,3,15,'#ffda9d')}

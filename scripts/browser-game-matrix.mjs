@@ -229,6 +229,36 @@ try{
      assert.equal(await life(),100,'Replay starts at full health');
      assert.equal(await p.locator('#combo').textContent(),'0','Replay clears combo');
      await p.clock.resume();
+     // Open a fresh practice session so it cannot inherit a completed local fight.
+     const practice=await ctx.newPage();
+     try{
+       await practice.goto(origin+'/rich-samurais-son-ninja.html');
+       await practice.locator('#fighterA').waitFor();
+       const forge=practice.locator('#rosterCard details');
+       await forge.locator('summary').click();
+       await practice.locator('#fighterName').fill('Moon Circuit');
+       await practice.locator('#fightStyle').selectOption('comet');
+       await practice.locator('#fightPalette').selectOption('violet');
+       await practice.locator('#fightForm').selectOption('orbit staff');
+       await practice.locator('#saveFighter').click();
+       assert.match(await practice.locator('#styleInfo').textContent(),/Moon Circuit · Comet Step/);
+       await practice.reload();
+       await practice.locator('#fighterA').selectOption({label:'Moon Circuit'});
+       assert.match(await practice.locator('#playerName').textContent(),/Moon Circuit/);
+       await practice.locator('#mode').selectOption('training');
+       await practice.locator('#godMode').check();
+       await practice.locator('[data-perk="flight"]').click();
+       await practice.clock.install();
+       await practice.clock.pauseAt(await practice.evaluate(()=>Date.now()+250));
+       const original=await practice.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
+       await practice.evaluate(()=>{Math.random=()=>.79;document.querySelector('#start').click();});
+       await practice.keyboard.press('g');await practice.clock.runFor(1450);
+       assert.ok(Number(await practice.locator('#fightCanvas').getAttribute('data-p1-y'))>=29,'Training Flight branch keeps fighter airborne');
+       await practice.clock.runFor(3100);
+       assert.equal(await practice.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow'),'100','God Mode prevents sparring damage');
+       assert.equal(await practice.locator('#fightCue').textContent(),'God Mode · no damage');
+       assert.equal(await practice.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Training does not update score records');
+     }finally{await practice.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){
