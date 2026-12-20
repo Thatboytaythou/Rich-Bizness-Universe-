@@ -453,7 +453,32 @@ try{
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
      if(game.slug==='rich-chess'){
        await press('[data-mode="local"]');
-       await press('[data-i="52"]');await press('[data-i="36"]');await press('#flip');
+       const cd=await ctx.newCDPSession(p);
+       const square=i=>p.locator('#board [data-i="'+i+'"]');
+       const touch=(type,touchPoints)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints});
+       const center=async i=>{
+         const box=await square(i).boundingBox();
+         assert.ok(box,'Chess square must have visible bounds');
+         return {x:box.x+box.width/2,y:box.y+box.height/2,id:1};
+       };
+       const from=await center(52),preview=await center(44),to=await center(36);
+       await touch('touchStart',[from]);await touch('touchMove',[preview]);
+       await touch('touchCancel',[]);
+       assert.equal(await square(52).locator('[data-kind=p]').count(),1,'cancel must not move a chess piece');
+       assert.equal(await p.locator('.rc-drag-ghost').count(),0,'cancel must remove the floating piece');
+       await touch('touchStart',[from]);await touch('touchMove',[to]);await touch('touchEnd',[]);
+       assert.equal(await square(36).locator('[data-kind=p]').count(),1,'real touch drag must move the pawn');
+       assert.equal(await p.locator('#moves .rc-move').count(),1,'drop must commit exactly once');
+       await square(36).focus();await p.keyboard.press('ArrowLeft');
+       assert.equal(await p.locator(':focus').getAttribute('data-i'),'35','arrow navigation follows screen squares');
+       await press('#boardView');
+       assert.equal(await p.locator('#boardView').getAttribute('aria-pressed'),'true');
+       await square(36).scrollIntoViewIfNeeded();
+       const blackFrom=await center(11),blackTo=await center(27);
+       await touch('touchStart',[blackFrom]);await touch('touchMove',[blackTo]);await touch('touchEnd',[]);
+       assert.match(await square(27).getAttribute('aria-label'),/Black pawn/,'the tilted board must still hit the right square');
+       await press('#undo');await press('#boardView');
+       await press('#flip');
        await p.reload({waitUntil:'domcontentloaded'});
        await p.waitForFunction(()=>document.querySelector('[data-mode="local"]')?.getAttribute('aria-pressed')==='true');
        assert.equal(await p.locator('#modeStat').textContent(),'LOCAL');

@@ -6,3 +6,39 @@
 .rc-board .rc-square.selected .rc-piece{transform:translateY(-6%) scale(1.06);filter:drop-shadow(0 5px 3px #000a)}
 .rc-board .rc-square.selected{outline:3px solid #86ffbe;outline-offset:-3px}
 .rc-board .rc-square.light .rc-file{color:#342609}
+
+/* The Emerald Table: layered walnut and brass, with a square hit plane that stays predictable. */
+.rc-game > .rc-board-shell{background:radial-gradient(ellipse at 50% 14%,#17473966,transparent 64%),linear-gradient(145deg,#102923,#07120f);padding:clamp(12px,2.2vw,27px);box-shadow:0 23px 44px #0009,inset 0 1px 0 #d8b46b44}
+.rc-table-head{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:850px;margin:0 auto 10px;color:#dabc7a;font-size:.62rem;letter-spacing:.12em;font-weight:800}
+.rc-table-head strong{color:#b4efcf;background:#143a2f;border:1px solid #7adfab4f;border-radius:30px;padding:6px 10px;text-align:center;font-size:.64rem;letter-spacing:0}
+.rc-board-frame{max-width:850px;margin:12px auto 17px;padding:clamp(5px,1.3vw,14px);border:1px solid #d3ad62;border-radius:12px;background:repeating-linear-gradient(2deg,#ead99a0c 0 1px,transparent 2px 6px),linear-gradient(145deg,#82562a,#28190f 55%,#98633a);box-shadow:inset 0 2px 2px #ffe2a97a,0 3px 0 #583815,0 7px 0 #2c180e,0 15px 24px #0008}
+.rc-board-frame .rc-board{width:100%;border:1px solid #483218;border-radius:4px;box-shadow:0 0 0 1px #c49351,inset 0 0 2px #0008;touch-action:pinch-zoom}
+.rc-token{width:100%;height:100%;display:grid;place-items:center;pointer-events:none}
+.rc-square .rc-piece,.rc-drag-ghost .rc-piece{width:89%;height:89%;filter:drop-shadow(0 3px 1px #0007) drop-shadow(0 6px 3px #0005)}
+#app .rc-board .rc-square.light{background:repeating-linear-gradient(143deg,#fff9e61c 0 1px,transparent 2px 8px),linear-gradient(150deg,#f5ddb1,#ad8451)}
+#app .rc-board .rc-square.dark{background:repeating-linear-gradient(150deg,#e3fff213 0 1px,transparent 2px 7px),linear-gradient(144deg,#356656,#0d342c 62%,#112e26)}
+.rc-board .rc-square.legal:after,.rc-board .rc-square.capture:after{pointer-events:none;z-index:3;content:"";position:absolute;aspect-ratio:1;border-radius:50%}
+.rc-board .rc-square.legal:after{width:22%;background:#b0ffd3;border:1px solid #103f2f}
+#app .rc-board .rc-square.capture:after{width:84%;border:2px solid #ffe2a0;background:transparent;box-shadow:0 0 0 1px #603b17,inset 0 0 0 1px #603b17}
+.rc-board .rc-square.rc-drop-hover{outline:2px solid #fff1ba;outline-offset:-2px;z-index:4}
+.rc-square.rc-drag-source .rc-piece{opacity:.34}
+.rc-drag-ghost{position:fixed;z-index:1000;inset:0 auto auto 0;width:0;height:0;pointer-events:none}
+.rc-drag-ghost .rc-piece{width:var(--rc-ghost-size);height:var(--rc-ghost-size);transform:translate(-50%,-59%) scale(1.12)}
+.rc-rank{position:absolute;top:3px;left:3px;font-size:.49rem;font-weight:850;pointer-events:none}
+.rc-rank,.rc-board .rc-file{z-index:3;color:#e7d1a3}
+.rc-board .light .rc-rank,.rc-board .light .rc-file{color:#3d2d19}
+.rc-board-help{margin:8px 2px 0;color:#a4bfb4;font-size:.68rem;line-height:1.4}
+.rc-empty{grid-column:1/-1;color:#a4bfb4;font-size:.72rem}
+.rc-hero-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){.rc-hero-stats article{min-width:0;padding:10px}.rc-hero-stats strong{font-size:1.12rem}.rc-top{gap:6px}.rc-status{padding:5px 7px}.rc-board-help{font-size:.62rem}}
+
+.rc-board-shell .rc-table-head{order:-3;width:100%}
+.rc-board-shell .rc-player[data-side=b],.rc-board-shell.flipped .rc-player[data-side=w]{order:-2}
+.rc-board-shell .rc-player[data-side=w],.rc-board-shell.flipped .rc-player[data-side=b]{order:2}
+.rc-board-shell .rc-board-help{order:3}
+.rc-board-shell .rc-board-frame{order:0;width:100%;margin:5px auto 10px}
+.rc-board-shell #board{margin:0}
+.rc-table-head #boardView{min-height:44px;border:1px solid #dab8785e;border-radius:8px;background:#172b25;color:#f1d99d;font-size:.62rem;padding:0 7px;cursor:pointer;white-space:nowrap}
+.rc-board-shell{perspective:900px}
+.rc-angled .rc-board-frame{transform:rotateX(22deg);transform-origin:50% 66%}
+@media(max-width:620px){.rc-game > .rc-board-shell{padding:9px}.rc-table-head{font-size:.55rem;letter-spacing:.05em;margin-bottom:4px}.rc-table-head strong{padding:4px 6px}}
