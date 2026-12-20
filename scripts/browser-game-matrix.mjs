@@ -388,8 +388,52 @@ try{
        for(let i=0;i<6&&Number(await board.getAttribute('data-p2-y'))===0;i++)await arcade.clock.runFor(16);
        assert.ok(Number(await board.getAttribute('data-p2-y'))>0,'Sweep visibly lifts the rival');
        console.log('Samurai Mobile Combat PASS: retreat dash, step-in kick, true touch hit chain, and sweep reaction.');
+       await arcade.evaluate(()=>document.querySelector('#reset').click());
+       await arcade.clock.runFor(64);
+       await arcade.keyboard.down('d');await arcade.clock.runFor(1440);await arcade.keyboard.up('d');
+       await touch('low-strike');await arcade.clock.runFor(132);
+       assert.equal(await hp(),94,'Low strike is the launch starter');
+       await touch('heavy');await arcade.clock.runFor(168);
+       assert.equal(await hp(),81,'Confirmed low strike links into Rising Kick');
+       assert.match(await cue.textContent(),/^Launch/);
+       await touch('quick');await arcade.clock.runFor(150);
+       assert.equal(await hp(),74,'Air follow-up connects exactly once');
+       assert.match(await cue.textContent(),/^Air strike/);
+       assert.equal(await arcade.locator('#combo').textContent(),'3');
+       console.log('Samurai Launcher PASS: grounded confirmation, rising kick and mobile air follow-up.');
        console.log('Samurai Arcade Controls PASS: compact face buttons, crouch evasion, touch low guard, airborne sweep miss, standard controller edge.');
      }finally{await arcade.close();}
+     const duel=await ctx.newPage();
+     try{
+       await duel.goto(origin+'/rich-samurais-son-ninja.html');
+       await duel.locator('#stick').waitFor();
+       await duel.clock.install(); await duel.clock.pauseAt(await duel.evaluate(()=>Date.now()+240));
+       await duel.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
+       await duel.clock.runFor(64);
+       await duel.keyboard.down('d');
+       const read=duel.locator('#roundRead');
+       for(let i=0;i<15&&await read.getAttribute('data-read')!=='high';i++)await duel.clock.runFor(80);
+       await duel.keyboard.up('d');
+       assert.equal(await read.getAttribute('data-read'),'high','Solo rival telegraphs the high attack before committing');
+       const stick=await duel.locator('#stick').boundingBox();assert.ok(stick);
+       const touch=await ctx.newCDPSession(duel);
+       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width/2,y:stick.y+stick.height*.82}]});
+       for(let i=0;i<32&&await read.getAttribute('data-read')!=='punish';i++)await duel.clock.runFor(16);
+       await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+       assert.equal(await read.getAttribute('data-read'),'punish','Crouching lets the high attack miss and opens a counter');
+       assert.equal(await duel.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow'),'100');
+       const board=duel.locator('#fightCanvas');
+       const gap=async()=>Math.abs(Number(await board.getAttribute('data-p2-x'))-Number(await board.getAttribute('data-p1-x')));
+       await duel.keyboard.down('d');
+       for(let i=0;i<14&&await gap()>24;i++)await duel.clock.runFor(16);
+       await duel.keyboard.up('d');
+       const hit=await duel.locator('[data-action=low-strike]').boundingBox();assert.ok(hit);
+       await duel.touchscreen.tap(hit.x+hit.width/2,hit.y+hit.height/2);
+       await duel.clock.runFor(145);
+       assert.equal(await read.getAttribute('data-read'),'counter','A clean touch hit during recovery registers a counter');
+       assert.equal(await duel.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'),'94');
+       console.log('Samurai Solo Counter PASS: readable high, thumbstick duck, whiff opening and touch punish.');
+     }finally{await duel.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){

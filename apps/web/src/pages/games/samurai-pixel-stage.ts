@@ -1,5 +1,5 @@
 import {palettes,type FighterProfile} from './samurai-pixel-roster';
-type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile;windProgress?:number;movingAttack?:boolean;reverseDash?:boolean};
+type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile;windKind?:string;windProgress?:number;movingAttack?:boolean;reverseDash?:boolean};
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
  const c=canvas.getContext('2d',{alpha:false})!;
@@ -43,12 +43,20 @@ export function pixelStage(canvas:HTMLCanvasElement){
    rect(8,-30,4,22,vivid);rect(12,-27,3,15,'#e7f9ff');
   }else if(f.pose==='wind'){
    const tuck=Math.round((f.windProgress??0)*5);
-   rect(6-tuck,-24,9,6,vivid);rect(11-tuck,-30,8,2,'#fff3c9');rect(15-tuck,-34,2,10,'#fff3c9');
+   const stance=f.windKind==='low-kick'||f.windKind==='launcher'?-10:-24;
+   rect(-8,tuck-10,4,9,deep);
+   rect(6-tuck,stance,9,6,vivid);rect(11-tuck,-30,8,2,'#fff3c9');rect(15-tuck,-34,2,10,'#fff3c9');
    if(f.movingAttack&&!reduced){rect(-18,-10,10,2,deep);rect(-25,-5,14,1,vivid);}
   }else if(f.pose==='dash'){
    const trail=f.reverseDash?11:-22;
    if(!reduced){rect(trail,-20,14,2,vivid);rect(trail-3,-16,17,2,deep);rect(trail-4,-6,12,1,vivid);}
    rect(4,-20,9,5,deep);
+  }else if(f.pose==='launcher'){
+   rect(-5,-11,9,9,deep);rect(3,-25,7,17,vivid);rect(9,-36,4,15,'#fff4cd');
+   if(!reduced){rect(14,-37,2,12,vivid);rect(17,-32,2,8,deep);}
+  }else if(f.pose==='air-follow'){
+   rect(-7,-7,12,5,deep);rect(5,-24,18,5,vivid);rect(23,-24,9,3,'#fff4cd');
+   if(!reduced){rect(-24,-21,17,2,vivid);rect(-18,-16,12,1,deep);}
   }else if(f.pose==='heavy'||f.pose==='low-kick'){
    const high=f.pose==='heavy',lane=high?-24:-8;
    rect(3,lane,22,5,deep);rect(24,lane,7,5,vivid);rect(31,lane-1,4,2,'#fff4cd');

@@ -29,7 +29,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <strong id="timer" class="rs-timer">90</strong>
  <div><b id="enemyName">Shadow Rival</b><div class="rs-life enemy" role="meter" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p2Life"></span></div><div class="rs-energy enemy"><span id="aura2"></span></div></div>
 </div>
-<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div></div>
+<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="roundRead" class="rs-round-read" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
 <div class="rs-input-deck">
  <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
@@ -84,13 +84,22 @@ const moves={
  special:{name:'Aura',height:'any',damage:22,reach:92,wind:250,recover:560}
 } as const;
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||mode==='chaos';
-const canChain=(from:Move|null,to:Move)=>from==='quick'&&(to==='low-strike'||to==='heavy')
- ||from==='low-strike'&&(to==='low-kick'||to==='heavy');
+type ChainLink=Move|'launch';
+const canChain=(from:ChainLink|null,to:Move)=>from==='quick'&&(to==='low-strike'||to==='heavy')
+ ||from==='low-strike'&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick';
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean}|null;queue:Move|null;slide:number;slideUntil:number;chainFrom:Move|null;chainAt:number;chainUntil:number};
-const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,chainFrom:null,chainAt:0,chainUntil:0});
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'launcher'|'air-follow'}|null;queue:Move|null;slide:number;slideUntil:number;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
+const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
+let rivalBeat=0,rivalReadUntil=0;
+let rivalPlan:{move:Move;at:number}|null=null;
+function roundRead(label='',state=''){
+ const el=$('#roundRead');
+ if(el.textContent!==label)el.textContent=label;
+ if(el.dataset.read!==state)el.dataset.read=state;
+ el.hidden=!label;
+}
 const CHAOS_BEST='rb-samurai-chaos-best-wave';
 let wave=1,waveSeed=0,nextWaveAt=0,waveStats=chaosWave(1,0);
 type Impact={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
@@ -253,6 +262,7 @@ const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCu
 function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,
+  windKind:f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
   windProgress:f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
@@ -276,9 +286,11 @@ function command(side:0|1,kind:string){
   if(!isMove(kind))return;
   if(isArcadeCombat()&&tick<=f.chainUntil&&canChain(f.chainFrom,kind)){
    if(tick<f.chainAt){f.queue=kind;return;}
+   // Confirmed hits open a branch during recovery, never on block or whiff.
    f.busy=tick;
   }else{if(!f.pending&&f.busy-tick<=155)f.queue=kind;return;}
  }
+ const link=isArcadeCombat()&&tick<=f.chainUntil?f.chainFrom:null;
  f.chainFrom=null;f.chainUntil=0;
  f.queue=null;
  if(kind==='guard'){f.guard=tick+310;f.guardLow=crouching(side);f.busy=tick+325;f.pose=f.guardLow?'guard-low':'guard';cue(f.guardLow?'Low guard':'High guard');return;}
@@ -305,27 +317,38 @@ function command(side:0|1,kind:string){
  if(kind==='special'&&energy<60){if(side===0)cue('Land more hits to charge Aura');return;}
  if(kind==='special'){if(side===0)energy1=0;else energy2=0;paint();}
  const move=moves[kind];
- const wind=move.wind*tuning.wind;
+ const rival=fighters[side===0?1:0];
+ const variant=link==='low-strike'&&kind==='heavy'&&f.y<3&&rival.y<3?'launcher':
+  link==='launch'&&kind==='quick'&&f.y>0&&rival.y>0?'air-follow':'normal';
+ const wind=(variant==='launcher'?130:variant==='air-follow'?68:move.wind)*tuning.wind;
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
  if(advancing&&(kind==='heavy'||kind==='quick')){
   f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;
  }
  if(airborne)f.vy=Math.min(f.vy,-105);
- f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne};f.pose='wind';
- if(side===0)cue(kind==='special'?'Aura charging':move.name+' startup');
+ f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
+ if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':kind==='special'?'Aura charging':move.name+' startup');
 }
 function resolve(side:0|1){
  const f=fighters[side],g=fighters[side===0?1:0],pending=f.pending;
  if(!pending||tick<pending.after)return;
  f.pending=null;
  if(f.stun>tick)return;
- const kind=pending.kind,move=moves[kind];f.pose=kind;
+ const {kind,variant}=pending,move=moves[kind];f.pose=variant==='normal'?kind:variant;
+ const whiff=(label:string)=>{
+  if(mode==='solo'&&side===1){
+   f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead('Rival open · counter now','punish');
+   nextAI=Math.max(nextAI,f.openUntil+140);
+  }
+  if(side===0||label!=='Out of range')cue(label);
+ };
  const dx=g.x-f.x;
- if(Math.abs(dx)>move.reach*styles[f.profile.style].reach||dx*f.face<0){if(side===0)cue('Out of range');return;}
- if(move.height==='high'&&g.crouch&&g.y<2){cue('Ducked the high attack');return;}
- if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8)){cue('Low attack missed airborne target');return;}
- if(Math.abs(f.y-g.y)>(pending.airborne?32:22)){if(side===0)cue('Out of range');return;}
+ const reach=(variant==='air-follow'?48:move.reach)*styles[f.profile.style].reach;
+ if(Math.abs(dx)>reach||dx*f.face<0){whiff('Out of range');return;}
+ if(move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
+ if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8)){whiff('Low attack missed airborne target');return;}
+ if((variant==='air-follow'&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){whiff('Out of range');return;}
  const blocked=g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked,amount=god?0:damage(move.damage,blocked);
  if(side===0){
   p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14));
@@ -333,15 +356,21 @@ function resolve(side:0|1){
   else{combo=0;comboEnd=0;}
  }
  else{p1-=amount;energy2=Math.min(100,energy2+14);combo=0;}
+ const punished=mode==='solo'&&side===0&&!blocked&&!god&&g.openUntil>tick;
+ if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
   const chainable=isArcadeCombat()&&(kind==='quick'||kind==='low-strike');
   if(chainable){f.chainFrom=kind;f.chainAt=tick+38;f.chainUntil=tick+178;}
-  g.stun=tick+(chainable?240:kind==='quick'?140:230);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
+  g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
+  if(variant==='launcher'){
+   g.y=5;g.vy=150;g.stun=tick+360;
+   f.y=3;f.vy=135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+180;
+  }
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':kind==='special'?'aura':'strike');
- cue(god?'God Mode · no damage':blocked?'Blocked · chip damage':side===0?(kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
+ cue(god?'God Mode · no damage':blocked?'Blocked · chip damage':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
  paint();
  if(mode==='chaos'&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -353,6 +382,30 @@ function moveBody(f:Body,dir:number,down:boolean,dt:number){
  if(f.airUntil>tick){f.y=Math.max(f.y,29);return;}
  if(f.y>0||f.vy>0){f.y=Math.max(0,f.y+f.vy*dt/1000);f.vy-=560*dt/1000;if(f.y===0)f.vy=0;}
 }
+function soloRival(gap:number,a:Body,b:Body){
+ const distance=Math.abs(gap);
+ if(rivalReadUntil&&tick>=rivalReadUntil){rivalReadUntil=0;roundRead();}
+ if(rivalPlan){
+  if(b.stun>tick){
+   rivalPlan=null;roundRead();nextAI=tick+550;
+  }else if(tick>=rivalPlan.at){
+   const move=rivalPlan.move;
+   rivalPlan=null;roundRead();command(1,move);
+   nextAI=tick+Math.max(670,1160-difficulty*115);
+  }
+  return 0;
+ }
+ if(tick>=nextAI&&b.busy<=tick&&b.stun<=tick&&distance<=46&&a.y<16){
+  const patterns:readonly Move[]=['heavy','low-kick','heavy','quick','low-kick'];
+  const move=patterns[rivalBeat++%patterns.length]!;
+  rivalPlan={move,at:tick+Math.max(145,310-difficulty*40)};
+  b.face=gap>=0?-1:1;
+  roundRead(move==='low-kick'?'Rival sweep · jump':'Rival high · duck',move==='low-kick'?'low':'high');
+  return 0;
+ }
+ if(b.openUntil>tick||b.busy>tick)return 0;
+ return distance>34?-Math.sign(gap)*(.56+difficulty*.11):distance<19?Math.sign(gap)*.33:0;
+}
 function simulate(dt:number){
  const [a,b]=fighters;
  const dir=localAxis();
@@ -361,6 +414,7 @@ function simulate(dt:number){
   rivalDir=netAxis;
   for(const move of netActions.splice(0,2))command(1,move);
  }else if(mode==='local')rivalDir=clamp(Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0),-1,1);
+ else if(mode==='solo')rivalDir=soloRival(gap,a,b);
  else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
   if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
@@ -406,7 +460,7 @@ function releaseStick(){stickId=null;stickX=0;stickDown=false;stickJump=false;$(
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&mode!=='chaos'&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -415,12 +469,12 @@ function start(){
  clearInterval(clock);
  clock=window.setInterval(()=>{if(document.hidden||mode==='training'||mode==='chaos'||mode==='match')return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
  if(mode==='chaos'){loadWave(true);$('#log').textContent='Win a wave to recover some health. Every fifth rival is a boss.';}
- else{paint();cue('Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Hold toward your rival + High Kick to step in. Land a strike, then chain into a kick.';}
+ else{paint();cue('Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
