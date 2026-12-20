@@ -1,3 +1,5 @@
+import {testAuraShinobiMotion} from "./browser-aura-shinobi-motion.mjs";
+import "./test-aura-shinobi-motion.mjs";
 import './test-samurai-boss-rush.mjs';
 import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
@@ -1057,7 +1059,7 @@ try{
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
-       'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
+       'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],'aura-shinobi-clash':['#ascBegin'],
        // The dedicated Rush flow already starts a mission and leaves it running.
        // Still assert the Mini Omni lifecycle and active gameplay below.
        'market-flip':[],'portal-room-rush':[],'rich-samurais-son-ninja':[]
@@ -1111,6 +1113,7 @@ try{
        }
      }
    }
+   if(game.slug==='aura-shinobi-clash')await testAuraShinobiMotion(ctx,origin);
    if(['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);
