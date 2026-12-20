@@ -30,7 +30,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   const bob=!reduced&&f.pose==='walk'?Math.floor(t/75)%2:0;
   const rect=(x0:number,y0:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x0,y0,w,h)};
   c.fillStyle='#060f19a0';c.beginPath();c.ellipse(x,FLOOR+1,13-f.y*.07,3,0,0,Math.PI*2);c.fill();
-  c.save();c.translate(x,y-bob);c.scale(f.face,1);
+  c.save();c.translate(x,y-bob);c.scale(f.face,['crouch','guard-low','low-strike','low-kick'].includes(f.pose)?.72:1);
   rect(-8,-23,15,19,'#111e2b');rect(-6,-24,12,14,deep);rect(-6,-21,11,4,vivid);
   rect(-7,-13,13,4,'#e7bf8f');rect(-7,-9,5,6+bob,deep);rect(3,-9,5,8-bob,deep);
   rect(-8,-3+bob,6,3,'#12172a');rect(4,-2-bob,7,2,'#12172a');
@@ -38,21 +38,25 @@ export function pixelStage(canvas:HTMLCanvasElement){
   rect(-11,-31,6,2,vivid);rect(-13,-29,5,2,deep);
   if(f.pose==='flight'){
    rect(-17,-24,4,15,vivid);rect(-19,-20,2,7,'#fff2b5');rect(12,-23,5,13,vivid);rect(14,-19,2,5,'#fff2b5');
-  }else if(f.pose==='guard'){
+  }else if(f.pose==='guard'||f.pose==='guard-low'){
    rect(8,-30,4,22,vivid);rect(12,-27,3,15,'#e7f9ff');
   }else if(f.pose==='wind'){
    rect(6,-24,9,6,vivid);rect(11,-30,8,2,'#fff3c9');rect(15,-34,2,10,'#fff3c9');
   }else if(f.pose==='dash'){
    rect(-17,-20,12,2,vivid);rect(-22,-16,14,2,deep);rect(4,-20,9,5,deep);
-  }else if(['quick','heavy','special'].includes(f.pose)){
-   rect(5,-22,13,4,vivid);
+  }else if(f.pose==='heavy'||f.pose==='low-kick'){
+   const high=f.pose==='heavy',lane=high?-24:-8;
+   rect(3,lane,22,5,deep);rect(24,lane,7,5,vivid);rect(31,lane-1,4,2,'#fff4cd');
+   if(high)rect(15,lane-8,11,2,'#e6af86');else rect(17,lane+5,18,2,vivid);
+  }else if(['quick','low-strike','special'].includes(f.pose)){
+   rect(5,f.pose==='low-strike'?-14:-22,13,4,vivid);
    if(f.pose==='special'){
     rect(18,-25,18,10,'#ebdfa5');rect(23,-28,16,16,vivid);rect(26,-24,15,8,'#fff8db');
    }else{
     if(f.profile?.form==='pulse gloves'||f.profile?.form==='bare hands'){rect(14,-23,7,7,vivid);rect(22,-22,6,3,'#fdf2c7');}
     else if(f.profile?.form==='orbit staff'){rect(12,-28,20,2,vivid);rect(31,-30,5,5,'#fdf2c7');}
     else{rect(15,-21,18,3,'#fdf2c7');rect(24,-25,8,3,vivid);}
-    if(f.pose==='heavy'){rect(21,-16,10,2,vivid);rect(30,-19,6,2,'#f6d69f')}
+
    }
   }else if(f.pose==='hit'){rect(3,-28,12,3,'#ffda9d');rect(8,-34,3,15,'#ffda9d')}
   else{rect(-10,-18,5,9,deep);rect(6,-20,6,6,vivid)}

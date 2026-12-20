@@ -281,6 +281,54 @@ try{
        }finally{await chaos.close();}
 
      }finally{await practice.close();}
+     const arcade=await ctx.newPage();
+     try{
+       await arcade.addInitScript(()=>{
+         window.__testPad={index:0,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({pressed:false}))};
+         Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[window.__testPad]});
+       });
+       await arcade.goto(origin+'/rich-samurais-son-ninja.html');
+       await arcade.setViewportSize({width:320,height:568});
+       await arcade.locator('#stick').waitFor();
+       assert.equal(await arcade.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]')].every(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;})),true,'All face buttons must fit on a compact phone');
+       await arcade.locator('#mode').selectOption('local');
+       await arcade.evaluate(()=>{window.scrollTo(0,0);document.activeElement.blur();});
+       await arcade.clock.install();
+       await arcade.clock.pauseAt(await arcade.evaluate(()=>Date.now()+240));
+       await arcade.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
+       await arcade.keyboard.down('d');await arcade.clock.runFor(1220);await arcade.keyboard.up('d');
+       const hp=async()=>Number(await arcade.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
+       const cue=arcade.locator('#fightCue');
+       await arcade.keyboard.down('ArrowDown');
+       await arcade.clock.runFor(40);
+       await arcade.keyboard.press('j');await arcade.clock.runFor(115);
+       assert.equal(await cue.textContent(),'Ducked the high attack');
+       assert.equal(await hp(),100);
+       await arcade.clock.runFor(240);
+       await arcade.keyboard.press('3');
+       const low=await arcade.locator('[data-action=low-strike]').boundingBox();assert.ok(low);
+       await arcade.touchscreen.tap(low.x+low.width/2,low.y+low.height/2);await arcade.clock.runFor(135);
+       assert.equal(await cue.textContent(),'Blocked · chip damage');
+       assert.equal(await hp(),98);
+       await arcade.keyboard.up('ArrowDown');
+       await arcade.clock.runFor(350);
+       await arcade.keyboard.press('ArrowUp');await arcade.clock.runFor(85);
+       await arcade.keyboard.press('o');await arcade.clock.runFor(210);
+       assert.match(await cue.textContent(),/airborne target/);
+       assert.equal(await hp(),98);
+       await arcade.clock.runFor(480);
+       await arcade.evaluate(()=>{window.__testPad.buttons[1].pressed=true;});
+       await arcade.clock.runFor(100);
+       assert.equal(await cue.textContent(),'High kick startup');
+       await arcade.clock.runFor(200);
+       assert.equal(await hp(),85,'Standard-mapped gamepad high kick lands once');
+       await arcade.clock.runFor(920);
+       assert.equal(await hp(),85,'Holding a face button must not repeat the attack');
+       await arcade.evaluate(()=>{window.__testPad.connected=false;});
+       await arcade.clock.runFor(60);
+       assert.equal(await arcade.locator('#padStatus').textContent(),'Controller not detected.');
+       console.log('Samurai Arcade Controls PASS: compact face buttons, crouch evasion, touch low guard, airborne sweep miss, standard controller edge.');
+     }finally{await arcade.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){

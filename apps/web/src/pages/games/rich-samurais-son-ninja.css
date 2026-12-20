@@ -63,3 +63,16 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-card .rs-check input{width:18px;min-height:18px;height:18px;margin:0;accent-color:#8debd0}
 .rs-skill-tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .rs-skill-tree [aria-pressed=true]{border-color:#8debd0;color:#abf8dd}
+.rs-input-deck{align-items:center;gap:9px;padding:7px}
+.rs-face{max-width:none;gap:6px}
+.rs-face button{min-height:46px;text-align:left;padding:4px 7px;display:flex;justify-content:space-between;align-items:center;gap:3px;letter-spacing:.01em}
+.rs-face button[data-height=high]{border-color:#e9ad83;background:linear-gradient(145deg,#4d354d,#292b48)}
+.rs-face button[data-height=low]{border-color:#83c7be;background:linear-gradient(145deg,#244757,#202c48)}
+.rs-face button[data-height=high] kbd{color:#ffceaa}
+.rs-face button[data-height=low] kbd{color:#a0f1dc}
+.rs-face button:active{outline:2px solid #ffdd9b}
+.rs-utility{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:5px}
+.rs-utility .rs-btn.flight{grid-column:auto}
+.rs-stick b{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);font-size:.71rem;pointer-events:none}
+.rs-control-help summary{color:#efd0a2;cursor:pointer;font-size:.74rem}
+@media(max-width:389px){.rs-face button{display:grid;justify-content:start;gap:0}.rs-face kbd{margin-left:0}.rs-stick{width:clamp(65px,20vw,85px)}}
