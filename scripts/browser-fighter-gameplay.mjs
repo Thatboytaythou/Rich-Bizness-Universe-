@@ -11,6 +11,8 @@ export async function testFighterGameplay(page, slug){
  const health=()=>page.locator('#eHp').evaluate(el=>parseFloat(el.style.width));
  const stage=page.locator('#fightStage');
  await page.locator('#mode').selectOption('local');
+ // Freeze before creating the round so CI scheduling cannot change its combat timeline.
+ await freeze();
  await page.locator('#start').tap();
  await stage.waitFor({state:'visible'});
  assert.ok(await page.locator('#p2Keys').isVisible(),'player two keyboard map must be available');
@@ -39,10 +41,10 @@ export async function testFighterGameplay(page, slug){
  const afterLight=await health();
  await page.clock.runFor(300);
 
- await freeze();
- await input('heavy');
+ await press('heavy');
  assert.equal(await health(),afterLight,'heavy attack must not apply damage before its windup');
- assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),'heavy','guard timing setup must begin the heavy windup');
+ const guardWindup=await page.locator('#player').getAttribute('data-fighter-cue');
+ assert.equal(guardWindup,'heavy','guard timing setup must begin the heavy windup; arena cue: '+await cue());
  await page.clock.runFor(170);
  await page.keyboard.press(smoke?'k':'l');
  await page.clock.runFor(125);
