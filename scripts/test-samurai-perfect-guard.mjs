@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {isPerfectGuard,takeGuardCounter,GUARD_HOLD_MS,PERFECT_GUARD_MS} from '../apps/web/src/pages/games/samurai-perfect-guard.ts';
+const tick=400, end=tick+GUARD_HOLD_MS;
+assert.equal(isPerfectGuard(tick-1,end,false,'high'),false);
+assert.equal(isPerfectGuard(tick,end,false,'high'),true);
+assert.equal(isPerfectGuard(tick+PERFECT_GUARD_MS,end,false,'high'),true);
+assert.equal(isPerfectGuard(tick+PERFECT_GUARD_MS+1,end,false,'high'),false);
+assert.equal(isPerfectGuard(tick+20,end,true,'low'),true);
+assert.equal(isPerfectGuard(tick+20,end,false,'low'),false);
+assert.equal(isPerfectGuard(tick+20,end,true,'high'),false);
+assert.equal(isPerfectGuard(tick+20,end,true,'any'),false);
+assert.equal(isPerfectGuard(end,end,true,'low'),false);
+assert.equal(takeGuardCounter(120,200,true),4);
+assert.equal(takeGuardCounter(120,200,false),0);
+assert.equal(takeGuardCounter(200,200,true),0);
+console.log('Samurai Perfect Guard Rules PASS: exact timing, matching height and expired counter.');

@@ -1,3 +1,4 @@
+import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_AURA, isPerfectGuard, takeGuardCounter} from './samurai-perfect-guard';
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
 import {createArcadePersistence} from './arcade-persistence';
 import {escapeGameText,createArcadeLifecycle} from './arcade-lifecycle';
@@ -48,6 +49,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phone:</strong> Stick left/right moves, up jumps, down crouches. Use your other thumb to attack, guard, dash, cast, or fly.</p>
  <p><strong>PC:</strong> A/D move, W jump, S crouch, Shift dash. J/K high attacks, U/O low attacks, L guard, I cast, G flight.</p>
  <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
+ <p><strong>Perfect Guard:</strong> In Solo or the Guard drill, tap Guard just before a high hit, or crouch and Guard against a low hit. Strike back while the rival is open.</p>
+ <button class="rs-btn" id="guideGuardDrill" data-guide-drill>Open Perfect Guard drill</button>
  <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
@@ -96,8 +99,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
-<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
-<p class="rs-log">Boss drills use the Chaos attack patterns without recording score or XP.</p>
+<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
+<p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
 <section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
@@ -132,7 +135,9 @@ type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
-let rivalBeat=0,rivalReadUntil=0;
+let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
+const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
+const perfectGuardMode=()=>mode==='solo'||guardDrill();
 let rivalPlan:{move:Move;at:number}|null=null;
 function roundRead(label='',state=''){
  const el=$('#roundRead');
@@ -586,7 +591,7 @@ function command(side:0|1,kind:string){
  const link=isArcadeCombat()&&tick<=f.chainUntil?f.chainFrom:null;
  f.chainFrom=null;f.chainUntil=0;
  f.queue=null;
- if(kind==='guard'){f.guard=tick+310;f.guardLow=crouching(side);f.busy=tick+325;f.pose=f.guardLow?'guard-low':'guard';cue(f.guardLow?'Low guard':'High guard');return;}
+ if(kind==='guard'){f.guard=tick+GUARD_HOLD_MS;f.guardLow=crouching(side);f.busy=tick+325;f.pose=f.guardLow?'guard-low':'guard';cue(f.guardLow?'Low guard':'High guard');return;}
  if(kind==='dash'){
   if(f.dash>tick||f.y>0)return;
   const distance=tuning.dash+(mode==='training'&&side===0&&perk==='burst'?18:0);
@@ -657,7 +662,19 @@ function resolve(side:0|1){
  const armor=side===0&&!!boss?.tell;
  const blocked=armor||(side===1&&canDiscipline()&&tick<braceUntil)||g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked;
  const bonus=side===0&&!blocked&&!god?useBossOpening():0;
- const amount=god?0:damage(move.damage,blocked)+bonus;
+ // Perfect Guard is offline counterplay only: match/room damage and boss scripts are unchanged.
+ if(side===1&&perfectGuardMode()&&isPerfectGuard(tick,g.guard,g.guardLow,move.height)){
+  g.guard=0;g.busy=tick+44;g.pose=g.guardLow?'guard-low':'guard';g.queue=null;
+  f.stun=Math.max(f.stun,tick+255);f.busy=Math.max(f.busy,tick+GUARD_COUNTER_MS);
+  f.openUntil=tick+GUARD_COUNTER_MS;f.slideUntil=0;f.queue=null;
+  perfectCounterUntil=f.openUntil;rivalReadUntil=f.openUntil;nextAI=Math.max(nextAI,f.openUntil+170);
+  energy1=Math.min(100,energy1+GUARD_AURA);
+  effect(g.x,FLOOR_FOR_FX-g.y,1.15,'guard');roundRead('Perfect guard · strike now','punish');
+  cue('Perfect guard · +12 Aura');paint();return;
+ }
+ const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
+ if(riposte){perfectCounterUntil=0;g.openUntil=0;rivalReadUntil=tick+340;roundRead('Guard counter landed','counter');}
+ const amount=god?0:damage(move.damage,blocked)+bonus+riposte;
  if(side===0){
   p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14)+(waveMode()&&!blocked?hitAura:0));
   if(!isArcadeCombat()||!blocked&&!god){if(tick>=comboEnd)combo=0;combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
@@ -678,7 +695,7 @@ function resolve(side:0|1){
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':kind==='special'?'aura':'strike');
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -704,11 +721,11 @@ function soloRival(gap:number,a:Body,b:Body){
   return 0;
  }
  if(tick>=nextAI&&b.busy<=tick&&b.stun<=tick&&distance<=46&&a.y<16){
-  const patterns:readonly Move[]=['heavy','low-kick','heavy','quick','low-kick'];
+  const patterns:readonly Move[]=guardDrill()?['heavy','low-kick']:['heavy','low-kick','heavy','quick','low-kick'];
   const move=patterns[rivalBeat++%patterns.length]!;
   rivalPlan={move,at:tick+Math.max(145,310-difficulty*40)};
   b.face=gap>=0?-1:1;
-  roundRead(move==='low-kick'?'Rival sweep · jump':'Rival high · duck',move==='low-kick'?'low':'high');
+  roundRead(move==='low-kick'?(guardDrill()?'Sweep · time low guard':'Rival sweep · jump'):(guardDrill()?'High · time guard':'Rival high · duck'),move==='low-kick'?'low':'high');
   return 0;
  }
  if(b.openUntil>tick||b.busy>tick)return 0;
@@ -723,7 +740,7 @@ function simulate(dt:number){
   for(const move of netActions.splice(0,2))command(1,move);
  }else if(mode==='local')rivalDir=clamp(Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0),-1,1);
  else if(boss){rivalDir=bossPace(a,b);if(!active)return;}
- else if(mode==='solo')rivalDir=soloRival(gap,a,b);
+ else if(perfectGuardMode())rivalDir=soloRival(gap,a,b);
  else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
   if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
@@ -781,7 +798,7 @@ function releaseStick(){
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -797,7 +814,7 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss'){
@@ -942,7 +959,7 @@ $('#resetSkills').onclick=()=>{
 };
 const guide=$<HTMLDialogElement>('#samuraiGuide');
 const guideNotice=$('#samuraiGuideNotice');
-const guideActions=root.querySelectorAll<HTMLButtonElement>('[data-guide-school],[data-guide-mode]');
+const guideActions=root.querySelectorAll<HTMLButtonElement>('[data-guide-school],[data-guide-mode],[data-guide-drill]');
 function guideLocked(){return active||$<HTMLSelectElement>('#mode').disabled;}
 $('#samuraiGuideOpen').onclick=()=>{
  const locked=guideLocked();guideNotice.hidden=!locked;
@@ -961,6 +978,7 @@ for(const button of guideActions)button.onclick=()=>{
  // The fight or a private room may have become active after the guide opened.
  if(guideLocked()){guideNotice.hidden=false;guideActions.forEach(b=>{b.disabled=true;});return;}
  const modes=$<HTMLSelectElement>('#mode'),school=button.dataset.guideSchool;
+ if(button.hasAttribute('data-guide-drill')){guideSet(modes,'training');guideSet($<HTMLSelectElement>('#bossDrill'),'guard');guideGo($('#start'));return;}
  if(school){
   guideSet(modes,'training');guideSet($<HTMLSelectElement>('#discipline'),school);
   const tree=$<HTMLDetailsElement>('#disciplineBranch');tree.open=true;
