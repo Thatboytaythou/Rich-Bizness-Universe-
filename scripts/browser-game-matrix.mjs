@@ -3,6 +3,7 @@ import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
 import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
 import {testSamuraiTouchStick} from './browser-samurai-touch-stick.mjs';
+import './test-samurai-touch-stick.mjs';
 import './test-samurai-disciplines.mjs';
 import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
 import {testChessRoom} from './browser-rich-chess-room.mjs';
@@ -416,13 +417,21 @@ try{
        await arcade.evaluate(()=>document.querySelector('#reset').click());
        await arcade.clock.runFor(64);
        await arcade.keyboard.down('d');await arcade.clock.runFor(1440);await arcade.keyboard.up('d');
-       await touch('low-strike');await arcade.clock.runFor(132);
-       assert.equal(await hp(),94,'Low strike is the launch starter');
-       await touch('heavy');await arcade.clock.runFor(168);
-       assert.equal(await hp(),81,'Confirmed low strike links into Rising Kick');
+       // Each move resolves on an animation frame, and an early follow-up queues
+       // for the confirmed-hit window. Advance to contact, not a fixed sample.
+       const expectContact=async(expected,maxMs,label)=>{
+         for(let elapsed=0;elapsed<maxMs&&(await hp())>expected;elapsed+=16)await arcade.clock.runFor(16);
+         const read={cue:await cue.textContent(),pose:await board.getAttribute('data-p1-pose'),gap:(await pos(2))-(await pos(1))};
+         assert.equal(await hp(),expected,label+' '+JSON.stringify(read));
+       };
+       await touch('low-strike');
+       await expectContact(94,144,'Low strike is the launch starter');
+       await touch('heavy');
+       // 38 ms buffer delay + 130 ms startup + up to two frames.
+       await expectContact(81,208,'Confirmed low strike links into Rising Kick');
        assert.match(await cue.textContent(),/^Launch/);
-       await touch('quick');await arcade.clock.runFor(150);
-       assert.equal(await hp(),74,'Air follow-up connects exactly once');
+       await touch('quick');
+       await expectContact(74,160,'Air follow-up connects exactly once');
        assert.match(await cue.textContent(),/^Air strike/);
        assert.equal(await arcade.locator('#combo').textContent(),'3');
        console.log('Samurai Launcher PASS: grounded confirmation, rising kick and mobile air follow-up.');
