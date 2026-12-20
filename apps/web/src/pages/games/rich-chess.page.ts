@@ -16,10 +16,10 @@ const G='d23b71a5-86ea-4164-9057-7d688b9e1af6';
 const vals:Record<K,number>={p:100,n:320,b:330,r:500,q:900,k:20000};
 const name=(i:number)=>`${'abcdefgh'[i%8]}${8-Math.floor(i/8)}`;
 const fresh=()=>{const b:Array<P|null>=Array(64).fill(null), back=['r','n','b','q','k','b','n','r'] as const;for(let i=0;i<8;i++){b[i]={c:'b',k:back[i]!};b[i+8]={c:'b',k:'p'};b[i+48]={c:'w',k:'p'};b[i+56]={c:'w',k:back[i]!};}return b;};
-let offline=new OfflineChess(),pendingPromotion:M[]=[];
+let offline=new OfflineChess(),inviteGame:OfflineChess|null=null,pendingPromotion:M[]=[];
 let board=fresh(),turn:C='w',pick:number|null=null,legal:M[]=[],history:M[]=[],mode='solo',difficulty=2,over=false,last:M|null=null,user:any=null,profile:any=null,started=Date.now(),room:any=null,channel:any=null,flipped=false;
 const root=document.querySelector<HTMLElement>('#app')!;
-root.innerHTML=`<main class="rc-shell"><div class="rc-wrap"><header class="rc-top"><a href="/gaming">←</a><div class="rc-brand"><small>RICH BIZNESS ELITE GAME 01 / 28</small><h1>RICH CHESS</h1></div><span id="netState" class="rc-status">SYNCING</span></header><div class="rc-hero-stats"><article hidden style="display:none"><small>RICH XP</small><strong id="xp">0</strong></article><article><small>BEST</small><strong id="best">0</strong></article><article><small>WINS</small><strong id="wins">0</strong></article><article><small>MODE</small><strong id="modeStat">SOLO</strong></article></div><section class="rc-layout"><div class="rc-game"><div class="rc-board-shell"><div class="rc-table-head"><span>THE EMERALD TABLE</span><strong id="boardTurn" role="status" aria-atomic="true">White to move</strong><button type="button" id="boardView" aria-pressed="false">Tilt board</button></div><div class="rc-player" data-side="b"><b id="blackName">RICH AI</b><span>BLACK</span></div><div class="rc-board-frame"><div id="board" class="rc-board" role="group" aria-label="Chess board" aria-describedby="boardHelp"></div></div><div class="rc-player bottom" data-side="w"><b id="whiteName">YOU</b><span>WHITE</span></div><p id="boardHelp" class="rc-board-help">Tap a piece and a square, or drag to move. Arrow keys move focus.</p><dialog id="promotion" class="rc-promotion" aria-labelledby="promotionTitle"><h2 id="promotionTitle">Promote your pawn</h2><div><button type="button" data-promote="q">Queen</button><button type="button" data-promote="r">Rook</button><button type="button" data-promote="b">Bishop</button><button type="button" data-promote="n">Knight</button></div><button type="button" id="cancelPromotion">Cancel</button></dialog></div><aside class="rc-side"><section class="rc-card"><h3>PLAY MODE</h3><div class="rc-mode"><button class="rc-btn active" data-mode="solo">SOLO</button><button class="rc-btn" data-mode="local">LOCAL</button><button class="rc-btn" data-mode="online">ONLINE</button></div><select id="difficulty" class="rc-select"><option value="1">ROOKIE AI</option><option value="2" selected>ELITE AI</option><option value="3">BOSS AI</option></select><div class="rc-controls"><button id="newGame" class="rc-btn primary">NEW GAME</button><button id="undo" class="rc-btn">UNDO</button><button id="resign" class="rc-btn danger">RESIGN</button><button id="flip" class="rc-btn">FLIP</button></div><p id="log" class="rc-log">Make the first move.</p></section><section class="rc-card"><h3>MOVE HISTORY</h3><div id="moves" class="rc-moves"></div></section></aside></div><aside class="rc-network"><section class="rc-card"><h3>ONLINE ROOM</h3><input id="roomCode" class="rc-input" maxlength="8" placeholder="ROOM CODE"><div class="rc-controls"><button id="createRoom" class="rc-btn primary">CREATE</button><button id="joinRoom" class="rc-btn">JOIN</button></div><p id="roomState" class="rc-log">Tap In required for realtime multiplayer.</p></section><section class="rc-card"><h3>ELITE LEADERBOARD</h3><div id="leaders" class="rc-leaderboard"></div></section><section class="rc-card"><h3>TOURNAMENT READY</h3><p class="rc-log">Verified sessions, ranked scores and Rich XP sync through Gaming.</p><a class="rc-btn primary" style="display:grid;place-items:center;text-decoration:none" href="/gaming">GAMING HQ</a></section></aside></section><footer class="rc-footer">RICH CHESS v1.1 • 28-WORLD NETWORK • OFFLINE SAVE • SUPABASE REALTIME</footer></div></main>`;
+root.innerHTML=`<main class="rc-shell"><div class="rc-wrap"><header class="rc-top"><a href="/gaming">←</a><div class="rc-brand"><small>RICH BIZNESS ELITE GAME 01 / 28</small><h1>RICH CHESS</h1></div><span id="netState" class="rc-status">SYNCING</span></header><div class="rc-hero-stats"><article hidden style="display:none"><small>RICH XP</small><strong id="xp">0</strong></article><article><small>BEST</small><strong id="best">0</strong></article><article><small>WINS</small><strong id="wins">0</strong></article><article><small>MODE</small><strong id="modeStat">SOLO</strong></article></div><section class="rc-layout"><div class="rc-game"><div class="rc-board-shell"><div class="rc-table-head"><span>THE EMERALD TABLE</span><strong id="boardTurn" role="status" aria-atomic="true">White to move</strong><button type="button" id="boardView" aria-pressed="false">Tilt board</button></div><div class="rc-player" data-side="b"><b id="blackName">RICH AI</b><span>BLACK</span></div><div class="rc-board-frame"><div id="board" class="rc-board" role="group" aria-label="Chess board" aria-describedby="boardHelp"></div></div><div class="rc-player bottom" data-side="w"><b id="whiteName">YOU</b><span>WHITE</span></div><p id="boardHelp" class="rc-board-help">Tap a piece and a square, or drag to move. Arrow keys move focus.</p><dialog id="promotion" class="rc-promotion" aria-labelledby="promotionTitle"><h2 id="promotionTitle">Promote your pawn</h2><div><button type="button" data-promote="q">Queen</button><button type="button" data-promote="r">Rook</button><button type="button" data-promote="b">Bishop</button><button type="button" data-promote="n">Knight</button></div><button type="button" id="cancelPromotion">Cancel</button></dialog></div><aside class="rc-side"><section class="rc-card"><h3>PLAY MODE</h3><div class="rc-mode"><button class="rc-btn active" data-mode="solo">SOLO</button><button class="rc-btn" data-mode="local">LOCAL</button><button class="rc-btn" data-mode="online">ONLINE</button></div><select id="difficulty" class="rc-select"><option value="1">ROOKIE AI</option><option value="2" selected>ELITE AI</option><option value="3">BOSS AI</option></select><div class="rc-controls"><button id="newGame" class="rc-btn primary">NEW GAME</button><button id="undo" class="rc-btn">UNDO</button><button id="resign" class="rc-btn danger">RESIGN</button><button id="flip" class="rc-btn">FLIP</button></div><p id="log" class="rc-log">Make the first move.</p></section><section class="rc-card"><h3>MOVE HISTORY</h3><div id="moves" class="rc-moves"></div></section></aside></div><aside class="rc-network"><section class="rc-card"><h3>ONLINE ROOM</h3><input id="roomCode" class="rc-input" maxlength="12" placeholder="ROOM CODE"><div class="rc-controls"><button id="createRoom" class="rc-btn primary">CREATE</button><button id="joinRoom" class="rc-btn">JOIN</button></div><div class="rc-controls rc-full-rules"><button id="createFullRoom" class="rc-btn primary">FULL RULES INVITE</button><button id="joinFullRoom" class="rc-btn">JOIN INVITE</button></div><p class="rc-board-help">Full Rules invites are private and unranked. Share the room code with your opponent.</p><p id="roomState" class="rc-log">Tap In required for realtime multiplayer.</p></section><section class="rc-card"><h3>ELITE LEADERBOARD</h3><div id="leaders" class="rc-leaderboard"></div></section><section class="rc-card"><h3>TOURNAMENT READY</h3><p class="rc-log">Verified sessions, ranked scores and Rich XP sync through Gaming.</p><a class="rc-btn primary" style="display:grid;place-items:center;text-decoration:none" href="/gaming">GAMING HQ</a></section></aside></section><footer class="rc-footer">RICH CHESS v1.1 • 28-WORLD NETWORK • OFFLINE SAVE • SUPABASE REALTIME</footer></div></main>`;
 loadCourt(root.querySelector<HTMLElement>('.rc-shell')!);
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const valid=(r:number,c:number)=>r>=0&&r<8&&c>=0&&c<8;
@@ -33,7 +33,7 @@ if(m.piece.k==='k'&&Math.abs(m.to-m.from)===2){
 function attacked(b:Array<P|null>,i:number,c:C){const e=c==='w'?'b':'w',target=b[i];const probe=b.slice();if(target?.k==='k')probe[i]={c:target.c,k:'q'};return probe.some((p,x)=>{if(p?.c!==e)return false;if(p.k==='p')return Math.floor(i/8)-Math.floor(x/8)===(e==='w'?-1:1)&&Math.abs(i%8-x%8)===1;return pseudo(probe,x).some(m=>m.to===i)})}
 function check(b:Array<P|null>,c:C){const k=b.findIndex(p=>p?.c===c&&p.k==='k');return k<0||attacked(b,k,c)}
 function all(b:Array<P|null>,c:C){const out:M[]=[];b.forEach((p,i)=>{if(p?.c===c)for(const m of pseudo(b,i))if(!check(apply(b,m),c))out.push(m)});return out}
-const activeMoves=(from?:number)=>mode==='online'?all(board,turn).filter(m=>from===undefined||m.from===from):offline.moves(from);
+const activeMoves=(from?:number)=>mode==='online'?(inviteGame?.moves(from)??all(board,turn).filter(m=>from===undefined||m.from===from)):offline.moves(from);
 const promotion=$<HTMLDialogElement>('#promotion');
 function closePromotion(){pendingPromotion=[];if(promotion.open)promotion.close();}
 function requestMove(from:number,to:number){
@@ -133,7 +133,7 @@ async function move(m:M,remote:boolean){
  if(disposed||over)return;
  clearBoardInput();const own=matchEpoch;
  if(mode==='online'){
-   if(!remote)await sendMove(m);
+   if(!remote)await (room?.authority==='invite'?sendInviteMove(m):sendMove(m));
    return;
  }
  const verified=offline.move(m.from,m.to,m.promotion);if(!verified)return;
@@ -172,10 +172,82 @@ function restore(){
 async function finish(result:string,points:number){const own=matchEpoch;const status=await cloudGame.complete(points,mode,result,{board,turn,history,last});if(!disposed&&own===matchEpoch){$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await stats();}}
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug','rich-chess').order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rc-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',G).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
 function closeRoomView(){
- roomEpoch++;roomReady=false;onlineSending=false;roomRefresh=null;clearInterval(roomPoll);roomPoll=0;
+ roomEpoch++;inviteGame=null;roomReady=false;onlineSending=false;roomRefresh=null;clearInterval(roomPoll);roomPoll=0;
  const prior=channel;channel=null;room=null;if(prior)void supabase.removeChannel(prior);
 }
 const roomKey=()=>user?.id?'rb-chess-room:'+user.id:'';
+const fullKey=()=>user?.id?'rb-full-chess-room:'+user.id:'';
+function rememberRoom(key:string,other:string,code:string){
+ try{sessionStorage.removeItem(other);sessionStorage.setItem(key,code);}catch{}
+}
+type InviteState={code:string;ready:boolean;seat:C;turn:C;ply:number;moves:Array<{from:string;to:string;promotion?:K}>;result:string|null};
+const inviteResult:Record<string,string>={'white-mate':'WHITE WINS · CHECKMATE','black-mate':'BLACK WINS · CHECKMATE',stalemate:'DRAW · STALEMATE',insufficient:'DRAW · INSUFFICIENT MATERIAL',repetition:'DRAW · THREEFOLD REPETITION','fifty-moves':'DRAW · FIFTY-MOVE RULE'};
+async function callInvite(body:Record<string,unknown>):Promise<InviteState>{
+ const {data,error}=await supabase.functions.invoke('rich-chess-match',{body});
+ if(error)throw Error('Full Rules room request did not complete.');
+ if(!data||!Array.isArray(data.moves)||data.ply!==data.moves.length||data.ply>2048||!/^[A-F0-9]{12}$/.test(data.code)||!['b','w'].includes(data.seat)||!['b','w'].includes(data.turn))throw Error('Full Rules room response was not valid.');
+ return data;
+}
+function showInvite(state:InviteState,animate=false){
+ if(room?.authority!=='invite'||room.room_code!==state.code||room.color!==state.seat)throw Error('Invite room changed.');
+ const game=new OfflineChess();
+ const idx=(key:string)=>/^[a-h][1-8]$/.test(key)?(8-Number(key[1]))*8+'abcdefgh'.indexOf(key[0]!):-1;
+ if(!state.moves.every(m=>m&&game.move(idx(m.from),idx(m.to),m.promotion))||game.turn()!==state.turn)throw Error('Invite move history could not be replayed.');
+ const result=state.result&&Object.hasOwn(inviteResult,state.result)?inviteResult[state.result]:null;
+ if(game.outcome()!==result)throw Error('Invite outcome could not be verified.');
+ const advanced=state.ply>history.length;
+ if(advanced){clearMatchInput();}
+ inviteGame=game;board=game.board();turn=game.turn();history=game.history();last=history.at(-1)??null;
+ roomReady=state.ready;over=!!result;render();
+ if(result)$('#boardTurn').textContent=result;
+ if(advanced&&animate&&last)slidePiece(last.from,last.to);
+ $('#log').textContent=result??(state.ready?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.');
+ roomHint('INVITE '+state.code+' · '+(state.seat==='w'?'WHITE':'BLACK')+(state.ready?'':' · WAITING'));
+}
+async function enterInvite(action:'create'|'join'){
+ if(!user){roomHint('Tap In required.');return;}
+ if(disposed||roomBusy||onlineSending)return;
+ const current=roomEpoch;roomBusy=true;
+ try{
+   const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();
+   const state=await callInvite(action==='create'?{action}:{action,code});
+   if(disposed||current!==roomEpoch)return;
+   closeRoomView();clearMatchInput();matchEpoch++;clearTimeout(aiTimer);
+   mode='online';room={authority:'invite',room_code:state.code,color:state.seat};
+   board=fresh();turn='w';history=[];over=false;last=null;
+   $('#modeStat').textContent='FULL RULES';$<HTMLInputElement>('#roomCode').value=state.code;
+   showInvite(state);rememberRoom(fullKey(),roomKey(),state.code);
+   roomPoll=window.setInterval(()=>{if(!document.hidden&&!onlineSending)void refreshInvite(false);},1600);
+ }catch(e){if(!disposed&&(current===roomEpoch||room?.authority==='invite'))roomHint(e instanceof Error?e.message:'Invite unavailable.');}
+ finally{roomBusy=false;}
+}
+function refreshInvite(animate:boolean):Promise<boolean>{
+ if(room?.authority!=='invite'||disposed)return Promise.resolve(false);
+ if(roomRefresh)return roomRefresh;
+ const own=roomEpoch,code=room.room_code;
+ const promise=(async()=>{
+   try{const state=await callInvite({action:'snapshot',code});if(disposed||own!==roomEpoch)return false;
+     showInvite(state,animate);return true;
+   }catch{if(!disposed&&own===roomEpoch){roomReady=false;clearMatchInput();render();roomHint('Reconnecting to Full Rules room…');}return false;}
+ })().finally(()=>{if(roomRefresh===promise)roomRefresh=null;});
+ roomRefresh=promise;return promise;
+}
+async function sendInviteMove(m:M){
+ if(onlineSending||!roomReady||room?.authority!=='invite'||room.color!==turn||over)return;
+ const own=roomEpoch,code=room.room_code;onlineSending=true;
+ clearMatchInput();render();$('#log').textContent='Sending move…';
+ try{
+   if(roomRefresh)await roomRefresh;
+   if(disposed||own!==roomEpoch||!roomReady||over||room.color!==turn)return;
+   if(!activeMoves(m.from).some(x=>x.to===m.to&&x.promotion===m.promotion))return;
+   const state=await callInvite({action:'move',code,expected:history.length,from:ruleSquare(m.from),to:ruleSquare(m.to),...(m.promotion?{promotion:m.promotion}:{})});
+   if(!disposed&&own===roomEpoch)showInvite(state,true);
+ }catch{
+   if(disposed||own!==roomEpoch)return;
+   await refreshInvite(false);
+   if(!disposed&&own===roomEpoch)$('#log').textContent='Move not confirmed. Check the board before trying again.';
+ }finally{if(!disposed&&own===roomEpoch)onlineSending=false;}
+}
 function roomHint(message:string){$('#roomState').textContent=message;}
 const activeStatus=(status:unknown)=>status==='active'||status==='waiting'||status==='open';
 const sameBoard=(a:Board,b:Board)=>a.every((p,i)=>p?.c===b[i]?.c&&p?.k===b[i]?.k);
@@ -195,7 +267,7 @@ async function enterRoom(action:'create'|'join'){
    room={...r,color:r.host_user_id===user.id?'w':'b'};
    mode='online';board=fresh();turn='w';history=[];last=null;over=false;
    $('#modeStat').textContent='ONLINE';$<HTMLInputElement>('#roomCode').value=r.room_code;
-   try{sessionStorage.setItem(roomKey(),String(r.room_code));}catch{}
+   rememberRoom(roomKey(),fullKey(),String(r.room_code));
    render();roomHint('Syncing room '+r.room_code+'…');subscribe();
    await refreshRoom(false);
  }catch(e){if(!disposed&&prior===roomEpoch)roomHint(e instanceof Error?e.message:'Room unavailable');}
@@ -294,9 +366,9 @@ async function sendMove(m:M){
  }finally{if(!disposed&&own===roomEpoch)onlineSending=false;}
 }
 async function init(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p;$('#whiteName').textContent=String(p?.display_name||p?.username||'YOU');$('#netState').textContent='ONLINE'}else $('#netState').textContent='OFFLINE';if(disposed)return;restore();cloudGame.begin(user?.id);if(mode==='solo'&&turn==='b'&&!over)ai();if(user){
-   let code='';try{code=sessionStorage.getItem(roomKey())??'';}catch{}
-   if(code){$<HTMLInputElement>('#roomCode').value=code;void joinRoom();}
+   let code='',full='';try{code=sessionStorage.getItem(roomKey())??'';full=sessionStorage.getItem(fullKey())??'';}catch{}
+   if(full||code){$<HTMLInputElement>('#roomCode').value=full||code;void (full?enterInvite('join'):joinRoom());}
  }
  await stats()}
-root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{const next=b.dataset.mode||'solo';if(mode==='online'&&next!=='online'){try{sessionStorage.removeItem(roomKey());}catch{}closeRoomView();}if(room&&next==='online')return;mode=next;root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=()=>{if(mode==='online'&&room){roomHint('Leave this room before starting a new board.');return;}reset();};$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++)offline.undo();board=offline.board();turn=offline.turn();history=offline.history();over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{if(mode==='online'&&room){roomHint('Use Solo or Local to leave the room.');return;}clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();render();void init();
+root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{const next=b.dataset.mode||'solo';if(mode==='online'&&next!=='online'){try{sessionStorage.removeItem(roomKey());sessionStorage.removeItem(fullKey());}catch{}closeRoomView();}if(room&&next==='online')return;mode=next;root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=()=>{if(mode==='online'&&room){roomHint('Leave this room before starting a new board.');return;}reset();};$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++)offline.undo();board=offline.board();turn=offline.turn();history=offline.history();over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{if(mode==='online'&&room){roomHint('Use Solo or Local to leave the room.');return;}clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();$('#createFullRoom').onclick=()=>void enterInvite('create');$('#joinFullRoom').onclick=()=>void enterInvite('join');render();void init();
 addEventListener('pagehide',()=>{disposed=true;matchEpoch++;roomEpoch++;clearTimeout(aiTimer);closeRoomView()},{once:true});addEventListener('pageshow',event=>{if(event.persisted)location.reload()});

@@ -63,6 +63,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_dimension_fixture'
           node verification/dimensions/test.mjs
+      - name: Validate authoritative Chess invites with disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_chess_fixture'
+          node scripts/test-rich-chess-online-db.mjs
   integrated-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

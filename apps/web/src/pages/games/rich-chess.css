@@ -48,3 +48,5 @@
 .rc-promotion div{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .rc-promotion button{min-height:44px;border-radius:8px;border:1px solid #a5864f;background:#284c3b;color:#fff4d9;cursor:pointer}
 .rc-promotion #cancelPromotion{background:transparent;margin-top:8px;padding-inline:12px}
+
+.rc-full-rules{margin-top:8px}
