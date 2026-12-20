@@ -1,4 +1,4 @@
-import {skillEffects,skillTrees,treeCanBuy,treeComplete} from './samurai-skill-trees.ts';
+import {skillEffects,skillTrees,treeCanBuy,treeComplete,treeNeeds} from './samurai-skill-trees.ts';
 // Fantasy combat used only in Training and Chaos. Run upgrades are ephemeral.
 export const disciplines={
  earth:{label:'Earth',spell:'Faultline',force:'Aftershock',flow:'Bedrock',color:'#f0bd72',edge:'#8d6049',summary:'Brace against hits and send a quake along the floor.'},
@@ -52,6 +52,50 @@ export function spellPlan(key:Discipline,s:Affinity):CastPlan{
   pulse.hitHeal=(mod.hitHeal??0)+(cap&&key==='water'?6:0);
  }
  return plan;
+}
+const tacticalNotes:Record<Discipline,string>={
+ earth:'Wait for the rival to land. Faultline follows the floor, and your brace lets you trade a hit.',
+ water:'Cast with missing health. Undertow heals immediately, even if the wave misses.',
+ air:'Cast just outside kick range. Skybreak carries you forward and strikes across the launch path.',
+ fire:'Use Cinder Rush to close distance. The embers only stick if the first hit gets through guard.',
+ light:'Cast just before the rival commits. Dawn Guard cancels one incoming hit, not the whole combo.',
+ dark:'Slip backward as the rival attacks. The dodge window is short, but the edge reaches from farther out.',
+ necromancer:'Mark where the rival is going to stand. The revenant strikes the fixed mark, not a moving target.',
+ summoner:'Stay within leash range after summoning. Each pass checks distance again, so follow a retreating rival.',
+};
+export const disciplineTip=(key:Discipline)=>tacticalNotes[key];
+type ForecastMetric={label:string;from:number;to:number;unit:string};
+export function skillForecast(key:Discipline,s:Affinity,index:number){
+ if(!Number.isInteger(index)||index<0||index>=treeNeeds.length)return null;
+ const learned=treeComplete(s.skills,index);let prerequisites=s.skills&~(1<<index);
+ const fill=(k:number)=>{for(const need of treeNeeds[k]!){fill(need);prerequisites|=1<<need;}};
+ fill(index);
+ const before=spellPlan(key,{...s,skills:prerequisites}),after=spellPlan(key,{...s,skills:prerequisites|(1<<index)});
+ const missing=skillTrees[key].filter((_,i)=>treeComplete(prerequisites,i)&&!treeComplete(s.skills,i)).map(x=>x.name);
+ const stats:ForecastMetric[]=[];
+ const metric=(label:string,from:number,to:number,unit='')=>{if(from!==to)stats.push({label,from,to,unit});};
+ const peak=(plan:CastPlan,field:'reach'|'push'|'stun'|'hitHeal')=>Math.max(0,...plan.pulses.map(p=>p[field]));
+ const raw=(plan:CastPlan)=>plan.pulses.reduce((sum,p)=>sum+p.damage,0)+plan.burnCount*plan.burnDamage;
+ metric('Damage if all hits land',raw(before),raw(after));
+ metric('Hit waves or passes',before.pulses.length,after.pulses.length);
+ metric('Ember hits',before.burnCount,after.burnCount);
+ metric('Aura cost',before.cost,after.cost);
+ metric('First hit delay',before.pulses[0]?.delay??0,after.pulses[0]?.delay??0,'ms');
+ metric('Cooldown',before.cooldown,after.cooldown,'ms');
+ metric('Recovery',before.recovery,after.recovery,'ms');
+ metric('Reach',peak(before,'reach'),peak(after,'reach'),'px');
+ metric('Knockback',peak(before,'push'),peak(after,'push'),'px');
+ metric('Stagger',peak(before,'stun'),peak(after,'stun'),'ms');
+ metric('Health on cast',before.heal,after.heal);
+ metric('Health on clean hit',peak(before,'hitHeal'),peak(after,'hitHeal'));
+ metric('Cast movement',Math.abs(before.step),Math.abs(after.step),'px');
+ metric('Flight time',before.lift,after.lift,'ms');
+ metric('Brace time',before.brace,after.brace,'ms');
+ metric('Parry window',before.parry,after.parry,'ms');
+ metric('Phase window',before.phase,after.phase,'ms');
+ metric('Parry counter damage',before.parryPower,after.parryPower);
+ metric('Aura refunded on dodge',before.dodgeAura,after.dodgeAura);
+ return {learned,missing,stats};
 }
 export type DisciplineFx={kind:Discipline;x:number;y:number;at:number;face:number;impact:boolean};
 export function drawDisciplineFx(c:CanvasRenderingContext2D,fx:DisciplineFx,now:number,reduced:boolean){

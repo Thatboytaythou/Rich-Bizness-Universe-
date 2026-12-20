@@ -6,7 +6,7 @@ import { supabase } from '../../core/supabase/client';
 import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
-import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,type Discipline,type SpellPulse,type DisciplineFx} from './samurai-disciplines';
+import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,skillForecast,disciplineTip,stagesToEarn,type Discipline,type SpellPulse,type DisciplineFx} from './samurai-disciplines';
 import {skillTrees,skillDescription,treeCanBuy,treeComplete,treeCount,treeNeeds} from './samurai-skill-trees';
 import {readArcadePad,type PadState} from './samurai-arcade-pad';
 import {PIXEL_ACTIONS,encodePixel,receivePixel,type PixelAction,type NetFrame} from './samurai-pixel-net';
@@ -42,9 +42,10 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" data-action="low-kick" data-height="low"><span>Low kick</span><kbd>O · ×</kbd></button>
 </div>
 </div>
-<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
-<details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div></details>
+<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button></div>
+<details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
+<div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
 <section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option></select>
@@ -64,7 +65,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <section class="rs-card" id="disciplineLab" hidden><h2>Elemental Disciplines</h2>
 <label for="discipline">Choose before you fight</label><select id="discipline"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([key,value])=>`<option value="${key}">${value.label} · ${value.spell}</option>`).join('')}</select>
 <p id="disciplineTips" class="rs-log"></p>
-<button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button>
+<div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
@@ -110,10 +111,48 @@ function roundRead(label='',state=''){
 }
 const CHAOS_BEST='rb-samurai-chaos-best-wave';
 let wave=1,waveSeed=0,nextWaveAt=0,waveStats=chaosWave(1,0);
-let discipline:Discipline|'none'='none', affinity=freshAffinity(), nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
+let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
 type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string};
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
 const canDiscipline=()=>mode==='training'||mode==='chaos';
+const powerMeter=$('#powerMeter');
+const resetPractice=$<HTMLButtonElement>('#resetSkills');
+function updatePracticeReset(){resetPractice.disabled=!active||!affinity.skills||pulses.length>0;}
+function renderPowerReadiness(){
+ if(!powerCost||!active){powerMeter.hidden=true;return;}
+ powerMeter.hidden=false;
+ const remain=Math.max(0,Math.ceil((nextSpell-tick)/100)/10);
+ const label=remain>0?remain.toFixed(1)+'s':energy1>=powerCost?'Ready':energy1+'/'+powerCost+' Aura';
+ if(powerMeter.textContent!==label)powerMeter.textContent=label;
+}
+function canLearnSkill(index:number){
+ return active&&canDiscipline()&&discipline!=='none'&&treeCanBuy(affinity.skills,index)&&(mode==='training'||affinity.points>0);
+}
+function renderSkillInspector(){
+ const panel=$('#skillInspector');
+ if(!canDiscipline()||discipline==='none'){panel.hidden=true;return;}
+ const forecast=skillForecast(discipline,affinity,selectedSkill);
+ const skill=skillTrees[discipline][selectedSkill];
+ if(!forecast||!skill){panel.hidden=true;return;}
+ panel.hidden=false;$('#skillTitle').textContent=skill.name;
+ const next=stagesToEarn.find(w=>w>=wave&&!(affinity.milestones&(1<<stagesToEarn.indexOf(w))));
+ $('#skillRequirement').textContent=forecast.learned?'Learned in this run':
+  forecast.missing.length?'Requires '+forecast.missing.join(', '):
+  !active?'Start a fight to learn skills.':
+  mode==='training'?'Free in Training':
+  affinity.points?'Costs 1 run skill point':
+  next?'Next point: clear wave '+next:'No skill points available';
+ const list=$('#skillDelta');list.replaceChildren();
+ if(skill.capstoneText){const li=document.createElement('li');li.textContent=skill.capstoneText;list.append(li);}
+ for(const stat of forecast.stats){
+  const li=document.createElement('li');
+  const suffix=stat.unit?' '+stat.unit:'';
+  li.textContent=stat.label+': '+stat.from+' → '+stat.to+suffix;list.append(li);
+ }
+ const learn=$<HTMLButtonElement>('#learnSkill');
+ learn.disabled=!canLearnSkill(selectedSkill);
+ learn.textContent=forecast.learned?'Learned':mode==='training'?'Try this skill':'Learn for 1 point';
+}
 function updateDiscipline(){
  const allowed=canDiscipline(),kit=allowed&&discipline!=='none'?disciplines[discipline]:null;
  $('#disciplineLab').hidden=!allowed;
@@ -121,24 +160,28 @@ function updateDiscipline(){
  $<HTMLSelectElement>('#discipline').disabled=active;
  $<HTMLButtonElement>('#fillAura').hidden=mode!=='training'||!kit;
  $<HTMLButtonElement>('#fillAura').disabled=!active;
+ $<HTMLButtonElement>('#resetSkills').hidden=mode!=='training'||!kit;
+ updatePracticeReset();
  $('#powerCastLabel').textContent=kit&&discipline!=='none'?abilityName(discipline,affinity):'Aura';
- $('#disciplineTips').textContent=kit?kit.summary+' Open the Skill Tree after choosing. In Chaos, the first skill point comes after wave 3.':'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
+ $('#disciplineTips').textContent=kit&&discipline!=='none'?disciplineTip(discipline):'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
+ powerCost=kit&&discipline!=='none'?spellPlan(discipline,affinity).cost:0;renderPowerReadiness();
  $('#disciplinePoints').textContent=(kit?.label??'Power')+' skills · '+treeCount(affinity.skills)+'/10'+(mode==='training'?' · practice':' · '+affinity.points+' available');
  const tree=discipline==='none'?null:skillTrees[discipline];
- document.querySelectorAll<HTMLButtonElement>('#disciplineBranch [data-skill]').forEach((button,i)=>{
+ root.querySelectorAll<HTMLButtonElement>('#disciplineBranch [data-skill]').forEach((button,i)=>{
   const skill=tree?.[i];if(!skill)return;
   const bought=treeComplete(affinity.skills,i),ready=treeCanBuy(affinity.skills,i),needs=treeNeeds[i]!.filter(n=>!treeComplete(affinity.skills,n)).map(n=>tree?.[n]?.name);
   const name=button.querySelector('strong')!,desc=button.querySelector('small')!;
   name.textContent=skill.name;
   desc.textContent=(bought?'Learned · ':needs.length?'Needs '+needs.join(' + ')+' · ':'')+skillDescription(skill);
   button.dataset.state=bought?'learned':ready?'available':'locked';
-  button.disabled=!(active&&ready&&(mode==='training'||affinity.points>0));
-  button.setAttribute('aria-pressed',String(bought));
+  button.disabled=!tree;
+  button.setAttribute('aria-pressed',String(i===selectedSkill));
  });
+ renderSkillInspector();
 
 }
 function resetDiscipline(){
- nextSpell=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=0;pulses=[];disciplineFx=[];
+ nextSpell=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=nextPowerRead=0;pulses=[];disciplineFx=[];
 }
 function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false){
  disciplineFx.push({kind,x,y,at:tick,face,impact});
@@ -159,7 +202,7 @@ function castDiscipline(kind:Discipline){
  const target=clamp(g.x,f.x-122,f.x+122);
  for(const pulse of plan.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnCount:plan.burnCount,burnDamage:plan.burnDamage,castName});
  powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
- cue(castName);paint();
+ cue(castName);updatePracticeReset();renderPowerReadiness();paint();
 }
 function resolvePowers(){
  while(pulses.length&&pulses[0]!.at<=tick){
@@ -531,7 +574,7 @@ function simulate(dt:number){
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
  resolve(0);if(active&&!nextWaveAt)resolve(1);
- if(active&&!nextWaveAt&&canDiscipline()&&pulses.length)resolvePowers();
+ if(active&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
  if(combo&&tick>=comboEnd){combo=0;paint();}
 }
 function frame(now:number){
@@ -550,6 +593,7 @@ function frame(now:number){
   sendPixel(now);frameDraw();if(pixel)lifecycle.frame(frame);return;
  }
  tick+=dt;
+ if(powerCost&&tick>=nextPowerRead){nextPowerRead=tick+140;renderPowerReadiness();}
  if(nextWaveAt&&mode==='chaos'){
   if(tick>=nextWaveAt){wave++;loadWave();}
   frameDraw();if(active)lifecycle.frame(frame);return;
@@ -694,15 +738,21 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-perk]'))butt
 $<HTMLSelectElement>('#discipline').onchange=e=>{
  if(active||!canDiscipline())return;
  const value=(e.target as HTMLSelectElement).value;
- discipline=Object.hasOwn(disciplines,value)?value as Discipline:'none';affinity=freshAffinity();updateDiscipline();
+ discipline=Object.hasOwn(disciplines,value)?value as Discipline:'none';affinity=freshAffinity();selectedSkill=0;updateDiscipline();
 };
 $('#fillAura').onclick=()=>{if(active&&mode==='training'&&discipline!=='none'){energy1=100;paint();cue('Practice Aura ready');}};
 root.querySelectorAll<HTMLButtonElement>('[data-skill]').forEach(button=>button.onclick=()=>{
- if(!active||!canDiscipline()||discipline==='none')return;
- const index=Number(button.dataset.skill);
- if(!spendAffinity(affinity,index,mode==='training'))return;
- updateDiscipline();cue(skillTrees[discipline][index]!.name+' learned');
+ if(!canDiscipline()||discipline==='none')return;
+ selectedSkill=Number(button.dataset.skill);updateDiscipline();
 });
+$('#learnSkill').onclick=()=>{
+ if(!canLearnSkill(selectedSkill)||discipline==='none'||!spendAffinity(affinity,selectedSkill,mode==='training'))return;
+ updateDiscipline();cue(skillTrees[discipline][selectedSkill]!.name+' learned');
+};
+$('#resetSkills').onclick=()=>{
+ if(mode!=='training'||!active||discipline==='none'||pulses.length||!affinity.skills)return;
+ affinity=freshAffinity();selectedSkill=0;updateDiscipline();cue('Practice skills cleared');
+};
 updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
 (async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
 const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};

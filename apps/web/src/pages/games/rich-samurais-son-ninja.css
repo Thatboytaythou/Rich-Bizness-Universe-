@@ -102,3 +102,18 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-discipline-grid [data-state=learned]{border-color:#8debd0;background:#1a453f;opacity:1}
 .rs-discipline-grid [data-skill="9"]{grid-column:1/-1;border-color:#d6a564}
 #fillAura:not([hidden]){width:100%;margin-top:6px}
+
+.rs-discipline-grid [aria-pressed=true]{outline:2px solid #c6f8ed;outline-offset:-2px}
+.rs-discipline-grid [data-state=locked]{border-style:dashed}
+.rs-skill-inspector{margin-top:8px;padding:8px;background:#0e1728;border-radius:7px;color:#e2f6ff;font-size:.72rem}
+.rs-skill-inspector strong{color:#ffdf9e}
+.rs-skill-inspector ul{margin:4px 0;padding-inline-start:17px}
+.rs-skill-inspector p{margin:4px 0;color:#bee4e1}
+.rs-skill-inspector .rs-btn{width:100%;margin-top:4px}
+#powerMeter:not([hidden]){display:block;font-size:.57rem;color:#ceeedd;font-variant-numeric:tabular-nums}
+/* Keep Start and both thumb decks above the fold on compact phones. */
+@media(max-width:360px) and (max-height:620px) and (orientation:portrait){
+ .rs-top{margin-bottom:5px}
+ .rs-input-deck{padding:5px;gap:7px}
+ .rs-face button{min-height:48px}
+}

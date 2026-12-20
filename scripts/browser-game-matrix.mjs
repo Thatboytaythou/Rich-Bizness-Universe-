@@ -292,7 +292,7 @@ try{
          const view=chaos.locator('#fightCanvas');
          assert.equal(await view.getAttribute('data-wave'),'1');
          assert.equal(await chaos.locator('#timer').textContent(),'W1');
-         assert.ok(await chaos.locator('[data-skill="0"]').isDisabled(),'Chaos starts without an unearned skill point');
+         assert.ok(await chaos.locator('#learnSkill').isDisabled(),'Chaos starts without an unearned skill point');
          for(let i=0;i<42&&Number(await view.getAttribute('data-wave'))<4;i++){
            await chaos.keyboard.down('d');await chaos.clock.runFor(i===0?1350:330);await chaos.keyboard.up('d');
            const p1=Number(await view.getAttribute('data-p1-x')),p2=Number(await view.getAttribute('data-p2-x'));
@@ -303,14 +303,21 @@ try{
          assert.ok(await chaos.locator('#mapTitle').textContent().then(t=>t.includes('NEON ROOFTOP')),'Stage palette changes with wave');
          assert.equal(await chaos.locator('#app').getAttribute('data-gameplay-active'),'true');
          assert.match(await chaos.locator('#disciplinePoints').textContent(),/0\/10 · 1 available/);
-         assert.ok(await chaos.locator('[data-skill="9"]').isDisabled(),'The signature is gated by prerequisites');
-         await chaos.evaluate(()=>{document.querySelector('#disciplineBranch').open=true;document.querySelector('[data-skill="0"]').click();});
-         assert.equal(await chaos.locator('[data-skill="0"]').getAttribute('aria-pressed'),'true');
+         await chaos.evaluate(()=>{document.querySelector('#disciplineBranch').open=true;document.querySelector('[data-skill="9"]').click();});
+         assert.ok(await chaos.locator('#learnSkill').isDisabled(),'The signature is gated by prerequisites');
+         assert.match(await chaos.locator('#skillRequirement').textContent(),/^Requires/);
+         assert.match(await chaos.locator('#skillDelta').textContent(),/Hit waves or passes: 1 → 2/);
+         await chaos.evaluate(()=>document.querySelector('[data-skill="0"]').click());
+         assert.match(await chaos.locator('#disciplinePoints').textContent(),/0\/10 · 1 available/,'Looking never spends a point');
+         assert.match(await chaos.locator('#skillDelta').textContent(),/Brace time: 610 → 760 ms/);
+         await chaos.evaluate(()=>document.querySelector('#learnSkill').click());
+         assert.equal(await chaos.locator('[data-skill="0"]').getAttribute('data-state'),'learned');
          assert.match(await chaos.locator('#disciplinePoints').textContent(),/1\/10 · 0 available/);
-         assert.ok(await chaos.locator('[data-skill="1"]').isDisabled(),'A spent skill point cannot be reused');
+         await chaos.evaluate(()=>document.querySelector('[data-skill="1"]').click());
+         assert.ok(await chaos.locator('#learnSkill').isDisabled(),'A spent skill point cannot be reused');
          await chaos.evaluate(()=>document.querySelector('#reset').click());
-         assert.equal(await chaos.locator('[data-skill="0"]').getAttribute('aria-pressed'),'false');
-         assert.ok(await chaos.locator('[data-skill="0"]').isDisabled(),'Rank does not carry into a new run');
+         assert.notEqual(await chaos.locator('[data-skill="0"]').getAttribute('data-state'),'learned');
+         assert.ok(await chaos.locator('#learnSkill').isDisabled(),'Rank does not carry into a new run');
          console.log('Samurai Chaos Tree PASS: an earned point unlocks a branch and resets with the run.');
          assert.equal(await chaos.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Chaos leaves ranked records untouched');
        }finally{await chaos.close();}
@@ -509,10 +516,11 @@ try{
         assert.equal(Number(await life.getAttribute('aria-valuenow')),target,key+' uses its own cast, damage and pulse count');
         assert.equal(await powers.locator('#disciplineBranch [data-skill]').count(),10);
         if(key==='summoner'){
-         assert.ok(await powers.locator('[data-skill="9"]').isDisabled(),'Astral Pack is locked until prerequisites are learned');
+         await powers.evaluate(()=>{document.querySelector('#disciplineBranch').open=true;document.querySelector('[data-skill="9"]').click();});
+         assert.ok(await powers.locator('#learnSkill').isDisabled(),'Astral Pack is locked until prerequisites are learned');
          await powers.evaluate(()=>{
           document.querySelector('#disciplineBranch').open=true;
-          for(const i of [0,1,2,3,6,9])document.querySelector('[data-skill="'+i+'"]').click();
+          for(const i of [0,1,2,3,6,9]){document.querySelector('[data-skill="'+i+'"]').click();document.querySelector('#learnSkill').click();}
           document.querySelector('#fillAura').click();window.scrollTo(0,0);
          });
          assert.equal(await powers.locator('#powerCastLabel').textContent(),'Astral Pack');
@@ -522,9 +530,15 @@ try{
          await powers.touchscreen.tap(signature.x+signature.width/2,signature.y+signature.height/2);
          await powers.clock.runFor(1240);
          assert.equal(await life.getAttribute('aria-valuenow'),'43','Astral Pack lands four enhanced passes');
+         await powers.evaluate(()=>document.querySelector('#resetSkills').click());
+         assert.equal(await powers.locator('#powerCastLabel').textContent(),'Spirit Pact');
+         assert.match(await powers.locator('#disciplinePoints').textContent(),/0\/10 · practice/);
         }
         assert.equal(await powers.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Power practice grants no ranked score');
        }
+       await powers.setViewportSize({width:320,height:568});
+       await powers.evaluate(()=>{document.querySelector('#disciplineBranch').open=false;window.scrollTo({top:0,behavior:'instant'});});
+       assert.ok(await powers.locator('#start').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44;}),'Compact Training leaves Start and the fight controls in view');
        console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');

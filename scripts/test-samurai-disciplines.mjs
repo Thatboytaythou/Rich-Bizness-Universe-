@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,stagesToEarn} from '../apps/web/src/pages/games/samurai-disciplines.ts';
+import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,stagesToEarn,skillForecast,disciplineTip} from '../apps/web/src/pages/games/samurai-disciplines.ts';
 import {skillTrees,skillDescription,treeNeeds,treeCanBuy,treeCount} from '../apps/web/src/pages/games/samurai-skill-trees.ts';
 
 const keys=Object.keys(disciplines);
@@ -14,6 +14,10 @@ for(const key of keys){
   assert.ok(!seen.has(skill.name),'Distinct skill names across the roster');seen.add(skill.name);
   assert.ok(skillDescription(skill).length>6);
   const run=freshAffinity();
+  const preview=skillForecast(key,run,id);
+  assert.ok(preview.stats.length,key+' '+skill.name+' has a visible, effective forecast');
+  assert.deepEqual(run,freshAffinity(),'Inspecting must not spend or unlock');
+  assert.ok(disciplineTip(key).length>20);
   if(id>0)assert.equal(treeCanBuy(run.skills,id),false);
   const parents=new Set();partial(id,parents);
   for(const i of [...parents].sort((a,b)=>a-b))assert.equal(spendAffinity(run,i,true),true);
@@ -55,3 +59,10 @@ for(const key of keys){
  assert.ok(plan.recovery>0&&plan.cooldown>Math.max(...plan.pulses.map(x=>x.delay)));
 }
 console.log('Samurai Skill Trees PASS: 80 functional nodes, eight signatures, prerequisites, earned spending and reset.');
+
+const earth=skillForecast('earth',freshAffinity(),0);
+assert.deepEqual(earth.stats.find(x=>x.label==='Brace time'),{label:'Brace time',from:610,to:760,unit:'ms'});
+const summoner=skillForecast('summoner',freshAffinity(),9);
+assert.ok(summoner.missing.includes('Familiar Grip')&&summoner.missing.includes('Spirit Bargain'));
+assert.deepEqual(summoner.stats.find(x=>x.label==='Hit waves or passes'),{label:'Hit waves or passes',from:3,to:4,unit:''});
+console.log('Samurai skill forecasts PASS: every node previews real combat changes without spending.');
