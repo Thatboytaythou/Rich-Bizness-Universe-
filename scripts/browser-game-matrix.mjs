@@ -179,6 +179,58 @@ try{
      }
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
    }
+   if(game.slug==='rich-samurais-son-ninja'){
+     await p.locator('#mode').selectOption('local');
+     await p.clock.install();
+     await p.clock.pauseAt(await p.evaluate(()=>Date.now()+300));
+     await p.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
+     const arena=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
+     assert.equal(await arena.evaluate(el=>el.width*el.height),384*176,'Pixel dojo fixed backing size');
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     const life=async()=>Number(await p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
+     await p.keyboard.press('j');await p.clock.runFor(110);
+     assert.equal(await life(),100);
+     assert.equal(await cue.textContent(),'Out of range');
+     await p.clock.runFor(210);
+     const stick=await p.locator('#stick').boundingBox();assert.ok(stick);
+     const cx=stick.x+stick.width/2,cy=stick.y+stick.height/2;
+     const cdp=await ctx.newCDPSession(p);
+     const touch=(type,x=cx,y=cy)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+     await touch('touchStart');await touch('touchMove',cx+27);await p.clock.runFor(1180);await touch('touchEnd');
+     const stepped=Number(await arena.getAttribute('data-p1-x'));assert.ok(stepped>223,'Physical touch joystick moves the fighter');
+     await p.clock.runFor(170);assert.equal(Number(await arena.getAttribute('data-p1-x')),stepped,'Release stops joystick movement');
+     await touch('touchStart');await touch('touchMove',cx,cy-28);await p.clock.runFor(125);await touch('touchEnd');
+     assert.ok(Number(await arena.getAttribute('data-p1-y'))>0,'Flick up jumps');
+     await p.clock.runFor(680);
+     await p.keyboard.press('3');await p.keyboard.press('k');await p.clock.runFor(198);
+     assert.equal(await life(),100,'Heavy windup should not damage early');
+     await p.clock.runFor(68);
+     assert.equal(await life(),95,'Local player two guard reduces the heavy hit');
+     assert.match(await cue.textContent(),/Blocked/);
+     for(let i=0;i<4;i++){
+       await p.clock.runFor(i===0?390:240);
+       await p.keyboard.down('d');await p.clock.runFor(135);await p.keyboard.up('d');
+       await p.keyboard.press('j');await p.clock.runFor(110);
+     }
+     assert.ok(await life()<95,'In-range hits damage the opponent');
+     assert.match(await p.locator('#aura1').getAttribute('style'),/70%/);
+     await p.clock.runFor(240);
+     await p.keyboard.press('i');await p.clock.runFor(280);
+     assert.equal(await cue.textContent(),'Aura hit');
+     assert.match(await p.locator('#aura1').getAttribute('style'),/14%/);
+     for(let i=0;i<8&&await life()>0;i++){
+       await p.clock.runFor(i===0?550:420);
+       await p.keyboard.down('d');await p.clock.runFor(180);await p.keyboard.up('d');
+       await p.keyboard.press('k');await p.clock.runFor(250);
+     }
+     assert.equal(await life(),0);
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+     await p.evaluate(()=>document.querySelector('#start').click());
+     assert.equal(await life(),100,'Replay starts at full health');
+     assert.equal(await p.locator('#combo').textContent(),'0','Replay clears combo');
+     await p.clock.resume();
+     console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
+   }
    if(game.slug==='rich-court-king'){
      const court=p.locator('#court[data-scene-ready="true"]');await court.waitFor();
      assert.ok(await court.evaluate(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'Court fits the opening phone screen and stays under the pixel cap');
@@ -659,7 +711,7 @@ try{
        'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
        // The dedicated Rush flow already starts a mission and leaves it running.
        // Still assert the Mini Omni lifecycle and active gameplay below.
-       'market-flip':[],'portal-room-rush':[]
+       'market-flip':[],'portal-room-rush':[],'rich-samurais-son-ninja':[]
      };
      for(const selector of actions[game.slug]??['#start'])await press(selector);
      await mini('hidden');

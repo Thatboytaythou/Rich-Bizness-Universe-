@@ -1,8 +1,9 @@
-import {createArcadePersistence,readArcadeSave,writeArcadeSave} from './arcade-persistence';
+import {createArcadePersistence} from './arcade-persistence';
 import {escapeGameText,createArcadeLifecycle} from './arcade-lifecycle';
 const cloudGame=createArcadePersistence('rich-samurais-son-ninja'),lifecycle=createArcadeLifecycle();let disposed=false,matchEpoch=0;
 const readNumber=(key:string)=>{try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)?Math.max(0,value):0;}catch{return 0;}};
 import { supabase } from '../../core/supabase/client';
+import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import './rich-samurais-son-ninja.css';
 
 type Mode='solo'|'local'|'online';
@@ -15,25 +16,208 @@ if(root.dataset.gameOwner===GAME_OWNER)throw new Error('Duplicate Rich Samurai r
 if(root.dataset.gameOwner&&root.dataset.gameOwner!==GAME_OWNER)throw new Error(`Game owner conflict: ${root.dataset.gameOwner}`);
 root.dataset.gameOwner=GAME_OWNER;
 let mode:Mode='solo',difficulty=2,user:any=null,profile:any=null,room:any=null,channel:any=null;
-let p1=100,p2=100,energy1=0,energy2=0,score=0,combo=0,bestCombo=0,round=1,active=false,started=0,timer=90,clock:any=null,guard1=false,guard2=false;
-root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-top"><a href="/gaming" aria-label="Back to Gaming">←</a><div class="rs-brand"><small>RICH BIZNESS ELITE GAME 05 / 28</small><h1>RICH SAMURAI'S SON NINJA 🥷</h1></div><span id="net" class="rs-status">OFFLINE READY</span></header><section class="rs-hero"><div class="rs-panel rs-copy"><small class="rs-kicker">SOLO • LOCAL VERSUS • REALTIME DUEL • OFFLINE</small><h2>DEFEND THE<br>RICH BLOODLINE.</h2><p>Original anime-style sword and aura combat with adaptive rivals, combo chains, special techniques, ranked scores, Rich XP and tournament-ready rooms.</p></div><div class="rs-panel rs-stats"><article hidden style="display:none"><small>RICH XP</small><strong id="xp">0</strong></article><article><small>BEST</small><strong id="best">0</strong></article><article><small>WINS</small><strong id="wins">0</strong></article><article><small>COMBO</small><strong id="combo">0</strong></article></div></section><section class="rs-layout"><div class="rs-panel rs-arena" id="arena"><div class="rs-hud"><div><b>RICH NINJA</b><div class="rs-life"><span id="p1Life"></span></div></div><strong id="timer" class="rs-timer">90</strong><div style="text-align:right"><b id="enemyName">SHADOW RIVAL</b><div class="rs-life enemy"><span id="p2Life"></span></div></div></div><div class="rs-stage"><div class="rs-aura"></div><div id="fighter1" class="fighter"></div><div class="rs-aura enemy"></div><div id="fighter2" class="fighter enemy"></div></div><div class="rs-controls"><button class="rs-btn" data-action="quick">QUICK STRIKE</button><button class="rs-btn" data-action="heavy">HEAVY SLASH</button><button class="rs-btn" data-action="guard">GUARD</button><button class="rs-btn special" data-action="special">AURA TECHNIQUE</button></div></div><aside class="rs-side"><section class="rs-panel rs-card"><h3>FIGHT MODE</h3><select id="mode"><option value="solo">SOLO</option><option value="local">LOCAL VERSUS</option><option value="online">ONLINE DUEL</option></select><select id="difficulty"><option value="1">ROOKIE RIVAL</option><option value="2" selected>ELITE RIVAL</option><option value="3">BOSS RIVAL</option></select><div class="rs-grid"><button id="start" class="rs-btn primary">START FIGHT</button><button id="reset" class="rs-btn">RESET</button></div><p id="log" class="rs-log">Choose a mode and enter the arena.</p></section><section class="rs-panel rs-card"><h3>ONLINE DOJO</h3><input id="roomCode" maxlength="8" placeholder="ROOM CODE"/><div class="rs-grid"><button id="create" class="rs-btn primary">CREATE</button><button id="join" class="rs-btn">JOIN</button></div><p id="roomState" class="rs-log">Tap In required for realtime duels.</p></section><section class="rs-panel rs-card"><h3>ELITE RANKING</h3><div id="leaders" class="rs-board"></div></section></aside></section><footer class="rs-footer">RICH SAMURAI'S SON NINJA v2.0 • OFFLINE SAVE • REALTIME DOJO • GAMING XP</footer></div></main>`;
+let p1=100,p2=100,energy1=0,energy2=0,score=0,combo=0,bestCombo=0,round=1,active=false,timer=90,clock:number|undefined,guard1=false,guard2=false;
+root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-top"><a href="/gaming" aria-label="Back to Gaming">←</a><div class="rs-brand"><small>RICH BIZNESS · ARCADE 05</small><h1>Rich Samurai’s Son Ninja</h1></div><span id="net" class="rs-status">OFFLINE READY</span></header>
+<section class="rs-layout"><section class="rs-arena" id="arena">
+<div class="rs-hud">
+ <div><b>Rich Ninja</b><div class="rs-life" role="meter" aria-label="Rich Ninja health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p1Life"></span></div><div class="rs-energy"><span id="aura1"></span></div></div>
+ <strong id="timer" class="rs-timer">90</strong>
+ <div><b id="enemyName">Shadow Rival</b><div class="rs-life enemy" role="meter" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p2Life"></span></div><div class="rs-energy enemy"><span id="aura2"></span></div></div>
+</div>
+<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div class="rs-scene-title">EMBER GATE · NIGHT DOJO</div></div>
+<div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
+<div class="rs-input-deck">
+ <div class="rs-stick" id="stick" aria-label="Touch joystick. Drag left or right to move. Drag up to jump."><span aria-hidden="true">↔</span><i aria-hidden="true"></i></div>
+ <div class="rs-controls"><button class="rs-btn" data-action="quick">Quick <kbd>J</kbd></button><button class="rs-btn" data-action="heavy">Heavy <kbd>K</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L</kbd></button><button class="rs-btn special" data-action="special">Aura <kbd>I</kbd></button></div>
+</div>
+<div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button></div>
+<p id="log" class="rs-log">Move with A / D, jump with W, dash with Shift. Land hits to charge Aura.</p>
+</section><aside class="rs-side">
+<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option></select>
+<p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p></section>
+<section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
+<section class="rs-card"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
+</aside></section></div></main>`;
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
-function paint(){($<HTMLElement>('#p1Life')).style.width=`${Math.max(0,p1)}%`;($<HTMLElement>('#p2Life')).style.width=`${Math.max(0,p2)}%`;$('#combo').textContent=String(combo);$('#timer').textContent=String(timer)}
-function flash(){const f=document.createElement('i');f.className='flash';$('#arena').appendChild(f);setTimeout(()=>f.remove(),260)}
-function animate(id:string,kind:string){const el=$(id);el.classList.add(kind);setTimeout(()=>el.classList.remove(kind),180)}
+function paint(){
+ for(const [i,hp,energy] of [[1,p1,energy1],[2,p2,energy2]] as const){
+  const life=$('#p'+i+'Life'),amount=String(Math.max(0,hp));
+  if(life.style.width!==amount+'%'){life.style.width=amount+'%';life.parentElement?.setAttribute('aria-valuenow',amount)}
+  $('#aura'+i).style.width=energy+'%';
+ }
+ $('#combo').textContent=String(combo);$('#timer').textContent=String(timer);
+}
 function damage(base:number,guard:boolean){return Math.max(1,Math.round(base*(guard?.38:1)*(0.85+Math.random()*.3)))}
-function action(who:1|2,kind:string,remote=false){if(disposed||!active||!['quick','heavy','special','guard'].includes(kind))return;let atk=kind==='quick'?7:kind==='heavy'?13:kind==='special'?22:0;if(kind==='guard'){if(who===1)guard1=true;else guard2=true;$('#log').textContent=`${who===1?'Rich Ninja':'Rival'} enters guard stance.`;return}if(kind==='special'){const e=who===1?energy1:energy2;if(e<60){$('#log').textContent='Build 60 aura energy first.';return}if(who===1)energy1=0;else energy2=0;flash()}if(who===1){p2-=damage(atk,guard2);energy1=Math.min(100,energy1+14);combo++;bestCombo=Math.max(bestCombo,combo);score+=atk*combo;guard2=false;animate('#fighter1','attack');animate('#fighter2','hit')}else{p1-=damage(atk,guard1);energy2=Math.min(100,energy2+14);combo=0;guard1=false;animate('#fighter2','attack');animate('#fighter1','hit')}paint();$('#log').textContent=`${who===1?'Rich Ninja':'Shadow Rival'} used ${kind.toUpperCase()}.`;if(mode==='online'&&room&&!remote)void sendMove(kind);if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss')}
-let rivalTimer=0;function rival(){if(disposed||!active||mode!=='solo')return;const epoch=matchEpoch;const delay=Math.max(420,1000-difficulty*170);clearTimeout(rivalTimer);rivalTimer=window.setTimeout(()=>{if(disposed||epoch!==matchEpoch||!active||mode!=='solo')return;const roll=Math.random();action(2,roll>.82?'special':roll>.45?'heavy':roll>.16?'quick':'guard');rival()},delay)}
-function start(){if(disposed)return;matchEpoch++;clearTimeout(rivalTimer);guard1=guard2=false;cloudGame.begin(user?.id);p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;active=true;root.dataset.gameplayActive='true';started=Date.now();clearInterval(clock);clock=setInterval(()=>{timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss')},1000);paint();$('#log').textContent='FIGHT! Chain attacks and build aura.';if(mode==='solo')rival()}
-async function finish(result:'win'|'loss'){if(!active)return;active=false;root.dataset.gameplayActive='false';clearInterval(clock);const points=Math.max(100,score+(result==='win'?1000:250)+p1*5);$('#log').textContent=result==='win'?'RICH NINJA WINS THE DUEL!':'THE SHADOW RIVAL WINS.';try{localStorage.setItem('rb-rich-samurai-best',String(Math.max(points,readNumber('rb-rich-samurai-best'))));}catch{}clearTimeout(rivalTimer);const epoch=matchEpoch;const status=await cloudGame.complete(points,mode,result,{p1,p2,score,combo,bestCombo,round});if(!disposed&&epoch===matchEpoch){$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await stats();}}
+function classicAction(who:1|2,kind:string,remote=false){if(disposed||!active||!['quick','heavy','special','guard'].includes(kind))return;let atk=kind==='quick'?7:kind==='heavy'?13:kind==='special'?22:0;if(kind==='guard'){if(who===1)guard1=true;else guard2=true;$('#log').textContent=`${who===1?'Rich Ninja':'Rival'} enters guard stance.`;return}if(kind==='special'){const e=who===1?energy1:energy2;if(e<60){$('#log').textContent='Build 60 aura energy first.';return}if(who===1)energy1=0;else energy2=0}if(who===1){p2-=damage(atk,guard2);energy1=Math.min(100,energy1+14);combo++;bestCombo=Math.max(bestCombo,combo);score+=atk*combo;guard2=false;classicPose(1,kind,2)}else{p1-=damage(atk,guard1);energy2=Math.min(100,energy2+14);combo=0;guard1=false;classicPose(2,kind,1)}paint();$('#log').textContent=`${who===1?'Rich Ninja':'Shadow Rival'} used ${kind.toUpperCase()}.`;if(mode==='online'&&room&&!remote)void sendMove(kind);if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss')}
+type Move='quick'|'heavy'|'special';
+const moves={quick:{damage:7,reach:32,wind:82,recover:215},heavy:{damage:13,reach:43,wind:218,recover:402},special:{damage:22,reach:92,wind:250,recover:560}} as const;
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;dash:number;pending:{kind:Move;after:number}|null};
+const body=(x:number,face:number):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,dash:0,pending:null});
+let fighters=[body(120,1),body(264,-1)] as [Body,Body];
+let tick=0,last=0,nextAI=0,comboEnd=0;
+const held=new Set<string>();
+const canvas=$<HTMLCanvasElement>('#fightCanvas');
+const draw=pixelStage(canvas);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const inputLife=new AbortController();
+const {signal}=inputLife;
+let stickId:number|null=null,stickX=0,stickJump=false;
+const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
+const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
+function frameDraw(){
+ draw(fighters,tick,reduced.matches);
+ const values={p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
+ for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
+}
+function classicPose(who:1|2,kind:string,target:1|2){
+ const f=fighters[who-1]!,enemy=fighters[target-1]!;
+ f.pose=kind;f.busy=tick+180;enemy.pose='hit';enemy.stun=tick+140;frameDraw();
+}
+function jump(f:Body){if(f.y===0&&f.busy<=tick&&f.stun<=tick){f.vy=188;f.pose='jump';}}
+function command(side:0|1,kind:string){
+ if(!active||disposed)return;
+ if(mode==='online'){classicAction(side===0?1:2,kind);return}
+ const f=fighters[side];
+ if(f.busy>tick||f.stun>tick)return;
+ if(kind==='guard'){f.guard=tick+310;f.busy=tick+325;f.pose='guard';cue(side===0?'Guard up':'Rival guards');return}
+ if(kind==='dash'){if(f.dash>tick||f.y>0)return;f.dash=tick+670;f.busy=tick+115;f.pose='dash';f.x=clamp(f.x+36*f.face,16,ARENA_W-16);return;}
+ if(kind==='jump'){jump(f);return;}
+ if(kind!=='quick'&&kind!=='heavy'&&kind!=='special')return;
+ const energy=side===0?energy1:energy2;
+ if(kind==='special'&&energy<60){if(side===0)cue('Land more hits to charge Aura');return;}
+ if(kind==='special'){if(side===0)energy1=0;else energy2=0;paint();}
+ const move=moves[kind];
+ f.busy=tick+move.wind+move.recover;f.pending={kind,after:tick+move.wind};f.pose='wind';
+ if(side===0)cue(kind==='heavy'?'Heavy winding up':kind==='special'?'Aura charging':'Quick strike');
+}
+function resolve(side:0|1){
+ const f=fighters[side],g=fighters[side===0?1:0],pending=f.pending;
+ if(!pending||tick<pending.after)return;
+ f.pending=null;
+ if(f.stun>tick)return;
+ const kind=pending.kind,move=moves[kind];f.pose=kind;
+ const dx=g.x-f.x;
+ if(Math.abs(dx)>move.reach||dx*f.face<0||Math.abs(f.y-g.y)>22){if(side===0)cue('Out of range');return;}
+ const blocked=g.guard>tick,amount=damage(move.damage,blocked);
+ if(side===0){p2-=amount;energy1=Math.min(100,energy1+14);combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
+ else{p1-=amount;energy2=Math.min(100,energy2+14);combo=0;}
+ if(!blocked){g.stun=tick+(kind==='quick'?140:230);g.pending=null;g.pose='hit';g.x=clamp(g.x+f.face*(kind==='quick'?5:12),16,ARENA_W-16);}
+ cue(blocked?'Blocked · chip damage':side===0?(kind==='special'?'Aura hit':combo>1?combo+'-hit combo':'Clean hit'):'Rival hit');
+ paint();
+ if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
+}
+function moveBody(f:Body,dir:number,dt:number){
+ if(f.stun>tick){f.pose='hit';}
+ else if(f.busy<=tick){f.pose=f.y>0?'jump':dir?'walk':'idle';f.x=clamp(f.x+dir*110*dt/1000,16,ARENA_W-16);}
+ if(f.y>0||f.vy>0){f.y=Math.max(0,f.y+f.vy*dt/1000);f.vy-=560*dt/1000;if(f.y===0)f.vy=0;}
+}
+function frame(now:number){
+ if(disposed||!active)return;
+ const dt=last?clamp(now-last,0,48):0;last=now;tick+=dt;
+ if(mode!=='online'){
+  const [a,b]=fighters;
+  const left=held.has('a')||mode==='solo'&&held.has('arrowleft');
+  const right=held.has('d')||mode==='solo'&&held.has('arrowright');
+  const dir=clamp(Number(right)-Number(left)+stickX,-1,1);
+  const gap=b.x-a.x;let rivalDir=0;
+  if(mode==='local')rivalDir=Number(held.has('arrowright'))-Number(held.has('arrowleft'));
+  else{
+   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
+   if(tick>=nextAI){nextAI=tick+Math.max(410,1000-difficulty*165);
+    if(dist<45){const roll=Math.random();command(1,energy2>=60&&roll>.78?'special':roll>.56?'heavy':roll>.24?'quick':'guard');}}
+  }
+  moveBody(a,dir,dt);moveBody(b,rivalDir,dt);
+  // Keep floor fighters from occupying the exact same space.
+  if(Math.abs(b.x-a.x)<17&&Math.abs(a.y-b.y)<18){
+   const sign=Math.sign(b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);
+   a.x=center-sign*9;b.x=center+sign*9;
+  }
+  if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
+  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
+  resolve(0);if(active)resolve(1);
+  if(combo&&tick>=comboEnd){combo=0;paint();}
+ }else fighters.forEach(f=>{if(tick>=Math.max(f.busy,f.stun))f.pose='idle';});
+ frameDraw();if(active)lifecycle.frame(frame);
+}
+function releaseStick(){stickId=null;stickX=0;stickJump=false;$('#stick').style.removeProperty('--dx');$('#stick').style.removeProperty('--dy');}
+function start(){
+ if(disposed||active||(mode==='online'&&!room))return;
+ matchEpoch++;guard1=guard2=false;cloudGame.begin(user?.id);
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;
+ fighters=[body(120,1),body(264,-1)];held.clear();releaseStick();active=true;
+ root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
+ $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
+ clearInterval(clock);
+ clock=window.setInterval(()=>{if(document.hidden)return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
+ paint();cue('Fight!');$('#log').textContent=mode==='online'?'Classic button duel.':'Close the gap, chain hits, and charge Aura.';frameDraw();lifecycle.frame(frame);
+}
+async function finish(result:'win'|'loss'){
+ if(!active)return;
+ active=false;held.clear();releaseStick();lifecycle.clearFrame();
+ root.dataset.gameplayActive='false';clearInterval(clock);
+ $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
+ $('#start').textContent='Fight again';
+ const points=Math.max(100,score+(result==='win'?1000:250)+p1*5);
+ cue(result==='win'?'Rich Ninja wins':mode==='local'?'Player Two wins':'Shadow Rival wins');
+ $('#log').textContent='Duel complete · '+points.toLocaleString()+' points.';
+ const best=Math.max(points,readNumber('rb-rich-samurai-best'));
+ try{localStorage.setItem('rb-rich-samurai-best',String(best));}catch{}
+ if(!user)$('#best').textContent=best.toLocaleString();
+ const epoch=matchEpoch;const status=await cloudGame.complete(points,mode,result,{p1,p2,score,combo,bestCombo,round});
+ if(!disposed&&epoch===matchEpoch){
+  $('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';
+  if(status==='synced')await stats();
+ }
+}
 
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME_SLUG).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Fighter')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rs-log">No ranked duels yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',GAME_ID).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
 async function createRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=Math.random().toString(36).slice(2,8).toUpperCase();const {data:r,error}=await supabase.from('game_rooms').insert({room_code:code,game_key:GAME_SLUG,host_user_id:user.id,status:'active',current_turn:'p1',game_state:{p1:100,p2:100}}).select().single();if(error||!r)return $('#roomState').textContent=error?.message??'Room unavailable';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'p1',status:'active'});room={...r,side:'p1'};($<HTMLInputElement>('#roomCode')).value=code;$('#roomState').textContent=`DOJO ${code} — WAITING`;subscribe()}
 async function joinRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const {data:r}=await supabase.from('game_rooms').select('*').eq('room_code',code).eq('game_key',GAME_SLUG).maybeSingle();if(!r)return $('#roomState').textContent='Dojo not found.';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'p2',status:'active'});room={...r,side:'p2'};mode='online';($<HTMLSelectElement>('#mode')).value='online';$('#roomState').textContent=`JOINED ${code}`;subscribe();start()}
-function subscribe(){if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`samurai:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(e:any)=>{if(e.new.user_id!==user?.id)action(room.side==='p1'?2:1,e.new.move_data?.action||'quick',true)}).subscribe()}
+function subscribe(){if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`samurai:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(e:any)=>{if(mode==='online'&&e.new.user_id!==user?.id)classicAction(room.side==='p1'?2:1,e.new.move_data?.action||'quick',true)}).subscribe()}
 async function sendMove(kind:string){await supabase.from('game_moves').insert({room_id:room.id,game_key:GAME_SLUG,user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:Date.now(),move_data:{action:kind},turn:room.side})}
-root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>action(mode==='local'&&b.dataset.action==='guard'?2:1,b.dataset.action||'quick'));
-$('#start').onclick=start;$('#reset').onclick=start;$('#create').onclick=()=>void createRoom();$('#join').onclick=()=>void joinRoom();($<HTMLSelectElement>('#mode')).onchange=e=>{mode=(e.target as HTMLSelectElement).value as Mode;$('#enemyName').textContent=mode==='local'?'PLAYER TWO':mode==='online'?'ONLINE RIVAL':'SHADOW RIVAL'};($<HTMLSelectElement>('#difficulty')).onchange=e=>difficulty=Number((e.target as HTMLSelectElement).value);
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='j')action(1,'quick');if(k==='k')action(1,'heavy');if(k==='l')action(1,'guard');if(k==='i')action(1,'special');if(mode==='local'){if(k==='a')action(2,'quick');if(k==='s')action(2,'heavy');if(k==='d')action(2,'guard');if(k==='w')action(2,'special')}});
-(async()=>{const {data:{session}}=await supabase.auth.getSession();user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();profile=p;$('#net').textContent='GAMING SYNCED'}await stats();paint()})();
-addEventListener('pagehide',()=>{disposed=true;matchEpoch++;active=false;clearTimeout(rivalTimer);clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;},{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>command(0,b.dataset.action??'quick'));
+$('#start').onclick=start;
+$('#reset').onclick=()=>{
+ if(active){active=false;clearInterval(clock);lifecycle.clearFrame();}
+ start();
+};
+$('#create').onclick=()=>void createRoom();
+$('#join').onclick=()=>void joinRoom();
+const joystick=$('#stick');
+function drive(e:PointerEvent){
+ const b=joystick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
+ const f=clamp(dx/(b.width*.32),-1,1);
+ stickX=Math.abs(f)<.2?0:f;
+ joystick.style.setProperty('--dx',clamp(dx,-18,18)+'px');joystick.style.setProperty('--dy',clamp(dy,-18,18)+'px');
+ if(dy<-16&&!stickJump){stickJump=true;command(0,'jump');}
+ else if(dy>-6)stickJump=false;
+}
+joystick.addEventListener('pointerdown',e=>{if(!active||mode==='online'||stickId!==null||e.button!==0)return;stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);},{signal});
+joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)drive(e);},{signal});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
+($<HTMLSelectElement>('#mode')).onchange=e=>{
+ mode=(e.target as HTMLSelectElement).value as Mode;
+ $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';
+ $('#onlineDojo').hidden=mode!=='online';joystick.hidden=mode==='online';
+ $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jumps, Shift dashes, J/K/L/I actions. P2: ←/→ move, ↑ jumps, ↓ dashes, 1/2/3/4 actions.':'Fight a rival who can close distance and defend.';
+ if(mode==='online'&&!room)cue('Create or join the classic dojo first');else cue('Ready for the dojo');
+};
+($<HTMLSelectElement>('#difficulty')).onchange=e=>difficulty=Number((e.target as HTMLSelectElement).value);
+const commands:Record<string,string>={j:'quick',k:'heavy',l:'guard',i:'special',w:'jump',shift:'dash',' ':'jump'};
+const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special',arrowup:'jump',arrowdown:'dash'};
+addEventListener('keydown',e=>{
+ if(!active||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
+ if(e.target instanceof HTMLElement&&(e.target.closest('input,select,textarea,[contenteditable]')||e.key===' '&&e.target.closest('button')))return;
+ const key=e.key.toLowerCase();
+ if(['a','d','arrowleft','arrowright'].includes(key)){e.preventDefault();held.add(key);return}
+ const action=mode==='local'&&other[key]?other[key]:commands[key]??(mode==='solo'&&key==='arrowup'?'jump':undefined);
+ if(action){e.preventDefault();if(!e.repeat)command(mode==='local'&&other[key]?1:0,action);}
+},{signal});
+addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),{signal});
+const loseFocus=()=>{last=0;held.clear();releaseStick();};
+addEventListener('blur',loseFocus,{signal});document.addEventListener('visibilitychange',loseFocus,{signal});
+root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
+(async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
+const cleanup=()=>{if(disposed)return;disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+(window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
+addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
