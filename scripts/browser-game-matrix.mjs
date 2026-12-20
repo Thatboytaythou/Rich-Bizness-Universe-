@@ -1,3 +1,4 @@
+import {testSamuraiGuide} from './browser-samurai-guide.mjs';
 import './test-samurai-boss-rush.mjs';
 import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
@@ -559,6 +560,7 @@ try{
      }finally{await powers.close();}
      await testSamuraiBosses(ctx,origin);
      await testSamuraiTouchStick(ctx,origin);
+     await testSamuraiGuide(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

@@ -28,7 +28,28 @@ if(root.dataset.gameOwner&&root.dataset.gameOwner!==GAME_OWNER)throw new Error(`
 root.dataset.gameOwner=GAME_OWNER;
 let mode:Mode='solo',difficulty=2,user:any=null,profile:any=null,room:any=null,channel:any=null;
 let p1=100,p2=100,energy1=0,energy2=0,score=0,combo=0,bestCombo=0,round=1,active=false,timer=90,clock:number|undefined,guard1=false,guard2=false;
-root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-top"><a href="/gaming" aria-label="Back to Gaming">←</a><div class="rs-brand"><small>RICH BIZNESS · ARCADE 05</small><h1>Rich Samurai’s Son Ninja</h1></div><span id="net" class="rs-status">OFFLINE READY</span></header>
+root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-top"><a href="/gaming" aria-label="Back to Gaming">←</a><div class="rs-brand"><small>RICH BIZNESS · ARCADE 05</small><h1>Rich Samurai’s Son Ninja</h1></div><div class="rs-head-tools"><span id="net" class="rs-status">OFFLINE READY</span><button class="rs-btn rs-guide-launch" id="samuraiGuideOpen" aria-haspopup="dialog" aria-controls="samuraiGuide">Guide</button></div></header>
+<dialog id="samuraiGuide" class="rs-game-guide" aria-labelledby="samuraiGuideTitle">
+ <div class="rs-guide-top"><div><small>RICH SAMURAI’S SON NINJA</small><h2 id="samuraiGuideTitle">Controls, powers &amp; modes</h2></div><button class="rs-btn" id="samuraiGuideClose" autofocus>Close</button></div>
+ <p id="samuraiGuideNotice" class="rs-guide-note" role="status" hidden>Finish this fight before changing builds or modes.</p>
+ <section class="rs-guide-block" aria-labelledby="samuraiGuidePowers"><h3 id="samuraiGuidePowers">Powers &amp; skill trees</h3><p>Pick a school to open its ten skills in Training. Practice doesn’t use ranked score or XP.</p>
+ <div class="rs-guide-grid">${Object.entries(disciplines).map(([id,school])=>`<button class="rs-btn" data-guide-school="${id}"><strong>${school.label}</strong><small>${school.spell}</small></button>`).join('')}</div></section>
+ <section class="rs-guide-block" aria-labelledby="samuraiGuideModes"><h3 id="samuraiGuideModes">Fight modes</h3>
+ <div class="rs-guide-grid">
+  <button class="rs-btn" data-guide-mode="solo"><strong>Solo</strong><small>Pixel Arena · classic Aura</small></button>
+  <button class="rs-btn" data-guide-mode="local"><strong>Same-device Versus</strong><small>Two players · classic Aura</small></button>
+  <button class="rs-btn" data-guide-mode="training"><strong>Training</strong><small>Practice skills and boss attacks</small></button>
+  <button class="rs-btn" data-guide-mode="chaos"><strong>Chaos Run</strong><small>Endless waves · earn points</small></button>
+  <button class="rs-btn" data-guide-mode="rush"><strong>Boss Rush</strong><small>Three bosses · start with two points</small></button>
+  <button class="rs-btn" data-guide-mode="match"><strong>Private Pixel Match</strong><small>Real-time invite · standard fighters</small></button>
+  <button class="rs-btn" data-guide-mode="online"><strong>Classic Online Dojo</strong><small>Button duels · room code</small></button>
+ </div></section>
+ <section class="rs-guide-block" aria-labelledby="samuraiGuideControls"><h3 id="samuraiGuideControls">Controls</h3>
+ <p><strong>Phone:</strong> Stick left/right moves, up jumps, down crouches. Use your other thumb to attack, guard, dash, cast, or fly.</p>
+ <p><strong>PC:</strong> A/D move, W jump, S crouch, Shift dash. J/K high attacks, U/O low attacks, L guard, I cast, G flight.</p>
+ <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
+ <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
+</dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
 <div class="rs-hud">
  <div><b id="playerName">Rich Ninja</b><div class="rs-life" role="meter" aria-label="Rich Ninja health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p1Life"></span></div><div class="rs-energy"><span id="aura1"></span></div></div>
@@ -410,6 +431,7 @@ const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'gu
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
 function pollPads(){
+  if(guide.open){pads[0]=pads[1]=null;return;}
   let current:(Gamepad|null)[]=[];
   try{if(navigator.getGamepads)current=Array.from(navigator.getGamepads()).filter(p=>p?.connected&&p.mapping==='standard');}catch{}
   const count=mode==='local'?Math.min(2,current.length):Math.min(1,current.length);
@@ -867,7 +889,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
- if(!active||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
+ if(!active||guide.open||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
  if(e.target instanceof HTMLElement&&(e.target.closest('input,select,textarea,[contenteditable]')||e.key===' '&&e.target.closest('button')))return;
  const key=e.key.toLowerCase();
  if(['a','d','s','arrowleft','arrowright','arrowdown'].includes(key)){e.preventDefault();held.add(key);return}
@@ -917,6 +939,37 @@ $('#learnSkill').onclick=()=>{
 $('#resetSkills').onclick=()=>{
  if(mode!=='training'||!active||discipline==='none'||pulses.length||!affinity.skills)return;
  affinity=freshAffinity();selectedSkill=0;updateDiscipline();cue('Practice skills cleared');
+};
+const guide=$<HTMLDialogElement>('#samuraiGuide');
+const guideNotice=$('#samuraiGuideNotice');
+const guideActions=root.querySelectorAll<HTMLButtonElement>('[data-guide-school],[data-guide-mode]');
+function guideLocked(){return active||$<HTMLSelectElement>('#mode').disabled;}
+$('#samuraiGuideOpen').onclick=()=>{
+ const locked=guideLocked();guideNotice.hidden=!locked;
+ guideActions.forEach(b=>{b.disabled=locked;});
+ if(!guide.open){held.clear();pads[0]=pads[1]=null;releaseStick();guide.showModal();guide.scrollTop=0;}
+};
+$('#samuraiGuideClose').onclick=()=>guide.close();
+function guideSet(select:HTMLSelectElement,value:string){
+ if(select.value===value)return;
+ select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function guideGo(target:HTMLElement){
+ guide.close();target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'auto'});
+}
+for(const button of guideActions)button.onclick=()=>{
+ // The fight or a private room may have become active after the guide opened.
+ if(guideLocked()){guideNotice.hidden=false;guideActions.forEach(b=>{b.disabled=true;});return;}
+ const modes=$<HTMLSelectElement>('#mode'),school=button.dataset.guideSchool;
+ if(school){
+  guideSet(modes,'training');guideSet($<HTMLSelectElement>('#discipline'),school);
+  const tree=$<HTMLDetailsElement>('#disciplineBranch');tree.open=true;
+  guideGo($('#disciplinePoints'));return;
+ }
+ const next=button.dataset.guideMode;if(!next)return;
+ guideSet(modes,next);
+ guideGo(next==='match'?$('#pixelCode'):next==='online'?$('#roomCode'):
+  next==='training'||next==='chaos'||next==='rush'?$('#discipline'):$('#start'));
 };
 root.querySelectorAll<HTMLButtonElement>('[data-relic]').forEach(b=>b.onclick=()=>chooseRelic(b.dataset.relic as Relic));
 updateRelics();updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();

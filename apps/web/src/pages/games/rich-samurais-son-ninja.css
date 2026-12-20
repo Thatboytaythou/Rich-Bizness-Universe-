@@ -133,3 +133,20 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-relic-summary{font-size:.66rem;color:#c3ffe6;margin:4px 0}
 .rs-arena[data-reward] .rs-input-deck,.rs-arena[data-reward] .rs-utility,.rs-arena[data-reward] .rs-discipline-branch{display:none}
 @media(max-width:710px){.rs-relic-grid{grid-template-columns:1fr}.rs-relic-grid button{min-height:44px}}
+
+.rs-head-tools{display:flex;align-items:center;gap:7px}
+.rs-guide-launch{min-height:44px;min-width:50px;color:var(--mint);border-color:#769eaa}
+.rs-game-guide{width:min(510px,calc(100% - 22px));max-height:calc(100svh - max(28px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));overscroll-behavior:contain;overflow:auto;padding:12px;border:1px solid #8aaabc;border-radius:14px;background:#17243b;color:var(--ink)}
+.rs-game-guide::backdrop{background:#090e18c9}
+.rs-guide-top{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:#17243b;padding:8px 0;z-index:1}
+.rs-guide-top small{font-size:.62rem;letter-spacing:.07em;color:var(--mint)}
+.rs-guide-top h2{margin:2px 0;font-size:1.15rem}
+.rs-guide-top button{min-height:44px;min-width:50px}
+.rs-guide-block{padding-top:9px;margin-top:7px;border-top:1px solid #657489}
+.rs-guide-block p,.rs-guide-note{font-size:.8rem;line-height:1.32;margin:6px 0 8px;color:#d3dbeb}
+.rs-guide-block h3{font-size:.94rem;color:var(--gold);margin:0}
+.rs-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.rs-guide-grid button{min-height:47px;text-align:left;min-width:0;white-space:normal}
+.rs-guide-grid strong,.rs-guide-grid small{display:block}
+.rs-guide-grid small{color:#bbcfe0;font-weight:600}
+@media(max-width:560px){.rs-head-tools .rs-status{display:none}}
