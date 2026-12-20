@@ -1,6 +1,7 @@
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
 import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, type MasterIntent} from './samurai-rival-tactics';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
+import {createFightAudio} from './samurai-fight-audio';
 import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_AURA, isPerfectGuard, takeGuardCounter} from './samurai-perfect-guard';
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
 import {createArcadePersistence} from './arcade-persistence';
@@ -36,6 +37,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <dialog id="samuraiGuide" class="rs-game-guide" aria-labelledby="samuraiGuideTitle">
  <div class="rs-guide-top"><div><small>RICH SAMURAI’S SON NINJA</small><h2 id="samuraiGuideTitle">Controls, powers &amp; modes</h2></div><button class="rs-btn" id="samuraiGuideClose" autofocus>Close</button></div>
  <p id="samuraiGuideNotice" class="rs-guide-note" role="status" hidden>Finish this fight before changing builds or modes.</p>
+ <label class="rs-guide-sound"><input type="checkbox" id="fightSound"> Combat sound effects</label>
  <section class="rs-guide-block" aria-labelledby="samuraiGuidePowers"><h3 id="samuraiGuidePowers">Powers &amp; skill trees</h3><p>Pick a school to open its ten skills in Training. Practice doesn’t use ranked score or XP.</p>
  <div class="rs-guide-grid">${Object.entries(disciplines).map(([id,school])=>`<button class="rs-btn" data-guide-school="${id}"><strong>${school.label}</strong><small>${school.spell}</small></button>`).join('')}</div></section>
  <section class="rs-guide-block" aria-labelledby="samuraiGuideModes"><h3 id="samuraiGuideModes">Fight modes</h3>
@@ -238,7 +240,7 @@ function runEclipse(a:Body,b:Body){
   $('#mapTitle').textContent='ECLIPSE GATE · FINAL PHASE';
   const mark=$('#bossMark');mark.dataset.eclipse='true';mark.hidden=false;
   mark.style.left=100*(phase.x-ECLIPSE_RANGE)/ARENA_W+'%';mark.style.width=200*ECLIPSE_RANGE/ARENA_W+'%';
-  roundRead('Eclipse Surge · jump, retreat, or low guard','eclipse');cue('Phase II · Eclipse Surge');return true;
+  fightAudio.play('warning');roundRead('Eclipse Surge · jump, retreat, or low guard','eclipse');cue('Phase II · Eclipse Surge');return true;
  }
  if(!eclipse)return false;
  const result=eclipseContact(eclipse,tick,a.x,a.y,(a.guard>tick&&a.guardLow)||tick<braceUntil);
@@ -399,7 +401,7 @@ function castDiscipline(kind:Discipline){
  const target=clamp(g.x,f.x-122,f.x+122);
  for(const pulse of plan.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnCount:plan.burnCount,burnDamage:plan.burnDamage,castName});
  powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
- cue(castName);updatePracticeReset();renderPowerReadiness();paint();
+ fightAudio.play('cast');cue(castName);updatePracticeReset();renderPowerReadiness();paint();
 }
 function resolvePowers(){
  while(pulses.length&&pulses[0]!.at<=tick){
@@ -425,6 +427,7 @@ function resolvePowers(){
     pulses.sort((a,b)=>a.at-b.at);
    }
   }
+  if(evt.target!=='burn')fightAudio.play(guarded?'guard':'aura');
   cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':evt.castName+' hit');
   paint();
   if(p2<=0){pulses=[];if(waveMode())nextChaosWave();else void finish('win');return;}
@@ -432,8 +435,9 @@ function resolvePowers(){
 }
 type Impact=StageImpact;
 let effects:Impact[]=[];
-function effect(x:number,y:number,power:number,kind:Impact['kind'],face=1){
+function effect(x:number,y:number,power:number,kind:Impact['kind'],face=1,sound:Parameters<typeof fightAudio.play>[0]|null=kind){
  effects.push({x,y,start:tick,power,kind,face});if(effects.length>8)effects.shift();
+ if(sound&&mode!=='match')fightAudio.play(sound);
 }
 function recordLine(){const n=readNumber(CHAOS_BEST);$('#chaosRecord').textContent=n?'Best here: wave '+n.toLocaleString():'Endless waves. Your record stays on this device.';}
 function loadWave(initial=false){
@@ -650,7 +654,7 @@ function command(side:0|1,kind:string){
   if(isArcadeCombat()){
    const axis=side===0?localAxis():Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0);
    const dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
-   f.slide=(dir===f.face?distance:distance*.72)*dir/.12;f.slideUntil=tick+120;f.dashCurve=true;
+   f.slide=(dir===f.face?distance:distance*.72)*dir/.12;f.slideUntil=tick+120;f.dashCurve=true;fightAudio.play('dash');
   }else f.x=clamp(f.x+distance*f.face,16,ARENA_W-16);
   return;
  }
@@ -691,7 +695,7 @@ function attemptAuraBreak(){
  r.busy=tick+250;r.stun=tick+220;r.vy=Math.min(0,r.vy);r.pose='hit';
  r.x=clamp(r.x+Math.sign(r.x-p.x||1)*9,16,ARENA_W-16);
  nextAI=Math.max(nextAI,tick+500);rivalReadUntil=tick+400;
- effect(p.x,FLOOR_FOR_FX-p.y,1.4,'aura',-r.face);
+ effect(p.x,FLOOR_FOR_FX-p.y,1.4,'aura',-r.face,'break');
  roundRead('Aura Break · combo escaped','counter');cue('Aura Break · 24 Aura spent');paint();
 }
 function masterFollow(){
@@ -775,7 +779,8 @@ function resolve(side:0|1){
   }
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
- effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':riposte?'counter':kind==='special'?'aura':kind==='heavy'||kind==='low-kick'?'heavy':'strike',f.face);
+ const impact=blocked?'guard':riposte?'counter':kind==='special'?'aura':kind==='heavy'||kind==='low-kick'?'heavy':'strike';
+ effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:!blocked&&variant==='launcher'?'launch':impact);
  cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
@@ -1077,6 +1082,19 @@ $('#resetSkills').onclick=()=>{
  if(mode!=='training'||!active||discipline==='none'||pulses.length||!affinity.skills)return;
  affinity=freshAffinity();selectedSkill=0;updateDiscipline();cue('Practice skills cleared');
 };
+const fightAudio=createFightAudio(),fightSound=$<HTMLInputElement>('#fightSound');
+const SOUND_SETTING='rb-samurai-combat-sound';
+fightSound.checked=readNumber(SOUND_SETTING)===1;
+fightAudio.setEnabled(fightSound.checked);
+fightSound.onchange=e=>{
+ fightAudio.setEnabled(fightSound.checked);
+ try{localStorage.setItem(SOUND_SETTING,fightSound.checked?'1':'0');}catch{/* Private browsing can disallow storage. */}
+ if(e.isTrusted&&fightSound.checked){fightAudio.unlock();fightAudio.play('guard');}
+};
+function unlockFightAudio(e:Event){if(e.isTrusted)fightAudio.unlock();}
+for(const name of ['pointerup','click'])root.addEventListener(name,unlockFightAudio,{signal,capture:true});
+addEventListener('keydown',unlockFightAudio,{signal});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)fightAudio.silence();},{signal});
 const guide=$<HTMLDialogElement>('#samuraiGuide');
 const guideNotice=$('#samuraiGuideNotice');
 const guideActions=root.querySelectorAll<HTMLButtonElement>('[data-guide-school],[data-guide-mode],[data-guide-drill]');
@@ -1112,6 +1130,6 @@ for(const button of guideActions)button.onclick=()=>{
 root.querySelectorAll<HTMLButtonElement>('[data-relic]').forEach(b=>b.onclick=()=>chooseRelic(b.dataset.relic as Relic));
 updateRelics();updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
 (async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
-const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
