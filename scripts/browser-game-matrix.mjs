@@ -101,9 +101,24 @@ try{
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
        await p.setViewportSize({width:320,height:568});
        await p.evaluate(()=>window.scrollTo(0,0));
-       assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.mrr-mobile button,.mrr-transport button')].every(el=>{
-         const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;
-       })),'Runner controls must fit the opening compact phone screen');
+       const compact=await p.evaluate(()=>{
+         const viewport={width:innerWidth,height:innerHeight,scrollX,scrollY,devicePixelRatio};
+         const visual=window.visualViewport;
+         const controls=[...document.querySelectorAll('.mrr-mobile button,.mrr-transport button')].map(el=>{
+           const b=el.getBoundingClientRect();
+           const failures=[];
+           if(b.bottom>innerHeight)failures.push('below viewport');
+           if(b.left<0)failures.push('left of viewport');
+           if(b.right>innerWidth)failures.push('right of viewport');
+           if(b.height<44)failures.push('shorter than 44px');
+           return {button:el.id||el.getAttribute('data-a'),label:el.textContent?.trim(),top:b.top,bottom:b.bottom,left:b.left,right:b.right,height:b.height,failures};
+         });
+         const stage=document.querySelector('.mrr-stage canvas')?.getBoundingClientRect();
+         return {viewport,visual:visual?{width:visual.width,height:visual.height,scale:visual.scale,top:visual.offsetTop}:null,orientation:matchMedia('(orientation: portrait)').matches?'portrait':'landscape',stage:stage?{top:stage.top,height:stage.height,bottom:stage.bottom}:null,focus:document.activeElement?.id,controls};
+       });
+       const runnerControlsFit=compact.controls.every(button=>button.failures.length===0);
+       if(!runnerControlsFit)console.error('RUNNER_COMPACT_LAYOUT '+JSON.stringify(compact));
+       assert.ok(runnerControlsFit,'Runner controls must fit the opening compact phone screen');
        await p.setViewportSize({width:390,height:844});
        await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
        const cdp=await ctx.newCDPSession(p);
