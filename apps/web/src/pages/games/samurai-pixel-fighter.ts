@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -16,7 +16,10 @@ const hurt:Rig=[[-5,-14],[-10,-25],[-12,-7],[-15,0],[4,-5],[7,0],[-13,-17],[-21,
 const dash:Rig=[[3,-11],[12,-24],[-7,-7],[-17,-1],[12,-6],[17,0],[-1,-21],[-11,-17],[16,-19],[22,-19]];
 const walkA:Rig=[[0,-15],[3,-28],[-7,-7],[-13,0],[7,-9],[12,-5],[-3,-19],[3,-16],[0,-23],[-9,-19]];
 const walkB:Rig=[[0,-16],[1,-29],[3,-7],[7,-6],[-4,-8],[-8,0],[-6,-22],[-12,-18],[10,-22],[14,-18]];
+const bind:Rig=[[-4,-15],[-2,-27],[-9,-7],[-14,0],[9,-8],[15,0],[3,-23],[10,-24],[7,-19],[13,-22]];
 const clips:readonly Mark[]=[
+ ['blade',bind,[[-4,-16],[-5,-30],[-8,-8],[-12,0],[9,-8],[12,0],[-7,-25],[-10,-33],[-2,-29],[-5,-35]],
+ [[3,-15],[7,-27],[-6,-7],[-10,0],[10,-8],[14,0],[10,-24],[17,-23],[13,-22],[21,-24]],195],
  ['quick',idle,[[-4,-15],[-4,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-8,-21],[-13,-25],[3,-23],[7,-27]],
  [[3,-15],[8,-27],[-6,-7],[-9,0],[9,-8],[12,0],[15,-26],[27,-26],[5,-20],[12,-19]],205],
  ['low-strike',crouch,[[-7,-10],[-4,-20],[-8,-5],[-10,0],[8,-5],[12,0],[-9,-14],[-15,-16],[4,-15],[8,-12]],
@@ -67,6 +70,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
    from=walkA;to=walkB;q=.5-.5*Math.cos(stride*2*Math.PI);
    // Alternate the lifted foot; the other stays level with the floor.
   }else if(v.pose==='hit'){from=hurt;to=v.y>2?air:idle;q=reduced?.18:ease((age-55)/230)*.78;}
+  else if(v.pose==='blade-bind'){from=to=bind;}
   else if(v.pose==='guard'){from=to=guard;}
   else if(v.pose==='guard-low'){from=to=lowGuard;}
   else if(v.pose==='crouch'){from=to=crouch;}
@@ -99,6 +103,13 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   box(hx-7,hy-1,13,3,vivid);box(hx+2,hy+1,3,1,'#fff0cb');box(hx-5,hy+5,10,1,shade);
   const scarf=reduced?0:Math.round(Math.sin(t*.022+index)*2);
   box(hx-12,hy+scarf-1,6,2,vivid);box(hx-16,hy+scarf+1,5,1,deep);
+  if(v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade'){
+   const hx=x(9),hy=y(9),wind=v.pose==='wind',locked=v.pose==='blade-bind';
+   const tx=hx+(wind?-9:locked?8:21),ty=hy+(wind?-18:locked?-18:-5);
+   stroke(hx-3,hy+2,tx,ty,5,outline);
+   stroke(hx,hy,tx,ty,3,vivid);stroke(hx+1,hy-1,tx,ty,1,'#fff5d9');
+   stroke(hx-2,hy-3,hx+2,hy+4,2,gold);
+  }
   if(clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow')){
    const form=v.profile?.form??'aura edge';
    if(form==='aura edge'||form==='orbit staff'){

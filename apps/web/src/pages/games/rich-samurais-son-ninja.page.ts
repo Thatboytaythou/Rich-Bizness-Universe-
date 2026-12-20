@@ -56,7 +56,9 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>PC:</strong> A/D move, W jump, S crouch, Shift dash. J/K high attacks, U/O low attacks, L guard, I cast, G flight.</p>
  <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
  <p><strong>Perfect Guard:</strong> In Solo or the Guard drill, tap Guard just before a high hit, or crouch and Guard against a low hit. Strike back while the rival is open.</p>
- <button class="rs-btn" id="guideGuardDrill" data-guide-drill>Open Perfect Guard drill</button>
+ <button class="rs-btn" id="guideGuardDrill" data-guide-drill="guard">Open Perfect Guard drill</button>
+ <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. Wait for the gold “Guard now” cue, then tap Guard to open a counter.</p>
+ <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
  <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
 </dialog>
@@ -106,7 +108,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
-<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
+<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option><option value="clash">Blade Clash drill · timing and counter</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
@@ -145,10 +147,52 @@ let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
-const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill();
+const clashDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='clash';
+const bladeMode=()=>ascendant()||clashDrill();
+const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill();
 let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
 const masterRival=()=>ascendant()||mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
+const BLADE_SYNC=84,BLADE_READY=150,BLADE_END=490;
+let bladeBind:{ready:number;expires:number;shown:boolean}|null=null;
+function beginBladeBind(a:Body,b:Body){
+ if(!bladeMode()||eclipse||pulses.length||a.y>1||b.y>1||a.crouch||b.crouch||tick<phaseUntil||tick<parryUntil||tick<braceUntil)return;
+ const ap=a.pending,bp=b.pending;
+ if(ap?.kind!=='quick'||bp?.kind!=='quick'||ap.variant!=='normal'||bp.variant!=='normal'||
+  tick<Math.min(ap.after,bp.after)||Math.abs(ap.after-bp.after)>BLADE_SYNC||a.stun>tick||b.stun>tick)return;
+ const dx=b.x-a.x;
+ if(dx*a.face<=0||dx*b.face>=0||Math.abs(dx)>moves.quick.reach*Math.min(styles[a.profile.style].reach,styles[b.profile.style].reach))return;
+ bladeBind={ready:tick+BLADE_READY,expires:tick+BLADE_END,shown:false};
+ rivalPlan=null;rivalReadUntil=0;perfectCounterUntil=0;
+ for(const f of [a,b]){
+  f.pending=null;f.queue=null;f.slideUntil=0;f.chainFrom=null;f.chainUntil=0;f.guard=0;f.openUntil=0;
+  f.busy=bladeBind.expires;f.pose='blade-bind';
+ }
+ combo=0;paint();roundRead('Blade clash · wait for gold','blade-wait');cue('Blades locked');
+ effect((a.x+b.x)/2,FLOOR_FOR_FX-26,1.05,'perfect',a.face,'clash');
+}
+function releaseBladeBind(won:boolean){
+ const [a,b]=fighters;bladeBind=null;rivalReadUntil=tick+(won?460:610);
+ a.busy=tick;b.busy=won?rivalReadUntil:tick;
+ a.pose='guard';b.pose=won?'hit':'guard';
+ if(won){
+  b.stun=rivalReadUntil;b.openUntil=rivalReadUntil;perfectCounterUntil=rivalReadUntil;nextAI=rivalReadUntil+150;
+  roundRead('Parry won · strike back','punish');cue('Blade parry · counter now');
+  effect((a.x+b.x)/2,FLOOR_FOR_FX-26,1.26,'counter',a.face,'perfect');
+ }else{
+  a.busy=tick+180;nextAI=tick+610;
+  roundRead('Parry missed · rival takes initiative','rival-punish');cue('Rival broke the bind');
+  command(1,'low-kick');
+ }
+}
+function updateBladeBind(){
+ if(!bladeBind)return false;
+ if(tick>=bladeBind.expires){releaseBladeBind(false);return false;}
+ if(tick>=bladeBind.ready&&!bladeBind.shown){
+  bladeBind.shown=true;roundRead('Guard now · win the clash','blade-ready');
+ }
+ return true;
+}
 function roundRead(label='',state=''){
  const el=$('#roundRead');
  if(el.textContent!==label)el.textContent=label;
@@ -612,7 +656,7 @@ function frameDraw(){
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
   pose:masterRival()&&!reduced.matches&&rivalPlan?.intent==='feint'&&f===fighters[1]?'wind':f.pose,
-  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
+  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':bladeMode()&&f.pending?.kind==='quick'?'blade':f.pending?.kind??'',
   windProgress:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?clamp((tick-(rivalPlan.since??tick))/Math.max(1,rivalPlan.at-(rivalPlan.since??tick)),0,1):boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
@@ -628,6 +672,13 @@ function classicPose(who:1|2,kind:string,target:1|2){
 function jump(f:Body){if(f.y===0&&f.busy<=tick&&f.stun<=tick){f.vy=styles[f.profile.style].jump;f.pose='jump';}}
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt)return;
+ if(bladeBind){
+  if(side===0&&kind==='guard'){
+   if(tick>=bladeBind.ready&&tick<bladeBind.expires)releaseBladeBind(true);
+   else if(tick<bladeBind.ready)releaseBladeBind(false);
+  }
+  return;
+ }
  if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.includes(kind as PixelAction))localNetActions.push(kind as PixelAction);return;}
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
  const f=fighters[side],tuning=styles[f.profile.style];
@@ -682,7 +733,7 @@ function command(side:0|1,kind:string){
  }
  if(airborne)f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
- if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':kind==='special'?'Aura charging':move.name+' startup');
+ if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':kind==='special'?'Aura charging':bladeMode()&&kind==='quick'?'Blade Strike startup':move.name+' startup');
 }
 function attemptAuraBreak(){
  const [p,r]=fighters;
@@ -711,7 +762,7 @@ function resolve(side:0|1){
  if(!pending||tick<pending.after)return;
  f.pending=null;
  if(f.stun>tick)return;
- const {kind,variant}=pending,move=moves[kind];f.pose=variant==='normal'?kind:variant;
+ const {kind,variant}=pending,move=moves[kind];f.pose=variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
  const whiff=(label:string)=>{
   if(mode==='solo'&&side===1){
    f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead('Rival open · counter now','punish');
@@ -824,17 +875,17 @@ function soloRival(gap:number,a:Body,b:Body){
    if(read){
     rivalBeat++;playerWhiffUntil=0;
     rivalPlan={move:read.move,at:tick+read.delay,intent:read.intent,since:tick};
-    b.face=gap>=0?-1:1;roundRead(read.label,read.state);return 0;
+    b.face=gap>=0?-1:1;roundRead(ascendant()&&read.move==='quick'&&read.intent==='pressure'?'Blade incoming · match or guard':read.label,read.state);return 0;
    }
   }
   return distance>22?-Math.sign(gap)*(p2<=48?1:.91):distance<18?Math.sign(gap)*.38:0;
  }
  if(tick>=nextAI&&b.busy<=tick&&b.stun<=tick&&distance<=46&&a.y<16){
-  const patterns:readonly Move[]=guardDrill()?['heavy','low-kick']:['heavy','low-kick','heavy','quick','low-kick'];
+  const patterns:readonly Move[]=clashDrill()?['quick']:guardDrill()?['heavy','low-kick']:['heavy','low-kick','heavy','quick','low-kick'];
   const move=patterns[rivalBeat++%patterns.length]!;
   rivalPlan={move,at:tick+Math.max(145,310-difficulty*40)};
   b.face=gap>=0?-1:1;
-  roundRead(move==='low-kick'?(guardDrill()?'Sweep · time low guard':'Rival sweep · jump'):(guardDrill()?'High · time guard':'Rival high · duck'),move==='low-kick'?'low':'high');
+  roundRead(clashDrill()?'Blade incoming · match with Blade Strike':move==='low-kick'?(guardDrill()?'Sweep · time low guard':'Rival sweep · jump'):(guardDrill()?'High · time guard':'Rival high · duck'),move==='low-kick'?'low':'high');
   return 0;
  }
  if(b.openUntil>tick||b.busy>tick)return 0;
@@ -842,6 +893,7 @@ function soloRival(gap:number,a:Body,b:Body){
 }
 function simulate(dt:number){
  const [a,b]=fighters;
+ if(updateBladeBind())return;
  const dir=localAxis();
  const gap=b.x-a.x;let rivalDir=0;
  if(mode==='match'){
@@ -865,6 +917,7 @@ function simulate(dt:number){
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
  masterFollow();
+ beginBladeBind(a,b);if(bladeBind)return;
  resolve(0);if(active&&!nextWaveAt)resolve(1);
  if(active&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
  if(combo&&tick>=comboEnd){combo=0;paint();}
@@ -909,7 +962,7 @@ function releaseStick(){
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -925,12 +978,12 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Ascendant Duel · no score or XP. At half health, the Master calls an Eclipse Surge.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Ascendant Duel · no score or XP. At half health, the Master calls an Eclipse Surge.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
@@ -982,6 +1035,11 @@ root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>{
 });
 const dashButton=root.querySelector<HTMLButtonElement>('[data-action=dash]')!;
 dashButton.hidden=!isArcadeCombat();
+const bladeButton=root.querySelector('[data-action=quick] span')!;
+function updateBladeLabel(){
+ bladeButton.textContent=mode==='online'?'Quick':bladeMode()?'Blade Strike':'High strike';
+}
+$<HTMLSelectElement>('#bossDrill').addEventListener('change',updateBladeLabel,{signal});
 $('#start').onclick=start;
 $('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
 $('#reset').onclick=()=>{
@@ -1016,7 +1074,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  $('#onlineDojo').hidden=mode!=='online';joystick.hidden=mode==='online';$('#rosterCard').hidden=mode==='online'||mode==='match';$('#practiceLab').hidden=mode!=='training';$('#chaosRecord').hidden=mode!=='chaos';if(mode==='chaos')recordLine();
  for(const kind of ['flight','low-strike','low-kick'])root.querySelector<HTMLButtonElement>('[data-action='+kind+']')!.hidden=mode==='online';
  for(const [kind,capt] of [['quick',mode==='online'?'Quick':'High strike'],['heavy',mode==='online'?'Heavy':'High kick']] as const){root.querySelector('[data-action='+kind+'] span')!.textContent=capt;}
- updateNames();
+ updateBladeLabel();updateNames();
  $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':ascendant()?'Unranked Master duel. Spend three points before fighting.': 'Fight a rival who can close distance and defend.';
  if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':ascendant()?'Ascendant Duel · prepare three skills':'Ready for the dojo');
 };
@@ -1116,7 +1174,7 @@ for(const button of guideActions)button.onclick=()=>{
  // The fight or a private room may have become active after the guide opened.
  if(guideLocked()){guideNotice.hidden=false;guideActions.forEach(b=>{b.disabled=true;});return;}
  const modes=$<HTMLSelectElement>('#mode'),school=button.dataset.guideSchool;
- if(button.hasAttribute('data-guide-drill')){guideSet(modes,'training');guideSet($<HTMLSelectElement>('#bossDrill'),'guard');guideGo($('#start'));return;}
+ if(button.dataset.guideDrill){guideSet(modes,'training');guideSet($<HTMLSelectElement>('#bossDrill'),button.dataset.guideDrill);guideGo($('#start'));return;}
  if(school){
   guideSet(modes,'training');guideSet($<HTMLSelectElement>('#discipline'),school);
   const tree=$<HTMLDetailsElement>('#disciplineBranch');tree.open=true;
