@@ -6,6 +6,7 @@ import { supabase } from '../../core/supabase/client';
 import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
+import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,type Discipline,type Branch,type SpellPulse,type DisciplineFx} from './samurai-disciplines';
 import {readArcadePad,type PadState} from './samurai-arcade-pad';
 import {PIXEL_ACTIONS,encodePixel,receivePixel,type PixelAction,type NetFrame} from './samurai-pixel-net';
 import type {PixelTransport} from './samurai-pixel-transport';
@@ -40,7 +41,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" data-action="low-kick" data-height="low"><span>Low kick</span><kbd>O · ×</kbd></button>
 </div>
 </div>
-<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special">Aura <kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
+<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
+<div id="disciplineBranch" class="rs-discipline-branch" hidden><strong id="disciplinePoints"></strong><button class="rs-btn" data-branch="force">Force</button><button class="rs-btn" data-branch="flow">Flow</button></div>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button></div>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
@@ -58,6 +60,11 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <label for="fightForm">Fantasy gear</label><select id="fightForm">${forms.map(v=>`<option>${v}</option>`).join('')}</select>
 <div class="rs-grid"><button id="saveFighter" class="rs-btn primary">Save fighter</button><button id="removeFighter" class="rs-btn" disabled>Remove</button></div><p id="forgeStatus" class="rs-log" role="status">96 editable fighter slots on this device.</p>
 </details></section>
+<section class="rs-card" id="disciplineLab" hidden><h2>Elemental Disciplines</h2>
+<label for="discipline">Choose before you fight</label><select id="discipline"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([key,value])=>`<option value="${key}">${value.label} · ${value.spell}</option>`).join('')}</select>
+<p id="disciplineTips" class="rs-log"></p>
+<button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button>
+</section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
@@ -102,6 +109,76 @@ function roundRead(label='',state=''){
 }
 const CHAOS_BEST='rb-samurai-chaos-best-wave';
 let wave=1,waveSeed=0,nextWaveAt=0,waveStats=chaosWave(1,0);
+let discipline:Discipline|'none'='none', affinity=freshAffinity(), nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0;
+type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnStarter:boolean};
+let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
+const canDiscipline=()=>mode==='training'||mode==='chaos';
+function updateDiscipline(){
+ const allowed=canDiscipline(),kit=allowed&&discipline!=='none'?disciplines[discipline]:null;
+ $('#disciplineLab').hidden=!allowed;
+ $('#disciplineBranch').hidden=!kit;
+ $<HTMLSelectElement>('#discipline').disabled=active;
+ $<HTMLButtonElement>('#fillAura').hidden=mode!=='training'||!kit;
+ $<HTMLButtonElement>('#fillAura').disabled=!active;
+ $('#powerCastLabel').textContent=kit?kit.spell:'Aura';
+ $('#disciplineTips').textContent=kit?kit.summary+' Charge Aura by landing hits. In Chaos, clear waves 3, 5, 8 and 12 to earn build points.':'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
+ $('#disciplinePoints').textContent=mode==='training'?'Practice tree':affinity.points+' skill '+(affinity.points===1?'point':'points')+' · this run';
+ for(const branch of ['force','flow'] as const){
+  const b=$<HTMLButtonElement>('[data-branch='+branch+']');
+  b.textContent=(kit?.[branch]??branch)+' '+affinity[branch]+'/2';
+  b.disabled=!kit||!active||affinity[branch]>=2||mode==='chaos'&&affinity.points<1;
+  const hint=branch==='force'?'Raises damage and strengthens offensive parts of the move.':'Reduces Aura cost and recovery and improves the utility effect.';
+  b.title=hint;b.setAttribute('aria-label',b.textContent+'. '+hint);
+ }
+}
+function resetDiscipline(){
+ nextSpell=braceUntil=parryUntil=phaseUntil=0;pulses=[];disciplineFx=[];
+}
+function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false){
+ disciplineFx.push({kind,x,y,at:tick,face,impact});
+ if(disciplineFx.length>6)disciplineFx.shift();
+}
+function castDiscipline(kind:Discipline){
+ const f=fighters[0],g=fighters[1],plan=spellPlan(kind,affinity);
+ if(tick<nextSpell){cue('Power recovering');return;}
+ if(energy1<plan.cost){cue('Build '+plan.cost+' Aura for '+disciplines[kind].spell);return;}
+ energy1-=plan.cost;nextSpell=tick+plan.cooldown;
+ f.busy=tick+plan.recovery;f.pose='special';f.face=g.x>=f.x?1:-1;
+ if(plan.step){f.slide=plan.step*f.face/.13;f.slideUntil=tick+130;}
+ if(plan.lift){f.airUntil=tick+plan.lift;f.y=Math.max(f.y,19);f.vy=0;}
+ if(plan.heal)p1=Math.min(100,p1+plan.heal);
+ if(plan.brace)braceUntil=tick+plan.brace;
+ if(plan.parry)parryUntil=tick+plan.parry;
+ if(plan.phase)phaseUntil=tick+plan.phase;
+ const target=clamp(g.x,f.x-122,f.x+122);
+ for(const pulse of plan.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnStarter:kind==='fire'});
+ powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
+ cue(disciplines[kind].spell);paint();
+}
+function resolvePowers(){
+ while(pulses.length&&pulses[0]!.at<=tick){
+  const evt=pulses.shift()!;
+  const f=fighters[0],g=fighters[1];
+  const origin=evt.target==='near'||evt.target==='forward'&&evt.kind!=='air'?f.x:evt.x;
+  const difference=g.x-origin;
+  const hit=evt.target==='burn'||(Math.abs(difference)<=evt.reach
+   && (evt.target!=='forward'&&evt.target!=='ground'||difference*evt.face>=0)
+   && (evt.target!=='ground'||g.y<=12)
+   && (evt.target!=='forward'||evt.kind==='air'||Math.abs(f.y-g.y)<=30));
+  powerFx(evt.kind,hit?g.x:origin+((evt.target==='forward'||evt.target==='ground')?evt.reach*evt.face*.65:0),FLOOR_FOR_FX-(hit?g.y:0),evt.face,hit);
+  if(!hit){cue(disciplines[evt.kind].spell+' missed');continue;}
+  const guarded=g.guard>tick&&evt.target!=='burn';
+  p2=Math.max(0,p2-(guarded?Math.ceil(evt.damage/3):evt.damage));
+  if(!guarded&&evt.target!=='burn'){
+   g.stun=Math.max(g.stun,tick+145);g.pending=null;g.queue=null;g.pose='hit';
+   g.x=clamp(g.x+evt.push*evt.face,16,ARENA_W-16);
+   if(evt.burnStarter)for(const lag of [260,520])pulses.push({...evt,at:tick+lag,target:'burn',damage:3+affinity.force,burnStarter:false});
+  }
+  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':disciplines[evt.kind].spell+' hit');
+  paint();
+  if(p2<=0){pulses=[];if(mode==='chaos')nextChaosWave();else void finish('win');return;}
+ }
+}
 type Impact={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
 let effects:Impact[]=[];
 function effect(x:number,y:number,power:number,kind:Impact['kind']){
@@ -109,7 +186,7 @@ function effect(x:number,y:number,power:number,kind:Impact['kind']){
 }
 function recordLine(){const n=readNumber(CHAOS_BEST);$('#chaosRecord').textContent=n?'Best here: wave '+n.toLocaleString():'Endless waves. Your record stays on this device.';}
 function loadWave(initial=false){
- waveStats=chaosWave(wave,waveSeed);
+ waveStats=chaosWave(wave,waveSeed);resetDiscipline();
  if(initial)fighters[0].x=120;
  else{fighters[0].x=110;fighters[0].y=0;fighters[0].vy=0;fighters[0].pending=null;fighters[0].stun=0;fighters[0].busy=tick+210;fighters[0].airUntil=0;}
  fighters[1]=body(257,-1,waveStats.profile);
@@ -124,7 +201,9 @@ function nextChaosWave(){
  if(nextWaveAt)return;
  nextWaveAt=tick+640;effect(fighters[1].x,FLOOR_FOR_FX,1.4,'wave');fighters[1].pose='hit';
  const heal=Math.min(waveStats.heal,100-p1);p1+=heal;combo=0;
- cue('Wave '+wave+' clear'+(heal?' · +'+heal+' health':''));
+ const learned=discipline!=='none'&&earnAffinity(affinity,wave);
+ if(learned)updateDiscipline();
+ cue('Wave '+wave+' clear'+(heal?' · +'+heal+' health':'')+(learned?' · +1 skill point':''));
  paint();
 }
 const FLOOR_FOR_FX=129;
@@ -261,13 +340,14 @@ const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
 function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
+ while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
   windKind:f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
   windProgress:f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
  })):fighters;
- draw(views,tick,reduced.matches,effects,mode==='chaos'?waveStats.stageIndex:0);
+ draw(views,tick,reduced.matches,effects,mode==='chaos'?waveStats.stageIndex:0,disciplineFx);
  const values={p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }
@@ -313,6 +393,7 @@ function command(side:0|1,kind:string){
   if(side===0)cue('Air step');return;
  }
  if(!isMove(kind))return;
+ if(kind==='special'&&side===0&&canDiscipline()&&discipline!=='none'){castDiscipline(discipline);return;}
  const energy=side===0?energy1:energy2;
  if(kind==='special'&&energy<60){if(side===0)cue('Land more hits to charge Aura');return;}
  if(kind==='special'){if(side===0)energy1=0;else energy2=0;paint();}
@@ -349,7 +430,11 @@ function resolve(side:0|1){
  if(move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8)){whiff('Low attack missed airborne target');return;}
  if((variant==='air-follow'&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){whiff('Out of range');return;}
- const blocked=g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked,amount=god?0:damage(move.damage,blocked);
+ if(side===1&&canDiscipline()&&discipline!=='none'){
+  if(tick<phaseUntil){cue('Night Slip · passed through');return;}
+  if(tick<parryUntil){parryUntil=0;powerFx('light',g.x,FLOOR_FOR_FX-g.y,g.face,true);cue('Dawn Guard · parried');return;}
+ }
+ const blocked=(side===1&&canDiscipline()&&tick<braceUntil)||g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked,amount=god?0:damage(move.damage,blocked);
  if(side===0){
   p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14));
   if(!isArcadeCombat()||!blocked&&!god){if(tick>=comboEnd)combo=0;combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
@@ -429,6 +514,7 @@ function simulate(dt:number){
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
  resolve(0);if(active&&!nextWaveAt)resolve(1);
+ if(active&&!nextWaveAt&&canDiscipline()&&pulses.length)resolvePowers();
  if(combo&&tick>=comboEnd){combo=0;paint();}
 }
 function frame(now:number){
@@ -464,6 +550,7 @@ function start(){
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
+ affinity=freshAffinity();resetDiscipline();updateDiscipline();
  root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
  $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
  clearInterval(clock);
@@ -474,7 +561,7 @@ function start(){
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
@@ -539,6 +626,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
+ resetDiscipline();updateDiscipline();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
  else{$<HTMLButtonElement>('#start').disabled=false;$<HTMLButtonElement>('#reset').disabled=false;}
  $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';
@@ -586,7 +674,17 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-perk]'))butt
  const hints={none:'Standard abilities.',burst:'Longer dash in Training.',flight:'Longer air time in Training.',focus:'Hits charge Aura faster in Training.'};
  $('#practiceHint').textContent=hints[perk]+' No scores or XP.';
 };
-updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
+$<HTMLSelectElement>('#discipline').onchange=e=>{
+ if(active||!canDiscipline())return;
+ const value=(e.target as HTMLSelectElement).value;
+ discipline=Object.hasOwn(disciplines,value)?value as Discipline:'none';affinity=freshAffinity();updateDiscipline();
+};
+$('#fillAura').onclick=()=>{if(active&&mode==='training'&&discipline!=='none'){energy1=100;paint();cue('Practice Aura ready');}};
+for(const branch of ['force','flow'] as const)$('[data-branch='+branch+']').onclick=()=>{
+ if(!active||!canDiscipline()||discipline==='none'||!spendAffinity(affinity,branch,mode==='training'))return;
+ updateDiscipline();cue(disciplines[discipline][branch]+' · Rank '+affinity[branch]);
+};
+updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
 (async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
 const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;

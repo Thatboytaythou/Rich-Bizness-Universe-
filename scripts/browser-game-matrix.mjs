@@ -284,21 +284,32 @@ try{
        try{
          await chaos.goto(origin+'/rich-samurais-son-ninja.html');
          await chaos.locator('#mode').selectOption('chaos');
+         await chaos.locator('#discipline').selectOption('earth');
          await chaos.clock.install();
          await chaos.clock.pauseAt(await chaos.evaluate(()=>Date.now()+200));
          await chaos.evaluate(()=>{Math.random=()=>.12;document.querySelector('#start').click();});
          const view=chaos.locator('#fightCanvas');
          assert.equal(await view.getAttribute('data-wave'),'1');
          assert.equal(await chaos.locator('#timer').textContent(),'W1');
-         for(let i=0;i<24&&Number(await view.getAttribute('data-wave'))<3;i++){
+         assert.ok(await chaos.locator('[data-branch=force]').isDisabled(),'Chaos starts without an unearned skill point');
+         for(let i=0;i<42&&Number(await view.getAttribute('data-wave'))<4;i++){
            await chaos.keyboard.down('d');await chaos.clock.runFor(i===0?1350:330);await chaos.keyboard.up('d');
            const p1=Number(await view.getAttribute('data-p1-x')),p2=Number(await view.getAttribute('data-p2-x'));
            if(p1>p2){await chaos.keyboard.down('a');await chaos.clock.runFor(210);await chaos.keyboard.up('a');}
            await chaos.keyboard.press('k');await chaos.clock.runFor(660);
          }
-         assert.ok(Number(await view.getAttribute('data-wave'))>=3,'Chaos advances multiple waves without ending');
+         assert.ok(Number(await view.getAttribute('data-wave'))>=4,'Chaos clears three waves without ending');
          assert.ok(await chaos.locator('#mapTitle').textContent().then(t=>t.includes('NEON ROOFTOP')),'Stage palette changes with wave');
          assert.equal(await chaos.locator('#app').getAttribute('data-gameplay-active'),'true');
+         assert.match(await chaos.locator('#disciplinePoints').textContent(),/^1 skill point/);
+         await chaos.evaluate(()=>document.querySelector('[data-branch=force]').click());
+         assert.match(await chaos.locator('[data-branch=force]').textContent(),/Aftershock 1\/2/);
+         assert.match(await chaos.locator('#disciplinePoints').textContent(),/^0 skill points/);
+         assert.ok(await chaos.locator('[data-branch=flow]').isDisabled(),'A spent skill point cannot be reused');
+         await chaos.evaluate(()=>document.querySelector('#reset').click());
+         assert.match(await chaos.locator('[data-branch=force]').textContent(),/Aftershock 0\/2/);
+         assert.ok(await chaos.locator('[data-branch=force]').isDisabled(),'Rank does not carry into a new run');
+         console.log('Samurai Chaos Tree PASS: an earned point unlocks a branch and resets with the run.');
          assert.equal(await chaos.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Chaos leaves ranked records untouched');
        }finally{await chaos.close();}
 
@@ -464,6 +475,45 @@ try{
        assert.equal(await duel.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'),'94');
        console.log('Samurai Solo Counter PASS: readable high, thumbstick duck, whiff opening and touch punish.');
      }finally{await duel.close();}
+     const powers=await ctx.newPage();
+     try{
+       await powers.goto(origin+'/rich-samurais-son-ninja.html');
+       const rankedBefore=await powers.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
+       const evidence=[
+        ['earth','Faultline',83],['water','Undertow',88],['air','Skybreak',87],['fire','Cinder Rush',78],
+        ['light','Dawn Guard',88],['dark','Night Slip',84],['necromancer','Grave Echo',76],['summoner','Spirit Pact',82],
+       ];
+       for(const [key,name,target] of evidence){
+        await powers.goto(origin+'/rich-samurais-son-ninja.html');
+        await powers.locator('#mode').selectOption('training');
+        await powers.locator('#sparring').uncheck();
+        await powers.locator('#discipline').selectOption(key);
+        await powers.clock.install();await powers.clock.pauseAt(await powers.evaluate(()=>Date.now()+240));
+        await powers.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();document.querySelector('#start').click();document.querySelector('#fillAura').click();});
+        assert.equal(await powers.locator('#powerCastLabel').textContent(),name);
+        assert.ok(await powers.locator('#discipline').isDisabled(),'School is locked during combat');
+        await powers.keyboard.down('d');await powers.clock.runFor(1430);await powers.keyboard.up('d');
+        const life=powers.getByRole('meter',{name:'Rival health'});
+        assert.equal(await life.getAttribute('aria-valuenow'),'100');
+        await powers.evaluate(()=>window.scrollTo(0,0));
+        const cast=await powers.locator('[data-action=special]').boundingBox();assert.ok(cast);
+        await powers.touchscreen.tap(cast.x+cast.width/2,cast.y+cast.height/2);
+        const powerCue=powers.locator('#fightCue');
+        assert.equal(await powerCue.textContent(),name);
+        if(key==='necromancer'){
+         await powers.clock.runFor(280);assert.equal(await life.getAttribute('aria-valuenow'),'100','Revenant waits before striking its mark');
+         await powers.clock.runFor(310);
+        }else await powers.clock.runFor(key==='fire'||key==='summoner'?960:390);
+        assert.equal(Number(await life.getAttribute('aria-valuenow')),target,key+' uses its own cast, damage and pulse count');
+        if(key==='summoner'){
+         await powers.evaluate(()=>document.querySelector('[data-branch=flow]').click());
+         assert.match(await powers.locator('[data-branch=flow]').textContent(),/1\/2/);
+         assert.equal(await powers.locator('#disciplinePoints').textContent(),'Practice tree');
+        }
+        assert.equal(await powers.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Power practice grants no ranked score');
+       }
+       console.log('Samurai Elemental Disciplines PASS: eight touch casts, delayed revenant, fire embers, companion pulses and practice tree.');
+     }finally{await powers.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){

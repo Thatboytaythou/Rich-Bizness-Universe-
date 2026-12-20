@@ -1,3 +1,4 @@
+import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
 import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
 import {palettes} from './samurai-pixel-roster';
 type View=FighterView;
@@ -80,10 +81,11 @@ export function pixelStage(canvas:HTMLCanvasElement){
  }
  type Effect={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
  const filters=['#0000','#4c8cff4d','#9e347744'];
- return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly Effect[]=[],map=0)=>{
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly Effect[]=[],map=0,disciplines:readonly DisciplineFx[]=[])=>{
   c.imageSmoothingEnabled=false;c.drawImage(backdrop,0,0);
   if(map>0){c.fillStyle=filters[map]??filters[0]!;c.fillRect(0,0,ARENA_W,FLOOR);}
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
+  for(const fx of disciplines)drawDisciplineFx(c,fx,t,reduced);
   for(const fx of effects){
    const age=t-fx.start;if(age<0||age>=420)continue;
    const f=age/420,spread=(reduced?7:7+f*33)*fx.power;
