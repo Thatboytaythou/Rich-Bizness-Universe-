@@ -413,6 +413,14 @@ try{
    if(game.slug==='smoke-room-cards'){
      const mini=p.locator('#rb-omni-mini'),stand=p.locator('#stand'),deal=p.locator('#deal');
      const active=()=>p.locator('#app').getAttribute('data-gameplay-active');
+     await p.evaluate(()=>{
+       const save=Storage.prototype.setItem;
+       window.__smokeSettlements=0;
+       Storage.prototype.setItem=function(key,value){
+         if(this===localStorage&&key==='rb-smoke-room-cards')window.__smokeSettlements++;
+         return save.call(this,key,value);
+       };
+     });
      const forceHand=async natural=>{
        // Override only the next offline fixture deal, never production randomness.
        // Fisher–Yates: swap the last slot with the clubs Ace for A+Q, or
@@ -442,12 +450,30 @@ try{
      assert.equal(await active(),'true');
      await mini.waitFor({state:'hidden',timeout:3500});
      assert.equal(await stand.isEnabled(),true);
+     assert.equal(await deal.isVisible(),false,'Deal must not replace an active hand');
+     assert.equal(await p.locator('#difficulty').isEnabled(),false,'Round difficulty must stay fixed');
+     assert.equal(await p.locator('#dealerHand [aria-label="Face-down card"]').count(),1);
      await stand.click({timeout:5000});
      assert.equal(await active(),'false','Stand must settle the ordinary hand');
      assert.equal(await p.locator('#dealerScore').textContent(),'20');
      assert.equal(await stand.isEnabled(),false);
      await mini.waitFor({state:'visible',timeout:3500});
-     console.log('Smoke Room Cards PASS: natural 21 auto-settlement and ordinary Stand both restore Mini Omni.');
+     assert.equal(await deal.innerText(),'Next hand');
+     assert.match(await p.locator('#roundTitle').innerText(),/Push/);
+     await forceHand(false);
+     await p.locator('#hit').click();
+     assert.equal(await active(),'false','Bust must settle immediately');
+     assert.equal(await p.locator('#playerHand [role=img]').count(),3);
+     assert.equal(await p.locator('#roundTitle').innerText(),'You busted');
+     assert.equal(await p.locator('#pot').innerText(),'100');
+     await forceHand(false);
+     await p.locator('#double').click();
+     assert.equal(await p.locator('#playerHand [role=img]').count(),3,'Double draws exactly one card');
+     assert.equal(await p.locator('#double').isEnabled(),false,'Completed rounds cannot draw again');
+     await p.locator('#double').dispatchEvent('click');
+     assert.equal(await p.evaluate(()=>window.__smokeSettlements),4,'Each finished hand must save only once');
+     await mini.waitFor({state:'visible',timeout:3500});
+     console.log('Smoke Room Cards PASS: natural, tie, bust, double, replay and Mini Omni.');
    }
    if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
      const press=async selector=>p.locator(selector).click({timeout:5000});
