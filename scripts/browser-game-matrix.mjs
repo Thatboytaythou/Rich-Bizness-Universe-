@@ -3,6 +3,7 @@ import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
 import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
 import {testSamuraiTouchStick} from './browser-samurai-touch-stick.mjs';
+import {testRunnerCompactControls} from './browser-runner-compact-controls.mjs';
 import './test-samurai-touch-stick.mjs';
 import './test-samurai-disciplines.mjs';
 import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
@@ -180,6 +181,7 @@ try{
        await p.evaluate(()=>document.querySelector('#end').click());
        await p.clock.resume();
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       await testRunnerCompactControls(ctx,origin);
        console.log('Money Road Runner PASS: compact controls, swipe ownership, jump, slide, scoring, pause and crash replay.');
      }else{
        assert.equal(await p.locator('#xp').isVisible(),false);

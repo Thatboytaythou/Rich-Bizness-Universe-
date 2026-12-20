@@ -55,4 +55,9 @@ body[data-page="money-road-runner"]{margin:0;background:#08100d}
 .mrr-board b{color:var(--gold)}
 @media(max-width:730px){.mrr-grid{grid-template-columns:1fr}.mrr-stage canvas{height:clamp(215px,49svh,530px)}}
 @media(max-height:650px) and (max-width:730px) and (orientation:portrait){.mrr-stage canvas{height:clamp(200px,37svh,238px)}}
+/* Give compact phones room for both rows even after the end-of-run
+   summary wraps. Shrink the scene, not the touch targets. */
+@media(max-height:600px) and (max-width:420px) and (orientation:portrait){
+ .mrr-stage canvas{height:clamp(152px,33svh,195px)}
+}
 @media(max-height:530px) and (orientation:landscape){.mrr-stage canvas{height:max(165px,calc(100svh - 210px))}}

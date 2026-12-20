@@ -4,6 +4,9 @@ export async function testSamuraiTouchStick(ctx, origin) {
  try {
   await page.goto(origin+'/rich-samurais-son-ninja.html');
   await page.locator('#mode').selectOption('training');
+  // A pursuing rival can physically push P1 after the pointer is already
+  // released. Isolate the input check with the supported stationary dummy.
+  await page.locator('#sparring').uncheck();
   await page.clock.install();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+220));
   await page.evaluate(()=>{document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#start').click();});
@@ -23,16 +26,40 @@ export async function testSamuraiTouchStick(ctx, origin) {
   assert.ok((await x())>start+10 && (await y())===0,'Horizontal diagonal moves without jumping or crouching');
   await touch('touchStart',[at(.91,.74),hit]);await page.clock.runFor(48);
   assert.equal(await pose(),'wind','Second thumb attacks while first owns the stick');
-  await touch('touchCancel');await page.clock.runFor(380);
+  const position2=()=>board.getAttribute('data-p2-x');
+  const dummy=await position2();
+  const knobReleased=()=>page.locator('#stick').evaluate(el=>!el.style.getPropertyValue('--dx')&&!el.style.getPropertyValue('--dy'));
+  assert.equal(await knobReleased(),false,'Active steering deflects the knob');
+  await touch('touchCancel');
+  assert.equal(await knobReleased(),true,'Cancel returns the knob immediately, before advancing a frame');
+  await page.clock.runFor(380);
   const stopped=await x();await page.clock.runFor(144);
+  assert.equal(await position2(),dummy,'The rival stays still for the input isolation');
   assert.equal(await x(),stopped,'Touch cancel releases movement');
   await touch('touchStart',[at(.52,.88)]);await page.clock.runFor(48);
   assert.equal(await pose(),'crouch','A new downward touch crouches normally after cancellation');
-  await touch('touchEnd');await page.clock.runFor(40);
+  await touch('touchEnd');
+  assert.equal(await knobReleased(),true,'Pointer release also centers the knob');
+  await page.clock.runFor(40);
   assert.notEqual(await pose(),'crouch');
   await touch('touchStart',[at(.52,.12)]);await page.clock.runFor(100);
   assert.ok((await y())>0,'Upward touch jumps');
   await touch('touchEnd');
-  console.log('Samurai Touch Stick Browser PASS: diagonal, two-thumb attack, canceled movement, crouch and jump.');
+  const faceCue=()=>page.locator('#fightCue').textContent();
+  const reset=async()=>{await page.locator('#reset').tap();await page.clock.runFor(48);};
+  for(const [action,expected] of [
+   ['quick','High strike startup'],['heavy','High kick startup'],['low-strike','Low strike startup'],
+   ['low-kick','Sweep kick startup'],['guard','High guard'],['special','Land more hits to charge Aura'],['flight','Air step']
+  ]){
+   await reset();
+   await page.locator('[data-action='+action+']').tap();
+   assert.equal(await faceCue(),expected,action+' must dispatch its own touch action');
+  }
+  await reset();
+  const beforeDash=await x();
+  await page.locator('[data-action=dash]').tap();
+  await page.clock.runFor(80);
+  assert.ok((await x())>beforeDash+8,'Dash button moves the fighter instead of only animating');
+  console.log('Samurai Touch Stick Browser PASS: two-thumb input, cancel, release, crouch, jump, four attacks, guard, Aura, flight, dash and reset.');
  } finally { await page.close(); }
 }
