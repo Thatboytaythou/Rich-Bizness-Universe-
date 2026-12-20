@@ -1,5 +1,5 @@
 import {palettes,type FighterProfile} from './samurai-pixel-roster';
-type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile};
+type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile;windProgress?:number;movingAttack?:boolean;reverseDash?:boolean};
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
  const c=canvas.getContext('2d',{alpha:false})!;
@@ -30,7 +30,8 @@ export function pixelStage(canvas:HTMLCanvasElement){
   const bob=!reduced&&f.pose==='walk'?Math.floor(t/75)%2:0;
   const rect=(x0:number,y0:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x0,y0,w,h)};
   c.fillStyle='#060f19a0';c.beginPath();c.ellipse(x,FLOOR+1,13-f.y*.07,3,0,0,Math.PI*2);c.fill();
-  c.save();c.translate(x,y-bob);c.scale(f.face,['crouch','guard-low','low-strike','low-kick'].includes(f.pose)?.72:1);
+  const lean=reduced?0:f.pose==='dash'?(f.reverseDash?-3:4):f.pose==='wind'?Math.round((f.windProgress??0)*-3)+(f.movingAttack?4:0):0;
+  c.save();c.translate(x+lean*f.face,y-bob);c.scale(f.face,['crouch','guard-low','low-strike','low-kick'].includes(f.pose)?.72:1);
   rect(-8,-23,15,19,'#111e2b');rect(-6,-24,12,14,deep);rect(-6,-21,11,4,vivid);
   rect(-7,-13,13,4,'#e7bf8f');rect(-7,-9,5,6+bob,deep);rect(3,-9,5,8-bob,deep);
   rect(-8,-3+bob,6,3,'#12172a');rect(4,-2-bob,7,2,'#12172a');
@@ -41,9 +42,13 @@ export function pixelStage(canvas:HTMLCanvasElement){
   }else if(f.pose==='guard'||f.pose==='guard-low'){
    rect(8,-30,4,22,vivid);rect(12,-27,3,15,'#e7f9ff');
   }else if(f.pose==='wind'){
-   rect(6,-24,9,6,vivid);rect(11,-30,8,2,'#fff3c9');rect(15,-34,2,10,'#fff3c9');
+   const tuck=Math.round((f.windProgress??0)*5);
+   rect(6-tuck,-24,9,6,vivid);rect(11-tuck,-30,8,2,'#fff3c9');rect(15-tuck,-34,2,10,'#fff3c9');
+   if(f.movingAttack&&!reduced){rect(-18,-10,10,2,deep);rect(-25,-5,14,1,vivid);}
   }else if(f.pose==='dash'){
-   rect(-17,-20,12,2,vivid);rect(-22,-16,14,2,deep);rect(4,-20,9,5,deep);
+   const trail=f.reverseDash?11:-22;
+   if(!reduced){rect(trail,-20,14,2,vivid);rect(trail-3,-16,17,2,deep);rect(trail-4,-6,12,1,vivid);}
+   rect(4,-20,9,5,deep);
   }else if(f.pose==='heavy'||f.pose==='low-kick'){
    const high=f.pose==='heavy',lane=high?-24:-8;
    rect(3,lane,22,5,deep);rect(24,lane,7,5,vivid);rect(31,lane-1,4,2,'#fff4cd');
