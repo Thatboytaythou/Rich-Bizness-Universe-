@@ -150,3 +150,6 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-guide-grid strong,.rs-guide-grid small{display:block}
 .rs-guide-grid small{color:#bbcfe0;font-weight:600}
 @media(max-width:560px){.rs-head-tools .rs-status{display:none}}
+
+.rs-round-read[data-read="rival-feint"]{color:#ffedcf;border-color:#f0ac81}
+.rs-round-read[data-read="rival-punish"]{color:#ffdeda;border-color:#fc8c83}

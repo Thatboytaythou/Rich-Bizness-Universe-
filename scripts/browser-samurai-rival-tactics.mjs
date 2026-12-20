@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+export async function testSamuraiRivalTactics(ctx,origin) {
+ const p=await ctx.newPage();
+ try{
+  await p.goto(origin+'/rich-samurais-son-ninja.html');
+  const sel=p.locator('#difficulty'),mode=p.locator('#mode'),board=p.locator('#fightCanvas'),read=p.locator('#roundRead');
+  const cue=p.locator('#fightCue'),state=()=>read.getAttribute('data-read'),pose=()=>board.getAttribute('data-p2-pose');
+  const hp=()=>p.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow');
+  const gap=async()=>Math.abs(Number(await board.getAttribute('data-p1-x'))-Number(await board.getAttribute('data-p2-x')));
+  await mode.selectOption('training');
+  assert.ok(await sel.locator('option[value="4"]').isDisabled(),'Master AI cannot leak into training');
+  await mode.selectOption('solo');await sel.selectOption('4');
+  await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
+  const step=p.clock.runFor.bind(p.clock);
+  async function until(readValue,expected,ms) {
+   for(let t=0;t<ms;t+=16){if(await readValue()===expected)return;await step(16);}
+   assert.equal(await readValue(),expected,'timing: '+(await cue.textContent())+' '+(await read.textContent()));
+  }
+  const tap=async(key)=>{
+   const b=await p.locator('[data-action='+key+']').boundingBox();assert.ok(b);
+   await p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+  };
+  async function begin(){
+   await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
+   await step(48);
+  }
+  await begin();
+  await until(state,'rival-feint',3200);
+  assert.equal(await hp(),'100','A feint cannot damage before turning into an actual strike');
+  await until(state,'low',320);
+  assert.match(await read.textContent(),/Feint! Sweep/);
+  await until(pose,'wind',320);
+  await step(112);
+  const stick=await p.locator('#stick').boundingBox();assert.ok(stick);
+  const cd=await ctx.newCDPSession(p);
+  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width*.5,y:stick.y+stick.height*.12}]});
+  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await until(state,'punish',290);
+  assert.equal(await hp(),'100','A properly timed touch jump evades the actual sweep');
+  assert.match(await read.textContent(),/counter/);
+  await begin();
+  await p.keyboard.down('d');
+  for(let t=0;t<800&&(await gap())>44;t+=16)await step(16);
+  await p.keyboard.up('d');
+  assert.ok((await gap())>38 && (await gap())<=44,'Whiff test uses a genuinely out-of-range strike');
+  await tap('quick');await until(()=>cue.textContent(),'Out of range',144);
+  await until(state,'rival-punish',330);
+  assert.match(await read.textContent(),/Missed swing/);
+  assert.equal(await hp(),'100','A punish is telegraphed before dealing damage');
+  await until(pose,'wind',350);
+  for(let i=0;i<22&&(await hp())==='100';i++)await step(16);
+  assert.ok(Number(await hp())<100,'A real punish lands if the player does not react');
+  console.log('Samurai Rival Tactics Browser PASS: feint into swept lane, touch dodge and real whiff punish.');
+ }finally{await p.close();}
+}

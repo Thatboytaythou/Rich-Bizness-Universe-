@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {chooseMasterRead,revealMasterFeint,masterRecovery} from '../apps/web/src/pages/games/samurai-rival-tactics.ts';
+const snap={gap:24,opponentHeight:0,opponentWhiffed:false,beat:0,rage:false};
+assert.equal(chooseMasterRead(snap).intent,'feint');
+assert.equal(revealMasterFeint(false).move,'low-kick');
+assert.equal(revealMasterFeint(false).state,'low');
+assert.ok(revealMasterFeint(false).delay>=140);
+assert.equal(chooseMasterRead({...snap,beat:1}).move,'quick');
+assert.equal(chooseMasterRead({...snap,beat:2}).move,'low-strike');
+assert.equal(chooseMasterRead({...snap,opponentWhiffed:true}).intent,'punish');
+assert.equal(chooseMasterRead({...snap,opponentWhiffed:true,gap:39}).move,'heavy');
+assert.equal(chooseMasterRead({...snap,opponentWhiffed:true,gap:54}),null);
+assert.equal(chooseMasterRead({...snap,opponentHeight:25}),null);
+assert.equal(chooseMasterRead({...snap,opponentHeight:16}).move,'heavy');
+assert.ok(masterRecovery(true)<masterRecovery(false));
+assert.ok(chooseMasterRead({...snap,beat:3,rage:true}).delay<chooseMasterRead({...snap,beat:3}).delay);
+console.log('Samurai Rival Tactics Rules PASS: reads, feints, punish reach limits and faster last stand.');

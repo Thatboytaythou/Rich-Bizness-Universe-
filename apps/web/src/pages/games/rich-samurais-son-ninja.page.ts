@@ -1,3 +1,4 @@
+import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, type MasterIntent} from './samurai-rival-tactics';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_AURA, isPerfectGuard, takeGuardCounter} from './samurai-perfect-guard';
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
@@ -38,7 +39,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <div class="rs-guide-grid">${Object.entries(disciplines).map(([id,school])=>`<button class="rs-btn" data-guide-school="${id}"><strong>${school.label}</strong><small>${school.spell}</small></button>`).join('')}</div></section>
  <section class="rs-guide-block" aria-labelledby="samuraiGuideModes"><h3 id="samuraiGuideModes">Fight modes</h3>
  <div class="rs-guide-grid">
-  <button class="rs-btn" data-guide-mode="solo"><strong>Solo</strong><small>Pixel Arena · classic Aura</small></button>
+  <button class="rs-btn" data-guide-mode="solo"><strong>Solo</strong><small>Pixel Arena · Master adds feints and counters</small></button>
   <button class="rs-btn" data-guide-mode="local"><strong>Same-device Versus</strong><small>Two players · classic Aura</small></button>
   <button class="rs-btn" data-guide-mode="training"><strong>Training</strong><small>Practice skills and boss attacks</small></button>
   <button class="rs-btn" data-guide-mode="chaos"><strong>Chaos Run</strong><small>Endless waves · earn points</small></button>
@@ -80,7 +81,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
-<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option></select>
+<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option></select>
 <details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
@@ -139,7 +140,9 @@ let tick=0,last=0,nextAI=0,comboEnd=0;
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
 const perfectGuardMode=()=>mode==='solo'||guardDrill();
-let rivalPlan:{move:Move;at:number}|null=null;
+let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
+let playerWhiffUntil=0;
+const masterRival=()=>mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
 function roundRead(label='',state=''){
  const el=$('#roundRead');
  if(el.textContent!==label)el.textContent=label;
@@ -561,8 +564,9 @@ function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
-  windKind:boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
-  windProgress:boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
+  pose:masterRival()&&!reduced.matches&&rivalPlan?.intent==='feint'&&f===fighters[1]?'wind':f.pose,
+  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
+  windProgress:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?clamp((tick-(rivalPlan.since??tick))/Math.max(1,rivalPlan.at-(rivalPlan.since??tick)),0,1):boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
  })):fighters;
@@ -640,6 +644,9 @@ function resolve(side:0|1){
   if(mode==='solo'&&side===1){
    f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead('Rival open · counter now','punish');
    nextAI=Math.max(nextAI,f.openUntil+140);
+  }
+  if(side===0&&masterRival()&&f.y<12&&Math.abs(g.x-f.x)<=44){
+   playerWhiffUntil=tick+330;nextAI=Math.min(nextAI,tick+65);
   }
   if(side===0||label!=='Out of range')cue(label);
  };
@@ -721,11 +728,28 @@ function soloRival(gap:number,a:Body,b:Body){
   if(b.stun>tick){
    rivalPlan=null;roundRead();nextAI=tick+550;
   }else if(tick>=rivalPlan.at){
+   if(masterRival()&&rivalPlan.intent==='feint'){
+    const reveal=revealMasterFeint(p2<=48);
+    rivalPlan={move:reveal.move,at:tick+reveal.delay,intent:reveal.intent,since:tick};
+    roundRead(reveal.label,reveal.state);return 0;
+   }
    const move=rivalPlan.move;
    rivalPlan=null;roundRead();command(1,move);
-   nextAI=tick+Math.max(670,1160-difficulty*115);
+   nextAI=tick+(masterRival()?masterRecovery(p2<=48):Math.max(670,1160-difficulty*115));
   }
   return 0;
+ }
+ if(masterRival()){
+  if(b.busy>tick||b.stun>tick||b.openUntil>tick)return 0;
+  if(tick>=nextAI){
+   const read=chooseMasterRead({gap:distance,opponentHeight:a.y,opponentWhiffed:playerWhiffUntil>tick,beat:rivalBeat,rage:p2<=48});
+   if(read){
+    rivalBeat++;playerWhiffUntil=0;
+    rivalPlan={move:read.move,at:tick+read.delay,intent:read.intent,since:tick};
+    b.face=gap>=0?-1:1;roundRead(read.label,read.state);return 0;
+   }
+  }
+  return distance>22?-Math.sign(gap)*(p2<=48?1:.91):distance<18?Math.sign(gap)*.38:0;
  }
  if(tick>=nextAI&&b.busy<=tick&&b.stun<=tick&&distance<=46&&a.y<16){
   const patterns:readonly Move[]=guardDrill()?['heavy','low-kick']:['heavy','low-kick','heavy','quick','low-kick'];
@@ -805,7 +829,7 @@ function releaseStick(){
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -897,6 +921,9 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
+ const difficultyChoice=$<HTMLSelectElement>('#difficulty');
+ const masterChoice=difficultyChoice.querySelector<HTMLOptionElement>('option[value="4"]')!;masterChoice.disabled=mode!=='solo';
+ if(masterChoice.disabled&&difficulty===MASTER_RIVAL_DIFFICULTY){difficulty=2;difficultyChoice.value='2';}
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
  chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;if(mode==='rush')resetRushBuild();resetDiscipline();updateDiscipline();pendingRelic=0;relicFrameAsleep=false;updateRelics();paintRush();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
@@ -909,7 +936,13 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':'Fight a rival who can close distance and defend.';
  if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':'Ready for the dojo');
 };
-($<HTMLSelectElement>('#difficulty')).onchange=e=>difficulty=Number((e.target as HTMLSelectElement).value);
+($<HTMLSelectElement>('#difficulty')).onchange=e=>{
+ const select=e.target as HTMLSelectElement;
+ const value=Number(select.value);difficulty=value===MASTER_RIVAL_DIFFICULTY&&mode!=='solo'?2:value;
+ select.value=String(difficulty);
+ if(masterRival())$('#modeHint').textContent='Master reacts to missed swings, feints into sweeps and attacks sooner below half health.';
+ else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
+};
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
