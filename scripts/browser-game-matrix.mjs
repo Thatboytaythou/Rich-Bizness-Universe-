@@ -24,7 +24,7 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
-   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
+   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown','dj-radio-run'].includes(game.slug)){
     await p.clock.install();
    }
    if(game.slug==='market-flip')await p.addInitScript(()=>{
@@ -254,13 +254,54 @@ try{
      await p.locator('[data-lane="1"]').tap();
      assert.match(await p.locator('#log').textContent(),/MISS|HIT|DROP/,'touch pad input reached the game');
      await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
-     const before=await p.locator('#score').textContent();await p.locator('[data-lane="0"]').tap();assert.equal(await p.locator('#score').textContent(),before);
+     const before=await p.locator('#score').textContent();
+     const pausedPad=await p.locator('[data-lane="0"]').boundingBox();
+     assert.ok(pausedPad);
+     await p.touchscreen.tap(pausedPad.x+pausedPad.width/2,pausedPad.y+pausedPad.height/2);
+     assert.equal(await p.locator('#score').textContent(),before);
      assert.equal(await paintDelta(),0,'DJ must skip repainting while paused');
      await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      await p.locator('#reset').click();assert.equal(await p.locator('#lives').textContent(),'3');assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      await p.locator('#end').click();await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
-     console.log('DJ Radio Run actual start, pause, resume, reset and end navigation PASS');
+     const allInside=()=>p.evaluate(()=>Array.from(document.querySelectorAll('#start,#pause,#reset,#end,[data-lane]')).every(el=>{
+       const b=el.getBoundingClientRect();
+       return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;
+     }));
+     assert.equal(await allInside(),true,'DJ pads and transport must fit the first phone screen');
+     await p.setViewportSize({width:320,height:568});
+     assert.equal(await allInside(),true,'DJ pads and transport must also fit a compact phone');
+     await p.setViewportSize({width:390,height:844});
+     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     // Use an isolated fixed lane to test actual timing and physical touch input.
+     await p.clock.pauseAt(await p.evaluate(()=>Date.now()+500));
+     await p.evaluate(()=>{Math.random=()=>0;document.querySelector('#start').click();});
+     const lane=await p.locator('[data-lane="0"]').boundingBox();
+     assert.ok(lane);
+     const tapLane=()=>p.touchscreen.tap(lane.x+lane.width/2,lane.y+lane.height/2);
+     await p.clock.runFor(900);
+     await tapLane();
+     assert.match(await p.locator('#timingHint').textContent(),/Too early/);
+     assert.equal(await p.locator('#score').textContent(),'0');
+     await p.clock.runFor(1050);
+     await tapLane();
+     assert.equal(await p.locator('#judgmentLabel').textContent(),'Perfect drop!');
+     assert.equal(await p.locator('#combo').textContent(),'1','One physical touch must count once');
+     assert.ok(Number(await p.locator('#score').textContent())>=225);
+     await p.clock.runFor(620);
+     await p.keyboard.press('Shift+A');
+     assert.equal(await p.locator('#combo').textContent(),'2','Keyboard and touch score on the same timing model');
+     await p.clock.runFor(2250);
+     assert.equal(await p.locator('#lives').textContent(),'0','Passed notes exhaust lives');
+     assert.equal(await p.locator('#judgmentLabel').textContent(),'Out of lives');
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+     await p.evaluate(()=>document.querySelector('#start').click());
+     assert.equal(await p.locator('#lives').textContent(),'3','Play again restores lives');
+     assert.equal(await p.locator('#score').textContent(),'0','Play again starts a fresh score');
+     await p.evaluate(()=>document.querySelector('#end').click());
+     await p.clock.resume();
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+     console.log('DJ Radio Run PASS: phone controls, real timing, single-touch, keyboard, pause, failure, replay and Mini Omni.');
    }
    if(game.slug==='avatar-free-roam'){
      await p.locator('#historicalSave summary').click();
