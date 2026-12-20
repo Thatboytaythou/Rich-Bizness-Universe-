@@ -24,7 +24,7 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
-   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown','dj-radio-run'].includes(game.slug)){
+   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown','dj-radio-run','money-road-runner'].includes(game.slug)){
     await p.clock.install();
    }
    if(game.slug==='market-flip')await p.addInitScript(()=>{
@@ -98,7 +98,66 @@ try{
        await p.locator('#pause').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
        await p.locator('#end').click();
        await p.locator('#rb-omni-mini').waitFor({state:'visible'});
-       console.log('Money Road Runner actual touch, room-input isolation, pause, resume and end PASS');
+       await p.setViewportSize({width:320,height:568});
+       await p.evaluate(()=>window.scrollTo(0,0));
+       assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.mrr-mobile button,.mrr-transport button')].every(el=>{
+         const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;
+       })),'Runner controls must fit the opening compact phone screen');
+       await p.setViewportSize({width:390,height:844});
+       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+       const cdp=await ctx.newCDPSession(p);
+       const box=await canvas.boundingBox();assert.ok(box);
+       const x=box.x+box.width*.5,y=box.y+box.height*.44;
+       const swipe=(type,dx=0,dy=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x:x+dx,y:y+dy}]});
+       await p.clock.pauseAt(await p.evaluate(()=>Date.now()+500));
+       await p.evaluate(()=>{Math.random=()=>.99;document.querySelector('#start').click()});
+       await swipe('touchStart');
+       await swipe('touchMove',28);
+       assert.equal(await canvas.getAttribute('data-lane'),'2','Runner should act before finger release');
+       await swipe('touchEnd');
+       await swipe('touchStart');
+       await swipe('touchMove',-34);
+       assert.equal(await canvas.getAttribute('data-lane'),'1');
+       await swipe('touchMove',-70);
+       await swipe('touchEnd');
+       assert.equal(await canvas.getAttribute('data-lane'),'1','One long swipe changes only one lane');
+       await swipe('touchStart');
+       await swipe('touchMove',10,7);
+       await swipe('touchCancel');
+       assert.equal(await canvas.getAttribute('data-lane'),'1','A short cancelled gesture must not steer');
+       await swipe('touchStart');
+       await swipe('touchMove',33);
+       await swipe('touchEnd');
+       await p.clock.runFor(930);
+       assert.equal(await p.locator('#roadCallout').getAttribute('data-cue'),'jump');
+       await swipe('touchStart');
+       await swipe('touchMove',0,-34);
+       await swipe('touchEnd');
+       assert.equal(await canvas.getAttribute('data-posture'),'jump');
+       await p.clock.runFor(200);
+       assert.equal(await p.locator('#roadCallout').getAttribute('data-cue'),'dodge','Jump clears traffic');
+       assert.equal(await p.locator('#lives').getAttribute('aria-label'),'3 lives');
+       assert.ok(Number((await p.locator('#score').textContent()).replaceAll(',',''))>0);
+       await p.evaluate(()=>document.querySelector('#end').click());
+       await p.clock.runFor(50);
+       await p.evaluate(()=>{Math.random=()=>.75;document.querySelector('#start').click()});
+       await swipe('touchStart');await swipe('touchMove',34);await swipe('touchEnd');
+       await p.clock.runFor(930);
+       assert.equal(await p.locator('#roadCallout').getAttribute('data-cue'),'slide');
+       await swipe('touchStart');await swipe('touchMove',0,34);await swipe('touchEnd');
+       await p.clock.runFor(200);
+       assert.equal(await p.locator('#roadCallout').getAttribute('data-cue'),'dodge','Slide clears a low barrier');
+       for(let i=0;i<4&&await p.locator('#app').getAttribute('data-gameplay-active')==='true';i++)await p.clock.runFor(1700);
+       assert.equal(await p.locator('#lives').getAttribute('aria-label'),'0 lives');
+       assert.equal(await p.locator('#roadCallout').getAttribute('data-cue'),'crash');
+       await p.evaluate(()=>document.querySelector('#start').click());
+       assert.equal(await p.locator('#lives').getAttribute('aria-label'),'3 lives','Run again restores lives');
+       assert.equal(await canvas.getAttribute('data-lane'),'1','Replay restores the center lane');
+       assert.equal(await p.locator('#score').textContent(),'0','Replay starts with zero score');
+       await p.evaluate(()=>document.querySelector('#end').click());
+       await p.clock.resume();
+       await p.locator('#rb-omni-mini').waitFor({state:'visible'});
+       console.log('Money Road Runner PASS: compact controls, swipe ownership, jump, slide, scoring, pause and crash replay.');
      }else{
        assert.equal(await p.locator('#xp').isVisible(),false);
        await p.locator('[data-col="0"]').tap();
