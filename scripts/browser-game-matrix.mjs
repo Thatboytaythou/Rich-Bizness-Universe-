@@ -258,6 +258,28 @@ try{
        assert.equal(await practice.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow'),'100','God Mode prevents sparring damage');
        assert.equal(await practice.locator('#fightCue').textContent(),'God Mode · no damage');
        assert.equal(await practice.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Training does not update score records');
+       const chaos=await ctx.newPage();
+       try{
+         await chaos.goto(origin+'/rich-samurais-son-ninja.html');
+         await chaos.locator('#mode').selectOption('chaos');
+         await chaos.clock.install();
+         await chaos.clock.pauseAt(await chaos.evaluate(()=>Date.now()+200));
+         await chaos.evaluate(()=>{Math.random=()=>.12;document.querySelector('#start').click();});
+         const view=chaos.locator('#fightCanvas');
+         assert.equal(await view.getAttribute('data-wave'),'1');
+         assert.equal(await chaos.locator('#timer').textContent(),'W1');
+         for(let i=0;i<24&&Number(await view.getAttribute('data-wave'))<3;i++){
+           await chaos.keyboard.down('d');await chaos.clock.runFor(i===0?1350:330);await chaos.keyboard.up('d');
+           const p1=Number(await view.getAttribute('data-p1-x')),p2=Number(await view.getAttribute('data-p2-x'));
+           if(p1>p2){await chaos.keyboard.down('a');await chaos.clock.runFor(210);await chaos.keyboard.up('a');}
+           await chaos.keyboard.press('k');await chaos.clock.runFor(660);
+         }
+         assert.ok(Number(await view.getAttribute('data-wave'))>=3,'Chaos advances multiple waves without ending');
+         assert.ok(await chaos.locator('#mapTitle').textContent().then(t=>t.includes('NEON ROOFTOP')),'Stage palette changes with wave');
+         assert.equal(await chaos.locator('#app').getAttribute('data-gameplay-active'),'true');
+         assert.equal(await chaos.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Chaos leaves ranked records untouched');
+       }finally{await chaos.close();}
+
      }finally{await practice.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }

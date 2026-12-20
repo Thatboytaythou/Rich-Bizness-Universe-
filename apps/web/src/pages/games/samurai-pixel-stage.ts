@@ -58,8 +58,24 @@ export function pixelStage(canvas:HTMLCanvasElement){
   else{rect(-10,-18,5,9,deep);rect(6,-20,6,6,vivid)}
   c.restore();
  }
- return (fighters:readonly View[],t:number,reduced:boolean)=>{
+ type Effect={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
+ const filters=['#0000','#4c8cff4d','#9e347744'];
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly Effect[]=[],map=0)=>{
   c.imageSmoothingEnabled=false;c.drawImage(backdrop,0,0);
+  if(map>0){c.fillStyle=filters[map]??filters[0]!;c.fillRect(0,0,ARENA_W,FLOOR);}
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
+  for(const fx of effects){
+   const age=t-fx.start;if(age<0||age>=420)continue;
+   const f=age/420,spread=(reduced?7:7+f*33)*fx.power;
+   const color=fx.kind==='guard'?'#b0f4eb':fx.kind==='aura'?'#f4d580':fx.kind==='wave'?'#e2b5ff':'#ffc897';
+   c.globalAlpha=(1-f)*.85;
+   c.strokeStyle=color;c.lineWidth=fx.kind==='aura'?2:1;
+   c.beginPath();c.ellipse(fx.x,fx.y,reduced?spread:spread*1.3,spread*.48,0,0,Math.PI*2);c.stroke();
+   if(!reduced){
+    c.fillStyle=color;
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;const d=spread*(i%2?1:.68);c.fillRect(Math.round(fx.x+Math.cos(a)*d),Math.round(fx.y+Math.sin(a)*d*.6),i%2?2:3,2);}
+   }
+   c.globalAlpha=1;
+  }
  };
 }
