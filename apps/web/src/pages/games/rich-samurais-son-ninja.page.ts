@@ -261,7 +261,7 @@ const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
 function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
- const views=isArcadeCombat()?fighters.map(f=>({...f,
+ const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
   windKind:f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
   windProgress:f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',

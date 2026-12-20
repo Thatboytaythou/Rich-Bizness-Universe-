@@ -401,6 +401,36 @@ try{
        assert.match(await cue.textContent(),/^Air strike/);
        assert.equal(await arcade.locator('#combo').textContent(),'3');
        console.log('Samurai Launcher PASS: grounded confirmation, rising kick and mobile air follow-up.');
+       // Inspect actual fighter pixels, not just the gameplay pose tag.
+       await arcade.emulateMedia({reducedMotion:'no-preference'});
+       await arcade.evaluate(()=>document.querySelector('#reset').click());
+       await arcade.clock.runFor(64);
+       const art=()=>board.evaluate(el=>{
+        const pixels=el.getContext('2d').getImageData(91,94,68,56).data;
+        let hash=2166136261;
+        for(let i=0;i<pixels.length;i++)hash=Math.imul(hash^pixels[i],16777619);
+        return hash>>>0;
+       });
+       const idleArt=await art();
+       await arcade.keyboard.press('k');await arcade.clock.runFor(70);
+       const windA=await art();
+       await arcade.clock.runFor(76);
+       const windB=await art();
+       assert.equal(await board.getAttribute('data-p1-pose'),'wind');
+       assert.notEqual(windA,idleArt,'The high kick winds up visibly');
+       assert.notEqual(windA,windB,'The high kick windup has successive rendered frames');
+       await arcade.clock.runFor(150);
+       assert.equal(await board.getAttribute('data-p1-pose'),'heavy');
+       const highArt=await art();
+       assert.notEqual(highArt,windB,'Kick contact frames differ from windup');
+       await arcade.clock.runFor(460);await arcade.keyboard.press('o');await arcade.clock.runFor(235);
+       assert.equal(await board.getAttribute('data-p1-pose'),'low-kick');
+       assert.notEqual(await art(),highArt,'Sweep and high kick use different silhouettes');
+       await arcade.emulateMedia({reducedMotion:'reduce'});
+       await arcade.evaluate(()=>document.querySelector('#reset').click());
+       await arcade.clock.runFor(64);const still=await art();await arcade.clock.runFor(240);
+       assert.equal(await art(),still,'Idle combat art is static with reduced motion');
+       console.log('Samurai Animation PASS: multiple windup frames, unique kick silhouettes, reduced motion.');
        console.log('Samurai Arcade Controls PASS: compact face buttons, crouch evasion, touch low guard, airborne sweep miss, standard controller edge.');
      }finally{await arcade.close();}
      const duel=await ctx.newPage();

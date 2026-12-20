@@ -1,5 +1,6 @@
-import {palettes,type FighterProfile} from './samurai-pixel-roster';
-type View={x:number;y:number;face:number;pose:string;profile?:FighterProfile;windKind?:string;windProgress?:number;movingAttack?:boolean;reverseDash?:boolean};
+import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
+import {palettes} from './samurai-pixel-roster';
+type View=FighterView;
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
  const c=canvas.getContext('2d',{alpha:false})!;
@@ -25,7 +26,9 @@ export function pixelStage(canvas:HTMLCanvasElement){
  block(0,FLOOR,384,29,'#263335');block(0,FLOOR,384,2,'#9c796c');
  for(let i=1;i<9;i++){b.strokeStyle='#43504c';b.beginPath();b.moveTo(128+i*15,149);b.lineTo(i*53-45,175);b.stroke()}
  for(const y of [156,167])block(0,y,384,1,'#43504c');
+ const articulated=createArticulatedFighters(c,FLOOR);
  function sprite(f:View,index:number,t:number,reduced:boolean){
+  if(f.articulated){articulated(f,index,t,reduced);return;}
   const x=Math.round(f.x),y=Math.round(FLOOR-f.y),[vivid,deep]=palettes[f.profile?.palette??(index===0?'mint':'ember')];
   const bob=!reduced&&f.pose==='walk'?Math.floor(t/75)%2:0;
   const rect=(x0:number,y0:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x0,y0,w,h)};
