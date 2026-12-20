@@ -189,10 +189,16 @@ try{
      assert.equal(await arena.evaluate(el=>el.width*el.height),384*176,'Pixel dojo fixed backing size');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      const life=async()=>Number(await p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
-     await p.keyboard.press('j');await p.clock.runFor(110);
-     assert.equal(await life(),100);
-     assert.equal(await cue.textContent(),'Out of range');
-     await p.clock.runFor(210);
+     // The controller advances from animation-frame timestamps, not the key event.
+     // Warm its frame baseline and wait for the exact recovery cue, not a fixed paint count.
+     await p.clock.runFor(64);
+     await p.keyboard.press('j');
+     assert.equal(await cue.textContent(),'High strike startup');
+     assert.equal(await life(),100,'Startup cannot damage the rival');
+     for(let i=0;i<15&&await cue.textContent()!=='Out of range';i++)await p.clock.runFor(32);
+     assert.equal(await cue.textContent(),'Out of range','A completed distant strike must whiff');
+     assert.equal(await life(),100,'A whiff cannot damage the rival');
+     await p.clock.runFor(240);
      const stick=await p.locator('#stick').boundingBox();assert.ok(stick);
      const cx=stick.x+stick.width/2,cy=stick.y+stick.height/2;
      const cdp=await ctx.newCDPSession(p);
