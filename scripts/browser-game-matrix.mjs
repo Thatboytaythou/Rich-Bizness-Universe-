@@ -1,3 +1,5 @@
+import {testSamuraiAuraBreak} from './browser-samurai-aura-break.mjs';
+import './test-samurai-aura-break.mjs';
 import {testSamuraiRivalTactics} from './browser-samurai-rival-tactics.mjs';
 import './test-samurai-rival-tactics.mjs';
 import {testSamuraiImpactFx} from './browser-samurai-impact-fx.mjs';
@@ -570,6 +572,7 @@ try{
      await testSamuraiPerfectGuard(ctx,origin);
      await testSamuraiImpactFx(ctx,origin);
      await testSamuraiRivalTactics(ctx,origin);
+     await testSamuraiAuraBreak(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {AURA_BREAK_COST,auraBreakDecision,masterComboLink} from '../apps/web/src/pages/games/samurai-rival-tactics.ts';
+assert.equal(masterComboLink('low-strike',28,0,0),'heavy');
+assert.equal(masterComboLink('low-strike',44,0,0),null);
+assert.equal(masterComboLink('launch',31,15,16),'quick');
+assert.equal(masterComboLink('launch',31,0,18),null);
+assert.equal(masterComboLink('quick',18,10,10),null);
+assert.equal(auraBreakDecision(10,21,false,AURA_BREAK_COST,5),'ready');
+assert.equal(auraBreakDecision(10,21,false,AURA_BREAK_COST-1,5),'short');
+assert.equal(auraBreakDecision(10,21,true,100,5),'spent');
+assert.equal(auraBreakDecision(21,21,false,100,5),'unavailable');
+assert.equal(auraBreakDecision(10,21,false,100,0),'unavailable');
+console.log('Samurai Aura Break Rules PASS: airborne-only window, cost, one use and legitimate combo reach.');

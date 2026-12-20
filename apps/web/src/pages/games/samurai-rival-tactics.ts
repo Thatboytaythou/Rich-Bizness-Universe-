@@ -7,7 +7,7 @@ export const masterRecovery=(rage:boolean)=>rage?535:680;
 const base:[MasterMove,string,string][]=[
  ['heavy','High feint · watch','rival-feint'],
  ['quick','Quick high · guard','high'],
- ['low-strike','Body strike · low guard','low'],
+ ['low-strike','Combo starter · low guard','low'],
  ['heavy','Heavy high · duck or guard','high'],
  ['low-kick','Sweep · jump or low guard','low'],
 ];
@@ -27,4 +27,18 @@ export function chooseMasterRead({gap,opponentHeight,opponentWhiffed,beat,rage}:
 }
 export function revealMasterFeint(rage:boolean):Read{
  return {move:'low-kick',intent:'pressure',delay:rage?140:176,label:'Feint! Sweep incoming · jump',state:'low'};
+}
+
+export const AURA_BREAK_COST=24;
+export const RIVAL_LAUNCH_BREAK_MS=220;
+export function masterComboLink(from:string|null,distance:number,selfY:number,otherY:number):MasterMove|null{
+ if(from==='low-strike'&&distance<=41&&selfY<3&&otherY<3)return 'heavy';
+ if(from==='launch'&&distance<=46&&selfY>1&&otherY>1)return 'quick';
+ return null;
+}
+export function auraBreakDecision(now:number,launchUntil:number,used:boolean,energy:number,y:number){
+ if(launchUntil<=now||y<1)return 'unavailable' as const;
+ if(used)return 'spent' as const;
+ if(energy<AURA_BREAK_COST)return 'short' as const;
+ return 'ready' as const;
 }

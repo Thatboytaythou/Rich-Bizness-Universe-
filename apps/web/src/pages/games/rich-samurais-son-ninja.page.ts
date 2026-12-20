@@ -1,4 +1,4 @@
-import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, type MasterIntent} from './samurai-rival-tactics';
+import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, type MasterIntent} from './samurai-rival-tactics';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_AURA, isPerfectGuard, takeGuardCounter} from './samurai-perfect-guard';
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
@@ -53,6 +53,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
  <p><strong>Perfect Guard:</strong> In Solo or the Guard drill, tap Guard just before a high hit, or crouch and Guard against a low hit. Strike back while the rival is open.</p>
  <button class="rs-btn" id="guideGuardDrill" data-guide-drill>Open Perfect Guard drill</button>
+ <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
  <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
@@ -141,7 +142,7 @@ let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
 const perfectGuardMode=()=>mode==='solo'||guardDrill();
 let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
-let playerWhiffUntil=0;
+let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
 const masterRival=()=>mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
 function roundRead(label='',state=''){
  const el=$('#roundRead');
@@ -584,7 +585,10 @@ function command(side:0|1,kind:string){
  if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.includes(kind as PixelAction))localNetActions.push(kind as PixelAction);return;}
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
  const f=fighters[side],tuning=styles[f.profile.style];
- if(f.stun>tick)return;
+ if(f.stun>tick){
+  if(side===0&&kind==='guard'&&masterRival())attemptAuraBreak();
+  return;
+ }
  if(f.busy>tick){
   if(!isMove(kind))return;
   if(isArcadeCombat()&&tick<=f.chainUntil&&canChain(f.chainFrom,kind)){
@@ -633,6 +637,28 @@ function command(side:0|1,kind:string){
  if(airborne)f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
  if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':kind==='special'?'Aura charging':move.name+' startup');
+}
+function attemptAuraBreak(){
+ const [p,r]=fighters;
+ const state=auraBreakDecision(tick,rivalLaunchUntil,auraBreakUsed,energy1,p.y);
+ if(state==='unavailable')return;
+ if(state!=='ready'){cue(state==='spent'?'Aura Break already used':'Aura Break needs 24 Aura');return;}
+ auraBreakUsed=true;energy1-=AURA_BREAK_COST;rivalLaunchUntil=0;
+ p.stun=0;p.busy=tick+108;p.guard=0;p.queue=null;p.vy=-108;p.pose='guard';
+ r.pending=null;r.queue=null;r.chainFrom=null;r.chainUntil=0;r.slideUntil=0;
+ r.busy=tick+250;r.stun=tick+220;r.vy=Math.min(0,r.vy);r.pose='hit';
+ r.x=clamp(r.x+Math.sign(r.x-p.x||1)*9,16,ARENA_W-16);
+ nextAI=Math.max(nextAI,tick+500);rivalReadUntil=tick+400;
+ effect(p.x,FLOOR_FOR_FX-p.y,1.4,'aura',-r.face);
+ roundRead('Aura Break · combo escaped','counter');cue('Aura Break · 24 Aura spent');paint();
+}
+function masterFollow(){
+ if(!masterRival())return;
+ const [p,r]=fighters;
+ if(r.stun>tick||!r.chainUntil||tick>r.chainUntil||tick<r.chainAt)return;
+ const next=masterComboLink(r.chainFrom,Math.abs(r.x-p.x),r.y,p.y);
+ if(!next)return;
+ command(1,next);
 }
 function resolve(side:0|1){
  const f=fighters[side],g=fighters[side===0?1:0],pending=f.pending;
@@ -699,11 +725,16 @@ function resolve(side:0|1){
   if(variant==='launcher'){
    g.y=5;g.vy=150;g.stun=tick+360;
    f.y=3;f.vy=135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+180;
+   if(side===1&&masterRival()){
+    rivalLaunchUntil=tick+RIVAL_LAUNCH_BREAK_MS;
+    rivalReadUntil=rivalLaunchUntil;
+    roundRead(auraBreakUsed?'Air combo · break spent':'Air combo · Guard to break (24 Aura)','rival-punish');
+   }
   }
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':riposte?'counter':kind==='special'?'aura':kind==='heavy'||kind==='low-kick'?'heavy':'strike',f.face);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -785,6 +816,7 @@ function simulate(dt:number){
  if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
+ masterFollow();
  resolve(0);if(active&&!nextWaveAt)resolve(1);
  if(active&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
  if(combo&&tick>=comboEnd){combo=0;paint();}
@@ -829,7 +861,7 @@ function releaseStick(){
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -940,7 +972,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  const select=e.target as HTMLSelectElement;
  const value=Number(select.value);difficulty=value===MASTER_RIVAL_DIFFICULTY&&mode!=='solo'?2:value;
  select.value=String(difficulty);
- if(masterRival())$('#modeHint').textContent='Master reacts to missed swings, feints into sweeps and attacks sooner below half health.';
+ if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
  else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
 };
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',g:'flight',w:'jump',shift:'dash',' ':'jump'};
