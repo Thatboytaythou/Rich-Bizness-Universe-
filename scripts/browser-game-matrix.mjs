@@ -2,6 +2,7 @@ import './test-samurai-boss-rush.mjs';
 import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
 import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
+import {testSamuraiTouchStick} from './browser-samurai-touch-stick.mjs';
 import './test-samurai-disciplines.mjs';
 import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
 import {testChessRoom} from './browser-rich-chess-room.mjs';
@@ -546,6 +547,7 @@ try{
        console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
      await testSamuraiBosses(ctx,origin);
+     await testSamuraiTouchStick(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

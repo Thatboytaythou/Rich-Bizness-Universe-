@@ -1,3 +1,4 @@
+import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
 import {createArcadePersistence} from './arcade-persistence';
 import {escapeGameText,createArcadeLifecycle} from './arcade-lifecycle';
 const cloudGame=createArcadePersistence('rich-samurais-son-ninja'),lifecycle=createArcadeLifecycle();let disposed=false,matchEpoch=0;
@@ -404,7 +405,7 @@ const draw=pixelStage(canvas);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const inputLife=new AbortController();
 const {signal}=inputLife;
-let stickId:number|null=null,stickX=0,stickDown=false,stickJump=false;
+let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchStick.intent;
 const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
@@ -750,7 +751,11 @@ function frame(now:number){
  else fighters.forEach(f=>{if(tick>=Math.max(f.busy,f.stun))f.pose='idle';});
  frameDraw();if(active)lifecycle.frame(frame);
 }
-function releaseStick(){stickId=null;stickX=0;stickDown=false;stickJump=false;$('#stick').style.removeProperty('--dx');$('#stick').style.removeProperty('--dy');}
+function releaseStick(){
+ const id=stickId;stickId=null;stickX=0;stickDown=false;stickIntent=neutralTouchStick.intent;
+ const control=$('#stick');control.style.removeProperty('--dx');control.style.removeProperty('--dy');
+ if(id!==null&&control.hasPointerCapture(id))control.releasePointerCapture(id);
+}
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
@@ -834,11 +839,11 @@ $('#join').onclick=()=>void joinRoom();
 const joystick=$('#stick');
 function drive(e:PointerEvent){
  const b=joystick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
- const f=clamp(dx/(b.width*.32),-1,1);
- stickX=Math.abs(f)<.2?0:f;stickDown=dy>14;
- joystick.style.setProperty('--dx',clamp(dx,-18,18)+'px');joystick.style.setProperty('--dy',clamp(dy,-18,18)+'px');
- if(dy<-16&&!stickJump){stickJump=true;command(0,'jump');}
- else if(dy>-6)stickJump=false;
+ const sample=readTouchStick(dx,dy,b.width,stickIntent);
+ stickX=sample.x;stickDown=sample.down;stickIntent=sample.intent;
+ const radius=b.width*.23,travel=Math.hypot(dx,dy),scale=travel>radius?radius/travel:1;
+ joystick.style.setProperty('--dx',dx*scale+'px');joystick.style.setProperty('--dy',dy*scale+'px');
+ if(sample.jump)command(0,'jump');
 }
 joystick.addEventListener('pointerdown',e=>{if(!active||mode==='online'||stickId!==null||e.button!==0)return;stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);},{signal});
 joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)drive(e);},{signal});
