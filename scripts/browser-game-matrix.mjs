@@ -1,3 +1,4 @@
+import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
 import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
 import './test-samurai-disciplines.mjs';

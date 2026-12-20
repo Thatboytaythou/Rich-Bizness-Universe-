@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {freshRelics,canClaimRelic,claimRelic,relicStats} from '../apps/web/src/pages/games/samurai-relics.ts';
+const start=freshRelics();
+assert.deepEqual(relicStats(start),{speed:1,dashDelay:670,waveAura:0,hitAura:0});
+for(const n of [0,1,4,6,5.5])assert.equal(claimRelic(start,n,'heal'),null);
+const first=claimRelic(start,5,'stride');
+assert.deepEqual(relicStats(first.next),{speed:1.12,dashDelay:570,waveAura:0,hitAura:0});
+assert.equal(first.heal,0);
+assert.equal(claimRelic(first.next,5,'channel'),null,'A boss cannot award twice');
+const second=claimRelic(first.next,10,'stride');
+assert.equal(canClaimRelic(second.next,15,'stride'),false,'Speed stops at rank two');
+const third=claimRelic(second.next,15,'channel');
+const fourth=claimRelic(third.next,20,'channel');
+assert.deepEqual(relicStats(fourth.next),{speed:1.24,dashDelay:470,waveAura:30,hitAura:4});
+assert.equal(canClaimRelic(fourth.next,25,'channel'),false);
+assert.equal(claimRelic(fourth.next,25,'heal').heal,28);
+assert.deepEqual(freshRelics(),start,'New runs do not inherit relics');
+console.log('Samurai Relic Rules PASS: run-only healing, speed and Aura, one choice per boss and capped ranks.');

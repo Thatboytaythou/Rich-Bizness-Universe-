@@ -122,3 +122,14 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-boss-mark[hidden]{display:none}
 .rs-round-read[data-read^="boss-"]{border-color:#f4bea6;color:#ffdfd4}
 .rs-round-read[data-read="boss-mark"]{border-color:#dbb2ff;color:#f4d9ff}
+
+.rs-relic-pick[hidden],.rs-relic-summary[hidden]{display:none}
+.rs-relic-pick{padding:7px;border:1px solid #deb67c;background:#1a2336;border-radius:8px;margin-bottom:6px}
+.rs-relic-pick h2{font-size:.81rem;margin:0;color:#ffe4af}
+.rs-relic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}
+.rs-relic-grid button{display:grid;align-content:center;text-align:left;min-height:53px;padding:5px 6px;gap:2px;border-color:#b69c77}
+.rs-relic-grid strong{font-size:.72rem;color:#ffdfad}
+.rs-relic-grid small{font-size:.59rem;color:#e0eaff;line-height:1.2}
+.rs-relic-summary{font-size:.66rem;color:#c3ffe6;margin:4px 0}
+.rs-arena[data-reward] .rs-input-deck,.rs-arena[data-reward] .rs-utility,.rs-arena[data-reward] .rs-discipline-branch{display:none}
+@media(max-width:710px){.rs-relic-grid{grid-template-columns:1fr}.rs-relic-grid button{min-height:44px}}

@@ -6,6 +6,7 @@ import { supabase } from '../../core/supabase/client';
 import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
+import {relics,freshRelics,canClaimRelic,claimRelic,relicStats,type Relic} from './samurai-relics';
 import {bossRoster,bossForWave,bossBeat,bossContact,type BossId,type BossBeat} from './samurai-bosses';
 import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,skillForecast,disciplineTip,stagesToEarn,type Discipline,type SpellPulse,type DisciplineFx} from './samurai-disciplines';
 import {skillTrees,skillDescription,treeCanBuy,treeComplete,treeCount,treeNeeds} from './samurai-skill-trees';
@@ -34,6 +35,9 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 <div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
+<section id="relicPick" class="rs-relic-pick" aria-labelledby="relicTitle" hidden><h2 id="relicTitle">Boss clear · choose one relic</h2><p class="rs-log">The next wave waits for your choice. Relics are for this run only.</p>
+<div class="rs-relic-grid">${Object.entries(relics).map(([id,relic])=>`<button class="rs-btn" data-relic="${id}"><strong>${relic.name}</strong><small>${relic.detail}</small></button>`).join('')}</div></section>
+<p id="relicSummary" class="rs-relic-summary" hidden></p>
 <div class="rs-input-deck">
  <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
 <div class="rs-controls rs-face" aria-label="Four attack buttons">
@@ -184,6 +188,34 @@ function bossPace(a:Body,b:Body){
 }
 const CHAOS_BEST='rb-samurai-chaos-best-wave';
 let wave=1,waveSeed=0,nextWaveAt=0,waveStats=chaosWave(1,0);
+let relicRun=freshRelics(),dashDelay=670,paceBoost=1,waveAura=0,hitAura=0;
+let pendingRelic=0,relicFrameAsleep=false;
+function updateRelics(){
+ const next=relicStats(relicRun);dashDelay=next.dashDelay;paceBoost=next.speed;waveAura=next.waveAura;hitAura=next.hitAura;
+ const panel=$('#relicPick'),inReward=mode==='chaos'&&pendingRelic>0;
+ panel.hidden=!inReward;
+ $('#arena').toggleAttribute('data-reward',inReward);
+ if(inReward)root.querySelectorAll<HTMLButtonElement>('[data-relic]').forEach(b=>{
+  const kind=b.dataset.relic as Relic;
+  b.disabled=!canClaimRelic(relicRun,pendingRelic,kind);
+  const line=b.querySelector('small')!;
+  line.textContent=kind==='heal'?`Restore ${Math.min(28,100-p1)} health now.`:relics[kind].detail+' '+relicRun[kind]+'/2';
+ });
+ const summary=$('#relicSummary');
+ summary.hidden=mode!=='chaos'||!relicRun.stride&&!relicRun.channel;
+ summary.textContent=[relicRun.stride?'Flashstep '+relicRun.stride+'/2':'',relicRun.channel?'Spirit Battery '+relicRun.channel+'/2':''].filter(Boolean).join(' · ');
+}
+function chooseRelic(kind:Relic){
+ if(!active||mode!=='chaos'||!pendingRelic)return;
+ const result=claimRelic(relicRun,pendingRelic,kind);
+ if(!result)return;
+ relicRun=result.next;pendingRelic=0;
+ p1=Math.min(100,p1+result.heal);
+ const resume=relicFrameAsleep;
+ relicFrameAsleep=false;nextWaveAt=Math.max(nextWaveAt,tick+170);
+ updateRelics();cue(relics[kind].name+' earned');paint();
+ if(resume){last=0;lifecycle.frame(frame);}
+}
 let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
 type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string};
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
@@ -317,7 +349,7 @@ function loadWave(initial=false){
  if(initial)fighters[0].x=120;
  else{fighters[0].x=110;fighters[0].y=0;fighters[0].vy=0;fighters[0].pending=null;fighters[0].stun=0;fighters[0].busy=tick+210;fighters[0].airUntil=0;}
  fighters[1]=body(257,-1,waveStats.profile);
- p2=waveStats.health;energy2=0;nextWaveAt=0;nextAI=tick+Math.max(540,waveStats.recovery);
+ p2=waveStats.health;energy2=0;energy1=Math.min(100,energy1+waveAura);nextWaveAt=0;nextAI=tick+Math.max(540,waveStats.recovery);
  $('#enemyName').textContent=waveStats.profile.name;
  chooseBoss(bossForWave(wave),p2);
  $('#mapTitle').textContent=waveStats.stage+' · '+(waveStats.boss?'BOSS WAVE':'CHAOS RUN');
@@ -327,12 +359,15 @@ function loadWave(initial=false){
 }
 function nextChaosWave(){
  if(nextWaveAt)return;
- chooseBoss(null);
+ const bossClear=!!boss;chooseBoss(null);
  nextWaveAt=tick+640;effect(fighters[1].x,FLOOR_FOR_FX,1.4,'wave');fighters[1].pose='hit';
  const heal=Math.min(waveStats.heal,100-p1);p1+=heal;combo=0;
  const learned=discipline!=='none'&&earnAffinity(affinity,wave);
  if(learned)updateDiscipline();
- cue('Wave '+wave+' clear'+(heal?' · +'+heal+' health':'')+(learned?' · +1 skill point':''));
+ if(bossClear){
+  pendingRelic=wave;held.clear();releaseStick();updateRelics();
+ }
+ cue('Wave '+wave+' clear'+(heal?' · +'+heal+' health':'')+(learned?' · +1 skill point':'')+(bossClear?' · choose a relic':''));
  paint();
 }
 const FLOOR_FOR_FX=129;
@@ -506,7 +541,7 @@ function command(side:0|1,kind:string){
  if(kind==='dash'){
   if(f.dash>tick||f.y>0)return;
   const distance=tuning.dash+(mode==='training'&&side===0&&perk==='burst'?18:0);
-  f.dash=tick+670;f.busy=tick+125;f.pose='dash';
+  f.dash=tick+(mode==='chaos'&&side===0?dashDelay:670);f.busy=tick+125;f.pose='dash';
   if(isArcadeCombat()){
    const axis=side===0?localAxis():Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0);
    const dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
@@ -575,7 +610,7 @@ function resolve(side:0|1){
  const bonus=side===0&&!blocked&&!god?useBossOpening():0;
  const amount=god?0:damage(move.damage,blocked)+bonus;
  if(side===0){
-  p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14));
+  p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14)+(mode==='chaos'&&!blocked?hitAura:0));
   if(!isArcadeCombat()||!blocked&&!god){if(tick>=comboEnd)combo=0;combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
   else{combo=0;comboEnd=0;}
  }
@@ -598,10 +633,10 @@ function resolve(side:0|1){
  paint();
  if(mode==='chaos'&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
-function moveBody(f:Body,dir:number,down:boolean,dt:number){
+function moveBody(f:Body,dir:number,down:boolean,dt:number,pace=1){
  f.crouch=down&&f.y===0&&f.airUntil<=tick;
  if(f.stun>tick){f.pose='hit';}
- else if(f.busy<=tick){f.pose=f.airUntil>tick?'flight':f.y>0?'jump':f.crouch?'crouch':dir?'walk':'idle';f.x=clamp(f.x+dir*styles[f.profile.style].speed*dt/1000*(f.crouch?.38:1),16,ARENA_W-16);}
+ else if(f.busy<=tick){f.pose=f.airUntil>tick?'flight':f.y>0?'jump':f.crouch?'crouch':dir?'walk':'idle';f.x=clamp(f.x+dir*styles[f.profile.style].speed*pace*dt/1000*(f.crouch?.38:1),16,ARENA_W-16);}
  if(f.stun<=tick&&f.slideUntil>tick-dt)f.x=clamp(f.x+f.slide*Math.min(dt,Math.max(0,f.slideUntil-(tick-dt)))/1000,16,ARENA_W-16);
  if(f.airUntil>tick){f.y=Math.max(f.y,29);return;}
  if(f.y>0||f.vy>0){f.y=Math.max(0,f.y+f.vy*dt/1000);f.vy-=560*dt/1000;if(f.y===0)f.vy=0;}
@@ -645,7 +680,7 @@ function simulate(dt:number){
   if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
    if(dist<45){const roll=Math.random();command(1,energy2>=60&&roll>.78?'special':roll>.73?'low-kick':roll>.55?'heavy':roll>.41?'low-strike':roll>.24?'quick':'guard');}}
  }
- moveBody(a,dir,crouching(0),dt);moveBody(b,rivalDir,(mode==='local'||mode==='match')&&crouching(1),dt);
+ moveBody(a,dir,crouching(0),dt,mode==='chaos'?paceBoost:1);moveBody(b,rivalDir,(mode==='local'||mode==='match')&&crouching(1),dt);
  if((Math.abs(b.x-a.x)<17||isArcadeCombat()&&gap*(b.x-a.x)<0)&&Math.abs(a.y-b.y)<18){
   const sign=Math.sign(isArcadeCombat()?gap:b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);
   a.x=center-sign*9;b.x=center+sign*9;
@@ -675,8 +710,13 @@ function frame(now:number){
  tick+=dt;
  if(powerCost&&tick>=nextPowerRead){nextPowerRead=tick+140;renderPowerReadiness();}
  if(nextWaveAt&&mode==='chaos'){
-  if(tick>=nextWaveAt){wave++;loadWave();}
-  frameDraw();if(active)lifecycle.frame(frame);return;
+  if(tick>=nextWaveAt&&!pendingRelic){wave++;loadWave();}
+  frameDraw();
+  if(active){
+   if(pendingRelic&&tick>=nextWaveAt)relicFrameAsleep=true;
+   else lifecycle.frame(frame);
+  }
+  return;
  }
  pollPads();
  if(mode!=='online')simulate(dt);
@@ -692,6 +732,7 @@ function start(){
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
  affinity=freshAffinity();resetDiscipline();updateDiscipline();
+ relicRun=freshRelics();pendingRelic=0;relicFrameAsleep=false;updateRelics();
  root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
  $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
  clearInterval(clock);
@@ -706,7 +747,7 @@ function start(){
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
@@ -771,7 +812,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
- chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();
+ chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();pendingRelic=0;relicFrameAsleep=false;updateRelics();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
  else{$<HTMLButtonElement>('#start').disabled=false;$<HTMLButtonElement>('#reset').disabled=false;}
  $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';
@@ -837,7 +878,8 @@ $('#resetSkills').onclick=()=>{
  if(mode!=='training'||!active||discipline==='none'||pulses.length||!affinity.skills)return;
  affinity=freshAffinity();selectedSkill=0;updateDiscipline();cue('Practice skills cleared');
 };
-updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
+root.querySelectorAll<HTMLButtonElement>('[data-relic]').forEach(b=>b.onclick=()=>chooseRelic(b.dataset.relic as Relic));
+updateRelics();updateDiscipline();updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
 (async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
 const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
