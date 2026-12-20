@@ -60,7 +60,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. On the gold cue, tap Guard for a counter opening or Dash to backstep. Backstep needs room and uses your normal dash cooldown.</p>
  <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
- <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
+ <p><strong>Skyfall combo:</strong> Low Strike → High Kick → High Strike → High Kick. Land the first three hits, then hit High Kick again on the Skyfall cue. Available in the Skyfall drill and Ascendant Duel.</p>
+ <button class="rs-btn" id="guideComboDrill" data-guide-drill="combo">Open Skyfall combo drill</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
 <div class="rs-hud">
@@ -108,7 +109,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
-<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option><option value="clash">Blade Clash drill · timing and counter</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
+<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option><option value="clash">Blade Clash drill · timing and counter</option><option value="combo">Skyfall combo drill · stationary rival</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
@@ -137,11 +138,11 @@ const moves={
 const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||ascendant()||waveMode();
-type ChainLink=Move|'launch';
+type ChainLink=Move|'launch'|'skyfall';
 const canChain=(from:ChainLink|null,to:Move)=>from==='quick'&&(to==='low-strike'||to==='heavy')
- ||from==='low-strike'&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick';
+ ||from==='low-strike'&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&to==='heavy';
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'launcher'|'air-follow'}|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'launcher'|'air-follow'|'skyfall'}|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
@@ -149,6 +150,8 @@ let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
 const clashDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='clash';
 const bladeMode=()=>ascendant()||clashDrill();
+const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='combo';
+const skyfallMode=()=>ascendant()||comboDrill();
 const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill();
 let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
@@ -672,7 +675,7 @@ function frameDraw(){
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
   pose:masterRival()&&!reduced.matches&&rivalPlan?.intent==='feint'&&f===fighters[1]?'wind':f.pose,
-  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':bladeMode()&&f.pending?.kind==='quick'?'blade':f.pending?.kind??'',
+  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.variant==='skyfall'?'skyfall':bladeMode()&&f.pending?.kind==='quick'?'blade':f.pending?.kind??'',
   windProgress:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?clamp((tick-(rivalPlan.since??tick))/Math.max(1,rivalPlan.at-(rivalPlan.since??tick)),0,1):boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
@@ -755,16 +758,17 @@ function command(side:0|1,kind:string){
  const move=moves[kind];
  const rival=fighters[side===0?1:0];
  const variant=link==='low-strike'&&kind==='heavy'&&f.y<3&&rival.y<3?'launcher':
-  link==='launch'&&kind==='quick'&&f.y>0&&rival.y>0?'air-follow':'normal';
- const wind=(variant==='launcher'?130:variant==='air-follow'?68:move.wind)*tuning.wind;
+  link==='launch'&&kind==='quick'&&f.y>0&&rival.y>0?'air-follow':
+  link==='skyfall'&&kind==='heavy'&&f.y>1&&rival.y>1?'skyfall':'normal';
+ const wind=(variant==='launcher'?130:variant==='air-follow'?68:variant==='skyfall'?94:move.wind)*tuning.wind;
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
- if(advancing&&(kind==='heavy'||kind==='quick'&&!(side===0&&stickId!==null&&f.y>0))){
+ if(advancing&&variant!=='skyfall'&&(kind==='heavy'||kind==='quick'&&!(side===0&&stickId!==null&&f.y>0))){
   f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
- if(airborne)f.vy=Math.min(f.vy,-105);
+ if(airborne&&variant!=='skyfall')f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
- if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':kind==='special'?'Aura charging':bladeMode()&&kind==='quick'?'Blade Strike startup':move.name+' startup');
+ if(side===0)cue(variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':variant==='skyfall'?'Skyfall startup':kind==='special'?'Aura charging':bladeMode()&&kind==='quick'?'Blade Strike startup':move.name+' startup');
 }
 function attemptAuraBreak(){
  const [p,r]=fighters;
@@ -805,11 +809,11 @@ function resolve(side:0|1){
   if(side===0||label!=='Out of range')cue(label);
  };
  const dx=g.x-f.x;
- const reach=(variant==='air-follow'?48:move.reach)*styles[f.profile.style].reach;
+ const reach=(variant==='air-follow'||variant==='skyfall'?48:move.reach)*styles[f.profile.style].reach;
  if(Math.abs(dx)>reach||dx*f.face<0){whiff('Out of range');return;}
  if(move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8)){whiff('Low attack missed airborne target');return;}
- if((variant==='air-follow'&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){whiff('Out of range');return;}
+ if(((variant==='air-follow'||variant==='skyfall')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){whiff('Out of range');return;}
  if(side===1&&canDiscipline()&&discipline!=='none'){
   if(tick<phaseUntil){if(dodgeAura){energy1=Math.min(100,energy1+dodgeAura);dodgeAura=0;paint();}cue('Night Slip · passed through');return;}
   if(tick<parryUntil){
@@ -836,7 +840,7 @@ function resolve(side:0|1){
  }
  const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
  if(riposte){perfectCounterUntil=0;g.openUntil=0;rivalReadUntil=tick+340;roundRead('Guard counter landed','counter');}
- const amount=god?0:damage(move.damage,blocked)+bonus+riposte;
+ const amount=god?0:damage(variant==='skyfall'?14:move.damage,blocked)+bonus+riposte;
  if(side===0){
   p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14)+(waveMode()&&!blocked?hitAura:0));
   if(!isArcadeCombat()||!blocked&&!god){if(tick>=comboEnd)combo=0;combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
@@ -850,6 +854,13 @@ function resolve(side:0|1){
   if(chainable){f.chainFrom=kind;f.chainAt=tick+38;f.chainUntil=tick+178;}
   g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
+  if(variant==='air-follow'&&side===0&&skyfallMode()){
+   f.chainFrom='skyfall';f.chainAt=tick+48;f.chainUntil=tick+184;
+   f.vy=Math.max(f.vy,35);g.vy=Math.max(g.vy,25);
+  }
+  if(variant==='skyfall'){
+   f.airUntil=g.airUntil=0;f.vy=-178;g.vy=-245;g.stun=tick+420;f.busy=tick+435;
+  }
   if(variant==='launcher'){
    g.y=5;g.vy=150;g.stun=tick+360;
    f.y=3;f.vy=135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+180;
@@ -863,7 +874,7 @@ function resolve(side:0|1){
  }
  const impact=blocked?'guard':riposte?'counter':kind==='special'?'aura':kind==='heavy'||kind==='low-kick'?'heavy':'strike';
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:!blocked&&variant==='launcher'?'launch':impact);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(skyfallMode()?'Air strike · High Kick for Skyfall':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -936,7 +947,7 @@ function simulate(dt:number){
  else if(runEclipse(a,b)){if(!active)return;}
  else if(boss){rivalDir=bossPace(a,b);if(!active)return;}
  else if(perfectGuardMode())rivalDir=soloRival(gap,a,b);
- else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
+ else if(mode!=='training'||!comboDrill()&&$<HTMLInputElement>('#sparring').checked){
   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
   if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
    if(dist<45){const roll=Math.random();command(1,energy2>=60&&roll>.78?'special':roll>.73?'low-kick':roll>.55?'heavy':roll>.41?'low-strike':roll>.24?'quick':'guard');}}
@@ -1011,7 +1022,7 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Ascendant Duel · no score or XP. At half health, the Master calls an Eclipse Surge.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':comboDrill()?'Skyfall drill · start with Low Strike':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Ascendant Duel · no score or XP. At half health, the Master calls an Eclipse Surge.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss'){
