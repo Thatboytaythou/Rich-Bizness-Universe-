@@ -71,6 +71,11 @@ assert.ok(!clipExport.has(graph[uploadModule].file),'Clip export imports the ful
 
 assert.ok([...liveCold].every(p=>!p.includes('vendor-livekit')&&!p.includes('vendor-webrtc')),'Live catalog eagerly loads video SDK');
 const fitCold=closure(findModule('/avatar/avatar.textured.runtime.ts'));
+const chessRules=(files)=>[...files].some(p=>p.includes('vendor-chess-rules'));
+assert.ok(chessRules(closure(findModule('/games/rich-chess.page.ts'))),'Chess does not load its isolated rules engine');
+assert.ok(!chessRules(fitCold)&&!chessRules(liveCold),'Chess rules leaked into an unrelated game-free cold route');
+console.log('CHESS_BUNDLE_PASS: Rich Chess owns the rules engine; Avatar and Live do not load it.');
+
 assert.ok([...fitCold].every(p=>!p.includes('vendor-character-hd')&&!p.includes('avatar.compatibility.runtime')),'Character dispatcher eagerly loads fit engine');
 for(const name of ['index','portal','tap-in','gaming','store','search']){const html=read(name+'.html');assert.doesNotMatch(html,/vendor-(?:character-hd|three|livekit)[^"']*\.js/,'Heavy renderer in cold '+name);}
 const total=files=>[...files].filter(p=>p.endsWith('.js')).reduce((sum,p)=>sum+statSync(resolve(dist,p)).size,0);
