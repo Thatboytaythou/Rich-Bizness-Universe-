@@ -21,7 +21,7 @@ export async function testSamuraiGuide(ctx,origin){
    assert.equal(await tree.locator('[data-skill]:visible').count(),10);
    assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false','Selecting a school does not start a fight');
   }
-  for(const id of ['solo','local','training','chaos','rush','match','online']){
+  for(const id of ['solo','local','training','chaos','rush','ascendant','match','online']){
    await launch.tap();
    await guide.locator('[data-guide-mode="'+id+'"]').tap();
    assert.equal(await mode.inputValue(),id);
@@ -44,6 +44,6 @@ export async function testSamuraiGuide(ctx,origin){
   await p.keyboard.press('Escape');assert.ok(await guide.isHidden());
   assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
   assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),initial);
-  console.log('Samurai Guide PASS: compact opener, eight schools, seven mode shortcuts, safe mid-fight help and no score write.');
+  console.log('Samurai Guide PASS: compact opener, eight schools, eight mode shortcuts, safe mid-fight help and no score write.');
  }finally{await p.close();}
 }

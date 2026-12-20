@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,beginEclipse,eclipseContact,ECLIPSE_WINDUP} from '../apps/web/src/pages/games/samurai-ascendant.ts';
+assert.equal(ASCENDANT_SKILL_POINTS,3);
+assert.equal(ASCENDANT_START_AURA,75);
+assert.equal(beginEclipse(51,false,500,220),null);
+assert.equal(beginEclipse(50,true,500,220),null);
+assert.equal(beginEclipse(0,false,500,220),null);
+const surge=beginEclipse(50,false,500,220);
+assert.deepEqual(surge,{x:220,due:500+ECLIPSE_WINDUP});
+assert.equal(eclipseContact(surge,surge.due-1,220,0,false),'pending');
+assert.equal(eclipseContact(surge,surge.due,280,0,false),'hit');
+assert.equal(eclipseContact(surge,surge.due,281,0,false),'escaped');
+assert.equal(eclipseContact(surge,surge.due,220,12,false),'escaped');
+assert.equal(eclipseContact(surge,surge.due,220,0,true),'guarded');
+console.log('Samurai Ascendant Rules PASS: fixed build budget, one phase, readable floor threat and evasions.');
