@@ -1,3 +1,4 @@
+import './test-samurai-disciplines.mjs';
 import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
 import {testChessRoom} from './browser-rich-chess-room.mjs';
 import {testRushRooms} from './browser-rush-rooms.mjs';
@@ -291,7 +292,7 @@ try{
          const view=chaos.locator('#fightCanvas');
          assert.equal(await view.getAttribute('data-wave'),'1');
          assert.equal(await chaos.locator('#timer').textContent(),'W1');
-         assert.ok(await chaos.locator('[data-branch=force]').isDisabled(),'Chaos starts without an unearned skill point');
+         assert.ok(await chaos.locator('[data-skill="0"]').isDisabled(),'Chaos starts without an unearned skill point');
          for(let i=0;i<42&&Number(await view.getAttribute('data-wave'))<4;i++){
            await chaos.keyboard.down('d');await chaos.clock.runFor(i===0?1350:330);await chaos.keyboard.up('d');
            const p1=Number(await view.getAttribute('data-p1-x')),p2=Number(await view.getAttribute('data-p2-x'));
@@ -301,14 +302,15 @@ try{
          assert.ok(Number(await view.getAttribute('data-wave'))>=4,'Chaos clears three waves without ending');
          assert.ok(await chaos.locator('#mapTitle').textContent().then(t=>t.includes('NEON ROOFTOP')),'Stage palette changes with wave');
          assert.equal(await chaos.locator('#app').getAttribute('data-gameplay-active'),'true');
-         assert.match(await chaos.locator('#disciplinePoints').textContent(),/^1 skill point/);
-         await chaos.evaluate(()=>document.querySelector('[data-branch=force]').click());
-         assert.match(await chaos.locator('[data-branch=force]').textContent(),/Aftershock 1\/2/);
-         assert.match(await chaos.locator('#disciplinePoints').textContent(),/^0 skill points/);
-         assert.ok(await chaos.locator('[data-branch=flow]').isDisabled(),'A spent skill point cannot be reused');
+         assert.match(await chaos.locator('#disciplinePoints').textContent(),/0\/10 · 1 available/);
+         assert.ok(await chaos.locator('[data-skill="9"]').isDisabled(),'The signature is gated by prerequisites');
+         await chaos.evaluate(()=>{document.querySelector('#disciplineBranch').open=true;document.querySelector('[data-skill="0"]').click();});
+         assert.equal(await chaos.locator('[data-skill="0"]').getAttribute('aria-pressed'),'true');
+         assert.match(await chaos.locator('#disciplinePoints').textContent(),/1\/10 · 0 available/);
+         assert.ok(await chaos.locator('[data-skill="1"]').isDisabled(),'A spent skill point cannot be reused');
          await chaos.evaluate(()=>document.querySelector('#reset').click());
-         assert.match(await chaos.locator('[data-branch=force]').textContent(),/Aftershock 0\/2/);
-         assert.ok(await chaos.locator('[data-branch=force]').isDisabled(),'Rank does not carry into a new run');
+         assert.equal(await chaos.locator('[data-skill="0"]').getAttribute('aria-pressed'),'false');
+         assert.ok(await chaos.locator('[data-skill="0"]').isDisabled(),'Rank does not carry into a new run');
          console.log('Samurai Chaos Tree PASS: an earned point unlocks a branch and resets with the run.');
          assert.equal(await chaos.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),original,'Chaos leaves ranked records untouched');
        }finally{await chaos.close();}
@@ -505,14 +507,25 @@ try{
          await powers.clock.runFor(310);
         }else await powers.clock.runFor(key==='fire'||key==='summoner'?960:390);
         assert.equal(Number(await life.getAttribute('aria-valuenow')),target,key+' uses its own cast, damage and pulse count');
+        assert.equal(await powers.locator('#disciplineBranch [data-skill]').count(),10);
         if(key==='summoner'){
-         await powers.evaluate(()=>document.querySelector('[data-branch=flow]').click());
-         assert.match(await powers.locator('[data-branch=flow]').textContent(),/1\/2/);
-         assert.equal(await powers.locator('#disciplinePoints').textContent(),'Practice tree');
+         assert.ok(await powers.locator('[data-skill="9"]').isDisabled(),'Astral Pack is locked until prerequisites are learned');
+         await powers.evaluate(()=>{
+          document.querySelector('#disciplineBranch').open=true;
+          for(const i of [0,1,2,3,6,9])document.querySelector('[data-skill="'+i+'"]').click();
+          document.querySelector('#fillAura').click();window.scrollTo(0,0);
+         });
+         assert.equal(await powers.locator('#powerCastLabel').textContent(),'Astral Pack');
+         assert.match(await powers.locator('#disciplinePoints').textContent(),/6\/10 · practice/);
+         await powers.clock.runFor(1750);
+         const signature=await powers.locator('[data-action=special]').boundingBox();assert.ok(signature);
+         await powers.touchscreen.tap(signature.x+signature.width/2,signature.y+signature.height/2);
+         await powers.clock.runFor(1240);
+         assert.equal(await life.getAttribute('aria-valuenow'),'43','Astral Pack lands four enhanced passes');
         }
         assert.equal(await powers.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Power practice grants no ranked score');
        }
-       console.log('Samurai Elemental Disciplines PASS: eight touch casts, delayed revenant, fire embers, companion pulses and practice tree.');
+       console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }

@@ -1,32 +1,57 @@
 import assert from 'node:assert/strict';
-import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan} from '../apps/web/src/pages/games/samurai-disciplines.ts';
+import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,stagesToEarn} from '../apps/web/src/pages/games/samurai-disciplines.ts';
+import {skillTrees,skillDescription,treeNeeds,treeCanBuy,treeCount} from '../apps/web/src/pages/games/samurai-skill-trees.ts';
 
-assert.equal(Object.keys(disciplines).length,8);
+const keys=Object.keys(disciplines);
+assert.equal(keys.length,8);
+const seen=new Set();
+const partial=(skill,set)=>{
+ for(const req of treeNeeds[skill]){partial(req,set);set.add(req);}
+};
+for(const key of keys){
+ assert.equal(skillTrees[key].length,10);
+ for(const [id,skill] of skillTrees[key].entries()){
+  assert.ok(!seen.has(skill.name),'Distinct skill names across the roster');seen.add(skill.name);
+  assert.ok(skillDescription(skill).length>6);
+  const run=freshAffinity();
+  if(id>0)assert.equal(treeCanBuy(run.skills,id),false);
+  const parents=new Set();partial(id,parents);
+  for(const i of [...parents].sort((a,b)=>a-b))assert.equal(spendAffinity(run,i,true),true);
+  const before=spellPlan(key,run);
+  assert.equal(spendAffinity(run,id,true),true);
+  assert.notDeepEqual(before,spellPlan(key,run),key+' '+skill.name+' affects combat');
+  assert.equal(spendAffinity(run,id,true),false,'No double spending');
+  assert.equal(run.points,0,'Training spends no Chaos skill points');
+ }
+}
+assert.equal(seen.size,80);
 const run=freshAffinity();
-assert.equal(spendAffinity(run,'force',false),false);
+assert.equal(spendAffinity(run,0,false),false);
 assert.equal(earnAffinity(run,2),false);
 assert.equal(earnAffinity(run,3),true);
 assert.equal(earnAffinity(run,3),false);
-assert.equal(spendAffinity(run,'force',false),true);
-assert.equal(spendAffinity(run,'flow',false),false);
-for(const wave of [5,8,12])assert.equal(earnAffinity(run,wave),true);
-assert.equal(spendAffinity(run,'force',false),true);
-assert.equal(spendAffinity(run,'force',false),false);
-assert.equal(spendAffinity(run,'flow',false),true);
-assert.equal(spendAffinity(run,'flow',false),true);
-assert.deepEqual(freshAffinity(),{force:0,flow:0,points:0,milestones:0});
-const plans=Object.fromEntries(Object.keys(disciplines).map(key=>[key,spellPlan(key,run)]));
-assert.equal(plans.earth.pulses[0].target,'ground');
-assert.ok(plans.earth.brace>610);
-assert.equal(plans.water.heal,20);
-assert.ok(plans.air.lift>850&&plans.air.step>31);
-assert.ok(plans.fire.step>0&&plans.fire.cooldown<plans.water.cooldown);
-assert.ok(plans.light.parry>430);
-assert.ok(plans.dark.phase>320&&plans.dark.step<0);
-assert.equal(plans.necromancer.pulses[0].target,'spot');
-assert.equal(plans.summoner.pulses.length,3);
-for(const plan of Object.values(plans)){
- assert.equal(plan.cost,50);
+assert.equal(spendAffinity(run,9,false),false);
+assert.equal(spendAffinity(run,0,false),true);
+assert.equal(spendAffinity(run,1,false),false);
+for(const wave of stagesToEarn.slice(1))assert.equal(earnAffinity(run,wave),true);
+for(let i=1;i<10;i++)assert.equal(spendAffinity(run,i,false),true);
+assert.equal(run.points,0);
+assert.equal(treeCount(run.skills),10);
+assert.equal(earnAffinity(run,33),false);
+assert.deepEqual(freshAffinity(),{skills:0,points:0,milestones:0});
+const plans=Object.fromEntries(keys.map(key=>[key,spellPlan(key,run)]));
+assert.equal(plans.earth.pulses.length,2);
+assert.equal(plans.water.pulses.length,2);
+assert.equal(plans.air.pulses.length,2);
+assert.equal(plans.fire.burnCount,3);
+assert.ok(plans.light.parryPower>0);
+assert.ok(plans.dark.dodgeAura>0);
+assert.equal(plans.necromancer.pulses[1].target,'spot');
+assert.equal(plans.summoner.pulses.length,4);
+for(const key of keys){
+ assert.equal(abilityName(key,run),skillTrees[key][9].name);
+ const plan=plans[key];
+ assert.ok(plan.cost>=38&&plan.cost<=60);
  assert.ok(plan.recovery>0&&plan.cooldown>Math.max(...plan.pulses.map(x=>x.delay)));
 }
-console.log('Samurai discipline rules PASS: eight distinct powers, bounded casts, earn, spend, cap and reset.');
+console.log('Samurai Skill Trees PASS: 80 functional nodes, eight signatures, prerequisites, earned spending and reset.');

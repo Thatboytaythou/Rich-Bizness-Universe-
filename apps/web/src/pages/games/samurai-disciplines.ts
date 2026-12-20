@@ -1,3 +1,4 @@
+import {skillEffects,skillTrees,treeCanBuy,treeComplete} from './samurai-skill-trees.ts';
 // Fantasy combat used only in Training and Chaos. Run upgrades are ephemeral.
 export const disciplines={
  earth:{label:'Earth',spell:'Faultline',force:'Aftershock',flow:'Bedrock',color:'#f0bd72',edge:'#8d6049',summary:'Brace against hits and send a quake along the floor.'},
@@ -10,35 +11,45 @@ export const disciplines={
  summoner:{label:'Summoner',spell:'Spirit Pact',force:'Twin Fangs',flow:'Long Leash',color:'#ffbaf5',edge:'#9360aa',summary:'Call a wisp for three passes. Stay near enough for it to hit.'},
 } as const;
 export type Discipline=keyof typeof disciplines;
-export type Branch='force'|'flow';
-export type Affinity={force:number;flow:number;points:number;milestones:number};
-export const freshAffinity=():Affinity=>({force:0,flow:0,points:0,milestones:0});
-export const stagesToEarn=[3,5,8,12] as const;
+export type Affinity={skills:number;points:number;milestones:number};
+export const freshAffinity=():Affinity=>({skills:0,points:0,milestones:0});
+export const stagesToEarn=[3,5,8,12,15,18,21,24,28,32] as const;
 export function earnAffinity(s:Affinity,wave:number):boolean{
  const i=stagesToEarn.findIndex(w=>w===wave);
  if(i<0||(s.milestones&(1<<i)))return false;
  s.milestones|=1<<i;s.points++;return true;
 }
-export function spendAffinity(s:Affinity,branch:Branch,sandbox:boolean):boolean{
- if(s[branch]>=2||!sandbox&&s.points<1)return false;
- s[branch]++;if(!sandbox)s.points--;return true;
+export function spendAffinity(s:Affinity,index:number,sandbox:boolean):boolean{
+ if(!treeCanBuy(s.skills,index)||!sandbox&&s.points<1)return false;
+ s.skills|=1<<index;if(!sandbox)s.points--;return true;
 }
+export const abilityName=(key:Discipline,s:Affinity)=>treeComplete(s.skills,9)?skillTrees[key][9].name:disciplines[key].spell;
 type Target='forward'|'ground'|'spot'|'near'|'burn';
-export type SpellPulse={delay:number;damage:number;reach:number;target:Target;push:number};
-type CastPlan={cost:number;recovery:number;cooldown:number;step:number;lift:number;heal:number;brace:number;parry:number;phase:number;pulses:SpellPulse[]};
+export type SpellPulse={delay:number;damage:number;reach:number;target:Target;push:number;stun:number;hitHeal:number};
+type CastPlan={cost:number;recovery:number;cooldown:number;step:number;lift:number;heal:number;brace:number;parry:number;phase:number;parryPower:number;dodgeAura:number;burnCount:number;burnDamage:number;pulses:SpellPulse[]};
 export function spellPlan(key:Discipline,s:Affinity):CastPlan{
- const f=s.force,g=s.flow;
- const plan:CastPlan={cost:60-g*5,recovery:240-g*25,cooldown:2400-g*220,step:0,lift:0,heal:0,brace:0,parry:0,phase:0,pulses:[]};
- const add=(delay:number,damage:number,reach:number,target:Target,push=0)=>plan.pulses.push({delay,damage:damage+f*2,reach,target,push});
+ const mod=skillEffects(key,s.skills),cap=treeComplete(s.skills,9);
+ const plan:CastPlan={cost:60,recovery:240,cooldown:2400,step:0,lift:0,heal:0,brace:0,parry:0,phase:0,
+  parryPower:0,dodgeAura:0,burnCount:0,burnDamage:0,pulses:[]};
+ const add=(delay:number,damage:number,reach:number,target:Target,push=0)=>plan.pulses.push({delay,damage,reach,target,push,stun:145,hitHeal:0});
  switch(key){
-  case 'earth': plan.brace=610+g*170;add(175,17,71,'ground',19+f*5);break;
-  case 'water': plan.heal=10+g*5;add(145,12,82,'forward',9);break;
-  case 'air': plan.lift=850+g*190;plan.step=31+g*9;add(155,13,64,'forward',8);break;
-  case 'fire': plan.step=21;plan.cooldown-=g*130;add(120,16,61,'forward',13);break;
-  case 'light': plan.parry=430+g*180;add(145,12,78,'forward',5);break;
-  case 'dark': plan.phase=320+g*125;plan.step=-(24+g*7);add(170,16,92,'forward',5);break;
-  case 'necromancer': add(520-g*70,24,28+f*7,'spot',15);break;
-  case 'summoner': for(const at of [220,540,860])add(at,6,64+g*14,'near',3);break;
+  case 'earth': plan.brace=cap?1100:610;add(175,17,71,'ground',19);if(cap)add(410,14,112,'ground',24);break;
+  case 'water': plan.heal=10;add(145,12,82,'forward',9);if(cap)add(365,11,98,'forward',12);break;
+  case 'air': plan.lift=cap?1280:850;plan.step=31;add(155,13,64,'forward',8);if(cap)add(345,12,105,'forward',12);break;
+  case 'fire': plan.step=21;plan.burnCount=cap?3:2;plan.burnDamage=cap?6:3;add(120,16,61,'forward',13);break;
+  case 'light': plan.parry=430;plan.parryPower=cap?22:0;add(145,12,78,'forward',5);break;
+  case 'dark': plan.phase=320;plan.step=-24;plan.dodgeAura=cap?25:0;add(170,16,92,'forward',5);if(cap)add(380,12,96,'forward',8);break;
+  case 'necromancer': add(520,24,28,'spot',15);if(cap)add(780,18,33,'spot',8);break;
+  case 'summoner': for(const at of [220,540,860])add(at,6,64,'near',3);if(cap)add(1120,13,94,'near',11);break;
+ }
+ plan.cost=Math.max(38,plan.cost-(mod.cost??0));plan.cooldown=Math.max(1300,plan.cooldown-(mod.cooldown??0));
+ plan.recovery=Math.max(125,plan.recovery-(mod.recovery??0));
+ plan.step+=(plan.step<0?-1:1)*(mod.step??0);plan.lift+=mod.lift??0;plan.heal+=mod.heal??0;
+ plan.brace+=mod.brace??0;plan.parry+=mod.parry??0;plan.phase+=mod.phase??0;plan.burnDamage+=mod.burn??0;
+ for(const pulse of plan.pulses){
+  pulse.delay=Math.max(65,pulse.delay-(mod.wind??0));pulse.damage+=mod.damage??0;
+  pulse.reach+=mod.reach??0;pulse.push+=mod.push??0;pulse.stun+=mod.stun??0;
+  pulse.hitHeal=(mod.hitHeal??0)+(cap&&key==='water'?6:0);
  }
  return plan;
 }
