@@ -1,3 +1,4 @@
+import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
 import {testChessRoom} from './browser-rich-chess-room.mjs';
 import {testRushRooms} from './browser-rush-rooms.mjs';
 // Actual built game surfaces, not just network reachability. No real accounts or network writes.
@@ -875,4 +876,5 @@ try{
  await testChessRoom(browser,origin);
  await testRunnerRoom(browser,origin);
  await testRushRooms(browser,origin);
+ await testPixelMatch(browser,origin);
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

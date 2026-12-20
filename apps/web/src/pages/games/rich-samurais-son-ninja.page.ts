@@ -7,9 +7,11 @@ import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
 import {readArcadePad,type PadState} from './samurai-arcade-pad';
+import {PIXEL_ACTIONS,encodePixel,receivePixel,type PixelAction,type NetFrame} from './samurai-pixel-net';
+import type {PixelTransport} from './samurai-pixel-transport';
 import './rich-samurais-son-ninja.css';
 
-type Mode='solo'|'local'|'online'|'training'|'chaos';
+type Mode='solo'|'local'|'online'|'training'|'chaos'|'match';
 const GAME_ID='9a4f1eaf-9447-479a-879f-de1a7f84252c';
 const GAME_SLUG='rich-samurais-son-ninja';
 const GAME_OWNER='rich-samurais-son-ninja-v2';
@@ -42,7 +44,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button></div>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
-<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option></select>
+<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option></select>
 <details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
@@ -58,6 +60,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </details></section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
+<section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
 <section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
 <section class="rs-card"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
 </aside></section></div></main>`;
@@ -137,8 +140,80 @@ function pollPads(){
    for(const [button,action] of padButtons){const flag=1<<button;if((next.buttons&flag)&&!(prev.buttons&flag))command(side,action);}
   }
 }
+let pixel:PixelTransport|null=null,pixelBusy=false,pixelEpoch=0,peerReady=false,pixelSequence=0,remoteSequence=-1,lastPeer=0,lastNet=0,netAccumulator=0;
+let netAxis=0,netDown=false,netActions:PixelAction[]=[],localNetActions:PixelAction[]=[],netWriting=false;
+const fixedStep=1000/60;
+function pixelText(value:string){if($('#pixelStatus').textContent!==value)$('#pixelStatus').textContent=value;}
+function pixelControls(){
+ if(mode!=='match')return;
+ $<HTMLButtonElement>('#start').disabled=active||!peerReady||pixel?.seat!=='host';
+ $<HTMLButtonElement>('#reset').disabled=true;
+ for(const id of ['pixelCreate','pixelJoin'])$<HTMLButtonElement>('#'+id).disabled=pixelBusy||Boolean(pixel);
+ $<HTMLButtonElement>('#pixelLeave').disabled=!pixel&&!pixelBusy;
+}
+function peerStatus(ok:boolean){
+ peerReady=ok;
+ if(!ok){lastPeer=0;remoteSequence=-1;netAxis=0;netDown=false;netActions=[];localNetActions=[];netAccumulator=0;held.clear();releaseStick();}
+ pixelText(ok?(pixel?.seat==='guest'?'Connected. The host starts the fight.':'Both players connected.'):'Waiting for the other player.');
+ pixelControls();
+}
+function receiveMatch(bytes:Uint8Array,sender:string){
+ if(mode!=='match'||!pixel||!peerReady)return;
+ const packet=receivePixel(bytes,sender,pixel.seat,pixel.id,remoteSequence);
+ if(!packet)return;
+ remoteSequence=packet.seq;lastPeer=performance.now();
+ if(packet.type==='input'){
+  netAxis=packet.axis;netDown=packet.crouch;
+  // Never build a backlog of remote actions while a frame is delayed.
+  if(active)for(const action of packet.actions)if(netActions.length<2&&!netActions.includes(action))netActions.push(action);
+  return;
+ }
+ const v=packet.frame;
+ for(const side of [0,1] as const)Object.assign(fighters[side],v.actors[side]);
+ p1=v.p1;p2=v.p2;energy1=v.a1;energy2=v.a2;timer=v.remaining;
+ if(v.phase==='live'&&!active){active=true;root.dataset.gameplayActive='true';cue('Fight!');}
+ if(v.phase==='done'&&active){active=false;root.dataset.gameplayActive='false';cue(p1>=p2?'You lost':'You won');}
+ paint();frameDraw();pixelControls();
+}
+function closePixel(){
+ pixelEpoch++;const rt=pixel;pixel=null;pixelBusy=false;peerReady=false;
+ netAxis=0;netDown=false;netActions=[];localNetActions=[];lastPeer=lastNet=0;netAccumulator=0;
+ if(mode==='match'){active=false;root.dataset.gameplayActive='false';lifecycle.clearFrame();clearInterval(clock);$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;pixelText('Match closed.');pixelControls();}
+ if(rt)void rt.close().catch(()=>{});
+}
+async function enterPixel(action:'create'|'join'){
+ if(mode!=='match'||pixelBusy||pixel||disposed)return;
+ const code=$<HTMLInputElement>('#pixelCode').value.replace(/[\s-]/g,'').toUpperCase();
+ if(action==='join'&&!/^[A-F0-9]{12}$/.test(code)){pixelText('Enter the 12-character invite code.');return;}
+ pixelBusy=true;const own=++pixelEpoch;pixelControls();pixelText('Opening private arena…');
+ try{
+  const {openPixelTransport}=await import('./samurai-pixel-transport');
+  const rt=await openPixelTransport(action,code,(data,seat)=>{if(own===pixelEpoch)receiveMatch(data,seat);},ok=>{if(own===pixelEpoch)peerStatus(ok);});
+  if(disposed||own!==pixelEpoch||mode!=='match'){void rt.close();return;}
+  pixel=rt;pixelSequence=0;remoteSequence=-1;lastPeer=0;netWriting=false;
+  fighters=[body(120,1),body(264,-1)];held.clear();releaseStick();paint();frameDraw();
+  $<HTMLInputElement>('#pixelCode').value=rt.code;
+  peerStatus(peerReady);
+  lifecycle.frame(frame);
+ }catch(error){if(own===pixelEpoch)pixelText(error instanceof Error?error.message:'Private match could not open.');}
+ finally{if(own===pixelEpoch){pixelBusy=false;pixelControls();}}
+}
+let matchFinished=false;
+function sendPixel(now:number){
+ if(!peerReady||!pixel||netWriting||now-lastNet<50)return;
+ const rt=pixel;lastNet=now;
+ const val=rt.seat==='guest'?{type:'input' as const,axis:localAxis(),crouch:crouching(0),actions:localNetActions.splice(0,2)}:
+  {type:'frame' as const,frame:{actors:fighters.map(f=>({x:Math.round(f.x*10)/10,y:Math.round(f.y*10)/10,face:f.face as 1|-1,pose:f.pose})) as NetFrame['actors'],p1:clamp(p1,0,100),p2:clamp(p2,0,100),a1:energy1,a2:energy2,remaining:Math.max(0,timer),phase:active?'live' as const:matchFinished?'done' as const:'ready' as const}};
+ netWriting=true;
+ void rt.send(encodePixel(rt.id,++pixelSequence,val),val.type==='input'&&val.actions.length>0).catch(()=>{if(pixel===rt)pixelText('Connection interrupted. Waiting for the other player.');}).finally(()=>{if(pixel===rt)netWriting=false;});
+}
+function localAxis(){
+ const arrows=mode!=='local';
+ const left=held.has('a')||arrows&&held.has('arrowleft'), right=held.has('d')||arrows&&held.has('arrowright');
+ return clamp(Number(right)-Number(left)+stickX+(pads[0]?.x??0),-1,1);
+}
 function crouching(side:0|1){
- return side===0?(stickDown||held.has('s')||mode!=='local'&&held.has('arrowdown')||Boolean(pads[0]?.down)):(held.has('arrowdown')||Boolean(pads[1]?.down));
+ return mode==='match'&&pixel?.seat==='host'&&side===1?netDown:side===0?(stickDown||held.has('s')||mode!=='local'&&held.has('arrowdown')||Boolean(pads[0]?.down)):(held.has('arrowdown')||Boolean(pads[1]?.down));
 }
 let roster=readRoster(),perk:TrialPerk='none';
 function options(select:HTMLSelectElement,entries:readonly FighterProfile[],selected:string,newLabel?:string){
@@ -152,7 +227,7 @@ const finder=(id:string)=>[starter,challenger,...roster].find(f=>f.id===id);
 function updateNames(){
  const a=finder($<HTMLSelectElement>('#fighterA').value)??starter,b=finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  $('#styleInfo').textContent=`${a.name} · ${styles[a.style].label}: ${styles[a.style].detail}.`;
- if(active||mode==='online')return;
+ if(active||mode==='online'||mode==='match')return;
  $('#playerName').textContent=a.name;$('#enemyName').textContent=b.id==='rival'&&mode==='local'?'Player Two':b.name;
  fighters=[body(120,1,a),body(264,-1,b)];frameDraw();
 }
@@ -185,6 +260,7 @@ function classicPose(who:1|2,kind:string,target:1|2){
 function jump(f:Body){if(f.y===0&&f.busy<=tick&&f.stun<=tick){f.vy=styles[f.profile.style].jump;f.pose='jump';}}
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt)return;
+ if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.includes(kind as PixelAction))localNetActions.push(kind as PixelAction);return;}
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
  const f=fighters[side],tuning=styles[f.profile.style];
  if(f.stun>tick)return;
@@ -234,51 +310,67 @@ function moveBody(f:Body,dir:number,down:boolean,dt:number){
  if(f.airUntil>tick){f.y=Math.max(f.y,29);return;}
  if(f.y>0||f.vy>0){f.y=Math.max(0,f.y+f.vy*dt/1000);f.vy-=560*dt/1000;if(f.y===0)f.vy=0;}
 }
+function simulate(dt:number){
+ const [a,b]=fighters;
+ const dir=localAxis();
+ const gap=b.x-a.x;let rivalDir=0;
+ if(mode==='match'){
+  rivalDir=netAxis;
+  for(const move of netActions.splice(0,2))command(1,move);
+ }else if(mode==='local')rivalDir=clamp(Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0),-1,1);
+ else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
+  const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
+  if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
+   if(dist<45){const roll=Math.random();command(1,energy2>=60&&roll>.78?'special':roll>.73?'low-kick':roll>.55?'heavy':roll>.41?'low-strike':roll>.24?'quick':'guard');}}
+ }
+ moveBody(a,dir,crouching(0),dt);moveBody(b,rivalDir,(mode==='local'||mode==='match')&&crouching(1),dt);
+ if(Math.abs(b.x-a.x)<17&&Math.abs(a.y-b.y)<18){
+  const sign=Math.sign(b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);
+  a.x=center-sign*9;b.x=center+sign*9;
+ }
+ if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
+ if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
+ for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.busy<=tick&&f.stun<=tick)command(side,f.queue);}
+ resolve(0);if(active&&!nextWaveAt)resolve(1);
+ if(combo&&tick>=comboEnd){combo=0;paint();}
+}
 function frame(now:number){
- if(disposed||!active)return;
- const dt=last?clamp(now-last,0,48):0;last=now;tick+=dt;
+ if(disposed||(!active&&(mode!=='match'||!pixel)))return;
+ const dt=last?clamp(now-last,0,48):0;last=now;
+ if(mode==='match'&&pixel){
+  pollPads();
+  if(pixel.seat==='host'&&active){
+   if(peerReady&&lastPeer&&now-lastPeer<950){
+    const before=timer;netAccumulator+=dt;
+    while(netAccumulator>=fixedStep&&active){tick+=fixedStep;simulate(fixedStep);netAccumulator-=fixedStep;}
+    timer=Math.max(0,90-Math.floor(tick/1000));if(timer!==before)paint();
+    if(!timer&&active)void finish(p1>=p2?'win':'loss');
+   }else{netAxis=0;netActions=[];netAccumulator=0;if(peerReady)pixelText('Waiting for opponent input…');}
+  }
+  sendPixel(now);frameDraw();if(pixel)lifecycle.frame(frame);return;
+ }
+ tick+=dt;
  if(nextWaveAt&&mode==='chaos'){
   if(tick>=nextWaveAt){wave++;loadWave();}
   frameDraw();if(active)lifecycle.frame(frame);return;
  }
  pollPads();
- if(mode!=='online'){
-  const [a,b]=fighters;
-  const left=held.has('a')||(mode==='solo'||mode==='chaos'||mode==='training')&&held.has('arrowleft');
-  const right=held.has('d')||(mode==='solo'||mode==='chaos'||mode==='training')&&held.has('arrowright');
-  const dir=clamp(Number(right)-Number(left)+stickX+(pads[0]?.x??0),-1,1);
-  const gap=b.x-a.x;let rivalDir=0;
-  if(mode==='local')rivalDir=clamp(Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0),-1,1);
-  else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
-   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
-   if(tick>=nextAI){nextAI=tick+(mode==='chaos'?waveStats.recovery:Math.max(410,1000-difficulty*165));
-    if(dist<45){const roll=Math.random();command(1,energy2>=60&&roll>.78?'special':roll>.73?'low-kick':roll>.55?'heavy':roll>.41?'low-strike':roll>.24?'quick':'guard');}}
-  }
-  moveBody(a,dir,crouching(0),dt);moveBody(b,rivalDir,mode==='local'&&crouching(1),dt);
-  // Keep floor fighters from occupying the exact same space.
-  if(Math.abs(b.x-a.x)<17&&Math.abs(a.y-b.y)<18){
-   const sign=Math.sign(b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);
-   a.x=center-sign*9;b.x=center+sign*9;
-  }
-  if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
-  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
-  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.busy<=tick&&f.stun<=tick)command(side,f.queue);}
-  resolve(0);if(active&&!nextWaveAt)resolve(1);
-  if(combo&&tick>=comboEnd){combo=0;paint();}
- }else fighters.forEach(f=>{if(tick>=Math.max(f.busy,f.stun))f.pose='idle';});
+ if(mode!=='online')simulate(dt);
+ else fighters.forEach(f=>{if(tick>=Math.max(f.busy,f.stun))f.pose='idle';});
  frameDraw();if(active)lifecycle.frame(frame);
 }
 function releaseStick(){stickId=null;stickX=0;stickDown=false;stickJump=false;$('#stick').style.removeProperty('--dx');$('#stick').style.removeProperty('--dy');}
 function start(){
- if(disposed||active||(mode==='online'&&!room))return;
- matchEpoch++;guard1=guard2=false;if(mode!=='training'&&mode!=='chaos')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;wave=1;nextWaveAt=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
- const a=mode==='online'?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=mode==='online'?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
+ if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
+ matchEpoch++;guard1=guard2=false;if(mode!=='training'&&mode!=='chaos'&&mode!=='match')cloudGame.begin(user?.id);
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ const fixedRoster=mode==='online'||mode==='match';
+ const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
  root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
  $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
  clearInterval(clock);
- clock=window.setInterval(()=>{if(document.hidden||mode==='training'||mode==='chaos')return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
+ clock=window.setInterval(()=>{if(document.hidden||mode==='training'||mode==='chaos'||mode==='match')return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
  if(mode==='chaos'){loadWave(true);$('#log').textContent='Win a wave to recover some health. Every fifth rival is a boss.';}
  else{paint();cue('Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Close the gap, chain hits, and charge Aura.';}
  frameDraw();lifecycle.frame(frame);
@@ -292,6 +384,7 @@ async function finish(result:'win'|'loss'){
  const points=Math.max(100,score+(result==='win'?1000:250)+p1*5);
  cue(result==='win'?'Rich Ninja wins':mode==='local'?'Player Two wins':'Shadow Rival wins');
  $('#log').textContent='Duel complete · '+points.toLocaleString()+' points.';
+ if(mode==='match'){matchFinished=true;pixelText('Unranked match finished.');pixelControls();if(pixel)lifecycle.frame(frame);return;}
  if(mode==='training'){$('#log').textContent='Practice complete · no score saved or XP awarded.';return;}
  if(mode==='chaos'){
   const best=Math.max(wave,readNumber(CHAOS_BEST));try{localStorage.setItem(CHAOS_BEST,String(best));}catch{}
@@ -314,6 +407,7 @@ function subscribe(){if(channel)void supabase.removeChannel(channel);channel=sup
 async function sendMove(kind:string){await supabase.from('game_moves').insert({room_id:room.id,game_key:GAME_SLUG,user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:Date.now(),move_data:{action:kind},turn:room.side})}
 root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>command(0,b.dataset.action??'quick'));
 $('#start').onclick=start;
+$('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
 $('#reset').onclick=()=>{
  if(active){active=false;clearInterval(clock);lifecycle.clearFrame();}
  start();
@@ -333,14 +427,18 @@ joystick.addEventListener('pointerdown',e=>{if(!active||mode==='online'||stickId
 joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)drive(e);},{signal});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
+ if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
+ $('#pixelMatch').hidden=mode!=='match';
+ if(mode==='match'){cue('Private match · Unranked');pixelControls();}
+ else{$<HTMLButtonElement>('#start').disabled=false;$<HTMLButtonElement>('#reset').disabled=false;}
  $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';
- $('#onlineDojo').hidden=mode!=='online';joystick.hidden=mode==='online';$('#rosterCard').hidden=mode==='online';$('#practiceLab').hidden=mode!=='training';$('#chaosRecord').hidden=mode!=='chaos';if(mode==='chaos')recordLine();
+ $('#onlineDojo').hidden=mode!=='online';joystick.hidden=mode==='online';$('#rosterCard').hidden=mode==='online'||mode==='match';$('#practiceLab').hidden=mode!=='training';$('#chaosRecord').hidden=mode!=='chaos';if(mode==='chaos')recordLine();
  for(const kind of ['flight','low-strike','low-kick'])root.querySelector<HTMLButtonElement>('[data-action='+kind+']')!.hidden=mode==='online';
  for(const [kind,capt] of [['quick',mode==='online'?'Quick':'High strike'],['heavy',mode==='online'?'Heavy':'High kick']] as const){root.querySelector('[data-action='+kind+'] span')!.textContent=capt;}
  updateNames();
  $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':'Fight a rival who can close distance and defend.';
- if(mode==='online'&&!room)cue('Create or join the classic dojo first');else cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':'Ready for the dojo');
+ if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':'Ready for the dojo');
 };
 ($<HTMLSelectElement>('#difficulty')).onchange=e=>difficulty=Number((e.target as HTMLSelectElement).value);
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',g:'flight',w:'jump',shift:'dash',' ':'jump'};
@@ -381,6 +479,6 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-perk]'))butt
 };
 updateRoster();editing();root.dataset.gameplayActive='false';paint();frameDraw();$('#best').textContent=readNumber('rb-rich-samurai-best').toLocaleString();
 (async()=>{const {data:{session}}=await supabase.auth.getSession();if(disposed)return;user=session?.user||null;if(user){const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();if(disposed)return;profile=p;$('#net').textContent='GAMING SYNCED';}await stats();if(!disposed)paint()})();
-const cleanup=()=>{if(disposed)return;disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;closePixel();disposed=true;matchEpoch++;active=false;inputLife.abort();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
