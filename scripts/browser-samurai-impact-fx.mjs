@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+
+export async function testSamuraiImpactFx(ctx,origin){
+ const p=await ctx.newPage();
+ try{
+  const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
+  await p.goto(origin+'/rich-samurais-son-ninja.html');
+  await p.locator('#mode').selectOption('training');await p.locator('#sparring').uncheck();
+  await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
+  const pos=()=>NumberAttr(board,'data-p1-x'),rival=()=>NumberAttr(board,'data-p2-x');
+  const hp=()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow');
+  const sample=(x,y,w,h)=>board.evaluate((c,[x,y,w,h])=>{
+   let hash=2166136261;for(const n of c.getContext('2d').getImageData(x,y,w,h).data)hash=Math.imul(hash^n,16777619);return hash>>>0;
+  },[x,y,w,h]);
+  const tap=async(key)=>{
+   const b=await p.locator('[data-action='+key+']').boundingBox();assert.ok(b);
+   await p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+  };
+  async function replay(reduced){
+   await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+   await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
+   await p.clock.runFor(64);
+   const start=await pos();
+   await tap('dash');await p.clock.runFor(48);
+   const early=await pos();
+   assert.ok(early>start+16,'Dash starts fast, instead of waiting or teleporting');
+   await p.clock.runFor(96);
+   const final=await pos();
+   assert.ok(final>early+5&&Math.abs(final-start-36)<=1,'Eased dash stops at the original travel distance '+JSON.stringify({start,early,final}));
+   await p.keyboard.down('d');
+   for(let t=0;t<2400&&(await rival())-(await pos())>25;t+=16)await p.clock.runFor(16);
+   await p.keyboard.up('d');
+   const cameraBefore=await sample(247,22,50,35),hitBefore=await sample(220,100,72,44);
+   await tap('heavy');assert.equal(await hp(),'100');
+   for(let t=0;t<320&&(await hp())==='100';t+=16)await p.clock.runFor(16);
+   assert.equal(await hp(),'87','Effects do not change contact damage');
+   assert.match(await cue.textContent(),/High kick hit/);
+   const after=await sample(247,22,50,35),impact=await sample(220,100,72,44);
+   assert.notEqual(impact,hitBefore,'The hit changes arena pixels');
+   if(reduced)assert.equal(after,cameraBefore,'Reduced motion leaves the camera still');
+   else assert.notEqual(after,cameraBefore,'Heavy contact moves the staged camera, not the control deck');
+   return final-start;
+  }
+  const motion=await replay(false);assert.ok(Math.abs(motion-await replay(true))<=1);
+  console.log('Samurai Cinematic FX Browser PASS: front-loaded dash, original endpoint, heavy feedback and static reduced-motion camera.');
+ }finally{await p.close();}
+}
+async function NumberAttr(locator,name){return Number(await locator.getAttribute(name));}

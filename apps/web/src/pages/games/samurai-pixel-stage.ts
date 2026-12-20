@@ -1,3 +1,4 @@
+import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
 import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
 import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
 import {palettes} from './samurai-pixel-roster';
@@ -28,6 +29,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
  for(let i=1;i<9;i++){b.strokeStyle='#43504c';b.beginPath();b.moveTo(128+i*15,149);b.lineTo(i*53-45,175);b.stroke()}
  for(const y of [156,167])block(0,y,384,1,'#43504c');
  const articulated=createArticulatedFighters(c,FLOOR);
+ const ghostFighter=createArticulatedFighters(c,FLOOR);
  function sprite(f:View,index:number,t:number,reduced:boolean){
   if(f.articulated){articulated(f,index,t,reduced);return;}
   const x=Math.round(f.x),y=Math.round(FLOOR-f.y),[vivid,deep]=palettes[f.profile?.palette??(index===0?'mint':'ember')];
@@ -79,25 +81,42 @@ export function pixelStage(canvas:HTMLCanvasElement){
   else{rect(-10,-18,5,9,deep);rect(6,-20,6,6,vivid)}
   c.restore();
  }
- type Effect={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
  const filters=['#0000','#4c8cff4d','#9e347744'];
- return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly Effect[]=[],map=0,disciplines:readonly DisciplineFx[]=[])=>{
-  c.imageSmoothingEnabled=false;c.drawImage(backdrop,0,0);
+ type Ghost={fighter:View;t:number};
+ const tails:[Ghost[],Ghost[]]=[[],[]];
+ let last=0,lastEpoch=-1;
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0)=>{
+  const motion=cinematic&&!reduced;
+  if(!motion||lastEpoch!==epoch||t<last){tails[0].length=tails[1].length=0;}
+  lastEpoch=epoch;last=t;
+  c.imageSmoothingEnabled=false;c.save();
+  const [tx,ty]=impactCamera(effects,t,!motion);
+  if(tx||ty){
+   c.drawImage(backdrop,-4,-4,ARENA_W+8,ARENA_H+8);
+   c.translate(tx,ty);
+  }
+  c.drawImage(backdrop,0,0);
   if(map>0){c.fillStyle=filters[map]??filters[0]!;c.fillRect(0,0,ARENA_W,FLOOR);}
+  if(motion){
+   for(let i=0;i<2;i++){
+    const fighter=fighters[i],tail=tails[i as 0|1];
+    if(!fighter?.articulated)continue;
+    while(tail.length&&t-tail[0]!.t>124)tail.shift();
+    for(const ghost of tail){
+     const age=t-ghost.t;
+     if(age<20||Math.hypot(fighter.x-ghost.fighter.x,fighter.y-ghost.fighter.y)<3)continue;
+     c.save();c.globalAlpha=(1-age/124)*.34;
+     ghostFighter(ghost.fighter,i,t,false);c.restore();
+    }
+    const recent=tail[tail.length-1];
+    if((fighter.pose==='dash'||fighter.pose==='flight'&&fighter.movingAttack) && (!recent||t-recent.t>=24)){
+     tail.push({fighter:{...fighter},t});if(tail.length>4)tail.shift();
+    }
+   }
+  }
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
   for(const fx of disciplines)drawDisciplineFx(c,fx,t,reduced);
-  for(const fx of effects){
-   const age=t-fx.start;if(age<0||age>=420)continue;
-   const f=age/420,spread=(reduced?7:7+f*33)*fx.power;
-   const color=fx.kind==='guard'?'#b0f4eb':fx.kind==='aura'?'#f4d580':fx.kind==='wave'?'#e2b5ff':'#ffc897';
-   c.globalAlpha=(1-f)*.85;
-   c.strokeStyle=color;c.lineWidth=fx.kind==='aura'?2:1;
-   c.beginPath();c.ellipse(fx.x,fx.y,reduced?spread:spread*1.3,spread*.48,0,0,Math.PI*2);c.stroke();
-   if(!reduced){
-    c.fillStyle=color;
-    for(let i=0;i<8;i++){const a=i*Math.PI/4;const d=spread*(i%2?1:.68);c.fillRect(Math.round(fx.x+Math.cos(a)*d),Math.round(fx.y+Math.sin(a)*d*.6),i%2?2:3,2);}
-   }
-   c.globalAlpha=1;
-  }
+  for(const fx of effects)paintStageImpact(c,fx,t,reduced);
+  c.restore();
  };
 }

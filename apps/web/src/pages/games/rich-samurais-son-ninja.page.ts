@@ -1,3 +1,4 @@
+import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_AURA, isPerfectGuard, takeGuardCounter} from './samurai-perfect-guard';
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
 import {createArcadePersistence} from './arcade-persistence';
@@ -131,8 +132,8 @@ type ChainLink=Move|'launch';
 const canChain=(from:ChainLink|null,to:Move)=>from==='quick'&&(to==='low-strike'||to==='heavy')
  ||from==='low-strike'&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick';
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'launcher'|'air-follow'}|null;queue:Move|null;slide:number;slideUntil:number;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
-const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'launcher'|'air-follow'}|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
+const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
@@ -343,7 +344,7 @@ function castDiscipline(kind:Discipline){
  if(energy1<plan.cost){cue('Build '+plan.cost+' Aura for '+castName);return;}
  energy1-=plan.cost;nextSpell=tick+plan.cooldown;
  f.busy=tick+plan.recovery;f.pose='special';f.face=g.x>=f.x?1:-1;
- if(plan.step){f.slide=plan.step*f.face/.13;f.slideUntil=tick+130;}
+ if(plan.step){f.slide=plan.step*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
  if(plan.lift){f.airUntil=tick+plan.lift;f.y=Math.max(f.y,19);f.vy=0;}
  if(plan.heal)p1=Math.min(100,p1+plan.heal);
  if(plan.brace)braceUntil=tick+plan.brace;
@@ -383,10 +384,10 @@ function resolvePowers(){
   if(p2<=0){pulses=[];if(waveMode())nextChaosWave();else void finish('win');return;}
  }
 }
-type Impact={x:number;y:number;start:number;power:number;kind:'strike'|'guard'|'aura'|'wave'};
+type Impact=StageImpact;
 let effects:Impact[]=[];
-function effect(x:number,y:number,power:number,kind:Impact['kind']){
- effects.push({x,y,start:tick,power,kind});if(effects.length>8)effects.shift();
+function effect(x:number,y:number,power:number,kind:Impact['kind'],face=1){
+ effects.push({x,y,start:tick,power,kind,face});if(effects.length>8)effects.shift();
 }
 function recordLine(){const n=readNumber(CHAOS_BEST);$('#chaosRecord').textContent=n?'Best here: wave '+n.toLocaleString():'Endless waves. Your record stays on this device.';}
 function loadWave(initial=false){
@@ -565,7 +566,7 @@ function frameDraw(){
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
  })):fighters;
- draw(views,tick,reduced.matches,effects,waveMode()?waveStats.stageIndex:0,disciplineFx);
+ draw(views,tick,reduced.matches,effects,waveMode()?waveStats.stageIndex:0,disciplineFx,isArcadeCombat()&&mode!=='match',matchEpoch);
  const values={p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }
@@ -599,7 +600,7 @@ function command(side:0|1,kind:string){
   if(isArcadeCombat()){
    const axis=side===0?localAxis():Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0);
    const dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
-   f.slide=(dir===f.face?distance:distance*.72)*dir/.12;f.slideUntil=tick+120;
+   f.slide=(dir===f.face?distance:distance*.72)*dir/.12;f.slideUntil=tick+120;f.dashCurve=true;
   }else f.x=clamp(f.x+distance*f.face,16,ARENA_W-16);
   return;
  }
@@ -623,7 +624,7 @@ function command(side:0|1,kind:string){
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
  if(advancing&&(kind==='heavy'||kind==='quick')){
-  f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;
+  f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
  if(airborne)f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+move.recover*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
@@ -669,7 +670,7 @@ function resolve(side:0|1){
   f.openUntil=tick+GUARD_COUNTER_MS;f.slideUntil=0;f.queue=null;
   perfectCounterUntil=f.openUntil;rivalReadUntil=f.openUntil;nextAI=Math.max(nextAI,f.openUntil+170);
   energy1=Math.min(100,energy1+GUARD_AURA);
-  effect(g.x,FLOOR_FOR_FX-g.y,1.15,'guard');roundRead('Perfect guard · strike now','punish');
+  effect(g.x,FLOOR_FOR_FX-g.y,1.15,'perfect',f.face);roundRead('Perfect guard · strike now','punish');
   cue('Perfect guard · +12 Aura');paint();return;
  }
  const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
@@ -694,7 +695,7 @@ function resolve(side:0|1){
   }
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
- effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':kind==='special'?'aura':'strike');
+ effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':riposte?'counter':kind==='special'?'aura':kind==='heavy'||kind==='low-kick'?'heavy':'strike',f.face);
  cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
@@ -703,7 +704,13 @@ function moveBody(f:Body,dir:number,down:boolean,dt:number,pace=1){
  f.crouch=down&&f.y===0&&f.airUntil<=tick;
  if(f.stun>tick){f.pose='hit';}
  else if(f.busy<=tick){f.pose=f.airUntil>tick?'flight':f.y>0?'jump':f.crouch?'crouch':dir?'walk':'idle';f.x=clamp(f.x+dir*styles[f.profile.style].speed*pace*dt/1000*(f.crouch?.38:1),16,ARENA_W-16);}
- if(f.stun<=tick&&f.slideUntil>tick-dt)f.x=clamp(f.x+f.slide*Math.min(dt,Math.max(0,f.slideUntil-(tick-dt)))/1000,16,ARENA_W-16);
+ if(f.stun<=tick&&f.slideUntil>tick-dt){
+  const before=tick-dt;
+  const eased=f.dashCurve&&mode!=='match'&&isArcadeCombat();
+  const distance=eased?dashStep(f.slide*.12,1-(f.slideUntil-before)/120,1-(f.slideUntil-tick)/120):
+   f.slide*Math.min(dt,Math.max(0,f.slideUntil-before))/1000;
+  f.x=clamp(f.x+distance,16,ARENA_W-16);
+ }
  if(f.airUntil>tick){f.y=Math.max(f.y,29);return;}
  if(f.y>0||f.vy>0){f.y=Math.max(0,f.y+f.vy*dt/1000);f.vy-=560*dt/1000;if(f.y===0)f.vy=0;}
 }
