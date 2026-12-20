@@ -43,6 +43,21 @@ export async function testSamuraiBladeClash(ctx,origin){
   await bind();
   await until(state,'rival-punish',550);
   await until(()=>hp(1),'90',250);
+  await bind();
+  const dash=p.locator('[data-action=dash]');
+  await tap(dash);
+  assert.equal(await state(),'blade-wait','Early dash does not bypass the timing window');
+  await until(state,'blade-ready',210);
+  const before=await gap();
+  await tap(dash);
+  assert.equal(await state(),'blade-retreat');
+  await step(152);
+  assert.ok((await gap())>=before+24,'Dash physically opens space instead of just changing the prompt');
+  assert.equal(await hp(1),'100');assert.equal(await hp(2),'100');
+  const after=await gap();
+  await tap(dash);await step(125);
+  assert.ok((await gap())<=after+1,'Disengage consumes the normal Dash cooldown');
+  console.log('Samurai Blade Backstep PASS: gold cue, actual retreat, no damage, shared cooldown.');
   assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
   console.log('Samurai Blade Clash PASS: touch clash, gold guard window, real counter, early loss, timeout and no ranked record.');
  }finally{await p.close();}

@@ -57,7 +57,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
  <p><strong>Perfect Guard:</strong> In Solo or the Guard drill, tap Guard just before a high hit, or crouch and Guard against a low hit. Strike back while the rival is open.</p>
  <button class="rs-btn" id="guideGuardDrill" data-guide-drill="guard">Open Perfect Guard drill</button>
- <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. Wait for the gold “Guard now” cue, then tap Guard to open a counter.</p>
+ <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. On the gold cue, tap Guard for a counter opening or Dash to backstep. Backstep needs room and uses your normal dash cooldown.</p>
  <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
  <p><strong>Try a combo:</strong> Low Strike → High Kick launches. Follow with High Strike in the air.</p></section>
@@ -185,11 +185,26 @@ function releaseBladeBind(won:boolean){
   command(1,'low-kick');
  }
 }
+function retreatBladeBind(){
+ const [a,b]=fighters;
+ if(a.dash>tick){cue('Dash is still recovering · try Guard');return;}
+ const dir=Math.sign(a.x-b.x)||-a.face;
+ const wanted=styles[a.profile.style].dash;
+ const distance=Math.abs(clamp(a.x+dir*wanted,16,ARENA_W-16)-a.x);
+ if(distance<14){cue('No room to backstep · try Guard');return;}
+ bladeBind=null;
+ a.pose='dash';a.busy=tick+145;a.dash=tick+670;
+ a.slide=dir*distance/.12;a.slideUntil=tick+120;a.dashCurve=true;
+ b.pose='guard';b.busy=tick+145;
+ nextAI=tick+380;rivalReadUntil=tick+450;
+ roundRead('Backstep · reset your spacing','blade-retreat');cue('Blade backstep · no damage');
+ fightAudio.play('dash');
+}
 function updateBladeBind(){
  if(!bladeBind)return false;
  if(tick>=bladeBind.expires){releaseBladeBind(false);return false;}
  if(tick>=bladeBind.ready&&!bladeBind.shown){
-  bladeBind.shown=true;roundRead('Guard now · win the clash','blade-ready');
+  bladeBind.shown=true;roundRead('Guard to parry · Dash to retreat','blade-ready');
  }
  return true;
 }
@@ -676,6 +691,9 @@ function command(side:0|1,kind:string){
   if(side===0&&kind==='guard'){
    if(tick>=bladeBind.ready&&tick<bladeBind.expires)releaseBladeBind(true);
    else if(tick<bladeBind.ready)releaseBladeBind(false);
+  }else if(side===0&&kind==='dash'){
+   if(tick>=bladeBind.ready&&tick<bladeBind.expires)retreatBladeBind();
+   else if(tick<bladeBind.ready)cue('Wait for gold to backstep');
   }
   return;
  }
