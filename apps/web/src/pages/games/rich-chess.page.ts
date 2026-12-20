@@ -1,4 +1,4 @@
-import {OfflineChess,type Board,type ChessMove,type Color,type Kind,type Piece} from './rich-chess-rules';
+import {OfflineChess,ruleSquare,type Board,type ChessMove,type Color,type Kind,type Piece} from './rich-chess-rules';
 import {bindChessBoardInput} from './rich-chess-input';
 import {chessPiece} from './rich-chess-pieces';
 import {enterGameRoom} from './room-gateway';
@@ -8,7 +8,8 @@ import {loadCourt,showCourtMode} from './court';
 import {escapeGameText} from './arcade-lifecycle';
 import {createArcadePersistence} from './arcade-persistence';
 const cloudGame=createArcadePersistence('rich-chess');
-let disposed=false,matchEpoch=0,roomEpoch=0,aiTimer=0,roomBusy=false;
+let disposed=false,matchEpoch=0,roomEpoch=0,aiTimer=0,roomBusy=false,roomPoll=0,roomReady=false,onlineSending=false;
+let roomRefresh:Promise<boolean>|null=null;
 
 type C=Color;type K=Kind;type P=Piece;type M=ChessMove;
 const G='d23b71a5-86ea-4164-9057-7d688b9e1af6';
@@ -64,7 +65,7 @@ const cells=Array.from({length:64},(_,i)=>{
 });
 const pieceNames:Record<K,string>={k:'king',q:'queen',n:'knight',b:'bishop',r:'rook',p:'pawn'};
 let visualFlip=false;
-const canLift=(i:number)=>!disposed&&!over&&!promotion.open&&board[i]?.c===turn&&!(mode==='solo'&&turn==='b')&&(mode!=='online'||room?.color===turn);
+const canLift=(i:number)=>!disposed&&!over&&!promotion.open&&board[i]?.c===turn&&!(mode==='solo'&&turn==='b')&&(mode!=='online'||(roomReady&&!onlineSending&&room?.color===turn));
 const clearBoardInput=bindChessBoardInput(boardRoot,canLift,(from,to)=>{
  if(!canLift(from))return;
  if(!requestMove(from,to)){pick=from;legal=activeMoves(from);render();}
@@ -76,7 +77,7 @@ function render(){
  table.querySelectorAll<HTMLElement>('[data-side]').forEach(el=>el.classList.toggle('to-move',!over&&el.dataset.side===turn));
  const king=check(board,turn)?board.findIndex(p=>p?.c===turn&&p.k==='k'):-1;
  const side=turn==='w'?'White':'Black';
- const status=over?'Match ended':mode==='online'&&!room?'Join a room':side+' to move'+(king>=0?' · Check':'');
+ const status=over?'Match ended':mode==='online'&&!room?'Join a room':mode==='online'&&!roomReady?'Room not ready':side+' to move'+(king>=0?' · Check':'');
  if($('#boardTurn').textContent!==status)$('#boardTurn').textContent=status;
  if(visualFlip!==flipped){
    const active=document.activeElement;
@@ -121,7 +122,7 @@ function slidePiece(from:number,to:number){
    {duration:190,easing:'cubic-bezier(.2,.6,.28,1)'});
 }
 function tap(i:number){
- if(disposed||over||promotion.open||!Number.isInteger(i)||i<0||i>=64||(mode==='solo'&&turn==='b')||(mode==='online'&&(!room||room.color!==turn)))return;
+ if(disposed||over||promotion.open||!Number.isInteger(i)||i<0||i>=64||(mode==='solo'&&turn==='b')||(mode==='online'&&(!roomReady||onlineSending||!room||room.color!==turn)))return;
  if(pick!==null&&requestMove(pick,i))return;
  if(board[i]?.c===turn){pick=i;legal=activeMoves(i);}else{pick=null;legal=[];}
  render();
@@ -132,19 +133,15 @@ async function move(m:M,remote:boolean){
  if(disposed||over)return;
  clearBoardInput();const own=matchEpoch;
  if(mode==='online'){
-   const verified=all(board,turn).find(x=>x.from===m?.from&&x.to===m?.to);if(!verified)return;
-   m=verified;board=apply(board,m);turn=turn==='w'?'b':'w';
- }else{
-   const verified=offline.move(m.from,m.to,m.promotion);if(!verified)return;
-   m=verified;board=offline.board();turn=offline.turn();
+   if(!remote)await sendMove(m);
+   return;
  }
+ const verified=offline.move(m.from,m.to,m.promotion);if(!verified)return;
+ m=verified;board=offline.board();turn=offline.turn();
  history.push(m);last=m;pick=null;legal=[];
  save();render();slidePiece(m.from,m.to);
- if(mode==='online'&&room&&!remote)await sendMove(m);
  if(disposed||own!==matchEpoch)return;
- const result=mode==='online'
-   ?all(board,turn).length?null:check(board,turn)?`${turn==='w'?'BLACK':'WHITE'} WINS`:'STALEMATE'
-   :offline.outcome();
+ const result=offline.outcome();
  if(result){
    over=true;render();$('#boardTurn').textContent=result;$('#log').textContent=result;
    if(result.includes('WINS')||result.includes('STALEMATE'))await finish(result,result.includes('WHITE')?1200:result.includes('BLACK')?800:400);
@@ -174,11 +171,132 @@ function restore(){
 }
 async function finish(result:string,points:number){const own=matchEpoch;const status=await cloudGame.complete(points,mode,result,{board,turn,history,last});if(!disposed&&own===matchEpoch){$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await stats();}}
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug','rich-chess').order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rc-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',G).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
-async function enterRoom(action:'create'|'join'){if(!user)return $('#roomState').textContent='Tap In required.';if(disposed||roomBusy)return;roomBusy=true;const own=++roomEpoch;try{const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const r=await enterGameRoom('rich-chess',action,action==='create'?{max_players:2,room_type:'board',board_state:fresh(),game_state:{history:[]}}:{room_code:code});if(disposed||own!==roomEpoch)return;const next=parseChessBoard(r.board_state);if(!next)return $('#roomState').textContent='Invalid room board.';room={...r,color:r.host_user_id===user.id?'w':'b'};clearMatchInput();matchEpoch++;clearTimeout(aiTimer);board=next;turn=r.current_turn==='b'?'b':'w';history=[];last=null;pick=null;legal=[];over=!all(board,turn).length;mode='online';document.querySelectorAll<HTMLElement>('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode==='online'));$<HTMLInputElement>('#roomCode').value=r.room_code;render();$('#roomState').textContent='ROOM '+r.room_code+' · '+(room.color==='w'?'WHITE':'BLACK');subscribe();}catch(e){if(!disposed&&own===roomEpoch)$('#roomState').textContent=e instanceof Error?e.message:'Room unavailable';}finally{roomBusy=false;}}
-function createRoom(){return enterRoom('create')}
-function joinRoom(){return enterRoom('join')}
-function subscribe(){const own=roomEpoch;if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`rich-chess:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(x:any)=>{if(disposed||mode!=='online'||own!==roomEpoch||x.new.user_id===user.id||room?.color===turn)return;void move(x.new.move_data as M,true)}).subscribe()}
-async function sendMove(m:M){await supabase.from('game_moves').insert({room_id:room.id,game_key:'rich-chess',user_id:user.id,move_number:history.length,move_data:m,board_state:board})}
-async function init(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p;$('#whiteName').textContent=String(p?.display_name||p?.username||'YOU');$('#netState').textContent='ONLINE'}else $('#netState').textContent='OFFLINE';if(disposed)return;restore();cloudGame.begin(user?.id);if(mode==='solo'&&turn==='b'&&!over)ai();await stats()}
-root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode||'solo';root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=reset;$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++)offline.undo();board=offline.board();turn=offline.turn();history=offline.history();over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();render();void init();
-addEventListener('pagehide',()=>{disposed=true;matchEpoch++;roomEpoch++;clearTimeout(aiTimer);const previous=channel;channel=null;if(previous)void supabase.removeChannel(previous)},{once:true});addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+function closeRoomView(){
+ roomEpoch++;roomReady=false;onlineSending=false;roomRefresh=null;clearInterval(roomPoll);roomPoll=0;
+ const prior=channel;channel=null;room=null;if(prior)void supabase.removeChannel(prior);
+}
+const roomKey=()=>user?.id?'rb-chess-room:'+user.id:'';
+function roomHint(message:string){$('#roomState').textContent=message;}
+const activeStatus=(status:unknown)=>status==='active'||status==='waiting'||status==='open';
+const sameBoard=(a:Board,b:Board)=>a.every((p,i)=>p?.c===b[i]?.c&&p?.k===b[i]?.k);
+function sideFrom(value:unknown):C {
+ if(value==='b'||value==='black')return 'b';
+ return 'w';
+}
+async function enterRoom(action:'create'|'join'){
+ if(!user){roomHint('Tap In required.');return;}
+ if(disposed||roomBusy||onlineSending)return;
+ roomBusy=true;const targetCode=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const prior=roomEpoch;
+ try{
+   const r=await enterGameRoom('rich-chess',action,action==='create'?{max_players:2,room_type:'board',board_state:fresh(),game_state:{history:[]}}:{room_code:targetCode});
+   if(disposed||prior!==roomEpoch)return;
+   if(!parseChessBoard(r.board_state)||!activeStatus(r.status)){roomHint('Room board unavailable.');return;}
+   closeRoomView();clearMatchInput();matchEpoch++;clearTimeout(aiTimer);
+   room={...r,color:r.host_user_id===user.id?'w':'b'};
+   mode='online';board=fresh();turn='w';history=[];last=null;over=false;
+   $('#modeStat').textContent='ONLINE';$<HTMLInputElement>('#roomCode').value=r.room_code;
+   try{sessionStorage.setItem(roomKey(),String(r.room_code));}catch{}
+   render();roomHint('Syncing room '+r.room_code+'…');subscribe();
+   await refreshRoom(false);
+ }catch(e){if(!disposed&&prior===roomEpoch)roomHint(e instanceof Error?e.message:'Room unavailable');}
+ finally{roomBusy=false;}
+}
+function createRoom(){return enterRoom('create');}
+function joinRoom(){return enterRoom('join');}
+function subscribe(){
+ const own=roomEpoch,id=room.id;
+ const invalidate=()=>{if(own===roomEpoch&&!onlineSending)void refreshRoom(false);};
+ channel=supabase.channel(`rich-chess:${id}`)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${id}`},invalidate)
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'game_rooms',filter:`id=eq.${id}`},invalidate)
+ .subscribe((status:string)=>{if(status==='SUBSCRIBED')invalidate();});
+ roomPoll=window.setInterval(()=>{if(!document.hidden)invalidate();},2400);
+}
+async function getJournal(id:string){
+ const moves=await supabase.from('game_moves').select('move_number,user_id,move_data,turn').eq('room_id',id).eq('game_key','rich-chess').order('move_number',{ascending:true}).limit(1000);
+ if(moves.error)throw Error('Move history unavailable.');
+ const snapshot=await supabase.from('game_rooms').select('id,board_state,current_turn,status').eq('id',id).eq('game_key','rich-chess').maybeSingle();
+ if(snapshot.error||!snapshot.data)throw Error('Room snapshot unavailable.');
+ return {rows:moves.data??[],snapshot:snapshot.data};
+}
+function refreshRoom(animate:boolean):Promise<boolean>{
+ if(!room||mode!=='online'||disposed)return Promise.resolve(false);
+ if(roomRefresh)return roomRefresh;
+ const own=roomEpoch,id=room.id;
+ const work=async()=>{
+   try{
+     for(let attempt=0;attempt<2;attempt++){
+       const {rows,snapshot}=await getJournal(id);
+       if(disposed||own!==roomEpoch)return false;
+       if(!activeStatus(snapshot.status)){
+         roomReady=false;clearMatchInput();render();roomHint('This room has ended.');return false;
+       }
+       let expected=fresh(),side:C='w',guest:string|undefined;const ordered:M[]=[];
+       for(const row of rows){
+         const payload=row.move_data;
+         if(row.move_number!==ordered.length+1||!payload||typeof payload!=='object'||Array.isArray(payload)||typeof row.user_id!=='string'||((side==='w')!==(row.user_id===room.host_user_id)))throw Error('Room move history is inconsistent.');
+         if(side==='b'){guest??=row.user_id;if(guest!==row.user_id)throw Error('Room player changed.');}
+         const from=payload.from;
+         if(typeof from!=='number'||!Number.isInteger(from)||from<0||from>=64||expected[from]?.c!==side)throw Error('Room move history could not be replayed.');
+         const verified=pseudo(expected,from).find(m=>m.to===payload.to&&!check(apply(expected,m),side));
+         if(!verified)throw Error('Room move history could not be replayed.');
+         expected=apply(expected,verified);ordered.push(verified);side=side==='w'?'b':'w';
+         if(row.turn&&sideFrom(row.turn)!==side)throw Error('Room turn is inconsistent.');
+       }
+       const saved=parseChessBoard(snapshot.board_state);
+       if(!saved||!sameBoard(saved,expected)||side!==sideFrom(snapshot.current_turn)){
+         if(attempt===0)continue;
+         throw Error('Room board and move history disagree.');
+       }
+       const arrivedDuringMatch=roomReady&&!over&&ordered.length>history.length;
+       const changed=history.length!==ordered.length||turn!==side||!sameBoard(board,expected);
+       if(changed){clearMatchInput();board=expected;turn=side;history=ordered;last=history.at(-1)??null;}
+       const finished=!all(board,turn).length;
+       over=finished;roomReady=snapshot.status==='active';render();
+       if(changed&&last&&animate)slidePiece(last.from,last.to);
+       if(finished){
+         const result=check(board,turn)?`${turn==='w'?'BLACK':'WHITE'} WINS`:'STALEMATE';
+         $('#boardTurn').textContent=result;$('#log').textContent=result;
+         if(arrivedDuringMatch)void finish(result,result.includes('WHITE')?1200:result.includes('BLACK')?800:400);
+       }else $('#log').textContent=roomReady?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.';
+       roomHint('ROOM '+room.room_code+' · '+(room.color==='w'?'WHITE':'BLACK')+(roomReady?'':' · WAITING'));
+       return true;
+     }
+   }catch(e){if(!disposed&&own===roomEpoch){roomReady=false;clearMatchInput();render();roomHint(e instanceof Error?e.message:'Room could not sync.');}}
+   return false;
+ };
+ const promise=work().finally(()=>{if(roomRefresh===promise)roomRefresh=null;});roomRefresh=promise;return promise;
+}
+async function sendMove(m:M){
+ if(!room||!user||!roomReady||onlineSending||room.color!==turn)return;
+ const own=roomEpoch,id=room.id;
+ onlineSending=true;pick=null;legal=[];render();$('#log').textContent='Sending move…';
+ try{
+   // Do not let an already-running poll overwrite or duplicate this submission.
+   if(roomRefresh)await roomRefresh;
+   if(disposed||own!==roomEpoch||!roomReady||over||room?.color!==turn)return;
+   const number=history.length+1,verified=all(board,turn).find(x=>x.from===m.from&&x.to===m.to);
+   if(!verified)return;
+   const result=await supabase.rpc('rb_record_game_move',{
+     p_room_id:id,p_from_square:ruleSquare(verified.from),p_to_square:ruleSquare(verified.to),
+     p_piece:verified.piece.k,p_captured_piece:verified.capture?.k??'.',
+     p_board_state:apply(board,verified),p_next_turn:turn==='w'?'b':'w',p_move_data:verified
+   });
+   if(disposed||own!==roomEpoch)return;
+   if(result.error)throw Error('Move not confirmed. Board resynced; check before retrying.');
+   const row=Array.isArray(result.data)?result.data[0]:result.data;
+   if(row?.room_id!==id||row.move_number!==number)throw Error('Move confirmation did not match. Board resynced.');
+   await refreshRoom(true);
+ }catch(e){
+   if(disposed||own!==roomEpoch)return;
+   await refreshRoom(false);
+   if(!disposed&&own===roomEpoch)$('#log').textContent=e instanceof Error?e.message:'Could not send the move.';
+ }finally{if(!disposed&&own===roomEpoch)onlineSending=false;}
+}
+async function init(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p;$('#whiteName').textContent=String(p?.display_name||p?.username||'YOU');$('#netState').textContent='ONLINE'}else $('#netState').textContent='OFFLINE';if(disposed)return;restore();cloudGame.begin(user?.id);if(mode==='solo'&&turn==='b'&&!over)ai();if(user){
+   let code='';try{code=sessionStorage.getItem(roomKey())??'';}catch{}
+   if(code){$<HTMLInputElement>('#roomCode').value=code;void joinRoom();}
+ }
+ await stats()}
+root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{const next=b.dataset.mode||'solo';if(mode==='online'&&next!=='online'){try{sessionStorage.removeItem(roomKey());}catch{}closeRoomView();}if(room&&next==='online')return;mode=next;root.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeStat').textContent=mode.toUpperCase();reset()});$('#difficulty').onchange=e=>{difficulty=Number((e.target as HTMLSelectElement).value);save()};$('#newGame').onclick=()=>{if(mode==='online'&&room){roomHint('Leave this room before starting a new board.');return;}reset();};$('#undo').onclick=()=>{if(disposed||mode==='online'||!history.length)return;clearMatchInput();matchEpoch++;clearTimeout(aiTimer);const count=mode==='solo'&&turn==='w'&&history.length>1?2:1;for(let i=0;i<count;i++)offline.undo();board=offline.board();turn=offline.turn();history=offline.history();over=false;pick=null;legal=[];last=history.at(-1)||null;$('#log').textContent=`${turn==='w'?'WHITE':'BLACK'} TO MOVE`;save();render();if(mode==='solo'&&turn==='b')ai()};$('#resign').onclick=()=>{if(mode==='online'&&room){roomHint('Use Solo or Local to leave the room.');return;}clearMatchInput();matchEpoch++;clearTimeout(aiTimer);over=true;render();$('#log').textContent='MATCH RESIGNED'};$('#flip').onclick=()=>{clearBoardInput();flipped=!flipped;save();render()};$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();render();void init();
+addEventListener('pagehide',()=>{disposed=true;matchEpoch++;roomEpoch++;clearTimeout(aiTimer);closeRoomView()},{once:true});addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
