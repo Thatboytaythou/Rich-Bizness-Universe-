@@ -8,6 +8,8 @@ for (const size of [65, 82, 102]) {
   assert.equal(read(.7,.4).down,false);
   assert.equal(read(-.7,-.4).jump,false);
   assert.ok(read(.10,0).x > 0 && read(.10,0).x < read(.29,0).x);
+  assert.ok(read(.32,-.30).jump && read(-.32,-.30).jump,'Up diagonals launch in both directions');
+  assert.equal(readTouchStick(.32*size,-.30*size,size,'move',false).jump,false,'Private match keeps the old vertical cone');
   const jump=read(.14,-.31);
   assert.ok(jump.jump && jump.x>0,'directed jump can still move laterally');
   assert.equal(read(.02,-.14,jump.intent).jump,false);

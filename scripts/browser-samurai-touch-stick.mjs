@@ -47,6 +47,37 @@ export async function testSamuraiTouchStick(ctx, origin) {
   await touch('touchEnd');
   const faceCue=()=>page.locator('#fightCue').textContent();
   const reset=async()=>{await page.locator('#reset').tap();await page.clock.runFor(48);};
+  // Hold the left thumb through a real air strike, then reverse without releasing it.
+  await reset();
+  const initialAirX=await x();
+  await touch('touchStart',[at(.82,.20)]);await page.clock.runFor(145);
+  assert.ok((await x())>initialAirX+8&&(await y())>10,'Up-right produces a directed jump, not a ground walk');
+  const beforeAirTurn=await x();
+  await touch('touchStart',[at(.82,.20),hit]);await page.clock.runFor(28);
+  assert.equal(await pose(),'wind','Right thumb starts an attack during a diagonal jump');
+  await touch('touchMove',[at(.15,.50),hit]);await page.clock.runFor(105);
+  assert.ok((await x())<beforeAirTurn-2&&(await y())>0,'Left thumb can reverse direction during the air strike');
+  assert.equal(await pose(),'quick','Steering does not cancel the attack');
+  await touch('touchEnd');
+  await reset();
+  const initialLeftX=await x();
+  await touch('touchStart',[at(.18,.20)]);await page.clock.runFor(145);
+  assert.ok((await x())<initialLeftX-8&&(await y())>10,'Up-left also produces a directed jump');
+  await touch('touchEnd');
+
+  // An up gesture in the final recovery frames should not disappear.
+  await reset();await page.locator('[data-action=quick]').tap();
+  await page.clock.runFor(220);
+  await touch('touchStart',[at(.50,.12)]);
+  await page.clock.runFor(24);
+  assert.equal(await y(),0,'Buffered jump does not cut short attack recovery');
+  await page.clock.runFor(120);
+  assert.ok((await y())>0,'Held up gesture triggers as soon as recovery ends');
+  await touch('touchEnd');
+  await reset();await page.locator('[data-action=quick]').tap();await page.clock.runFor(220);
+  await touch('touchStart',[at(.50,.12)]);await touch('touchCancel');await page.clock.runFor(144);
+  assert.equal(await y(),0,'Cancelling an input clears a pending jump');
+
   for(const [action,expected] of [
    ['quick','High strike startup'],['heavy','High kick startup'],['low-strike','Low strike startup'],
    ['low-kick','Sweep kick startup'],['guard','High guard'],['special','Land more hits to charge Aura'],['flight','Air step']

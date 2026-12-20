@@ -52,7 +52,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
   <button class="rs-btn" data-guide-mode="online"><strong>Classic Online Dojo</strong><small>Button duels · room code</small></button>
  </div></section>
  <section class="rs-guide-block" aria-labelledby="samuraiGuideControls"><h3 id="samuraiGuideControls">Controls</h3>
- <p><strong>Phone:</strong> Stick left/right moves, up jumps, down crouches. Use your other thumb to attack, guard, dash, cast, or fly.</p>
+ <p><strong>Phone:</strong> Stick left/right moves, up or up-diagonal jumps, down crouches. Keep steering during air strikes while your other thumb attacks. Heavy kicks still commit to the move.</p>
  <p><strong>PC:</strong> A/D move, W jump, S crouch, Shift dash. J/K high attacks, U/O low attacks, L guard, I cast, G flight.</p>
  <p><strong>Controller:</strong> Left stick or D-pad moves. L1 guard, L2 dash, R1 cast, R2 flight. Face buttons match the attack deck.</p>
  <p><strong>Perfect Guard:</strong> In Solo or the Guard drill, tap Guard just before a high hit, or crouch and Guard against a low hit. Strike back while the rival is open.</p>
@@ -74,7 +74,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-relic-grid">${Object.entries(relics).map(([id,relic])=>`<button class="rs-btn" data-relic="${id}"><strong>${relic.name}</strong><small>${relic.detail}</small></button>`).join('')}</div></section>
 <p id="rushSummary" class="rs-relic-summary" hidden></p><p id="relicSummary" class="rs-relic-summary" hidden></p>
 <div class="rs-input-deck">
- <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
+ <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up or up-diagonal to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
 <div class="rs-controls rs-face" aria-label="Four attack buttons">
  <button class="rs-btn" data-action="quick" data-height="high"><span>High strike</span><kbd>J · △</kbd></button>
  <button class="rs-btn" data-action="heavy" data-height="high"><span>High kick</span><kbd>K · ○</kbd></button>
@@ -541,7 +541,8 @@ const draw=pixelStage(canvas);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const inputLife=new AbortController();
 const {signal}=inputLife;
-let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchStick.intent;
+let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchStick.intent,stickJumpUntil=0;
+const TOUCH_JUMP_BUFFER_MS=145;
 const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
@@ -685,6 +686,18 @@ function classicPose(who:1|2,kind:string,target:1|2){
  f.pose=kind;f.busy=tick+180;enemy.pose='hit';enemy.stun=tick+140;frameDraw();
 }
 function jump(f:Body){if(f.y===0&&f.busy<=tick&&f.stun<=tick){f.vy=styles[f.profile.style].jump;f.pose='jump';}}
+function touchJumpReady(f:Body){
+ return f.y===0&&f.vy<=0&&f.airUntil<=tick&&f.busy<=tick&&f.stun<=tick;
+}
+function runTouchJumpBuffer(f:Body){
+ if(!stickJumpUntil)return;
+ if(stickId===null||tick>=stickJumpUntil||stickIntent!=='jump'){stickJumpUntil=0;return;}
+ if(touchJumpReady(f)){stickJumpUntil=0;jump(f);}
+}
+function touchAirStrike(f:Body){
+ return isArcadeCombat()&&f===fighters[0]&&stickId!==null&&f.y>0&&
+  (f.pending?.kind==='quick'||f.pose==='quick'||f.pose==='air-follow'||f.pose==='blade');
+}
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt)return;
  if(bladeBind){
@@ -746,7 +759,7 @@ function command(side:0|1,kind:string){
  const wind=(variant==='launcher'?130:variant==='air-follow'?68:move.wind)*tuning.wind;
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
- if(advancing&&(kind==='heavy'||kind==='quick')){
+ if(advancing&&(kind==='heavy'||kind==='quick'&&!(side===0&&stickId!==null&&f.y>0))){
   f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
  if(airborne)f.vy=Math.min(f.vy,-105);
@@ -858,6 +871,7 @@ function moveBody(f:Body,dir:number,down:boolean,dt:number,pace=1){
  f.crouch=down&&f.y===0&&f.airUntil<=tick;
  if(f.stun>tick){f.pose='hit';}
  else if(f.busy<=tick){f.pose=f.airUntil>tick?'flight':f.y>0?'jump':f.crouch?'crouch':dir?'walk':'idle';f.x=clamp(f.x+dir*styles[f.profile.style].speed*pace*dt/1000*(f.crouch?.38:1),16,ARENA_W-16);}
+ else if(touchAirStrike(f)){f.x=clamp(f.x+stickX*styles[f.profile.style].speed*pace*.62*dt/1000,16,ARENA_W-16);}
  if(f.stun<=tick&&f.slideUntil>tick-dt){
   const before=tick-dt;
   const eased=f.dashCurve&&mode!=='match'&&isArcadeCombat();
@@ -912,6 +926,7 @@ function soloRival(gap:number,a:Body,b:Body){
 function simulate(dt:number){
  const [a,b]=fighters;
  if(updateBladeBind())return;
+ runTouchJumpBuffer(a);
  const dir=localAxis();
  const gap=b.x-a.x;let rivalDir=0;
  if(mode==='match'){
@@ -973,7 +988,7 @@ function frame(now:number){
  frameDraw();if(active)lifecycle.frame(frame);
 }
 function releaseStick(){
- const id=stickId;stickId=null;stickX=0;stickDown=false;stickIntent=neutralTouchStick.intent;
+ const id=stickId;stickId=null;stickX=0;stickDown=false;stickIntent=neutralTouchStick.intent;stickJumpUntil=0;
  const control=$('#stick');control.style.removeProperty('--dx');control.style.removeProperty('--dy');
  if(id!==null&&control.hasPointerCapture(id))control.releasePointerCapture(id);
 }
@@ -1069,11 +1084,17 @@ $('#join').onclick=()=>void joinRoom();
 const joystick=$('#stick');
 function drive(e:PointerEvent){
  const b=joystick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
- const sample=readTouchStick(dx,dy,b.width,stickIntent);
+ const sample=readTouchStick(dx,dy,b.width,stickIntent,isArcadeCombat());
  stickX=sample.x;stickDown=sample.down;stickIntent=sample.intent;
  const radius=b.width*.23,travel=Math.hypot(dx,dy),scale=travel>radius?radius/travel:1;
  joystick.style.setProperty('--dx',dx*scale+'px');joystick.style.setProperty('--dy',dy*scale+'px');
- if(sample.jump)command(0,'jump');
+ if(sample.intent!=='jump')stickJumpUntil=0;
+ if(sample.jump){
+  if(!isArcadeCombat()){command(0,'jump');return;}
+  if(bladeBind||!active||nextWaveAt)return;
+  if(touchJumpReady(fighters[0]))jump(fighters[0]);
+  else stickJumpUntil=tick+TOUCH_JUMP_BUFFER_MS;
+ }
 }
 joystick.addEventListener('pointerdown',e=>{if(!active||mode==='online'||stickId!==null||e.button!==0)return;stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);},{signal});
 joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)drive(e);},{signal});
