@@ -6,6 +6,7 @@ import { supabase } from '../../core/supabase/client';
 import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
+import {bossRoster,bossForWave,bossBeat,bossContact,type BossId,type BossBeat} from './samurai-bosses';
 import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,skillForecast,disciplineTip,stagesToEarn,type Discipline,type SpellPulse,type DisciplineFx} from './samurai-disciplines';
 import {skillTrees,skillDescription,treeCanBuy,treeComplete,treeCount,treeNeeds} from './samurai-skill-trees';
 import {readArcadePad,type PadState} from './samurai-arcade-pad';
@@ -31,7 +32,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <strong id="timer" class="rs-timer">90</strong>
  <div><b id="enemyName">Shadow Rival</b><div class="rs-life enemy" role="meter" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p2Life"></span></div><div class="rs-energy enemy"><span id="aura2"></span></div></div>
 </div>
-<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="roundRead" class="rs-round-read" hidden></div></div>
+<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
 <div class="rs-input-deck">
  <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
@@ -68,6 +69,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
+<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
+<p class="rs-log">Boss drills use the Chaos attack patterns without recording score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Two players, standard fighters. No ranked score, XP, or payouts.</p></section>
 <section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
@@ -108,6 +111,76 @@ function roundRead(label='',state=''){
  if(el.textContent!==label)el.textContent=label;
  if(el.dataset.read!==state)el.dataset.read=state;
  el.hidden=!label;
+}
+type BossState={id:BossId,max:number,pattern:number,next:number,opening:number,second:boolean,
+ tell:{beat:BossBeat,at:number,x:number,face:number}|null};
+let boss:BossState|null=null;
+function chooseBoss(id:BossId|null,max=100){
+ boss=id?{id,max,pattern:0,next:tick+650,opening:0,second:false,tell:null}:null;
+ $('#bossMark').hidden=true;roundRead();
+ if(id)$('#enemyName').textContent=bossRoster[id].name;
+}
+function canPunishBoss(){return !!boss&&tick<boss.opening;}
+function useBossOpening(){
+ if(!canPunishBoss()||!boss)return 0;
+ boss.opening=0;energy1=Math.min(100,energy1+12);roundRead('Counter landed · +12 Aura','counter');
+ return 6;
+}
+function bossPace(a:Body,b:Body){
+ if(!boss)return 0;
+ const gap=a.x-b.x;
+ if(boss.opening&&tick>=boss.opening){boss.opening=0;roundRead();}
+ if(boss.tell){
+  if(tick<boss.tell.at)return 0;
+  const {beat,x,face}=boss.tell;
+  boss.tell=null;$('#bossMark').hidden=true;b.pose=beat.move==='sweep'?'low-kick':beat.move==='cleave'?'heavy':'special';
+  b.busy=tick+beat.open;
+  let contact=bossContact(beat,beat.move==='mark'?x:b.x,face,{x:a.x,y:a.y,crouch:a.crouch,guard:a.guard>tick,guardLow:a.guardLow});
+  if(contact==='hit'&&(tick<phaseUntil||tick<parryUntil)){
+   if(tick<parryUntil){parryUntil=0;
+    if(parryPower>0){
+     pulses.push({delay:0,at:tick+40,damage:parryPower,reach:72,target:'near',push:14,stun:180,hitHeal:0,x:a.x,face:a.face,kind:'light',burnCount:0,burnDamage:0,castName:'Solar Reversal'});
+     pulses.sort((p,q)=>p.at-q.at);parryPower=0;
+    }
+   }else if(dodgeAura){energy1=Math.min(100,energy1+dodgeAura);dodgeAura=0;}
+   contact='evade';
+  }
+  boss.next=tick+beat.open+(boss.second?250:370);
+  if(contact==='evade'){
+   boss.opening=tick+beat.open;roundRead('Boss open · counter now','punish');cue(beat.name+' evaded');
+   if(beat.move==='mark')effect(x,FLOOR_FOR_FX,1.35,'wave');
+   paint();
+  }else{
+   boss.opening=0;
+   const guarded=contact==='guard'||tick<braceUntil;
+   const god=mode==='training'&&$<HTMLInputElement>('#godMode').checked;
+   if(!god)p1=Math.max(0,p1-(guarded?Math.ceil(beat.damage*.35):beat.damage));
+   combo=0;
+   if(!god&&!guarded){
+    a.pending=null;a.queue=null;a.chainFrom=null;a.chainUntil=0;a.slideUntil=0;a.stun=tick+225;a.pose='hit';
+    a.x=clamp(a.x+face*12,16,ARENA_W-16);
+   }
+   effect(beat.move==='mark'?x:a.x,FLOOR_FOR_FX-a.y,1.35,guarded?'guard':'strike');
+   roundRead();cue(god?'God Mode · no damage':guarded?'Boss attack guarded':beat.name+' hit');paint();
+   if(p1<=0)void finish('loss');
+  }
+  return 0;
+ }
+ if(tick<boss.next||b.stun>tick||b.busy>tick)return 0;
+ if(boss.opening)boss.opening=0;
+ if(Math.abs(gap)>96)return Math.sign(gap)*(boss.second?.83:.7);
+ const second=p2<=boss.max*.5;
+ if(second&&!boss.second){boss.second=true;boss.pattern=0;}
+ const beat=bossBeat(boss.id,boss.pattern++,boss.second);
+ b.face=gap>=0?1:-1;
+ boss.tell={beat,at:tick+beat.read,x:a.x,face:b.face};
+ b.pose='wind';b.busy=tick+beat.read;
+ const mark=$('#bossMark');
+ if(beat.move==='mark'){
+  mark.style.left=100*(a.x-beat.range)/ARENA_W+'%';mark.style.width=200*beat.range/ARENA_W+'%';mark.hidden=false;
+ }
+ roundRead((boss.second?'Phase II · ':'')+beat.tell,'boss-'+beat.move);
+ return 0;
 }
 const CHAOS_BEST='rb-samurai-chaos-best-wave';
 let wave=1,waveSeed=0,nextWaveAt=0,waveStats=chaosWave(1,0);
@@ -216,8 +289,9 @@ function resolvePowers(){
    && (evt.target!=='forward'||evt.kind==='air'||Math.abs(f.y-g.y)<=30));
   powerFx(evt.kind,hit?g.x:origin+((evt.target==='forward'||evt.target==='ground')?evt.reach*evt.face*.65:0),FLOOR_FOR_FX-(hit?g.y:0),evt.face,hit);
   if(!hit){cue(evt.castName+' missed');continue;}
-  const guarded=g.guard>tick&&evt.target!=='burn';
-  p2=Math.max(0,p2-(guarded?Math.ceil(evt.damage/3):evt.damage));
+  const guarded=(!!boss?.tell||g.guard>tick)&&evt.target!=='burn';
+  const bonus=!guarded&&evt.target!=='burn'?useBossOpening():0;
+  p2=Math.max(0,p2-(guarded?Math.ceil(evt.damage/3):evt.damage+bonus));
   if(!guarded&&evt.target!=='burn'){
    g.stun=Math.max(g.stun,tick+evt.stun);g.pending=null;g.queue=null;g.pose='hit';
    g.x=clamp(g.x+evt.push*evt.face,16,ARENA_W-16);
@@ -245,6 +319,7 @@ function loadWave(initial=false){
  fighters[1]=body(257,-1,waveStats.profile);
  p2=waveStats.health;energy2=0;nextWaveAt=0;nextAI=tick+Math.max(540,waveStats.recovery);
  $('#enemyName').textContent=waveStats.profile.name;
+ chooseBoss(bossForWave(wave),p2);
  $('#mapTitle').textContent=waveStats.stage+' · '+(waveStats.boss?'BOSS WAVE':'CHAOS RUN');
  canvas.dataset.wave=String(wave);
  cue(waveStats.boss?'Boss wave '+wave:'Wave '+wave+' · '+waveStats.profile.name);
@@ -252,6 +327,7 @@ function loadWave(initial=false){
 }
 function nextChaosWave(){
  if(nextWaveAt)return;
+ chooseBoss(null);
  nextWaveAt=tick+640;effect(fighters[1].x,FLOOR_FOR_FX,1.4,'wave');fighters[1].pose='hit';
  const heal=Math.min(waveStats.heal,100-p1);p1+=heal;combo=0;
  const learned=discipline!=='none'&&earnAffinity(affinity,wave);
@@ -395,8 +471,8 @@ function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
-  windKind:f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
-  windProgress:f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
+  windKind:boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.kind??'',
+  windProgress:boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
   movingAttack:f.slideUntil>tick&&f.pose!=='dash',
   reverseDash:f.pose==='dash'&&f.slide*f.face<0,
  })):fighters;
@@ -494,7 +570,10 @@ function resolve(side:0|1){
    return;
   }
  }
- const blocked=(side===1&&canDiscipline()&&tick<braceUntil)||g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked,amount=god?0:damage(move.damage,blocked);
+ const armor=side===0&&!!boss?.tell;
+ const blocked=armor||(side===1&&canDiscipline()&&tick<braceUntil)||g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked;
+ const bonus=side===0&&!blocked&&!god?useBossOpening():0;
+ const amount=god?0:damage(move.damage,blocked)+bonus;
  if(side===0){
   p2-=amount;energy1=Math.min(100,energy1+(mode==='training'&&perk==='focus'?24:14));
   if(!isArcadeCombat()||!blocked&&!god){if(tick>=comboEnd)combo=0;combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);score+=move.damage*combo;}
@@ -515,7 +594,7 @@ function resolve(side:0|1){
   if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,blocked?'guard':kind==='special'?'aura':'strike');
- cue(god?'God Mode · no damage':blocked?'Blocked · chip damage':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?'Air strike · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):'Rival hit');
  paint();
  if(mode==='chaos'&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -559,6 +638,7 @@ function simulate(dt:number){
   rivalDir=netAxis;
   for(const move of netActions.splice(0,2))command(1,move);
  }else if(mode==='local')rivalDir=clamp(Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0),-1,1);
+ else if(boss){rivalDir=bossPace(a,b);if(!active)return;}
  else if(mode==='solo')rivalDir=soloRival(gap,a,b);
  else if(mode!=='training'||$<HTMLInputElement>('#sparring').checked){
   const dist=Math.abs(gap);rivalDir=dist>32?-Math.sign(gap)*(mode==='chaos'?waveStats.pursuit:.46+difficulty*.14):dist<15?Math.sign(gap)*.38:0;
@@ -617,12 +697,16 @@ function start(){
  clearInterval(clock);
  clock=window.setInterval(()=>{if(document.hidden||mode==='training'||mode==='chaos'||mode==='match')return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
  if(mode==='chaos'){loadWave(true);$('#log').textContent='Win a wave to recover some health. Every fifth rival is a boss.';}
- else{paint();cue('Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+ else{
+  const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
+  chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
+  $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
+  paint();cue(boss?'Boss drill · read the tell':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
@@ -687,7 +771,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.ad
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
- resetDiscipline();updateDiscipline();
+ chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;resetDiscipline();updateDiscipline();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
  else{$<HTMLButtonElement>('#start').disabled=false;$<HTMLButtonElement>('#reset').disabled=false;}
  $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';

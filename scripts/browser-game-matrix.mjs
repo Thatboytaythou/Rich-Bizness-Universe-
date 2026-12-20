@@ -1,3 +1,5 @@
+import './test-samurai-bosses.mjs';
+import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
 import './test-samurai-disciplines.mjs';
 import {testPixelMatch} from './browser-samurai-pixel-match.mjs';
 import {testChessRoom} from './browser-rich-chess-room.mjs';
@@ -541,6 +543,7 @@ try{
        assert.ok(await powers.locator('#start').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44;}),'Compact Training leaves Start and the fight controls in view');
        console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
+     await testSamuraiBosses(ctx,origin);
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){
