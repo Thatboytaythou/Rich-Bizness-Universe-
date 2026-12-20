@@ -1,3 +1,4 @@
+import './test-samurai-boss-rush.mjs';
 import './test-samurai-relics.mjs';
 import './test-samurai-bosses.mjs';
 import {testSamuraiBosses} from './browser-samurai-bosses.mjs';
@@ -545,6 +546,25 @@ try{
        console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
      await testSamuraiBosses(ctx,origin);
+     const rush=await ctx.newPage();
+     try{
+       await rush.goto(origin+'/rich-samurais-son-ninja.html');
+       await rush.locator('#mode').selectOption('rush');
+       await rush.locator('#discipline').selectOption('earth');
+       await rush.evaluate(()=>document.querySelector('#disciplineBranch').open=true);
+       assert.match(await rush.locator('#disciplinePoints').textContent(),/2 available/);
+       await rush.evaluate(()=>{document.querySelector('[data-skill="0"]').click();document.querySelector('#learnSkill').click();});
+       assert.equal(await rush.locator('[data-skill="0"]').getAttribute('data-state'),'learned');
+       assert.match(await rush.locator('#disciplinePoints').textContent(),/1 available/);
+       await rush.evaluate(()=>document.querySelector('#start').click());
+       assert.equal(await rush.locator('#enemyName').textContent(),'Iron Gatekeeper');
+       assert.equal(await rush.locator('#timer').textContent(),'1/3');
+       assert.equal(await rush.locator('[data-skill="0"]').getAttribute('data-state'),'learned','Prepared skill carries into the fight');
+       assert.equal(await rush.locator('#aura1').evaluate(el=>el.style.width),'60%');
+       assert.equal(await rush.evaluate(()=>localStorage.getItem('rb-samurai-boss-rush-best-v1')),null,'Opening the rush does not credit a clear');
+       console.log('Samurai Boss Rush Start PASS: two prep points, carried skill, starting Aura and fixed first boss.');
+     }finally{await rush.close();}
+
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){
