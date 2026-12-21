@@ -73,7 +73,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Strike spacing:</strong> Hold the stick toward the rival while pressing High or Low Strike to step into the hit. Neutral strikes stay in place. Lows still miss airborne rivals.</p>
  <p><strong>Hit Accuracy:</strong> Test highs, lows, and powers against a standing, crouching, airborne, or guarding dummy.</p>
  <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button>
- <p><strong>Master Dive:</strong> From Round 2 of Ascendant Duel, the Master can leap, then dive at the spot he aimed for. High guard the landing, jump clear, or backdash. If he misses, he’s open for a counter.</p>
+ <p><strong>Master Dive:</strong> From Round 2 of Ascendant Duel, the Master can leap, then dive at the spot he aimed for. Read the leap first. For Perfect Guard, tap Guard when the Master snaps his leg straight just above the floor. You can also jump clear or backdash. If he misses, he’s open for a counter.</p>
  <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
@@ -778,6 +778,7 @@ function frameDraw(){
    p?.variant==='falling-fang'?'falling-fang':p?.variant==='moon-breaker'?'moon-breaker':p?.variant==='crosswind'?'crosswind':p?.variant==='dash-strike'?'blade':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
   v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
    tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
+  v.diveClosing=i===1&&p?.variant==='falling-fang'&&f.y>0&&f.y<=17;
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
  }
@@ -1068,7 +1069,7 @@ function soloRival(gap:number,a:Body,b:Body){
    const move=rivalPlan.move;
    rivalPlan=null;
    if(move==='dive'){
-    if(b.y>=12){startFang(b,150);roundRead('Master Dive · guard high or evade','master-dive');}
+    if(b.y>=12){startFang(b,150);roundRead('Master Dive · watch the kick','master-dive');}
     else roundRead();
     nextAI=tick+780;return 0;
    }
@@ -1139,6 +1140,10 @@ function simulate(dt:number){
  }
  moveBody(a,dir,crouching(0),dt,waveMode()?paceBoost:1);
  moveBody(b,rivalDir,dummy==='duck'||dummy==='low'||(mode==='local'||mode==='match')&&crouching(1),dt);
+ // The impact tell follows the descending body, never a timer detached from contact.
+ if(b.pending?.variant==='falling-fang'&&b.y>0&&b.y<=17&&$('#roundRead').dataset.read==='master-dive'){
+  roundRead('Impact · Guard now','master-impact');fightAudio.play('dive-impact');
+ }
  if(dummy&&(dummy==='high'||dummy==='low')&&b.stun<=tick)b.pose=dummy==='low'?'guard-low':'guard';
  if((Math.abs(b.x-a.x)<17||isArcadeCombat()&&gap*(b.x-a.x)<0)&&Math.abs(a.y-b.y)<18){
   const sign=Math.sign(isArcadeCombat()?gap:b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);

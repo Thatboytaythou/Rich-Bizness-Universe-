@@ -1,6 +1,6 @@
 import type {ImpactKind} from './samurai-fight-fx';
 
-type Cue=ImpactKind|'dash'|'cast'|'break'|'warning'|'launch'|'clash';
+type Cue=ImpactKind|'dash'|'cast'|'break'|'warning'|'dive-impact'|'launch'|'clash';
 type Tone=readonly [OscillatorType,from:number,to:number,seconds:number,level:number,delay?:number];
 const cues:Record<Cue,readonly Tone[]>={
  strike:[['triangle',230,93,.07,.45],['square',680,280,.032,.12]],
@@ -13,6 +13,7 @@ const cues:Record<Cue,readonly Tone[]>={
  dash:[['triangle',255,100,.105,.28],['sine',900,300,.065,.16]],
  cast:[['sine',310,620,.12,.30],['triangle',420,840,.18,.30,.026]],
  break:[['square',352,145,.065,.18],['triangle',920,430,.23,.37],['sine',128,53,.18,.42]],
+ 'dive-impact':[['triangle',940,540,.063,.34]],
  warning:[['triangle',126,214,.19,.35],['sine',160,255,.23,.45,.22]],
  clash:[['triangle',765,445,.17,.47],['square',1280,460,.095,.16],['sine',155,64,.11,.30]],
  launch:[['triangle',175,490,.14,.54],['sine',105,53,.14,.51]]
@@ -51,7 +52,7 @@ export function createFightAudio(){
   if(!enabled||closed||document.hidden||!context||context.state!=='running'||!bus)return;
   const tones=cues[cue];
   if(voices.size+tones.length>MAX_OSCILLATORS){
-   if(cue!=='perfect'&&cue!=='break'&&cue!=='warning')return;
+   if(cue!=='perfect'&&cue!=='break'&&cue!=='warning'&&cue!=='dive-impact')return;
    // Keep distinct defensive tells audible during rapid exchanges.
    for(const voice of voices){
     try{voice.source.stop();}catch{/* Already finished. */}

@@ -19,6 +19,7 @@ const walkB:Rig=[[0,-16],[1,-29],[3,-7],[7,-6],[-4,-8],[-8,0],[-6,-22],[-12,-18]
 const bind:Rig=[[-4,-15],[-2,-27],[-9,-7],[-14,0],[9,-8],[15,0],[3,-23],[10,-24],[7,-19],[13,-22]];
 const fallen:Rig=[[-5,-5],[-19,-5],[3,-6],[10,-2],[-1,-4],[5,0],[-26,-7],[-32,-3],[-18,-10],[-12,-7]];
 const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[-16,-21],[12,-28],[19,-32]];
+const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
 const clips:readonly Mark[]=[
  ['guard-launch',lowGuard,[[-6,-11],[-6,-21],[-9,-7],[-12,-1],[8,-14],[3,-8],[-11,-23],[-18,-20],[3,-19],[11,-21]],
  [[5,-18],[4,-32],[-6,-12],[-12,-7],[16,-28],[25,-45],[-7,-27],[-14,-32],[12,-30],[20,-23]],275],
@@ -57,7 +58,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
  }
 };
 export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
- windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean};
+ windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean};
 type Track={pose:string;at:number;last:number;joints:number[]};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
  const tracks:Track[]=Array.from({length:2},()=>({pose:'',at:0,last:-1,joints:new Array<number>(20).fill(0)}));
@@ -72,7 +73,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   state.last=t;
   const age=t-state.at,clip=byMove.get(v.pose==='wind'?v.windKind??'':v.pose),j=state.joints;
   let from=idle,to=idle,q=0;
-  if(v.pose==='falling-fang'&&v.y>0){from=to=divePose;}
+  if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
   else if(v.pose==='wind'&&clip){from=clip[1];to=clip[2];q=ease(v.windProgress??0);}
   else if(clip){
    if(age<45){from=clip[2];to=clip[3];q=reduced?1:ease(age/45);}
@@ -125,6 +126,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   stroke(x(0)-5,y(0)+1,x(0)+6,y(0)+1,4,outline);box(x(0)+1,y(0)-1,4,4,gold);box(x(0)+2,y(0),2,1,deep);
   box(x(0)-6,y(0)+2,5,5,shade);box(x(0)-6,y(0)+4,4,1,vivid);
   bone(0,4,7,deep);bone(4,5,5,vivid);box(x(5)-2,y(5)-2,9,3,outline);box(x(5),y(5)-2,5,1,deep);
+  if(v.diveClosing){stroke(x(4)+1,y(4)-1,x(5)+5,y(5)-2,2,'#fff0b5');box(x(5)+5,y(5)-3,3,2,'#fff6d9');}
   box(x(4)-2,y(4)-1,5,3,outline);box(x(4)-1,y(4)-1,3,1,gold);
   box(x(5)-3,y(5)-4,5,1,vivid);
   bone(1,8,6,deep);bone(8,9,4,vivid);
