@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -17,7 +17,10 @@ const dash:Rig=[[3,-11],[12,-24],[-7,-7],[-17,-1],[12,-6],[17,0],[-1,-21],[-11,-
 const walkA:Rig=[[0,-15],[3,-28],[-7,-7],[-13,0],[7,-9],[12,-5],[-3,-19],[3,-16],[0,-23],[-9,-19]];
 const walkB:Rig=[[0,-16],[1,-29],[3,-7],[7,-6],[-4,-8],[-8,0],[-6,-22],[-12,-18],[10,-22],[14,-18]];
 const bind:Rig=[[-4,-15],[-2,-27],[-9,-7],[-14,0],[9,-8],[15,0],[3,-23],[10,-24],[7,-19],[13,-22]];
+const fallen:Rig=[[-5,-5],[-19,-5],[3,-6],[10,-2],[-1,-4],[5,0],[-26,-7],[-32,-3],[-18,-10],[-12,-7]];
 const clips:readonly Mark[]=[
+ ['moon-breaker',crouch,[[-9,-10],[-3,-21],[-10,-6],[-15,0],[7,-9],[4,-14],[-13,-20],[-16,-23],[6,-17],[13,-13]],
+ [[2,-9],[-9,-19],[-13,-5],[-17,0],[17,-6],[39,-3],[-15,-17],[-23,-14],[1,-16],[10,-18]],345],
  ['crosswind',air,[[-3,-14],[-6,-26],[-6,-9],[-11,-12],[9,-9],[3,-14],[-13,-24],[-18,-22],[4,-19],[9,-19]],
  [[-3,-15],[-10,-25],[-10,-7],[-16,-4],[14,-13],[33,-18],[-16,-20],[-24,-20],[-5,-19],[2,-19]],210],
  ['skyfall',air,[[-1,-15],[-3,-29],[-10,-15],[-15,-11],[9,-18],[14,-20],[-7,-25],[-11,-28],[6,-24],[10,-30]],
@@ -73,7 +76,8 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
    const stride=(age%360)/360;
    from=walkA;to=walkB;q=.5-.5*Math.cos(stride*2*Math.PI);
    // Alternate the lifted foot; the other stays level with the floor.
-  }else if(v.pose==='hit'){from=hurt;to=v.y>2?air:idle;q=reduced?.18:ease((age-55)/230)*.78;}
+  }else if(v.pose==='knockdown'){from=fallen;to=crouch;q=reduced?0:ease((age-315)/125);}
+  else if(v.pose==='hit'){from=hurt;to=v.y>2?air:idle;q=reduced?.18:ease((age-55)/230)*.78;}
   else if(v.pose==='blade-bind'){from=to=bind;}
   else if(v.pose==='guard'){from=to=guard;}
   else if(v.pose==='guard-low'){from=to=lowGuard;}
