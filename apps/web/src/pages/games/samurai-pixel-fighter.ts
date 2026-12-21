@@ -52,7 +52,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
 export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
  windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean};
 type Track={pose:string;at:number;last:number;joints:number[]};
-export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number){
+export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
  const tracks:Track[]=Array.from({length:2},()=>({pose:'',at:0,last:-1,joints:new Array<number>(20).fill(0)}));
  const outline='#0a1524',shade='#1b263e',skin='#e6aa81',gold='#ffd29d';
  const box=(x:number,y:number,w:number,h:number,fill:string)=>{c.fillStyle=fill;c.fillRect(Math.round(x),Math.round(y),w,h);};
@@ -89,40 +89,66 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   }
   const [vivid,deep]=palettes[v.profile?.palette??(index===0?'mint':'ember')];
   const px=Math.round(v.x),py=Math.round(floor-v.y);
-  c.fillStyle='#060f198f';c.beginPath();c.ellipse(px,floor+1,Math.max(4,14-v.y*.085),3,0,0,Math.PI*2);c.fill();
+  if(!stamp){c.fillStyle='#060f198f';c.beginPath();c.ellipse(px,floor+1,Math.max(4,14-v.y*.085),3,0,0,Math.PI*2);c.fill();}
   c.save();c.translate(px,py);c.scale(v.face<0?-1:1,1);c.lineCap='square';
   const x=(i:number)=>j[i*2]!,y=(i:number)=>j[i*2+1]!;
   const bone=(a:number,b:number,w:number,ink:string)=>{
    stroke(x(a),y(a),x(b),y(b),w+2,outline);stroke(x(a),y(a),x(b),y(b),w,ink);
   };
+  const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
+  const armor=v.profile?.style==='sentinel',scarfLong=v.profile?.style==='comet'?5:0;
+  const bladeOn=v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
+  const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow');
+  // Show carried gear behind the rig; it never changes reach.
+  if(!bladeOn&&!attackTool&&(form==='aura edge'||form==='orbit staff')){
+   const hip=x(0),chest=x(1),ay=y(0),by=y(1),long=form==='orbit staff';
+   stroke(hip+2,ay+5,chest-13,by-(long?16:10),5,outline);
+   stroke(hip+1,ay+3,chest-13,by-(long?13:9),2,deep);
+   stroke(chest-10,by-5,chest-13,by-(long?16:10),2,gold);
+   if(long)box(chest-15,by-18,4,4,vivid);
+  }
   // Far limbs → torso → near limbs. Each has two independently posed segments.
   bone(0,2,6,shade);bone(2,3,5,deep);box(x(3)-3,y(3)-2,8,3,outline);
   bone(1,6,5,shade);bone(6,7,4,deep);box(x(7)-2,y(7)-2,4,4,skin);
   bone(0,1,12,deep);stroke(x(0)-3,y(0)-3,x(1)-3,y(1)+2,3,vivid);
-  stroke(x(0)-5,y(0)+1,x(0)+6,y(0)+1,3,outline);box(x(0)+1,y(0)-1,4,3,gold);
+  for(let i=0;i<3;i++)box(x(1)-5+i,y(1)+4+i*4,10-i,2,i===0?vivid:shade);
+  box(x(1)-3,y(1)+5,2,5,gold);
+  stroke(x(0)-5,y(0)+1,x(0)+6,y(0)+1,4,outline);box(x(0)+1,y(0)-1,4,4,gold);box(x(0)+2,y(0),2,1,deep);
+  box(x(0)-6,y(0)+2,5,5,shade);box(x(0)-6,y(0)+4,4,1,vivid);
   bone(0,4,7,deep);bone(4,5,5,vivid);box(x(5)-2,y(5)-2,9,3,outline);box(x(5),y(5)-2,5,1,deep);
-  bone(1,8,6,deep);bone(8,9,4,vivid);box(x(9)-2,y(9)-2,5,4,outline);box(x(9)-1,y(9)-2,4,3,skin);
+  box(x(4)-2,y(4)-1,5,3,outline);box(x(4)-1,y(4)-1,3,1,gold);
+  box(x(5)-3,y(5)-4,5,1,vivid);
+  bone(1,8,6,deep);bone(8,9,4,vivid);
+  const ax=x(1)+Math.round((x(8)-x(1))*.28),ay=y(1)+Math.round((y(8)-y(1))*.28);
+  box(ax-4,ay-2,armor?11:8,armor?7:5,outline);
+  box(ax-3,ay-2,armor?8:6,2,vivid);
+  if(armor)box(ax-3,ay+2,7,1,gold);
+  box(x(9)-3,y(9)-3,form==='pulse gloves'?8:5,5,outline);
+  box(x(9)-2,y(9)-2,form==='pulse gloves'?5:3,3,form==='bare hands'?skin:deep);
+  if(form==='pulse gloves')box(x(9)+2,y(9)-2,2,2,vivid);
   const hx=x(1)+2,hy=y(1)-7;
-  box(hx-7,hy-6,14,12,outline);box(hx-6,hy-6,11,4,deep);box(hx-5,hy+2,11,3,skin);
+  box(hx-7,hy-7,14,13,outline);box(hx-6,hy-6,11,4,deep);box(hx-5,hy+2,11,3,skin);
+  box(hx-6,hy-6,8,1,vivid);box(hx-2,hy-8,7,2,deep);box(hx+3,hy-5,4,3,outline);
+  box(hx+1,hy-4,3,1,gold);
   box(hx-7,hy-1,13,3,vivid);box(hx+2,hy+1,3,1,'#fff0cb');box(hx-5,hy+5,10,1,shade);
   const scarf=reduced?0:Math.round(Math.sin(t*.022+index)*2);
-  box(hx-12,hy+scarf-1,6,2,vivid);box(hx-16,hy+scarf+1,5,1,deep);
-  if(v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade'){
+  box(hx-12,hy+scarf-1,6,2,vivid);box(hx-16-scarfLong,hy+scarf+1,5+scarfLong,1,deep);
+  box(hx-17-scarfLong,hy+scarf+2,3+scarfLong,1,vivid);
+  if(bladeOn){
    const hx=x(9),hy=y(9),wind=v.pose==='wind',locked=v.pose==='blade-bind';
-   const tx=hx+(wind?-9:locked?8:21),ty=hy+(wind?-18:locked?-18:-5);
+   const tx=hx+(wind?-10:locked?9:25),ty=hy+(wind?-23:locked?-23:-7);
    stroke(hx-3,hy+2,tx,ty,5,outline);
    stroke(hx,hy,tx,ty,3,vivid);stroke(hx+1,hy-1,tx,ty,1,'#fff5d9');
    stroke(hx-2,hy-3,hx+2,hy+4,2,gold);
   }
-  if(clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow')){
-   const form=v.profile?.form??'aura edge';
+  if(attackTool){
    if(form==='aura edge'||form==='orbit staff'){
     const reach=form==='orbit staff'?16:11;
     stroke(x(9)+2,y(9),x(9)+reach,y(9)-3,5,outline);
     stroke(x(9)+3,y(9),x(9)+reach,y(9)-3,3,gold);
    }else if(form==='pulse gloves'){box(x(9)-2,y(9)-3,6,5,vivid);}
   }
-  if(v.pose==='dash'&&!reduced&&age<105){
+  if(v.pose==='dash'&&!stamp&&!reduced&&age<105){
    const side=v.reverseDash?1:-1;
    for(let i=0;i<3;i++)box(side*(17+i*4)-(side<0?8:0),-9-i*5,8-i,1,i%2?deep:vivid);
   }

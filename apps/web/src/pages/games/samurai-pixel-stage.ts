@@ -2,7 +2,7 @@ import {paintArenaBackdrop,SCENE_PAD} from './samurai-arena-art';
 import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
 import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
 import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
-import {palettes} from './samurai-pixel-roster';
+import {palettes,starter,challenger} from './samurai-pixel-roster';
 type View=FighterView;
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
@@ -20,7 +20,6 @@ export function pixelStage(canvas:HTMLCanvasElement){
  }
  c.imageSmoothingEnabled=false;
  const articulated=createArticulatedFighters(c,FLOOR);
- const ghostFighter=createArticulatedFighters(c,FLOOR);
  function sprite(f:View,index:number,t:number,reduced:boolean){
   if(f.articulated){articulated(f,index,t,reduced);return;}
   const x=Math.round(f.x),y=Math.round(FLOOR-f.y),[vivid,deep]=palettes[f.profile?.palette??(index===0?'mint':'ember')];
@@ -72,12 +71,28 @@ export function pixelStage(canvas:HTMLCanvasElement){
   else{rect(-10,-18,5,9,deep);rect(6,-20,6,6,vivid)}
   c.restore();
  }
- type Ghost={fighter:View;t:number};
- const tails:[Ghost[],Ghost[]]=[[],[]];
+ const STAMP_W=96,STAMP_H=72,STAMP_X=48,STAMP_Y=57,MAX_STAMPS=4;
+ type Ghost={canvas:HTMLCanvasElement;context:CanvasRenderingContext2D;draw:ReturnType<typeof createArticulatedFighters>;x:number;y:number;t:number};
+ const tails:[Ghost[],Ghost[]]=[[],[]],spares:[Ghost[],Ghost[]]=[[],[]];
+ const stampView:View={x:STAMP_X,y:0,face:1,pose:'idle'};
+ function resetTail(side:0|1){const tail=tails[side],pool=spares[side];while(tail.length)pool.push(tail.pop()!);}
+ function stamp(side:0|1,f:View,t:number){
+  const trail=tails[side];
+  let ghost=trail.length>=MAX_STAMPS?trail.shift():spares[side].pop();
+  if(!ghost){
+   const canvas=document.createElement('canvas');canvas.width=STAMP_W;canvas.height=STAMP_H;
+   const context=canvas.getContext('2d')!;
+   ghost={canvas,context,draw:createArticulatedFighters(context,STAMP_Y,true),x:0,y:0,t};
+  }
+  ghost.context.clearRect(0,0,STAMP_W,STAMP_H);
+  stampView.profile=f.profile??(side===0?starter:challenger);stampView.face=f.face;stampView.pose=f.pose;stampView.reverseDash=!!f.reverseDash;
+  ghost.draw(stampView,side,0,false);
+  ghost.x=f.x;ghost.y=f.y;ghost.t=t;trail.push(ghost);
+ }
  let last=0,lastEpoch=-1;
  return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0)=>{
   const motion=cinematic&&!reduced;
-  if(!motion||lastEpoch!==epoch||t<last){tails[0].length=tails[1].length=0;}
+  if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;
   c.save();
   const [tx,ty]=impactCamera(effects,t,!motion);
@@ -86,19 +101,18 @@ export function pixelStage(canvas:HTMLCanvasElement){
   c.drawImage(scene(map),-SCENE_PAD,-SCENE_PAD);
   if(motion){
    for(let i=0;i<2;i++){
-    const fighter=fighters[i],tail=tails[i as 0|1];
+    const side=i as 0|1,fighter=fighters[i],tail=tails[side];
     if(!fighter?.articulated)continue;
-    while(tail.length&&t-tail[0]!.t>124)tail.shift();
+    while(tail.length&&t-tail[0]!.t>124)spares[side].push(tail.shift()!);
     for(const ghost of tail){
-     const age=t-ghost.t;
-     if(age<20||Math.hypot(fighter.x-ghost.fighter.x,fighter.y-ghost.fighter.y)<3)continue;
-     c.save();c.globalAlpha=(1-age/124)*.34;
-     ghostFighter(ghost.fighter,i,t,false);c.restore();
+     const age=t-ghost.t,dx=fighter.x-ghost.x,dy=fighter.y-ghost.y;
+     if(age<20||dx*dx+dy*dy<9)continue;
+     c.globalAlpha=(1-age/124)*.31;
+     c.drawImage(ghost.canvas,Math.round(ghost.x)-STAMP_X,Math.round(FLOOR-ghost.y)-STAMP_Y);
     }
+    c.globalAlpha=1;
     const recent=tail[tail.length-1];
-    if((fighter.pose==='dash'||fighter.pose==='flight'&&fighter.movingAttack) && (!recent||t-recent.t>=24)){
-     tail.push({fighter:{...fighter},t});if(tail.length>4)tail.shift();
-    }
+    if((fighter.pose==='dash'||fighter.pose==='flight'&&fighter.movingAttack)&&(!recent||t-recent.t>=32))stamp(side,fighter,t);
    }
   }
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));

@@ -6,12 +6,18 @@ export async function testSamuraiImpactFx(ctx,origin){
   const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
   await p.addInitScript(()=>{
    const painter=CanvasRenderingContext2D.prototype.drawImage;
-   window.samuraiStageProbe={sources:new Set(),frames:new Map(),record:false};
+   const clear=CanvasRenderingContext2D.prototype.clearRect;
+   window.samuraiStageProbe={sources:new Set(),frames:new Map(),record:false,stamps:0,trailDraws:0};
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    if(this.canvas.width===96&&this.canvas.height===72)window.samuraiStageProbe.stamps++;
+    return clear.apply(this,args);
+   };
    CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
     const probe=window.samuraiStageProbe;
     if(this.canvas.id==='fightCanvas'&&source instanceof HTMLCanvasElement){
-     probe.sources.add(source);
-     if(probe.record){const at=performance.now();probe.frames.set(at,(probe.frames.get(at)??0)+1);}
+     if(source.width===96&&source.height===72)probe.trailDraws++;
+     else probe.sources.add(source);
+     if(probe.record&&source.width===392){const at=performance.now();probe.frames.set(at,(probe.frames.get(at)??0)+1);}
     }
     return painter.call(this,source,...args);
    };
@@ -33,11 +39,15 @@ export async function testSamuraiImpactFx(ctx,origin){
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await p.clock.runFor(64);
    const start=await pos();
+   await p.evaluate(()=>{const probe=window.samuraiStageProbe;probe.stamps=0;probe.trailDraws=0;});
    await tap('dash');await p.clock.runFor(48);
    const early=await pos();
    assert.ok(early>start+16,'Dash starts fast, instead of waiting or teleporting');
    await p.clock.runFor(96);
    const final=await pos();
+   const trail=await p.evaluate(()=>{const {stamps,trailDraws}=window.samuraiStageProbe;return {stamps,trailDraws};});
+   if(reduced)assert.deepEqual(trail,{stamps:0,trailDraws:0},'Reduced motion skips both trail capture and drawing');
+   else assert.ok(trail.stamps>=1&&trail.stamps<=4&&trail.trailDraws>trail.stamps,'One dash reuses a bounded set of rendered poses '+JSON.stringify(trail));
    assert.ok(final>early+5&&Math.abs(final-start-36)<=1,'Eased dash stops at the original travel distance '+JSON.stringify({start,early,final}));
    await p.keyboard.down('d');
    for(let t=0;t<2400&&(await rival())-(await pos())>25;t+=16)await p.clock.runFor(16);
