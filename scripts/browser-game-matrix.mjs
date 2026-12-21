@@ -1,3 +1,4 @@
+import {testSamuraiFighterStyles} from './browser-samurai-fighter-styles.mjs';
 import {testSamuraiCrosswindChase} from './browser-samurai-crosswind-chase.mjs';
 import {testSamuraiFinisherWeight} from './browser-samurai-finisher-weight.mjs';
 import {testSamuraiEarlyInput} from './browser-samurai-early-input.mjs';
@@ -612,6 +613,7 @@ try{
      await testSamuraiEarlyInput(ctx,origin);
      await testSamuraiFinisherWeight(ctx,origin);
      await testSamuraiCrosswindChase(ctx,origin);
+     await testSamuraiFighterStyles(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

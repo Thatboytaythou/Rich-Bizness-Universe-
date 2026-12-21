@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -21,6 +21,10 @@ const fallen:Rig=[[-5,-5],[-19,-5],[3,-6],[10,-2],[-1,-4],[5,0],[-26,-7],[-32,-3
 const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[-16,-21],[12,-28],[19,-32]];
 const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
 const clips:readonly Mark[]=[
+ ['flash-cut',crouch,[[-6,-10],[-8,-22],[-12,-6],[-16,0],[8,-7],[5,-4],[-8,-21],[-15,-25],[4,-15],[9,-11]],
+ [[-5,-11],[-9,-22],[-12,-6],[-16,0],[14,-9],[27,-9],[-15,-19],[-22,-15],[4,-20],[8,-24]],125],
+ ['iron-break',guard,[[-8,-16],[-12,-28],[-13,-8],[-17,0],[6,-9],[3,-5],[-12,-23],[-23,-27],[12,-21],[19,-28]],
+ [[9,-16],[14,-27],[-4,-7],[-13,0],[21,-9],[27,-2],[17,-24],[33,-20],[24,-21],[35,-16]],400],
  ['guard-launch',lowGuard,[[-6,-11],[-6,-21],[-9,-7],[-12,-1],[8,-14],[3,-8],[-11,-23],[-18,-20],[3,-19],[11,-21]],
  [[5,-18],[4,-32],[-6,-12],[-12,-7],[16,-28],[25,-45],[-7,-27],[-14,-32],[12,-30],[20,-23]],275],
  ['falling-fang',crouch,divePose,[[2,-10],[8,-22],[-9,-6],[-14,0],[12,-4],[25,0],[-7,-16],[-14,-15],[12,-18],[16,-11]],225],
