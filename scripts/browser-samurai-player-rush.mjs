@@ -45,16 +45,20 @@ export async function testSamuraiPlayerRush(ctx,origin){
   }
   await prep();await stance('high');await tap('quick');await until('Blocked · chip damage');assert.equal(await meter.textContent(),'RUSH 0/3');
   await prep();await charge();await directionDash();await until('Phantom Rush hit · Low Strike');
+  assert.equal(await p.locator('[data-action=low-strike] span').textContent(),'Phantom Low');
   assert.equal(await hp(),68);assert.equal(await meter.textContent(),'RUSH 0/3');
   await tap('low-strike');await until('Phantom low hit · High Kick');assert.equal(await hp(),59);
+  assert.equal(await p.locator('[data-action=heavy] span').textContent(),'Phantom Kick');
   await tap('heavy');await until('Phantom Rush · knockdown');assert.equal(await hp(),42);
+  assert.equal(await p.locator('[data-action=heavy] span').textContent(),'High kick');
   assert.equal(await board.getAttribute('data-p2-pose'),'knockdown');assert.equal(await meter.textContent(),'RUSH 0/3','The rush never self-charges');
   await prep();await charge();await stance('high');await directionDash();await until('Blocked · chip damage');
   assert.equal(await meter.textContent(),'RUSH 0/3');assert.equal(await p.locator('[data-action=low-strike]').getAttribute('data-fusion-link'),null);
   await prep();await charge();await directionDash();await until('Phantom Rush hit · Low Strike');await step(450);
   await tap('low-strike');assert.equal(await cue.textContent(),'Low strike startup','A late follow-up is the ordinary move');
   await prep();await charge();await step(360);await directionDash(-1);await step(140);
-  assert.equal(await meter.textContent(),'RUSH READY','Retreat keeps the earned rush');
+  assert.equal(await meter.textContent(),'RUSH CHARGED','Retreat keeps the charge but its cooldown prevents activation');
+  assert.equal(await dashReady(),null);await step(550);assert.equal(await meter.textContent(),'RUSH READY');
   assert.equal(await hp(),80);
   console.log('Samurai Phantom Rush PASS: three clean hits charge, two-thumb entry, two manual follow-ups and 38 damage, block, delay and retreat.');
  }finally{await p.close();}

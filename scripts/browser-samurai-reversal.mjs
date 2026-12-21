@@ -31,6 +31,7 @@ export async function testSamuraiRisingReversal(ctx,origin){
    await prep();await step(144);await tap('guard');
    await until(()=>cue.textContent(),'Perfect guard · +12 Aura',160);
    assert.equal(await hp(1),100);assert.equal(await glow(),'');
+   assert.equal(await p.locator('[data-action=heavy] span').textContent(),'Rising Reversal');
   }
   async function launch(){
    const before=await val('p1-x');await tap('heavy');assert.equal(await cue.textContent(),'Rising Reversal startup');
@@ -39,6 +40,8 @@ export async function testSamuraiRisingReversal(ctx,origin){
    assert.ok((await val('p1-x'))-before<=15.2);
    await tap('quick');await until(()=>cue.textContent(),'Air strike · High Kick: Skyfall / Low Kick: Crosswind');
    assert.equal(await hp(2),76);
+   assert.equal(await p.locator('[data-action=heavy] span').textContent(),'Skyfall');
+   assert.equal(await p.locator('[data-action=low-kick] span').textContent(),'Crosswind');
   }
   await perfect();await launch();await tap('heavy');await until(()=>cue.textContent(),'Skyfall · 3 hits');
   assert.equal(await hp(2),62);await step(160);assert.equal(await val('p2-y'),0);

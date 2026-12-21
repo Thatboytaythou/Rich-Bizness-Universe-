@@ -33,6 +33,7 @@ export async function testSamuraiFallingFang(ctx,origin){
     await p.touchscreen.tap(a.x+a.width*.5,a.y+a.height*.12);await step(112);
    }else{await tap('flight');await step(24);}
    assert.ok(await y()>=12);assert.equal(await kick.getAttribute('data-falling-fang'),'');
+   assert.equal(await kick.locator('span').textContent(),'Falling Fang');
    const a=await p.locator('#stick').boundingBox(),b=await kick.boundingBox();assert.ok(a&&b);
    const thumb={x:a.x+a.width*(dir>0?.88:.12),y:a.y+a.height*.5,id:1},button={x:b.x+b.width*.5,y:b.y+b.height*.5,id:2};
    await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});

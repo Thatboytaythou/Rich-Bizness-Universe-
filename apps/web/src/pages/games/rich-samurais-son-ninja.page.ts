@@ -753,8 +753,16 @@ const moonButton=root.querySelector<HTMLButtonElement>('[data-action=low-kick]')
 const bridgeButton=root.querySelector<HTMLButtonElement>('[data-action=low-strike]')!;
 const launchButton=root.querySelector<HTMLButtonElement>('[data-action=heavy]')!;
 const routeRead=$('#fusionRoute'),rushMeter=$('#playerRushMeter');
+const faceLabels=[dashStrikeButton,bridgeButton,launchButton,moonButton].map(b=>b.querySelector('span')!);
+const readyLabels=['High strike','Low strike','High kick','Low kick'];
+function paintAttackLabels(high:string,low:string,kick:string,sweep:string){
+ if(readyLabels[0]!==high){readyLabels[0]=high;faceLabels[0]!.textContent=high;}
+ if(readyLabels[1]!==low){readyLabels[1]=low;faceLabels[1]!.textContent=low;}
+ if(readyLabels[2]!==kick){readyLabels[2]=kick;faceLabels[2]!.textContent=kick;}
+ if(readyLabels[3]!==sweep){readyLabels[3]=sweep;faceLabels[3]!.textContent=sweep;}
+}
 const rushDash=root.querySelector<HTMLButtonElement>('[data-action=dash]')!;
-function playerRushReady(f:Body){return active&&!roundBreak&&playerRushMode()&&rushCharge===3&&f.y===0&&f.vy<=0&&f.stun<=tick&&!f.pending&&f.dash<=tick;}
+function playerRushReady(f:Body){return active&&!roundBreak&&!bladeBind&&!nextWaveAt&&playerRushMode()&&rushCharge===3&&f.y===0&&f.vy<=0&&f.stun<=tick&&!f.pending&&f.dash<=tick;}
 let lastComboRoute='',lastBuffered:Move|null=null;
 function paintBufferedStrike(f:Body){
  const queued=active&&!roundBreak&&f.stun<=tick?(f.pending?.buffered??(f.chainFrom&&tick<=f.chainUntil?f.queue:null)):null;
@@ -785,10 +793,17 @@ function paintComboRoute(){
  const lowRush=linked&&f.chainFrom==='rush-low',finishRush=linked&&f.chainFrom==='rush-finish';
  const rush=playerRushReady(f);
  if(rushDash.hasAttribute('data-player-rush')!==rush)rushDash.toggleAttribute('data-player-rush',rush);
- const rushText=rushCharge===3?'RUSH READY':'RUSH '+rushCharge+'/3';
+ const rushText=rushCharge===3?(rush?'RUSH READY':'RUSH CHARGED'):'RUSH '+rushCharge+'/3';
  rushMeter.hidden=!playerRushMode();if(rushMeter.textContent!==rushText)rushMeter.textContent=rushText;
  const route=lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
   launch?'High Strike · air follow-up':air?'High Kick · slam / Low Kick · send away':dive?'Low Kick · Falling Fang':'';
+ const next=f.pending?.buffered?predictionFor(f.pending):null;
+ paintAttackLabels(
+  mode==='online'?'Quick':active&&dashStrikeReady(f)?'Dash Strike':launch?'Air Strike':bladeMode()?'Blade Strike':'High strike',
+  lowRush||next==='rush-low'?'Phantom Low':'Low strike',
+  mode==='online'?'Heavy':reversal?'Rising Reversal':finishRush||next==='rush-finish'?'Phantom Kick':air?'Skyfall':moon?'Launch':'High kick',
+  air?'Crosswind':moon?'Moon Breaker':dive?'Falling Fang':'Low kick',
+ );
  if(route===lastComboRoute)return;
  lastComboRoute=route;
  bridgeButton.toggleAttribute('data-fusion-link',bridge||lowRush);
@@ -870,8 +885,9 @@ function command(side:0|1,kind:string){
   f.chainFrom=null;f.chainUntil=0;f.queue=null;
   castDiscipline(discipline,true);return;
  }
- if(side===0&&kind==='dash'&&playerRushReady(f)&&localAxis()*f.face>.4){
-  rushCharge=0;f.dash=tick+670;dashStrikeUntil=0;f.guard=0;f.chainFrom=null;f.chainUntil=0;f.queue=null;
+ const toward=Math.sign(fighters[1].x-f.x)||f.face;
+ if(side===0&&kind==='dash'&&playerRushReady(f)&&localAxis()*toward>.4){
+  f.face=toward;rushCharge=0;f.dash=tick+670;dashStrikeUntil=0;f.guard=0;f.chainFrom=null;f.chainUntil=0;f.queue=null;
   f.slide=f.face*styles[f.profile.style].dash/.12;f.slideUntil=tick+120;f.dashCurve=true;
   f.busy=tick+515;f.pending={kind:'quick',after:tick+120,since:tick,airborne:false,variant:'rush-entry'};f.pose='dash';
   fightAudio.play('dash');cue('Phantom Rush · opening slash');return;
@@ -1361,10 +1377,7 @@ root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>{
 });
 const dashButton=root.querySelector<HTMLButtonElement>('[data-action=dash]')!;
 dashButton.hidden=!isArcadeCombat();
-const bladeButton=root.querySelector('[data-action=quick] span')!;
-function updateBladeLabel(){
- bladeButton.textContent=mode==='online'?'Quick':bladeMode()?'Blade Strike':'High strike';
-}
+function updateBladeLabel(){paintComboRoute();}
 function updateAccuracyControls(){$('#accuracyControls').hidden=!accuracyDrill();}
 $<HTMLSelectElement>('#bossDrill').addEventListener('change',()=>{updateBladeLabel();updateAccuracyControls();},{signal});
 $('#start').onclick=()=>roundBreak?beginNextAscendantRound():start();
@@ -1441,7 +1454,6 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  $('#enemyName').textContent=mode==='local'?'Player Two':mode==='online'?'Online Rival':'Shadow Rival';
  $('#onlineDojo').hidden=mode!=='online';joystick.hidden=mode==='online';$('#rosterCard').hidden=mode==='online'||mode==='match';$('#practiceLab').hidden=mode!=='training';$('#chaosRecord').hidden=mode!=='chaos';if(mode==='chaos')recordLine();
  for(const kind of ['flight','low-strike','low-kick'])root.querySelector<HTMLButtonElement>('[data-action='+kind+']')!.hidden=mode==='online';
- for(const [kind,capt] of [['quick',mode==='online'?'Quick':'High strike'],['heavy',mode==='online'?'Heavy':'High kick']] as const){root.querySelector('[data-action='+kind+'] span')!.textContent=capt;}
  updateBladeLabel();updateAccuracyControls();updateNames();
  $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':ascendant()?'Unranked best of three. Two minutes per round. Spend three points before fighting.': 'Fight a rival who can close distance and defend.';
  if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':ascendant()?'Ascendant Duel · prepare three skills':'Ready for the dojo');
