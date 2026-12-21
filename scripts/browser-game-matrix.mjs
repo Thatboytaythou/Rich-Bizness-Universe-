@@ -1,3 +1,4 @@
+import {testSamuraiRisingReversal} from './browser-samurai-reversal.mjs';
 import {testSamuraiMasterDive} from './browser-samurai-master-dive.mjs';
 import {testSamuraiFallingFang} from './browser-samurai-falling-fang.mjs';
 import {testSamuraiSeries} from './browser-samurai-series.mjs';
@@ -600,6 +601,7 @@ try{
      await testSamuraiEdgeDash(ctx,origin);
      await testSamuraiFallingFang(ctx,origin);
      await testSamuraiMasterDive(ctx,origin);
+     await testSamuraiRisingReversal(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');
