@@ -1,3 +1,4 @@
+import {testSamuraiHitAccuracy} from './browser-samurai-hit-accuracy.mjs';
 import {testSamuraiSkyfall} from './browser-samurai-skyfall.mjs';
 import {testSamuraiBladeClash} from './browser-samurai-blade-clash.mjs';
 import {testSamuraiAscendant} from './browser-samurai-ascendant.mjs';
@@ -580,6 +581,7 @@ try{
      await testSamuraiAscendant(ctx,origin);
      await testSamuraiBladeClash(ctx,origin);
      await testSamuraiSkyfall(ctx,origin);
+     await testSamuraiHitAccuracy(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

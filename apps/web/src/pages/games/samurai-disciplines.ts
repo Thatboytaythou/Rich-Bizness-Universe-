@@ -34,7 +34,7 @@ export function spellPlan(key:Discipline,s:Affinity):CastPlan{
  const add=(delay:number,damage:number,reach:number,target:Target,push=0)=>plan.pulses.push({delay,damage,reach,target,push,stun:145,hitHeal:0});
  switch(key){
   case 'earth': plan.brace=cap?1100:610;add(175,17,71,'ground',19);if(cap)add(410,14,112,'ground',24);break;
-  case 'water': plan.heal=10;add(145,12,82,'forward',9);if(cap)add(365,11,98,'forward',12);break;
+  case 'water': plan.heal=10;add(145,12,82,'ground',9);if(cap)add(365,11,98,'ground',12);break;
   case 'air': plan.lift=cap?1280:850;plan.step=31;add(155,13,64,'forward',8);if(cap)add(345,12,105,'forward',12);break;
   case 'fire': plan.step=21;plan.burnCount=cap?3:2;plan.burnDamage=cap?6:3;add(120,16,61,'forward',13);break;
   case 'light': plan.parry=430;plan.parryPower=cap?22:0;add(145,12,78,'forward',5);break;
