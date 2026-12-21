@@ -1,3 +1,5 @@
+import {testSamuraiEdgeDash} from './browser-samurai-edge-dash.mjs';
+import {testSamuraiComboFlow} from './browser-samurai-combo-flow.mjs';
 import {testSamuraiMoonBreaker} from './browser-samurai-moon-breaker.mjs';
 import {testSamuraiStrikeSpacing} from './browser-samurai-strike-spacing.mjs';
 import {testSamuraiDashStrike} from './browser-samurai-dash-strike.mjs';
@@ -590,6 +592,8 @@ try{
      await testSamuraiDashStrike(ctx,origin);
      await testSamuraiStrikeSpacing(ctx,origin);
      await testSamuraiMoonBreaker(ctx,origin);
+     await testSamuraiComboFlow(ctx,origin);
+     await testSamuraiEdgeDash(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

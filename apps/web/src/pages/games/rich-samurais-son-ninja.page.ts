@@ -62,6 +62,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. On the gold cue, tap Guard for a counter opening or Dash to backstep. Backstep needs room and uses your normal dash cooldown.</p>
  <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
+ <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Air finishers:</strong> Low Strike → High Kick → High Strike. On the finisher cue, hit High Kick for Skyfall (slam) or Low Kick for Crosswind (push away and recover faster). Available in the Skyfall drill and Ascendant Duel.</p>
  <button class="rs-btn" id="guideComboDrill" data-guide-drill="combo">Open Skyfall combo drill</button>
@@ -77,13 +78,13 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <strong id="timer" class="rs-timer">90</strong>
  <div><b id="enemyName">Shadow Rival</b><div class="rs-life enemy" role="meter" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p2Life"></span></div><div class="rs-energy enemy"><span id="aura2"></span></div></div>
 </div>
-<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div></div>
+<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div><div id="fusionRoute" class="rs-fusion-route" aria-hidden="true" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
 <section id="relicPick" class="rs-relic-pick" aria-labelledby="relicTitle" hidden><h2 id="relicTitle">Boss clear · choose one relic</h2><p class="rs-log">The next wave waits for your choice. Relics are for this run only.</p>
 <div class="rs-relic-grid">${Object.entries(relics).map(([id,relic])=>`<button class="rs-btn" data-relic="${id}"><strong>${relic.name}</strong><small>${relic.detail}</small></button>`).join('')}</div></section>
 <p id="rushSummary" class="rs-relic-summary" hidden></p><p id="relicSummary" class="rs-relic-summary" hidden></p>
 <div class="rs-input-deck">
- <div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up or up-diagonal to jump, down to crouch."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><i aria-hidden="true"></i></div>
+ <div class="rs-thumb"><div class="rs-stick" id="stick" aria-label="Touch joystick. Left or right to move, up to jump, down to crouch. Double-tap either side of the stick to dash in offline fights."><span aria-hidden="true">↑</span><b aria-hidden="true">↓</b><em aria-hidden="true">‹</em><strong aria-hidden="true">›</strong><i aria-hidden="true"></i></div><small id="stickMotion" aria-hidden="true">2× EDGE TO DASH</small></div>
 <div class="rs-controls rs-face" aria-label="Four attack buttons">
  <button class="rs-btn" data-action="quick" data-height="high"><span>High strike</span><kbd>J · △</kbd></button>
  <button class="rs-btn" data-action="heavy" data-height="high"><span>High kick</span><kbd>K · ○</kbd></button>
@@ -92,7 +93,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 </div>
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
-<div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button></div>
+<div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
@@ -147,8 +148,8 @@ const moves={
 const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||ascendant()||waveMode();
-type ChainLink=Move|'launch'|'skyfall'|'moon-link';
-const canChain=(from:ChainLink|null,to:Move)=>from==='quick'&&(to==='low-strike'||to==='heavy')
+type ChainLink=Move|'launch'|'skyfall'|'moon-link'|'dash-link';
+const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='dash-link')&&(to==='low-strike'||to==='heavy')
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'}|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
@@ -160,9 +161,9 @@ const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value
 const clashDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='clash';
 const bladeMode=()=>ascendant()||clashDrill();
 const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='combo';
-const skyfallMode=()=>ascendant()||comboDrill();
 const accuracyDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='accuracy';
-const arcaneMode=()=>skyfallMode()||accuracyDrill();
+const skyfallMode=()=>ascendant()||comboDrill()||accuracyDrill();
+const arcaneMode=skyfallMode;
 const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill();
 let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
@@ -571,6 +572,8 @@ const inputLife=new AbortController();
 const {signal}=inputLife;
 let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchStick.intent,stickJumpUntil=0;
 const TOUCH_JUMP_BUFFER_MS=145;
+const STICK_TAP_MAX=145,STICK_DOUBLE_WINDOW=290;
+let stickTapAt=0,stickTapDir=0,lastEdgeTap:{at:number;dir:number}|null=null;
 const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
@@ -707,15 +710,32 @@ function paintDashStrikeReady(){
  lastDashStrikeReady=ready;dashStrikeButton.toggleAttribute('data-dash-strike',ready);
 }
 const moonButton=root.querySelector<HTMLButtonElement>('[data-action=low-kick]')!;
-let lastMoonReady=false;
-function paintMoonReady(){
- const m=fighters[0];
- const moonReady=active&&m.chainFrom==='moon-link'&&tick<=m.chainUntil&&m.stun<=tick&&m.y<2&&fighters[1].y<2;
- if(moonReady===lastMoonReady)return;
- lastMoonReady=moonReady;moonButton.toggleAttribute('data-moon-breaker',moonReady);
+const bridgeButton=root.querySelector<HTMLButtonElement>('[data-action=low-strike]')!;
+const launchButton=root.querySelector<HTMLButtonElement>('[data-action=heavy]')!;
+const routeRead=$('#fusionRoute');
+let lastComboRoute='';
+function paintComboRoute(){
+ const [f,g]=fighters;
+ const linked=active&&tick<=f.chainUntil&&f.stun<=tick;
+ const grounded=f.y<2&&g.y<2&&f.vy<=0&&g.vy<=0;
+ const bridge=linked&&grounded&&f.chainFrom==='dash-link';
+ const moon=linked&&grounded&&f.chainFrom==='moon-link';
+ const launch=linked&&f.chainFrom==='launch'&&f.y>0&&g.y>0&&skyfallMode();
+ const air=linked&&f.chainFrom==='skyfall'&&f.y>1&&g.y>1;
+ const power=moon&&arcaneReady(f);
+ const route=bridge?'Low Strike · step in':moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
+  launch?'High Strike · air follow-up':air?'High Kick · slam / Low Kick · send away':'';
+ if(route===lastComboRoute)return;
+ lastComboRoute=route;
+ bridgeButton.toggleAttribute('data-fusion-link',bridge);
+ dashStrikeButton.toggleAttribute('data-fusion-link',launch);
+ launchButton.toggleAttribute('data-fusion-link',moon||air);
+ moonButton.toggleAttribute('data-moon-breaker',moon);
+ moonButton.toggleAttribute('data-fusion-link',air);
+ routeRead.textContent=route;routeRead.hidden=!route;
 }
 function frameDraw(){
- paintArcaneReady();paintDashStrikeReady();paintMoonReady();
+ paintArcaneReady();paintDashStrikeReady();paintComboRoute();
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const arcade=isArcadeCombat(),still=reduced.matches;
@@ -822,9 +842,9 @@ function command(side:0|1,kind:string){
  const move=moves[kind];
  const rival=fighters[side===0?1:0];
  const ground=f.y<2&&rival.y<2&&f.vy<=0&&rival.vy<=0;
- const moonMode=side===0&&(skyfallMode()||accuracyDrill());
+ const moonMode=side===0&&skyfallMode();
  const variant=dashStrike?'dash-strike':moonMode&&ground&&link==='moon-link'&&kind==='low-kick'?'moon-breaker':
-  moonMode&&ground&&link==='quick'&&kind==='low-strike'?'moon-link':
+  moonMode&&ground&&(link==='quick'||link==='dash-link')&&kind==='low-strike'?'moon-link':
   (link==='low-strike'||link==='moon-link')&&kind==='heavy'&&f.y<3&&rival.y<3?'launcher':
   link==='launch'&&kind==='quick'&&f.y>0&&rival.y>0?'air-follow':
   link==='skyfall'&&f.y>1&&rival.y>1?(kind==='heavy'?'skyfall':kind==='low-kick'?'crosswind':'normal'):'normal';
@@ -834,6 +854,11 @@ function command(side:0|1,kind:string){
  const groundStep=(variant==='normal'||variant==='moon-link')&&kind==='low-strike'&&f.y===0&&f.vy<=0&&f.airUntil<=tick;
  if(advancing&&variant!=='dash-strike'&&variant!=='skyfall'&&(kind==='heavy'||groundStep||kind==='quick'&&!(stickId!==null&&f.y>0))){
   f.slide=f.face*(kind==='heavy'?26:groundStep?12:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
+ }
+ // A confirmed dash can flow into a grounded strike, but never teleports across the stage.
+ if(variant==='moon-link'&&link==='dash-link'&&!advancing){
+  const bridge=clamp((rival.x-f.x)*f.face-22,0,9);
+  if(bridge){f.slide=f.face*bridge/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;}
  }
  if(airborne&&variant!=='skyfall')f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+(variant==='moon-breaker'?415:variant==='crosswind'?238:variant==='dash-strike'?360:move.recover)*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
@@ -925,7 +950,7 @@ function resolve(side:0|1){
  if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
   const chainable=isArcadeCombat()&&(kind==='quick'||kind==='low-strike');
-  if(chainable){f.chainFrom=variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+38;f.chainUntil=tick+178;}
+  if(chainable){f.chainFrom=variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+38;f.chainUntil=tick+178;}
   g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
   if(variant==='air-follow'&&side===0&&skyfallMode()){
@@ -1034,7 +1059,10 @@ function simulate(dt:number){
  }
  const dummy=accuracyDrill()?$<HTMLSelectElement>('#accuracyPose').value:'';
  if(dummy){
-  b.airUntil=dummy==='air'?tick+32:0;b.y=dummy==='air'?34:0;b.vy=0;
+  // A fixed airborne target stays in place. Grounded dummies respect an actual launch
+  // until they land, so this drill can test the entire follow-up instead of resetting Y.
+  if(dummy==='air'){b.airUntil=tick+32;b.y=34;b.vy=0;}
+  else if(b.airUntil>tick||b.stun<=tick||b.y===0&&b.vy<=0){b.airUntil=0;b.y=0;b.vy=0;}
   b.guard=dummy==='high'||dummy==='low'?tick+32:0;b.guardLow=dummy==='low';
  }
  moveBody(a,dir,crouching(0),dt,waveMode()?paceBoost:1);
@@ -1087,6 +1115,8 @@ function frame(now:number){
 }
 function releaseStick(){
  const id=stickId;stickId=null;stickX=0;stickDown=false;stickIntent=neutralTouchStick.intent;stickJumpUntil=0;
+ stickTapDir=0;stickTapAt=0;lastEdgeTap=null;
+ paintStickMotion('');
  const control=$('#stick');control.style.removeProperty('--dx');control.style.removeProperty('--dy');
  if(id!==null&&control.hasPointerCapture(id))control.releasePointerCapture(id);
 }
@@ -1114,7 +1144,7 @@ function start(){
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;paintArcaneReady();paintDashStrikeReady();paintMoonReady();pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;paintArcaneReady();paintDashStrikeReady();paintComboRoute();pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
@@ -1173,6 +1203,11 @@ function updateBladeLabel(){
 function updateAccuracyControls(){$('#accuracyControls').hidden=!accuracyDrill();}
 $<HTMLSelectElement>('#bossDrill').addEventListener('change',()=>{updateBladeLabel();updateAccuracyControls();},{signal});
 $('#start').onclick=start;
+$('#quickAscendant').onclick=()=>{
+ if(active||mode!=='solo')return;
+ const choose=$<HTMLSelectElement>('#mode');
+ choose.value='ascendant';choose.dispatchEvent(new Event('change',{bubbles:true}));start();
+};
 $('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
 $('#reset').onclick=()=>{
  if(active){active=false;clearInterval(clock);lifecycle.clearFrame();}
@@ -1181,10 +1216,20 @@ $('#reset').onclick=()=>{
 $('#create').onclick=()=>void createRoom();
 $('#join').onclick=()=>void joinRoom();
 const joystick=$('#stick');
+const stickMotion=$('#stickMotion');
+function paintStickMotion(intent:string){
+ const control=$('#stick');
+ if((control.dataset.motion??'')!==intent)control.dataset.motion=intent;
+ const label=intent==='forward'?'MOVE RIGHT':intent==='back'?'MOVE LEFT':intent==='dash'?'DASH':
+  intent==='jump'?'JUMP':intent==='crouch'?'CROUCH':isArcadeCombat()?'2× EDGE TO DASH':'MOVE';
+ if($('#stickMotion').textContent!==label)$('#stickMotion').textContent=label;
+}
 function drive(e:PointerEvent){
  const b=joystick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2;
  const sample=readTouchStick(dx,dy,b.width,stickIntent,isArcadeCombat());
  stickX=sample.x;stickDown=sample.down;stickIntent=sample.intent;
+ if(stickTapDir&&(sample.intent!=='move'||Math.sign(stickX)!==stickTapDir||Math.abs(stickX)<.65))stickTapDir=0;
+ paintStickMotion(sample.intent==='move'?(stickX>.1?'forward':stickX<-.1?'back':''):sample.intent);
  const radius=b.width*.23,travel=Math.hypot(dx,dy),scale=travel>radius?radius/travel:1;
  joystick.style.setProperty('--dx',dx*scale+'px');joystick.style.setProperty('--dy',dy*scale+'px');
  if(sample.intent!=='jump')stickJumpUntil=0;
@@ -1195,15 +1240,34 @@ function drive(e:PointerEvent){
   else stickJumpUntil=tick+TOUCH_JUMP_BUFFER_MS;
  }
 }
-joystick.addEventListener('pointerdown',e=>{if(!active||mode==='online'||stickId!==null||e.button!==0)return;stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);},{signal});
+joystick.addEventListener('pointerdown',e=>{
+ if(!active||mode==='online'||stickId!==null||e.button!==0)return;
+ const oldTap=lastEdgeTap;lastEdgeTap=null;
+ stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);
+ if(e.pointerType!=='touch'||!isArcadeCombat()||bladeBind||nextWaveAt||stickIntent!=='move'||Math.abs(stickX)<.78)return;
+ const dir=Math.sign(stickX);
+ if(oldTap&&oldTap.dir===dir&&tick-oldTap.at<=STICK_DOUBLE_WINDOW){
+  const f=fighters[0],before=f.dash;
+  command(0,'dash');if(f.dash!==before)paintStickMotion('dash');
+  return;
+ }
+ stickTapAt=tick;stickTapDir=dir;
+},{signal});
 joystick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)drive(e);},{signal});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
+joystick.addEventListener('pointerup',e=>{
+ if(e.pointerId!==stickId)return;
+ const dir=stickTapDir;
+ const short=dir&&tick-stickTapAt<=STICK_TAP_MAX;
+ releaseStick();if(short)lastEdgeTap={at:tick,dir};
+},{signal});
+for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
  const difficultyChoice=$<HTMLSelectElement>('#difficulty');
  const masterChoice=difficultyChoice.querySelector<HTMLOptionElement>('option[value="4"]')!;masterChoice.disabled=mode!=='solo';
  if(masterChoice.disabled&&difficulty===MASTER_RIVAL_DIFFICULTY){difficulty=2;difficultyChoice.value='2';}
+ $('#quickAscendant').hidden=mode!=='solo';stickMotion.hidden=mode==='online';paintStickMotion('');
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
  chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;if(mode==='rush')resetRushBuild();if(ascendant())resetAscendantBuild();clearEclipse();resetDiscipline();updateDiscipline();pendingRelic=0;relicFrameAsleep=false;updateRelics();paintRush();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
