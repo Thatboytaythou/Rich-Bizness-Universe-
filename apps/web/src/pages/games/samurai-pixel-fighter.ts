@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -26,7 +26,9 @@ const bind:Rig=[[-4,-15],[-2,-27],[-9,-7],[-14,0],[9,-8],[15,0],[3,-23],[10,-24]
 const fallen:Rig=[[-5,-5],[-19,-5],[3,-6],[10,-2],[-1,-4],[5,0],[-26,-7],[-32,-3],[-18,-10],[-12,-7]];
 const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[-16,-21],[12,-28],[19,-32]];
 const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
+const vaultDive:Rig=[[4,-14],[12,-25],[-7,-14],[-15,-11],[11,-12],[14,-6],[-4,-24],[-13,-28],[16,-20],[24,-12]];
 const clips:readonly Mark[]=[
+ ['vault-cut',crouch,vaultDive,[[7,-11],[15,-20],[-4,-7],[-13,0],[13,-6],[18,0],[-2,-17],[-13,-19],[23,-19],[33,-22]],242],
  ['flash-cut',crouch,[[-6,-10],[-8,-22],[-12,-6],[-16,0],[8,-7],[5,-4],[-8,-21],[-15,-25],[4,-15],[9,-11]],
  [[-5,-11],[-9,-22],[-12,-6],[-16,0],[14,-9],[27,-9],[-15,-19],[-22,-15],[4,-20],[8,-24]],125],
  ['iron-break',guard,[[-8,-16],[-12,-28],[-13,-8],[-17,0],[6,-9],[3,-5],[-12,-23],[-23,-27],[12,-21],[19,-28]],
@@ -90,7 +92,8 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   if(!reduced&&!stamp&&contact&&contactAge>=0&&contactAge<145&&guardImpact&&v.pose!=='hit'&&(v.pose==='guard'||v.pose==='guard-low'||v.pose==='idle'||v.pose==='walk')){
    const low=contact.kind==='guard-low';
    from=low?lowGuardReel:guardReel;to=low?lowGuard:guard;q=ease((contactAge-22)/115);
-  }else if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
+  }else if(v.pose==='vault-dive'){from=to=vaultDive;}
+  else if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
   else if(v.pose==='wind'&&clip){from=clip[1];to=clip[2];q=ease(v.windProgress??0);}
   else if(clip){
    // Hit resolution sets this pose. The limb should already be extended, not
@@ -131,7 +134,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   };
   const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
   const armor=v.profile?.style==='sentinel',scarfLong=v.profile?.style==='comet'?5:0;
-  const bladeOn=v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
+  const bladeOn=v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
   const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow');
   // Show carried gear behind the rig; it never changes reach.
   if(!bladeOn&&!attackTool&&(form==='aura edge'||form==='orbit staff')){
@@ -183,9 +186,9 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
     stroke(x(9)+3,y(9),x(9)+reach,y(9)-3,3,gold);
    }else if(form==='pulse gloves'){box(x(9)-2,y(9)-3,6,5,vivid);}
   }
-  if(clip&&v.pose!=='wind'&&!stamp&&!reduced&&age<85&&(v.pose!=='falling-fang'||v.y<=0)){
+  if(clip&&v.pose!=='wind'&&!stamp&&!reduced&&age<85&&(v.pose!=='falling-fang'&&v.pose!=='vault-cut'||v.y<=0)){
    const kick=kicks.has(v.pose),tip=kick?5:9,before=clip[2][tip]!;
-   const lead=v.pose==='blade'?20:5,tx=x(tip)+lead,ty=y(tip);
+   const lead=v.pose==='blade'||v.pose==='vault-cut'?20:5,tx=x(tip)+lead,ty=y(tip);
    // Short accent follows the actual wrist or boot. It is not a hit effect:
    // the silhouette travels even on a whiff, without moving the collision box.
    const alpha=1-age/85;

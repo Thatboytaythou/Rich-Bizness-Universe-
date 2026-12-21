@@ -70,10 +70,14 @@ export async function testSamuraiRivalTactics(ctx,origin) {
   await baitSweep();
   await until(hp,'90',285);
   await baitSweep();
-  const sweepStick=await p.locator('#stick').boundingBox();assert.ok(sweepStick);
-  await step(48);
-  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sweepStick.x+sweepStick.width*.5,y:sweepStick.y+sweepStick.height*.12}]});
-  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  async function jumpSweep(){
+   const sweepStick=await p.locator('#stick').boundingBox();assert.ok(sweepStick);
+   await step(48);
+   await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sweepStick.x+sweepStick.width*.5,y:sweepStick.y+sweepStick.height*.12}]});
+   await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await until(state,'punish',270);
+  }
+  await jumpSweep();
   await until(state,'punish',270);
   assert.equal(await hp(),'100','Jumping the step-in sweep prevents all damage');
   assert.match(await read.textContent(),/Rival open/);
@@ -81,6 +85,22 @@ export async function testSamuraiRivalTactics(ctx,origin) {
   assert.equal(await state(),'punish','The rival stays vulnerable long enough to land and retaliate');
   await tap('quick');
   await until(()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'),'93',160);
+  await baitSweep();await jumpSweep();
+  const strike=p.locator('[data-action=quick] span');
+  assert.equal(await strike.textContent(),'Vault Strike','Jumping the real sweep changes the High Strike button');
+  const rivalHp=()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow');
+  const originalGap=await gap();
+  await tap('quick');await until(()=>cue.textContent(),'Vault Strike · diving',80);
+  assert.equal(await rivalHp(),'100','Vault Strike does no startup damage');
+  await step(32);
+  assert.equal(await rivalHp(),'100','Vault Strike does not hit before landing');
+  assert.ok((await gap())<originalGap-2,'Vault Strike actually moves toward the rival');
+  await until(()=>cue.textContent(),'Vault Strike · counter landed',340);
+  assert.equal(await rivalHp(),'84','One confirmed landing deals the stronger counter damage');
+  assert.equal(await board.getAttribute('data-p1-y'),'0');
+  assert.notEqual(await strike.textContent(),'Vault Strike','The same sweep cannot grant a second dive');
+  await step(64);
+  assert.equal(await rivalHp(),'84','Landing only hits once');
   console.log('Samurai Boss Solo PASS: real step-in sweep, clean damage, touch jump, and immediate player counter.');
   console.log('Samurai Rival Tactics Browser PASS: feint into swept lane, touch dodge and real whiff punish.');
  }finally{await p.close();}
