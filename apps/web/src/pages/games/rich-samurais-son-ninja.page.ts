@@ -64,6 +64,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
  <p><strong>Air finishers:</strong> Low Strike → High Kick → High Strike. On the finisher cue, hit High Kick for Skyfall (slam) or Low Kick for Crosswind (push away and recover faster). Available in the Skyfall drill and Ascendant Duel.</p>
  <button class="rs-btn" id="guideComboDrill" data-guide-drill="combo">Open Skyfall combo drill</button>
+ <p><strong>Arcane Link:</strong> In Ascendant Duel or the Skyfall and Hit Accuracy drills, equip a school. Land a clean Low Strike, then tap the glowing power button before the link closes.</p>
  <p><strong>Hit Accuracy:</strong> Test highs, lows, and powers against a standing, crouching, airborne, or guarding dummy.</p>
  <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button></section>
 </dialog>
@@ -158,6 +159,7 @@ const bladeMode=()=>ascendant()||clashDrill();
 const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='combo';
 const skyfallMode=()=>ascendant()||comboDrill();
 const accuracyDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='accuracy';
+const arcaneMode=()=>skyfallMode()||accuracyDrill();
 const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill();
 let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
@@ -373,7 +375,7 @@ function chooseRelic(kind:Relic){
  if(resume){last=0;lifecycle.frame(frame);}
 }
 let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
-type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string};
+type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean};
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
 const canDiscipline=()=>mode==='training'||ascendant()||waveMode();
 const buildPrep=()=>rushPrep()||ascendant()&&!active;
@@ -454,7 +456,18 @@ function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false){
  disciplineFx.push({kind,x,y,at:tick,face,impact});
  if(disciplineFx.length>6)disciplineFx.shift();
 }
-function castDiscipline(kind:Discipline){
+function arcaneWindow(f:Body){
+ return arcaneMode()&&discipline!=='none'&&f.chainFrom==='low-strike'&&tick<=f.chainUntil&&f.stun<=tick&&f.y<=8;
+}
+function arcaneReady(f:Body){return arcaneWindow(f)&&powerCost>0&&energy1>=powerCost&&tick>=nextSpell;}
+const arcaneButton=$('#powerCastLabel').parentElement!;
+let lastArcaneReady=false;
+function paintArcaneReady(){
+ const ready=active&&arcaneReady(fighters[0]);
+ if(lastArcaneReady===ready)return;
+ lastArcaneReady=ready;arcaneButton.toggleAttribute('data-arcane-ready',ready);
+}
+function castDiscipline(kind:Discipline,linked=false){
  const f=fighters[0],g=fighters[1],plan=spellPlan(kind,affinity),castName=abilityName(kind,affinity);
  if(tick<nextSpell){cue('Power recovering');return;}
  if(energy1<plan.cost){cue('Build '+plan.cost+' Aura for '+castName);return;}
@@ -467,9 +480,10 @@ function castDiscipline(kind:Discipline){
  if(plan.parry){parryUntil=tick+plan.parry;parryPower=plan.parryPower;}
  if(plan.phase){phaseUntil=tick+plan.phase;dodgeAura=plan.dodgeAura;}
  const target=clamp(g.x,f.x-122,f.x+122);
- for(const pulse of plan.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnCount:plan.burnCount,burnDamage:plan.burnDamage,castName});
+ plan.pulses.forEach((pulse,i)=>pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnCount:plan.burnCount,burnDamage:plan.burnDamage,castName,linked:linked&&i===0}));
+ pulses.sort((a,b)=>a.at-b.at);
  powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
- fightAudio.play('cast');cue(castName);updatePracticeReset();renderPowerReadiness();paint();
+ fightAudio.play(linked?'counter':'cast');cue(linked?'Arcane Link · '+castName:castName);paintArcaneReady();updatePracticeReset();renderPowerReadiness();paint();
 }
 function resolvePowers(){
  while(pulses.length&&pulses[0]!.at<=tick){
@@ -480,7 +494,7 @@ function resolvePowers(){
   const guarded=hit&&(!!boss?.tell||g.guard>tick&&(contact.lane==='any'||g.guardLow===(contact.lane==='low')))&&evt.target!=='burn';
   powerFx(evt.kind,hit?g.x:contact.origin+(contact.directed?evt.reach*evt.face*.65:0),
    FLOOR_FOR_FX-(hit?g.y:contact.lane==='low'?0:f.y),evt.face,hit&&!guarded);
-  if(contact.miss){cue(evt.castName+' missed · '+contact.miss);continue;}
+  if(contact.miss){if(evt.linked){combo=0;comboEnd=0;paint();}cue(evt.castName+' missed · '+contact.miss);continue;}
   if(guarded)effect(g.x,FLOOR_FOR_FX-g.y,.9,'guard',evt.face,null);
   const bonus=!guarded&&evt.target!=='burn'?useBossOpening():0;
   p2=Math.max(0,p2-(guarded?Math.ceil(evt.damage/3):evt.damage+bonus));
@@ -489,12 +503,16 @@ function resolvePowers(){
    g.x=clamp(g.x+evt.push*evt.face,16,ARENA_W-16);
    if(evt.hitHeal)p1=Math.min(100,p1+evt.hitHeal);
    if(evt.burnCount){
-    for(let i=1;i<=evt.burnCount;i++)pulses.push({...evt,at:tick+i*240,target:'burn',damage:evt.burnDamage,burnCount:0,hitHeal:0});
+    for(let i=1;i<=evt.burnCount;i++)pulses.push({...evt,at:tick+i*240,target:'burn',damage:evt.burnDamage,burnCount:0,hitHeal:0,linked:false});
     pulses.sort((a,b)=>a.at-b.at);
    }
   }
-  if(evt.target!=='burn')fightAudio.play(guarded?'guard':'aura');
-  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':evt.castName+' hit');
+  if(evt.linked){
+   if(guarded){combo=0;comboEnd=0;}
+   else if(combo>0&&tick<comboEnd){combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);}
+  }
+  if(evt.target!=='burn')fightAudio.play(guarded?'guard':evt.linked?'counter':'aura');
+  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':evt.linked?'Arcane Link hit · '+combo+' hits':evt.castName+' hit');
   paint();
   if(p2<=0){pulses=[];if(waveMode())nextChaosWave();else void finish('win');return;}
  }
@@ -676,6 +694,7 @@ const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
 const renderViews:[FighterView,FighterView]=[{x:0,y:0,face:1,pose:'idle'},{x:0,y:0,face:-1,pose:'idle'}];
 function frameDraw(){
+ paintArcaneReady();
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const arcade=isArcadeCombat(),still=reduced.matches;
@@ -732,6 +751,11 @@ function command(side:0|1,kind:string){
  if(f.stun>tick){
   if(side===0&&kind==='guard'&&masterRival())attemptAuraBreak();
   return;
+ }
+ if(side===0&&kind==='special'&&arcaneWindow(f)&&discipline!=='none'){
+  if(!arcaneReady(f)){cue(tick<nextSpell?'Power recovering':'Build '+powerCost+' Aura for Arcane Link');return;}
+  f.chainFrom=null;f.chainUntil=0;f.queue=null;
+  castDiscipline(discipline,true);return;
  }
  if(f.busy>tick){
   if(!isMove(kind))return;
@@ -1051,7 +1075,7 @@ function start(){
 }
 async function finish(result:'win'|'loss'){
  if(!active)return;
- active=false;pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
+ active=false;paintArcaneReady();pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
  $('#start').textContent='Fight again';
