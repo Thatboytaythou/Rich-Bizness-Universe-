@@ -1,3 +1,4 @@
+import {paintArenaBackdrop,SCENE_PAD} from './samurai-arena-art';
 import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
 import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
 import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
@@ -6,28 +7,18 @@ type View=FighterView;
 export const ARENA_W=384,ARENA_H=176,FLOOR=147;
 export function pixelStage(canvas:HTMLCanvasElement){
  const c=canvas.getContext('2d',{alpha:false})!;
- const backdrop=document.createElement('canvas');backdrop.width=ARENA_W;backdrop.height=ARENA_H;
- const b=backdrop.getContext('2d')!;
- const block=(x:number,y:number,w:number,h:number,color:string)=>{b.fillStyle=color;b.fillRect(x|0,y|0,w,h)};
- block(0,0,384,176,'#111a34');
- for(let i=0;i<9;i++)block(0,24+i*12,384,12,['#20213e','#272344','#32294a','#40304c','#513951','#584254','#624959','#66505b','#6b525b'][i]!);
- for(let i=0;i<40;i++)block((i*67+13)%384,(i*29+7)%80,1+i%2,1,i%3?'#a18a86':'#cbb5a0');
- b.fillStyle='#eab997';b.beginPath();b.arc(290,51,23,0,Math.PI*2);b.fill();
- for(let i=0;i<4;i++)block(269,45+i*9,41,2,'#b77c86');
- for(let i=0;i<18;i++){
-  const x=i*23-8, y=80+(i*31)%38;
-  block(x,y,24,70,i%2?'#28283d':'#29263c');
-  block(x+1,y-4,17,4,'#20243a');block(x-3,y,26,3,'#1e2135');
-  if(i%3!==0)block(x+8,y+11,3,4,'#bd9b76');
+ const backdrops:Array<HTMLCanvasElement|undefined>=new Array(3);
+ function scene(map:number){
+  const index=map===1||map===2?map:0;
+  let layer=backdrops[index];
+  if(!layer){
+   layer=document.createElement('canvas');
+   layer.width=ARENA_W+2*SCENE_PAD;layer.height=ARENA_H+2*SCENE_PAD;
+   paintArenaBackdrop(layer,index,ARENA_W,ARENA_H,FLOOR);backdrops[index]=layer;
+  }
+  return layer;
  }
- block(0,129,384,20,'#182735');
- for(const x of [19,337]){
-  block(x,85,4,51,'#121e29');block(x-10,83,24,4,'#18202c');block(x+6,93,9,11,'#ed9e67');block(x+8,96,5,6,'#fbdca3');
-  block(x+5,91,11,2,'#a56f65');block(x+5,104,11,2,'#a56f65');
- }
- block(0,FLOOR,384,29,'#263335');block(0,FLOOR,384,2,'#9c796c');
- for(let i=1;i<9;i++){b.strokeStyle='#43504c';b.beginPath();b.moveTo(128+i*15,149);b.lineTo(i*53-45,175);b.stroke()}
- for(const y of [156,167])block(0,y,384,1,'#43504c');
+ c.imageSmoothingEnabled=false;
  const articulated=createArticulatedFighters(c,FLOOR);
  const ghostFighter=createArticulatedFighters(c,FLOOR);
  function sprite(f:View,index:number,t:number,reduced:boolean){
@@ -81,7 +72,6 @@ export function pixelStage(canvas:HTMLCanvasElement){
   else{rect(-10,-18,5,9,deep);rect(6,-20,6,6,vivid)}
   c.restore();
  }
- const filters=['#0000','#4c8cff4d','#9e347744'];
  type Ghost={fighter:View;t:number};
  const tails:[Ghost[],Ghost[]]=[[],[]];
  let last=0,lastEpoch=-1;
@@ -89,14 +79,11 @@ export function pixelStage(canvas:HTMLCanvasElement){
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){tails[0].length=tails[1].length=0;}
   lastEpoch=epoch;last=t;
-  c.imageSmoothingEnabled=false;c.save();
+  c.save();
   const [tx,ty]=impactCamera(effects,t,!motion);
-  if(tx||ty){
-   c.drawImage(backdrop,-4,-4,ARENA_W+8,ARENA_H+8);
-   c.translate(tx,ty);
-  }
-  c.drawImage(backdrop,0,0);
-  if(map>0){c.fillStyle=filters[map]??filters[0]!;c.fillRect(0,0,ARENA_W,FLOOR);}
+  if(tx||ty)c.translate(tx,ty);
+  // Padded cached art covers every camera offset in one opaque blit.
+  c.drawImage(scene(map),-SCENE_PAD,-SCENE_PAD);
   if(motion){
    for(let i=0;i<2;i++){
     const fighter=fighters[i],tail=tails[i as 0|1];

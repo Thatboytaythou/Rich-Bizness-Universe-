@@ -11,6 +11,7 @@ const cloudGame=createArcadePersistence('rich-samurais-son-ninja'),lifecycle=cre
 const readNumber=(key:string)=>{try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)?Math.max(0,value):0;}catch{return 0;}};
 import { supabase } from '../../core/supabase/client';
 import {ARENA_W,ARENA_H,pixelStage} from './samurai-pixel-stage';
+import type {FighterView} from './samurai-pixel-fighter';
 import {styles,palettes,forms,starter,challenger,readRoster,writeRoster,saveFighter,type FighterProfile,type TrialPerk} from './samurai-pixel-roster';
 import {chaosWave} from './samurai-chaos';
 import {rushCourse,RUSH_BEST,freshRush,countRush,recordRushSplit,bestRush,rushTime} from './samurai-boss-rush';
@@ -673,17 +674,26 @@ function editing(){
 
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
+const renderViews:[FighterView,FighterView]=[{x:0,y:0,face:1,pose:'idle'},{x:0,y:0,face:-1,pose:'idle'}];
 function frameDraw(){
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
- const views=isArcadeCombat()?fighters.map(f=>({...f,articulated:true,
-  pose:masterRival()&&!reduced.matches&&rivalPlan?.intent==='feint'&&f===fighters[1]?'wind':f.pose,
-  windKind:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?'heavy':boss?.tell&&f===fighters[1]?(boss.tell.beat.move==='sweep'?'low-kick':boss.tell.beat.move==='cleave'?'heavy':'special'):f.pending?.variant==='launcher'?'launcher':f.pending?.variant==='air-follow'?'air-follow':f.pending?.variant==='skyfall'?'skyfall':f.pending?.variant==='crosswind'?'crosswind':bladeMode()&&f.pending?.kind==='quick'?'blade':f.pending?.kind??'',
-  windProgress:masterRival()&&rivalPlan?.intent==='feint'&&f===fighters[1]?clamp((tick-(rivalPlan.since??tick))/Math.max(1,rivalPlan.at-(rivalPlan.since??tick)),0,1):boss?.tell&&f===fighters[1]?clamp(1-(boss.tell.at-tick)/boss.tell.beat.read,0,1):f.pending?clamp((tick-f.pending.since)/Math.max(1,f.pending.after-f.pending.since),0,1):0,
-  movingAttack:f.slideUntil>tick&&f.pose!=='dash',
-  reverseDash:f.pose==='dash'&&f.slide*f.face<0,
- })):fighters;
- draw(views,tick,reduced.matches,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:0,disciplineFx,isArcadeCombat()&&mode!=='match',matchEpoch);
+ const arcade=isArcadeCombat(),still=reduced.matches;
+ for(const i of [0,1] as const){
+  const f=fighters[i],v=renderViews[i],p=f.pending;
+  const feint=arcade&&i===1&&masterRival()&&rivalPlan?.intent==='feint'?rivalPlan:null;
+  const tell=arcade&&i===1?boss?.tell:null;
+  v.x=f.x;v.y=f.y;v.face=f.face;v.profile=f.profile;v.articulated=arcade;
+  v.pose=feint&&!still?'wind':f.pose;
+  v.windKind=feint?'heavy':tell?(tell.beat.move==='sweep'?'low-kick':tell.beat.move==='cleave'?'heavy':'special'):
+   p?.variant==='launcher'?'launcher':p?.variant==='air-follow'?'air-follow':p?.variant==='skyfall'?'skyfall':
+   p?.variant==='crosswind'?'crosswind':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
+  v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
+   tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
+  v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
+  v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
+ }
+ draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:0,disciplineFx,arcade&&mode!=='match',matchEpoch);
  const values={p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }

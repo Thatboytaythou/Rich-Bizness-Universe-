@@ -4,6 +4,18 @@ export async function testSamuraiImpactFx(ctx,origin){
  const p=await ctx.newPage();
  try{
   const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
+  await p.addInitScript(()=>{
+   const painter=CanvasRenderingContext2D.prototype.drawImage;
+   window.samuraiStageProbe={sources:new Set(),frames:new Map(),record:false};
+   CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
+    const probe=window.samuraiStageProbe;
+    if(this.canvas.id==='fightCanvas'&&source instanceof HTMLCanvasElement){
+     probe.sources.add(source);
+     if(probe.record){const at=performance.now();probe.frames.set(at,(probe.frames.get(at)??0)+1);}
+    }
+    return painter.call(this,source,...args);
+   };
+  });
   await p.goto(origin+'/rich-samurais-son-ninja.html');
   await p.locator('#mode').selectOption('training');await p.locator('#sparring').uncheck();
   await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
@@ -31,10 +43,17 @@ export async function testSamuraiImpactFx(ctx,origin){
    for(let t=0;t<2400&&(await rival())-(await pos())>25;t+=16)await p.clock.runFor(16);
    await p.keyboard.up('d');
    const cameraBefore=await sample(247,22,50,35),hitBefore=await sample(220,100,72,44);
+   await p.evaluate(()=>{const probe=window.samuraiStageProbe;probe.frames.clear();probe.record=true;});
    await tap('heavy');assert.equal(await hp(),'100');
    for(let t=0;t<320&&(await hp())==='100';t+=16)await p.clock.runFor(16);
    assert.equal(await hp(),'87','Effects do not change contact damage');
    assert.match(await cue.textContent(),/High kick hit/);
+   const render=await p.evaluate(()=>{
+    const probe=window.samuraiStageProbe;probe.record=false;
+    return {counts:[...probe.frames.values()],sizes:[...probe.sources].map(s=>[s.width,s.height])};
+   });
+   assert.deepEqual(render.sizes,[[392,184]],'One padded background is reused across idle, dash, contact and round reset');
+   assert.ok(render.counts.length>=3&&render.counts.every(count=>count===1),'One background draw per combat frame, including camera recoil');
    const after=await sample(247,22,50,35),impact=await sample(220,100,72,44);
    assert.notEqual(impact,hitBefore,'The hit changes arena pixels');
    if(reduced)assert.equal(after,cameraBefore,'Reduced motion leaves the camera still');
@@ -42,7 +61,7 @@ export async function testSamuraiImpactFx(ctx,origin){
    return final-start;
   }
   const motion=await replay(false);assert.ok(Math.abs(motion-await replay(true))<=1);
-  console.log('Samurai Cinematic FX Browser PASS: front-loaded dash, original endpoint, heavy feedback and static reduced-motion camera.');
+  console.log('Samurai Cinematic FX Browser PASS: front-loaded dash, original endpoint, heavy feedback and static reduced-motion camera, single backdrop draw and cache reuse.');
  }finally{await p.close();}
 }
 async function NumberAttr(locator,name){return Number(await locator.getAttribute(name));}
