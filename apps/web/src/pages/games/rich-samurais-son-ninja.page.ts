@@ -171,7 +171,7 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
 type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;variant:'normal'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact']};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0,impactHold=0;
@@ -724,11 +724,14 @@ function options(select:HTMLSelectElement,entries:readonly FighterProfile[],sele
  if(select.selectedIndex===-1)select.selectedIndex=0;
 }
 const finder=(id:string)=>[starter,challenger,...stylePresets,...roster].find(f=>f.id===id);
+function paintFighterNames(a:FighterProfile,b:FighterProfile){
+ $('#playerName').textContent=a.name;$('#enemyName').textContent=b.id==='rival'&&mode==='local'?'Player Two':b.name;
+}
 function updateNames(){
  const a=finder($<HTMLSelectElement>('#fighterA').value)??starter,b=finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  $('#styleInfo').textContent=`${a.name} · ${styles[a.style].label}: ${styles[a.style].detail}.`;
  if(active||mode==='online'||mode==='match')return;
- $('#playerName').textContent=a.name;$('#enemyName').textContent=b.id==='rival'&&mode==='local'?'Player Two':b.name;
+ paintFighterNames(a,b);
  fighters=[body(120,1,a),body(264,-1,b)];frameDraw();
 }
 function updateRoster(){
@@ -853,7 +856,7 @@ function frameDraw(){
    p?.variant==='falling-fang'?'falling-fang':p?.variant==='moon-breaker'?'moon-breaker':p?.variant==='crosswind'?'crosswind':p?.variant==='dash-strike'?'blade':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
   v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
    tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
-  v.contactHeld=i===0&&impactHold>0&&!still;
+  v.contactHeld=i===0&&impactHold>0&&!still;v.contact=f.visualContact??null;
   v.diveClosing=i===1&&p?.variant==='falling-fang'&&f.y>0&&f.y<=17;
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
@@ -1097,6 +1100,11 @@ function resolve(side:0|1){
  }
  const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
  if(riposte){perfectCounterUntil=0;g.openUntil=0;rivalReadUntil=tick+340;roundRead('Guard counter landed','counter');}
+ if(isArcadeCombat()&&!god&&!armor){
+  g.visualContact={at:tick,kind:blocked?(g.guardLow?'guard-low':'guard'):
+   g.y>2||variant==='launcher'||variant==='guard-launch'?'air':move.height==='low'?'low':'high',
+   power:Math.min(1,move.damage/18)};
+ }
  if(variant==='falling-fang'&&(blocked||god))f.busy=tick+300;
  const amount=god?0:damage(variant==='skyfall'?14:move.damage,blocked)+bonus+riposte+(variant==='guard-launch'&&!blocked?GUARD_COUNTER_DAMAGE:0);
  if(side===0){
@@ -1344,7 +1352,7 @@ function start(){
  p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
- fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
+ fighters=[body(120,1,a),body(264,-1,b)];if(!fixedRoster)paintFighterNames(a,b);held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
  if(mode==='rush'){if(rushStarted)resetRushBuild();rushStarted=true;rush=freshRush();rushHudAt=0;energy1=60;waveSeed=0;}else if(ascendant())energy1=ASCENDANT_START_AURA;else affinity=freshAffinity();
  resetDiscipline();updateDiscipline();
  relicRun=freshRelics();pendingRelic=0;relicFrameAsleep=false;updateRelics();

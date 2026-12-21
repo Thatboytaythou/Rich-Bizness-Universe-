@@ -13,6 +13,12 @@ const lowGuard:Rig=[[-5,-9],[-4,-19],[-9,-4],[-12,0],[6,-5],[11,0],[3,-13],[10,-
 const air:Rig=[[0,-15],[2,-28],[-8,-10],[-11,-4],[7,-14],[13,-9],[-6,-29],[-7,-21],[8,-22],[12,-26]];
 const flight:Rig=[[0,-13],[3,-28],[-8,-7],[-13,-5],[5,-9],[9,-6],[-10,-25],[-17,-18],[10,-25],[16,-18]];
 const hurt:Rig=[[-5,-14],[-10,-25],[-12,-7],[-15,0],[4,-5],[7,0],[-13,-17],[-21,-19],[1,-24],[8,-29]];
+// Different silhouettes sell a clean high strike, a body shot and a blocked hit.
+const reelHigh:Rig=[[-8,-14],[-19,-26],[-15,-8],[-20,0],[4,-7],[9,-2],[-19,-18],[-29,-17],[-9,-27],[-4,-34]];
+const reelLow:Rig=[[-8,-9],[2,-17],[-15,-4],[-21,0],[7,-6],[13,0],[-4,-13],[-10,-10],[9,-16],[8,-8]];
+const reelAir:Rig=[[-10,-13],[-20,-24],[-18,-15],[-26,-15],[-1,-8],[4,-3],[-21,-18],[-31,-15],[-11,-30],[-4,-33]];
+const guardReel:Rig=[[-6,-14],[-10,-26],[-12,-6],[-17,0],[4,-10],[10,0],[-1,-22],[4,-28],[1,-21],[8,-26]];
+const lowGuardReel:Rig=[[-8,-9],[-11,-18],[-15,-4],[-20,0],[2,-4],[8,0],[-3,-14],[4,-14],[1,-10],[8,-11]];
 const dash:Rig=[[3,-11],[12,-24],[-7,-7],[-17,-1],[12,-6],[17,0],[-1,-21],[-11,-17],[16,-19],[22,-19]];
 const walkA:Rig=[[0,-15],[3,-28],[-7,-7],[-13,0],[7,-9],[12,-5],[-3,-19],[3,-16],[0,-23],[-9,-19]];
 const walkB:Rig=[[0,-16],[1,-29],[3,-7],[7,-6],[-4,-8],[-8,0],[-6,-22],[-12,-18],[10,-22],[14,-18]];
@@ -61,8 +67,10 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
   out[i*2+1]=pa[1]+(pb[1]-pa[1])*blend;
  }
 };
+export type ContactCue={at:number;kind:'high'|'low'|'air'|'guard'|'guard-low';power:number};
+const kicks=new Set(['flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
 export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
- windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean};
+ windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean;contact?:ContactCue|null;}
 type Track={pose:string;at:number;last:number;joints:number[]};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
  const tracks:Track[]=Array.from({length:2},()=>({pose:'',at:0,last:-1,joints:new Array<number>(20).fill(0)}));
@@ -77,19 +85,29 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   state.last=t;
   const age=t-state.at,clip=byMove.get(v.pose==='wind'?v.windKind??'':v.pose),j=state.joints;
   let from=idle,to=idle,q=0;
-  if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
+  const contact=v.contact,contactAge=contact?t-contact.at:Infinity;
+  const guardImpact=contact?.kind==='guard'||contact?.kind==='guard-low';
+  if(!reduced&&!stamp&&contact&&contactAge>=0&&contactAge<145&&guardImpact&&v.pose!=='hit'&&(v.pose==='guard'||v.pose==='guard-low'||v.pose==='idle'||v.pose==='walk')){
+   const low=contact.kind==='guard-low';
+   from=low?lowGuardReel:guardReel;to=low?lowGuard:guard;q=ease((contactAge-22)/115);
+  }else if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
   else if(v.pose==='wind'&&clip){from=clip[1];to=clip[2];q=ease(v.windProgress??0);}
   else if(clip){
-   if(v.contactHeld){from=to=clip[3];}
-   else if(age<45&&(v.pose==='moon-breaker'||v.pose==='skyfall')){from=clip[3];to=clip[3];}
-   else if(age<45){from=clip[2];to=clip[3];q=reduced?1:ease(age/45);}
-   else{from=clip[3];to=v.y>1?air:clip[1];q=reduced?.12:ease((age-65)/clip[4]);}
+   // Hit resolution sets this pose. The limb should already be extended, not
+   // still preparing for the hit for another three frames.
+   from=clip[3];to=v.y>1?air:clip[1];
+   q=v.contactHeld?0:reduced?.12:ease((age-62)/Math.min(clip[4],180));
   }else if(v.pose==='walk'&&!reduced){
    const stride=(age%360)/360;
    from=walkA;to=walkB;q=.5-.5*Math.cos(stride*2*Math.PI);
    // Alternate the lifted foot; the other stays level with the floor.
   }else if(v.pose==='knockdown'){from=fallen;to=crouch;q=reduced?0:ease((age-315)/125);}
-  else if(v.pose==='hit'){from=hurt;to=v.y>2?air:idle;q=reduced?.18:ease((age-55)/230)*.78;}
+  else if(v.pose==='hit'){
+   const fresh=!reduced&&contact&&!guardImpact&&contactAge>=0&&contactAge<210;
+   from=fresh?(v.y>2||contact.kind==='air'?reelAir:contact.kind==='low'?reelLow:reelHigh):hurt;
+   to=v.y>2?air:fresh&&contact.kind==='low'?crouch:idle;
+   q=reduced?.18:fresh?ease((contactAge-25)/178)*(.72+.28*contact.power):ease((age-55)/230)*.78;
+  }
   else if(v.pose==='blade-bind'){from=to=bind;}
   else if(v.pose==='guard'){from=to=guard;}
   else if(v.pose==='guard-low'){from=to=lowGuard;}
@@ -164,6 +182,20 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
     stroke(x(9)+2,y(9),x(9)+reach,y(9)-3,5,outline);
     stroke(x(9)+3,y(9),x(9)+reach,y(9)-3,3,gold);
    }else if(form==='pulse gloves'){box(x(9)-2,y(9)-3,6,5,vivid);}
+  }
+  if(clip&&v.pose!=='wind'&&!stamp&&!reduced&&age<85&&(v.pose!=='falling-fang'||v.y<=0)){
+   const kick=kicks.has(v.pose),tip=kick?5:9,before=clip[2][tip]!;
+   const lead=v.pose==='blade'?20:5,tx=x(tip)+lead,ty=y(tip);
+   // Short accent follows the actual wrist or boot. It is not a hit effect:
+   // the silhouette travels even on a whiff, without moving the collision box.
+   const alpha=1-age/85;
+   c.globalAlpha=alpha*.56;
+   c.strokeStyle=vivid;c.lineWidth=2;c.beginPath();
+   c.moveTo(before[0]+lead-4,before[1]+(kick?-6:5));
+   c.quadraticCurveTo((before[0]+tx)/2,ty+(kick?-9:6),tx,ty);c.stroke();
+   c.globalAlpha=alpha*.72;
+   box(tx-2,ty-1,3,2,'#fff1ca');
+   c.globalAlpha=1;
   }
   if(v.pose==='dash'&&!stamp&&!reduced&&age<105){
    const side=v.reverseDash?1:-1;

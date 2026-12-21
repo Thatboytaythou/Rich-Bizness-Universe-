@@ -27,7 +27,10 @@ export async function testSamuraiFighterStyles(ctx,origin){
   async function prep(id){
    await fighter.selectOption(id);await stance('stand');
    await p.evaluate(()=>{Math.random=()=>.5;document.querySelector('#reset').click();});
-   await step(48);await p.keyboard.down('d');
+   await step(48);
+   const expected={'style:flash':'Flash Fist','style:iron':'Iron Orbit'}[id];
+   if(expected)assert.equal(await p.locator('#playerName').textContent(),expected,'Reset labels the fighter actually in the ring');
+   await p.keyboard.down('d');
    for(let t=0;t<2100&&(await gap())>20;t+=16)await step(16);
    await p.keyboard.up('d');assert.ok((await gap())<=21);
   }
