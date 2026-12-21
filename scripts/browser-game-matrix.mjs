@@ -1,3 +1,4 @@
+import {testSamuraiPlayerRush} from './browser-samurai-player-rush.mjs';
 import {testSamuraiRoundTwoCounter} from './browser-samurai-round2-counter.mjs';
 import {testSamuraiRisingReversal} from './browser-samurai-reversal.mjs';
 import {testSamuraiMasterDive} from './browser-samurai-master-dive.mjs';
@@ -604,6 +605,7 @@ try{
      await testSamuraiMasterDive(ctx,origin);
      await testSamuraiRisingReversal(ctx,origin);
      await testSamuraiRoundTwoCounter(ctx,origin);
+     await testSamuraiPlayerRush(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');
