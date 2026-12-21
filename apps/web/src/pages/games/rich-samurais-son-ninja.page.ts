@@ -71,7 +71,9 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Arcane Link:</strong> In Ascendant Duel or the Skyfall and Hit Accuracy drills, equip a school. Land a clean Low Strike, then tap the glowing power button before the link closes.</p>
  <p><strong>Strike spacing:</strong> Hold the stick toward the rival while pressing High or Low Strike to step into the hit. Neutral strikes stay in place. Lows still miss airborne rivals.</p>
  <p><strong>Hit Accuracy:</strong> Test highs, lows, and powers against a standing, crouching, airborne, or guarding dummy.</p>
- <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button></section>
+ <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button>
+ <p><strong>Master Dive:</strong> From Round 2 of Ascendant Duel, the Master can leap, then dive at the spot he aimed for. High guard the landing, jump clear, or backdash. If he misses, he’s open for a counter.</p>
+ <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
 <div class="rs-hud">
@@ -119,7 +121,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-grid"><button class="rs-btn" id="fillAura" hidden>Refill practice Aura</button><button class="rs-btn" id="resetSkills" hidden>Clear practice tree</button></div>
 </section>
 <section class="rs-card" id="practiceLab" hidden><h2>Training skill tree</h2><label class="rs-check"><input type="checkbox" id="godMode"> God Mode (no damage)</label><label class="rs-check"><input type="checkbox" id="sparring" checked> Sparring rival</label>
-<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option><option value="clash">Blade Clash drill · timing and counter</option><option value="combo">Skyfall combo drill · stationary rival</option><option value="accuracy">Hit Accuracy drill · choose a stance</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
+<label for="bossDrill">Boss drill</label><select id="bossDrill"><option value="none">Standard sparring</option><option value="guard">Perfect Guard drill · high / low</option><option value="clash">Blade Clash drill · timing and counter</option><option value="combo">Skyfall combo drill · stationary rival</option><option value="accuracy">Hit Accuracy drill · choose a stance</option><option value="dive">Master Dive drill · guard or evade</option>${Object.entries(bossRoster).map(([id,rival])=>`<option value="${id}">${rival.name}</option>`).join('')}</select>
 <div id="accuracyControls" hidden><label for="accuracyPose">Dummy stance</label><select id="accuracyPose"><option value="stand">Standing</option><option value="duck">Crouching</option><option value="air">Airborne</option><option value="high">High guard</option><option value="low">Low guard</option></select></div>
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
@@ -173,8 +175,10 @@ const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value
 const accuracyDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='accuracy';
 const skyfallMode=()=>ascendant()||comboDrill()||accuracyDrill();
 const arcaneMode=skyfallMode;
-const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill();
-let rivalPlan:{move:Move;at:number;intent?:MasterIntent;since?:number}|null=null;
+const diveDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='dive';
+const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill()||diveDrill();
+let rivalDiveAt=0;
+let rivalPlan:{move:Move|'dive';at:number;intent?:MasterIntent;since?:number}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
 const masterRival=()=>ascendant()||mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
 const BLADE_SYNC=84,BLADE_READY=150,BLADE_END=490;
@@ -789,6 +793,11 @@ function touchAirStrike(f:Body){
  return isArcadeCombat()&&f===fighters[0]&&stickId!==null&&f.y>0&&
   (f.pending?.kind==='quick'||f.pose==='quick'||f.pose==='air-follow'||f.pose==='blade');
 }
+function startFang(f:Body,speed:number){
+ f.chainFrom=null;f.chainUntil=0;f.queue=null;f.guard=0;f.airUntil=0;f.vy=-178;
+ f.slide=f.face*speed;f.slideUntil=tick+155;f.dashCurve=false;
+ f.busy=tick+660;f.pending={kind:'low-kick',after:tick,since:tick,airborne:true,variant:'falling-fang'};f.pose='falling-fang';
+}
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt||roundBreak)return;
  if(bladeBind){
@@ -826,9 +835,7 @@ function command(side:0|1,kind:string){
  const link=isArcadeCombat()&&tick<=f.chainUntil?f.chainFrom:null;
  if(side===0&&kind==='low-kick'&&fallingFangReady(f)){
   const axis=localAxis();if(Math.abs(axis)>.4)f.face=Math.sign(axis);
-  f.chainFrom=null;f.chainUntil=0;f.queue=null;f.guard=0;f.airUntil=0;f.vy=-178;
-  f.slide=f.face*(Math.abs(axis)>.4?150:43);f.slideUntil=tick+155;f.dashCurve=false;
-  f.busy=tick+660;f.pending={kind,after:tick,since:tick,airborne:true,variant:'falling-fang'};f.pose='falling-fang';
+  startFang(f,Math.abs(axis)>.4?150:43);
   cue('Falling Fang · diving');return;
  }
  f.chainFrom=null;f.chainUntil=0;
@@ -915,17 +922,19 @@ function resolve(side:0|1){
  if(f.stun>tick)return;
  const {kind,variant}=pending,move=variant==='falling-fang'?{name:'Falling Fang',height:'high',damage:14,reach:31} as const:variant==='moon-breaker'?{name:'Moon Breaker',height:'low',damage:15,reach:44} as const:variant==='crosswind'?{name:'Crosswind',height:'high',damage:9,reach:48} as const:variant==='dash-strike'?{name:'Dash Strike',height:'high',damage:10,reach:31} as const:moves[kind];f.pose=variant==='dash-strike'?'blade':variant==='moon-breaker'?'moon-breaker':variant==='moon-link'?'low-strike':variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
  const whiff=(label:string)=>{
-  if(mode==='solo'&&side===1){
-   f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead('Rival open · counter now','punish');
+  if(side===1&&(mode==='solo'||variant==='falling-fang')){
+   f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead(variant==='falling-fang'?'Master Dive missed · counter now':'Rival open · counter now','punish');
    nextAI=Math.max(nextAI,f.openUntil+140);
   }
   if(side===0&&masterRival()&&f.y<12&&Math.abs(g.x-f.x)<=44){
    playerWhiffUntil=tick+330;nextAI=Math.min(nextAI,tick+65);
   }
-  if(side===0||label!=='Out of range')cue(label);
+  if(side===1&&variant==='falling-fang')cue('Master Dive missed · open landing');
+  else if(side===0||label!=='Out of range')cue(label);
  };
  if(variant==='falling-fang'){
   f.busy=tick+400;f.slideUntil=0;
+  if(side===1)roundRead();
   effect(f.x,FLOOR_FOR_FX,.78,'wave',f.face);
   if(g.y>8){whiff('Falling Fang missed · rival airborne');return;}
  }
@@ -974,10 +983,10 @@ function resolve(side:0|1){
   else{combo=0;comboEnd=0;}
  }
  else{p1-=amount;energy2=Math.min(100,energy2+14);combo=0;}
- const punished=mode==='solo'&&side===0&&!blocked&&!god&&g.openUntil>tick;
+ const punished=(mode==='solo'||ascendant()||diveDrill())&&side===0&&!blocked&&!god&&g.openUntil>tick;
  if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
-  const chainable=isArcadeCombat()&&(kind==='quick'||kind==='low-strike'||variant==='falling-fang');
+  const chainable=isArcadeCombat()&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
   if(chainable){f.chainFrom=variant==='falling-fang'?'fang-link':variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+38;f.chainUntil=tick+178;}
   g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(variant==='falling-fang'||kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
@@ -1008,7 +1017,7 @@ function resolve(side:0|1){
  }
  const impact=blocked?'guard':riposte?'counter':kind==='special'?'aura':variant==='dash-strike'?'counter':variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'?'heavy':'strike';
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:!blocked&&variant==='launcher'?'launch':impact);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?'Blocked · chip damage':riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(skyfallMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(skyfallMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -1040,10 +1049,27 @@ function soloRival(gap:number,a:Body,b:Body){
     roundRead(reveal.label,reveal.state);return 0;
    }
    const move=rivalPlan.move;
-   rivalPlan=null;roundRead();command(1,move);
+   rivalPlan=null;
+   if(move==='dive'){
+    if(b.y>=12){startFang(b,150);roundRead('Master Dive · guard high or evade','master-dive');}
+    else roundRead();
+    nextAI=tick+780;return 0;
+   }
+   roundRead();command(1,move);
    nextAI=tick+(masterRival()?masterRecovery(p2<=48):Math.max(670,1160-difficulty*115));
   }
   return 0;
+ }
+ if(diveDrill()||ascendant()&&duelSeries.round>=2){
+  if(b.busy>tick||b.stun>tick||b.openUntil>tick)return 0;
+  if(tick>=nextAI&&tick>=rivalDiveAt&&distance>=17&&distance<=48&&a.y<8&&b.y===0){
+   b.face=gap>0?-1:1;b.vy=183;b.pose='jump';b.busy=tick+282;b.guard=0;b.chainFrom=null;b.chainUntil=0;
+   rivalPlan={move:'dive',at:b.busy};
+   rivalDiveAt=tick+(diveDrill()?1950:5100);
+   roundRead('Master leaping · watch the landing','master-leap');fightAudio.play('warning');
+   return 0;
+  }
+  if(diveDrill())return distance>42?-Math.sign(gap)*.93:distance<24?Math.sign(gap)*.45:0;
  }
  if(masterRival()){
   if(b.busy>tick||b.stun>tick||b.openUntil>tick)return 0;
@@ -1160,7 +1186,7 @@ function beginNextAscendantRound(){
  if(!active||!ascendant()||!roundBreak||duelSeries.result)return;
  duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;
  p1=p2=100;energy1=ASCENDANT_START_AURA;energy2=0;timer=ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
- tick=last=0;rivalBeat=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
+ tick=last=0;rivalBeat=0;rivalDiveAt=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
  auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
  fighters=[body(120,1,fighters[0].profile),body(264,-1,fighters[1].profile)];
  clearEclipse();resetDiscipline();roundRead();held.clear();pads[0]=pads[1]=null;releaseStick();updateDiscipline();
@@ -1174,7 +1200,7 @@ function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  roundBreak=false;duelSeries=freshAscendantSeries();
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -1189,7 +1215,7 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss',tied=false){

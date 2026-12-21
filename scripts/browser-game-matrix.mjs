@@ -1,3 +1,4 @@
+import {testSamuraiMasterDive} from './browser-samurai-master-dive.mjs';
 import {testSamuraiFallingFang} from './browser-samurai-falling-fang.mjs';
 import {testSamuraiSeries} from './browser-samurai-series.mjs';
 import {testSamuraiEdgeDash} from './browser-samurai-edge-dash.mjs';
@@ -598,6 +599,7 @@ try{
      await testSamuraiComboFlow(ctx,origin);
      await testSamuraiEdgeDash(ctx,origin);
      await testSamuraiFallingFang(ctx,origin);
+     await testSamuraiMasterDive(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');
