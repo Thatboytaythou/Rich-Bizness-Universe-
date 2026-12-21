@@ -66,6 +66,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" id="guideComboDrill" data-guide-drill="combo">Open Skyfall combo drill</button>
  <p><strong>Dash Strike:</strong> Hold toward the rival, tap Dash, then hit the glowing High Strike button during the burst. Works in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Arcane Link:</strong> In Ascendant Duel or the Skyfall and Hit Accuracy drills, equip a school. Land a clean Low Strike, then tap the glowing power button before the link closes.</p>
+ <p><strong>Strike spacing:</strong> Hold the stick toward the rival while pressing High or Low Strike to step into the hit. Neutral strikes stay in place. Lows still miss airborne rivals.</p>
  <p><strong>Hit Accuracy:</strong> Test highs, lows, and powers against a standing, crouching, airborne, or guarding dummy.</p>
  <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button></section>
 </dialog>
@@ -817,8 +818,9 @@ function command(side:0|1,kind:string){
  const wind=(variant==='launcher'?130:variant==='air-follow'?68:variant==='skyfall'?94:variant==='crosswind'?74:variant==='dash-strike'?106:move.wind)*tuning.wind;
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
- if(advancing&&variant!=='dash-strike'&&variant!=='skyfall'&&(kind==='heavy'||kind==='quick'&&!(side===0&&stickId!==null&&f.y>0))){
-  f.slide=f.face*(kind==='heavy'?26:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
+ const groundStep=variant==='normal'&&kind==='low-strike'&&f.y===0&&f.vy<=0&&f.airUntil<=tick;
+ if(advancing&&variant!=='dash-strike'&&variant!=='skyfall'&&(kind==='heavy'||groundStep||kind==='quick'&&!(stickId!==null&&f.y>0))){
+  f.slide=f.face*(kind==='heavy'?26:groundStep?12:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
  if(airborne&&variant!=='skyfall')f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+(variant==='crosswind'?238:variant==='dash-strike'?360:move.recover)*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
@@ -863,11 +865,16 @@ function resolve(side:0|1){
   if(side===0||label!=='Out of range')cue(label);
  };
  const dx=g.x-f.x;
- const reach=(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'?48:move.reach)*styles[f.profile.style].reach;
+ // Normal grounded arcade strikes include the rival's near edge, not just their center.
+ // Do not widen a dash, finisher, AI attack, power, or networked match.
+ const contactEdge=side===0&&isArcadeCombat()&&variant==='normal'&&f.y<2?(kind==='quick'?4:kind==='low-strike'?6:0):0;
+ const reach=(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
  if(Math.abs(dx)>reach||dx*f.face<0){whiff('Out of range');return;}
  if(move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8||isArcadeCombat()&&(f.y>8||g.y>8))){whiff('Low attack missed airborne target');return;}
- if(((variant==='air-follow'||variant==='skyfall'||variant==='crosswind')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){whiff('Out of range');return;}
+ if(((variant==='air-follow'||variant==='skyfall'||variant==='crosswind')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){
+  whiff(side===0&&isArcadeCombat()&&variant==='normal'&&kind==='quick'?(g.y>f.y?'High attack missed · rival above you':'High attack missed · rival below you'):'Out of range');return;
+ }
  if(side===1&&canDiscipline()&&discipline!=='none'){
   if(tick<phaseUntil){if(dodgeAura){energy1=Math.min(100,energy1+dodgeAura);dodgeAura=0;paint();}cue('Night Slip · passed through');return;}
   if(tick<parryUntil){

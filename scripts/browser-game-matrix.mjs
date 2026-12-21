@@ -1,3 +1,4 @@
+import {testSamuraiStrikeSpacing} from './browser-samurai-strike-spacing.mjs';
 import {testSamuraiDashStrike} from './browser-samurai-dash-strike.mjs';
 import {testSamuraiArcaneLink} from './browser-samurai-arcane-link.mjs';
 import {testSamuraiHitAccuracy} from './browser-samurai-hit-accuracy.mjs';
@@ -586,6 +587,7 @@ try{
      await testSamuraiHitAccuracy(ctx,origin);
      await testSamuraiArcaneLink(ctx,origin);
      await testSamuraiDashStrike(ctx,origin);
+     await testSamuraiStrikeSpacing(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

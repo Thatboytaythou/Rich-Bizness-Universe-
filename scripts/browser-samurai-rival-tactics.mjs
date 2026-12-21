@@ -40,9 +40,9 @@ export async function testSamuraiRivalTactics(ctx,origin) {
   assert.match(await read.textContent(),/counter/);
   await begin();
   await p.keyboard.down('d');
-  for(let t=0;t<800&&(await gap())>44;t+=16)await step(16);
+  for(let t=0;t<800&&(await gap())>49;t+=16)await step(16);
   await p.keyboard.up('d');
-  assert.ok((await gap())>38 && (await gap())<=44,'Whiff test uses a genuinely out-of-range strike');
+  assert.ok((await gap())>46 && (await gap())<=49,'Start beyond grounded reach even as the rival closes during startup');
   await tap('quick');await until(()=>cue.textContent(),'Out of range',144);
   await until(state,'rival-punish',330);
   assert.match(await read.textContent(),/Missed swing/);
