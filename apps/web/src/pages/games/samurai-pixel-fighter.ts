@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -18,6 +18,8 @@ const walkA:Rig=[[0,-15],[3,-28],[-7,-7],[-13,0],[7,-9],[12,-5],[-3,-19],[3,-16]
 const walkB:Rig=[[0,-16],[1,-29],[3,-7],[7,-6],[-4,-8],[-8,0],[-6,-22],[-12,-18],[10,-22],[14,-18]];
 const bind:Rig=[[-4,-15],[-2,-27],[-9,-7],[-14,0],[9,-8],[15,0],[3,-23],[10,-24],[7,-19],[13,-22]];
 const clips:readonly Mark[]=[
+ ['crosswind',air,[[-3,-14],[-6,-26],[-6,-9],[-11,-12],[9,-9],[3,-14],[-13,-24],[-18,-22],[4,-19],[9,-19]],
+ [[-3,-15],[-10,-25],[-10,-7],[-16,-4],[14,-13],[33,-18],[-16,-20],[-24,-20],[-5,-19],[2,-19]],210],
  ['skyfall',air,[[-1,-15],[-3,-29],[-10,-15],[-15,-11],[9,-18],[14,-20],[-7,-25],[-11,-28],[6,-24],[10,-30]],
  [[5,-17],[10,-31],[-6,-13],[-12,-9],[14,-9],[20,4],[0,-23],[-6,-21],[12,-24],[16,-29]],270],
  ['blade',bind,[[-4,-16],[-5,-30],[-8,-8],[-12,0],[9,-8],[12,0],[-7,-25],[-10,-33],[-2,-29],[-5,-35]],
