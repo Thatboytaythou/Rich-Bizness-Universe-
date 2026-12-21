@@ -63,6 +63,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. On the gold cue, tap Guard for a counter opening or Dash to backstep. Backstep needs room and uses your normal dash cooldown.</p>
  <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
+ <p><strong>Quick follow-ups:</strong> You can tap the next attack just before a combo hit connects. The button lights when that tap is held, and the attack only comes out if the hit lands clean.</p>
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
@@ -166,7 +167,8 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='dash-link
  ||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:{kind:Move;after:number;since:number;airborne:boolean;variant:'normal'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'}|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;variant:'normal'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0;
@@ -178,6 +180,24 @@ const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value
 const accuracyDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='accuracy';
 const skyfallMode=()=>ascendant()||comboDrill()||accuracyDrill();
 const arcaneMode=skyfallMode;
+const EARLY_STRIKE_BUFFER_MS=150;
+function predictionFor(p:PendingStrike):ChainLink|null{
+ switch(p.variant){
+  case 'rush-entry':return 'rush-low';
+  case 'rush-low':return 'rush-finish';
+  case 'guard-launch':case 'launcher':return 'launch';
+  case 'air-follow':return airFinishMode()?'skyfall':'quick';
+  case 'falling-fang':return 'fang-link';
+  case 'dash-strike':return 'dash-link';
+  case 'moon-link':return 'moon-link';
+  case 'normal':return p.kind==='quick'||p.kind==='low-strike'?p.kind:null;
+  default:return null;
+ }
+}
+function acceptsEarlyStrike(f:Body,p:PendingStrike,kind:Move){
+ return (mode==='solo'||mode==='training'||ascendant())&&!p.buffered&&
+  (p.variant==='falling-fang'?f.y<=19:p.after-tick<=EARLY_STRIKE_BUFFER_MS)&&canChain(predictionFor(p),kind);
+}
 const playerRushMode=()=>mode==='solo'||skyfallMode();
 let rushCharge=0;
 const diveDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='dive';
@@ -735,7 +755,14 @@ const launchButton=root.querySelector<HTMLButtonElement>('[data-action=heavy]')!
 const routeRead=$('#fusionRoute'),rushMeter=$('#playerRushMeter');
 const rushDash=root.querySelector<HTMLButtonElement>('[data-action=dash]')!;
 function playerRushReady(f:Body){return active&&!roundBreak&&playerRushMode()&&rushCharge===3&&f.y===0&&f.vy<=0&&f.stun<=tick&&!f.pending&&f.dash<=tick;}
-let lastComboRoute='';
+let lastComboRoute='',lastBuffered:Move|null=null;
+function paintBufferedStrike(f:Body){
+ const queued=active&&!roundBreak&&f.stun<=tick?(f.pending?.buffered??(f.chainFrom&&tick<=f.chainUntil?f.queue:null)):null;
+ if(queued===lastBuffered)return;
+ if(lastBuffered)root.querySelector('[data-action='+lastBuffered+']')?.removeAttribute('data-buffered-strike');
+ lastBuffered=queued;
+ if(queued)root.querySelector('[data-action='+queued+']')?.setAttribute('data-buffered-strike','');
+}
 function fallingFangReady(f:Body){
  return (mode==='solo'||skyfallMode())&&f.y>=12&&f.stun<=tick&&f.busy<=tick&&!f.pending&&
   !(f.chainFrom==='skyfall'&&tick<=f.chainUntil&&fighters[1].y>1);
@@ -745,7 +772,7 @@ function reversalReady(f:Body,g:Body){
   f.stun<=tick&&!f.pending&&f.y<2&&g.y<2;
 }
 function paintComboRoute(){
- const [f,g]=fighters;
+ const [f,g]=fighters;paintBufferedStrike(f);
  const linked=active&&tick<=f.chainUntil&&f.stun<=tick;
  const grounded=f.y<2&&g.y<2&&f.vy<=0&&g.vy<=0;
  const bridge=linked&&grounded&&(f.chainFrom==='dash-link'||f.chainFrom==='fang-link');
@@ -855,6 +882,10 @@ function command(side:0|1,kind:string){
  if(dashStrike){dashStrikeUntil=0;f.busy=tick;paintDashStrikeReady();}
  if(f.busy>tick){
   if(!isMove(kind))return;
+  if(side===0&&f.pending){
+   if(acceptsEarlyStrike(f,f.pending,kind)){f.pending.buffered=kind;paintBufferedStrike(f);}
+   return;
+  }
   if(isArcadeCombat()&&tick<=f.chainUntil&&canChain(f.chainFrom,kind)){
    if(tick<f.chainAt){f.queue=kind;return;}
    // Confirmed hits open a branch during recovery, never on block or whiff.
@@ -1055,6 +1086,7 @@ function resolve(side:0|1){
    g.x=clamp(g.x+f.face*12,16,ARENA_W-16);g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+450;g.pose='knockdown';
   }else if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
+ if(side===0&&!blocked&&!god&&pending.buffered&&tick<=f.chainUntil&&canChain(f.chainFrom,pending.buffered))f.queue=pending.buffered;
  const impact=blocked?'guard':riposte?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'?'heavy':'strike';
  effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:!blocked&&(variant==='launcher'||variant==='guard-launch')?'launch':impact);
  cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
@@ -1432,7 +1464,7 @@ addEventListener('keydown',e=>{
  if(action){e.preventDefault();if(!e.repeat)command(mode==='local'&&other[key]?1:0,action);}
 },{signal});
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),{signal});
-const loseFocus=()=>{last=0;held.clear();pads[0]=pads[1]=null;releaseStick();};
+const loseFocus=()=>{last=0;held.clear();pads[0]=pads[1]=null;const f=fighters[0];if(f.pending)delete f.pending.buffered;f.queue=null;paintBufferedStrike(f);releaseStick();};
 addEventListener('blur',loseFocus,{signal});document.addEventListener('visibilitychange',loseFocus,{signal});
 for(const id of ['fighterA','fighterB'])$<HTMLSelectElement>('#'+id).onchange=updateNames;
 $<HTMLSelectElement>('#editFighter').onchange=editing;
