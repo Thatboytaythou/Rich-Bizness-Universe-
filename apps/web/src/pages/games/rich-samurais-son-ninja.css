@@ -191,3 +191,5 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 
 .rs-series{position:absolute;top:5px;right:6px;border:1px solid #b5d9c9;border-radius:4px;background:#172a37ef;color:#dcffe9;padding:3px 5px;font:850 .61rem/1.2 system-ui;pointer-events:none}
 .rs-series[hidden]{display:none}
+
+.rs-btn[data-falling-fang]{outline:2px solid #f6c783;outline-offset:-3px;background:#42324c;color:#fff2d0}
