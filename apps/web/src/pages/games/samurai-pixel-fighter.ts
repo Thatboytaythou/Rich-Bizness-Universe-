@@ -58,7 +58,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
  }
 };
 export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
- windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean};
+ windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean};
 type Track={pose:string;at:number;last:number;joints:number[]};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
  const tracks:Track[]=Array.from({length:2},()=>({pose:'',at:0,last:-1,joints:new Array<number>(20).fill(0)}));
@@ -76,7 +76,9 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   if(v.pose==='falling-fang'&&v.y>0){from=divePose;to=masterDiveClose;q=v.diveClosing?1:0;}
   else if(v.pose==='wind'&&clip){from=clip[1];to=clip[2];q=ease(v.windProgress??0);}
   else if(clip){
-   if(age<45){from=clip[2];to=clip[3];q=reduced?1:ease(age/45);}
+   if(v.contactHeld){from=to=clip[3];}
+   else if(age<45&&(v.pose==='moon-breaker'||v.pose==='skyfall')){from=clip[3];to=clip[3];}
+   else if(age<45){from=clip[2];to=clip[3];q=reduced?1:ease(age/45);}
    else{from=clip[3];to=v.y>1?air:clip[1];q=reduced?.12:ease((age-65)/clip[4]);}
   }else if(v.pose==='walk'&&!reduced){
    const stride=(age%360)/360;

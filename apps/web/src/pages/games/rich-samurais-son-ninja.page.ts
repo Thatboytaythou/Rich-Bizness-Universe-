@@ -171,7 +171,10 @@ type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffere
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
-let tick=0,last=0,nextAI=0,comboEnd=0;
+let tick=0,last=0,nextAI=0,comboEnd=0,impactHold=0;
+function finisherHold(variant:PendingStrike['variant']){
+ return variant==='rush-finish'?52:variant==='moon-breaker'?44:variant==='skyfall'?36:0;
+}
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
 const clashDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='clash';
@@ -831,12 +834,13 @@ function frameDraw(){
    p?.variant==='falling-fang'?'falling-fang':p?.variant==='moon-breaker'?'moon-breaker':p?.variant==='crosswind'?'crosswind':p?.variant==='dash-strike'?'blade':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
   v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
    tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
+  v.contactHeld=i===0&&impactHold>0&&!still;
   v.diveClosing=i===1&&p?.variant==='falling-fang'&&f.y>0&&f.y<=17;
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
  }
  draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:0,disciplineFx,arcade&&mode!=='match',matchEpoch);
- const values={p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
+ const values={impactHeld:String(impactHold>0),p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }
 function classicPose(who:1|2,kind:string,target:1|2){
@@ -1103,8 +1107,10 @@ function resolve(side:0|1){
   }else if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
  }
  if(side===0&&!blocked&&!god&&pending.buffered&&tick<=f.chainUntil&&canChain(f.chainFrom,pending.buffered))f.queue=pending.buffered;
+ const impactTime=side===0&&!blocked&&!god&&(mode==='solo'||mode==='training'||ascendant())?finisherHold(variant):0;
+ if(impactTime&&!reduced.matches)impactHold=impactTime;
  const impact=blocked?'guard':riposte?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'?'heavy':'strike';
- effect(g.x,FLOOR_FOR_FX-g.y,kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:!blocked&&(variant==='launcher'||variant==='guard-launch')?'launch':impact);
+ effect(g.x,FLOOR_FOR_FX-g.y,impactTime?1.65:kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:impactTime?'finisher':!blocked&&(variant==='launcher'||variant==='guard-launch')?'launch':impact);
  cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
@@ -1230,7 +1236,7 @@ function simulate(dt:number){
 }
 function frame(now:number){
  if(disposed||roundBreak||(!active&&(mode!=='match'||!pixel)))return;
- const dt=last?clamp(now-last,0,48):0;last=now;
+ let dt=last?clamp(now-last,0,48):0;last=now;
  if(mode==='match'&&pixel){
   pollPads();
   if(pixel.seat==='host'&&active){
@@ -1242,6 +1248,12 @@ function frame(now:number){
    }else{netAxis=0;netActions=[];netAccumulator=0;if(peerReady)pixelText('Waiting for opponent input…');}
   }
   sendPixel(now);frameDraw();if(pixel)lifecycle.frame(frame);return;
+ }
+ if(impactHold>0){
+  // Let input handlers and controller polling run through the contact beat.
+  // Only motion/AI time is held; the round clock is still wall-clock time.
+  const heldDelta=Math.min(impactHold,dt);dt-=heldDelta;impactHold-=heldDelta;
+  if(dt<=0){pollPads();frameDraw();if(active&&!roundBreak)lifecycle.frame(frame);return;}
  }
  tick+=dt;
  if(powerCost&&tick>=nextPowerRead){nextPowerRead=tick+140;renderPowerReadiness();}
@@ -1276,7 +1288,7 @@ function armFightClock(){
 }
 function beginNextAscendantRound(){
  if(!active||!ascendant()||!roundBreak||duelSeries.result)return;
- duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;rushCharge=0;
+ duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;rushCharge=0;impactHold=0;
  p1=p2=100;energy1=ASCENDANT_START_AURA;energy2=0;timer=ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
  tick=last=0;rivalBeat=0;rivalDiveAt=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
  auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
@@ -1290,7 +1302,7 @@ function beginNextAscendantRound(){
 }
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
- roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;
+ roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
  p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
@@ -1312,6 +1324,7 @@ function start(){
 }
 async function finish(result:'win'|'loss',tied=false){
  if(!active||roundBreak)return;
+ impactHold=0;
  if(ascendant()){
   duelSeries=scoreAscendantRound(duelSeries,tied?'draw':result);paintSeries();
   if(!duelSeries.result){

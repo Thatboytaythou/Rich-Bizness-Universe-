@@ -1,6 +1,6 @@
 import type {ImpactKind} from './samurai-fight-fx';
 
-type Cue=ImpactKind|'dash'|'cast'|'break'|'warning'|'dive-impact'|'launch'|'clash';
+type Cue=ImpactKind|'dash'|'cast'|'break'|'warning'|'dive-impact'|'launch'|'clash'|'finisher';
 type Tone=readonly [OscillatorType,from:number,to:number,seconds:number,level:number,delay?:number];
 const cues:Record<Cue,readonly Tone[]>={
  strike:[['triangle',230,93,.07,.45],['square',680,280,.032,.12]],
@@ -16,6 +16,7 @@ const cues:Record<Cue,readonly Tone[]>={
  'dive-impact':[['triangle',940,540,.063,.34]],
  warning:[['triangle',126,214,.19,.35],['sine',160,255,.23,.45,.22]],
  clash:[['triangle',765,445,.17,.47],['square',1280,460,.095,.16],['sine',155,64,.11,.30]],
+ finisher:[['sine',102,36,.20,.69],['triangle',345,92,.10,.39]],
  launch:[['triangle',175,490,.14,.54],['sine',105,53,.14,.51]]
 };
 const MAX_OSCILLATORS=8;
