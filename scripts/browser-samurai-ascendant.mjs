@@ -51,8 +51,8 @@ export async function testSamuraiAscendant(ctx,origin){
   assert.equal(await cue.textContent(),'Air step','Flight must trigger before the warned floor hit');
   await wait(async()=>/Eclipse Surge evaded/.test(await cue.textContent()),450,'Flight avoids actual Eclipse Surge contact');
   assert.equal(await health(),before);assert.ok(await mark.isHidden());
-  await wait(async()=>await play.getAttribute('data-gameplay-active')==='false',24000,'Unranked duel completes');
-  assert.match(await p.locator('#log').textContent(),/No score or XP awarded/);
+  await wait(async()=>await p.locator('#start').textContent()==='Next round',24000,'First round finishes');
+  assert.match(await p.locator('#log').textContent(),/skill build stays/);
   assert.deepEqual(await p.evaluate(()=>[localStorage.getItem('rb-rich-samurai-best'),localStorage.getItem('rb-samurai-rush-best'),localStorage.getItem('rb-samurai-chaos-best-wave')]),saved);
   console.log('Samurai Ascendant Browser PASS: three-point Fire loadout, actual phase change, evasive flight and no ranked record.');
  }finally{await p.close();}

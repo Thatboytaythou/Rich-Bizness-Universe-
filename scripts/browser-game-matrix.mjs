@@ -1,3 +1,4 @@
+import {testSamuraiSeries} from './browser-samurai-series.mjs';
 import {testSamuraiEdgeDash} from './browser-samurai-edge-dash.mjs';
 import {testSamuraiComboFlow} from './browser-samurai-combo-flow.mjs';
 import {testSamuraiMoonBreaker} from './browser-samurai-moon-breaker.mjs';
@@ -585,6 +586,7 @@ try{
      await testSamuraiRivalTactics(ctx,origin);
      await testSamuraiAuraBreak(ctx,origin);
      await testSamuraiAscendant(ctx,origin);
+     await testSamuraiSeries(ctx,origin);
      await testSamuraiBladeClash(ctx,origin);
      await testSamuraiSkyfall(ctx,origin);
      await testSamuraiHitAccuracy(ctx,origin);

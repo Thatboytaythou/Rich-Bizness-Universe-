@@ -188,3 +188,6 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-ascendant{border-color:#77b9a8;color:#c7ffea;background:#183a3f}
 .rs-ascendant[hidden],[data-gameplay-active=true] .rs-ascendant{display:none}
 [data-gameplay-active=true] .rs-run:has(.rs-ascendant){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.rs-series{position:absolute;top:5px;right:6px;border:1px solid #b5d9c9;border-radius:4px;background:#172a37ef;color:#dcffe9;padding:3px 5px;font:850 .61rem/1.2 system-ui;pointer-events:none}
+.rs-series[hidden]{display:none}

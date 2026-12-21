@@ -1,4 +1,4 @@
-import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
+import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
 import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, type MasterIntent} from './samurai-rival-tactics';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {createFightAudio} from './samurai-fight-audio';
@@ -48,7 +48,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
   <button class="rs-btn" data-guide-mode="local"><strong>Same-device Versus</strong><small>Two players · classic Aura</small></button>
   <button class="rs-btn" data-guide-mode="training"><strong>Training</strong><small>Practice skills and boss attacks</small></button>
   <button class="rs-btn" data-guide-mode="chaos"><strong>Chaos Run</strong><small>Endless waves · earn points</small></button>
-  <button class="rs-btn" data-guide-mode="ascendant"><strong>Ascendant Duel</strong><small>Build three skills · face the Master</small></button>
+  <button class="rs-btn" data-guide-mode="ascendant"><strong>Ascendant Duel</strong><small>Best of three · two minutes per round</small></button>
   <button class="rs-btn" data-guide-mode="rush"><strong>Boss Rush</strong><small>Three bosses · start with two points</small></button>
   <button class="rs-btn" data-guide-mode="match"><strong>Private Pixel Match</strong><small>Real-time invite · standard fighters</small></button>
   <button class="rs-btn" data-guide-mode="online"><strong>Classic Online Dojo</strong><small>Button duels · room code</small></button>
@@ -78,7 +78,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <strong id="timer" class="rs-timer">90</strong>
  <div><b id="enemyName">Shadow Rival</b><div class="rs-life enemy" role="meter" aria-label="Rival health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p2Life"></span></div><div class="rs-energy enemy"><span id="aura2"></span></div></div>
 </div>
-<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div><div id="fusionRoute" class="rs-fusion-route" aria-hidden="true" hidden></div></div>
+<div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><span id="seriesScore" class="rs-series" hidden></span><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div><div id="fusionRoute" class="rs-fusion-route" aria-hidden="true" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span>COMBO <b id="combo">0</b></span></div>
 <section id="relicPick" class="rs-relic-pick" aria-labelledby="relicTitle" hidden><h2 id="relicTitle">Boss clear · choose one relic</h2><p class="rs-log">The next wave waits for your choice. Relics are for this run only.</p>
 <div class="rs-relic-grid">${Object.entries(relics).map(([id,relic])=>`<button class="rs-btn" data-relic="${id}"><strong>${relic.name}</strong><small>${relic.detail}</small></button>`).join('')}</div></section>
@@ -98,7 +98,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
-<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · powers vs Master</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option></select>
+<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option></select>
 <details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
@@ -147,6 +147,14 @@ const moves={
 } as const;
 const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
+let duelSeries=freshAscendantSeries(),roundBreak=false;
+function paintSeries(){
+ const board=$('#seriesScore');
+ board.hidden=!ascendant();
+ if(!ascendant())return;
+ board.textContent='R'+duelSeries.round+'/'+ASCENDANT_MAX_ROUNDS+' · '+duelSeries.player+'–'+duelSeries.rival;
+ board.setAttribute('aria-label','Round '+duelSeries.round+' of '+ASCENDANT_MAX_ROUNDS+'. You '+duelSeries.player+', rival '+duelSeries.rival+'.');
+}
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||ascendant()||waveMode();
 type ChainLink=Move|'launch'|'skyfall'|'moon-link'|'dash-link';
 const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='dash-link')&&(to==='low-strike'||to==='heavy')
@@ -775,7 +783,7 @@ function touchAirStrike(f:Body){
   (f.pending?.kind==='quick'||f.pose==='quick'||f.pose==='air-follow'||f.pose==='blade');
 }
 function command(side:0|1,kind:string){
- if(!active||disposed||nextWaveAt)return;
+ if(!active||disposed||nextWaveAt||roundBreak)return;
  if(bladeBind){
   if(side===0&&kind==='guard'){
    if(tick>=bladeBind.ready&&tick<bladeBind.expires)releaseBladeBind(true);
@@ -1077,12 +1085,12 @@ function simulate(dt:number){
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
  masterFollow();
  beginBladeBind(a,b);if(bladeBind)return;
- resolve(0);if(active&&!nextWaveAt)resolve(1);
- if(active&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
+ resolve(0);if(active&&!roundBreak&&!nextWaveAt)resolve(1);
+ if(active&&!roundBreak&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
  if(combo&&tick>=comboEnd){combo=0;paint();}
 }
 function frame(now:number){
- if(disposed||(!active&&(mode!=='match'||!pixel)))return;
+ if(disposed||roundBreak||(!active&&(mode!=='match'||!pixel)))return;
  const dt=last?clamp(now-last,0,48):0;last=now;
  if(mode==='match'&&pixel){
   pollPads();
@@ -1111,7 +1119,7 @@ function frame(now:number){
  pollPads();
  if(mode!=='online')simulate(dt);
  else fighters.forEach(f=>{if(tick>=Math.max(f.busy,f.stun))f.pose='idle';});
- frameDraw();if(active)lifecycle.frame(frame);
+ frameDraw();if(active&&!roundBreak)lifecycle.frame(frame);
 }
 function releaseStick(){
  const id=stickId;stickId=null;stickX=0;stickDown=false;stickIntent=neutralTouchStick.intent;stickJumpUntil=0;
@@ -1120,10 +1128,32 @@ function releaseStick(){
  const control=$('#stick');control.style.removeProperty('--dx');control.style.removeProperty('--dy');
  if(id!==null&&control.hasPointerCapture(id))control.releasePointerCapture(id);
 }
+function armFightClock(){
+ clearInterval(clock);
+ clock=window.setInterval(()=>{
+  if(!active||roundBreak||document.hidden||mode==='training'||waveMode()||mode==='match')return;
+  timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss',p1===p2);
+ },1000);
+}
+function beginNextAscendantRound(){
+ if(!active||!ascendant()||!roundBreak||duelSeries.result)return;
+ duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;
+ p1=p2=100;energy1=ASCENDANT_START_AURA;energy2=0;timer=ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
+ tick=last=0;rivalBeat=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
+ auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
+ fighters=[body(120,1,fighters[0].profile),body(264,-1,fighters[1].profile)];
+ clearEclipse();resetDiscipline();roundRead();held.clear();pads[0]=pads[1]=null;releaseStick();updateDiscipline();
+ $('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';
+ const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='Fight in progress';
+ paintSeries();paint();cue('Round '+duelSeries.round+' · Fight!');
+ $('#log').textContent='Two minutes. First to two round wins. Build stays equipped.';
+ frameDraw();armFightClock();lifecycle.frame(frame);
+}
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
+ roundBreak=false;duelSeries=freshAscendantSeries();
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
@@ -1132,18 +1162,30 @@ function start(){
  relicRun=freshRelics();pendingRelic=0;relicFrameAsleep=false;updateRelics();
  root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
  $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
- clearInterval(clock);
- clock=window.setInterval(()=>{if(document.hidden||mode==='training'||waveMode()||mode==='match')return;timer--;paint();if(timer<=0)void finish(p1>=p2?'win':'loss');},1000);
+ armFightClock();paintSeries();
  if(waveMode()){loadWave(true);$('#log').textContent=mode==='rush'?'Clear all three bosses. Between-fight choices do not run the clock.':'Win a wave to recover some health. Every fifth rival is a boss.';}
  else{
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Ascendant Duel · no score or XP. At half health, the Master calls an Eclipse Surge.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
-async function finish(result:'win'|'loss'){
- if(!active)return;
+async function finish(result:'win'|'loss',tied=false){
+ if(!active||roundBreak)return;
+ if(ascendant()){
+  duelSeries=scoreAscendantRound(duelSeries,tied?'draw':result);paintSeries();
+  if(!duelSeries.result){
+   roundBreak=true;clearInterval(clock);lifecycle.clearFrame();clearEclipse();roundRead();resetDiscipline();
+   for(const f of fighters){f.pending=null;f.queue=null;f.chainUntil=0;f.chainFrom=null;f.slideUntil=0;}
+   dashStrikeUntil=0;held.clear();pads[0]=pads[1]=null;releaseStick();
+   const button=$<HTMLButtonElement>('#start');button.disabled=false;button.textContent='Next round';
+   cue('Round '+duelSeries.round+(tied?' tied':result==='win'?' won':' lost'));
+   $('#log').textContent='Tap Next round when you’re ready. Health and Aura refill; your skill build stays.';
+   frameDraw();return;
+  }
+  if(duelSeries.result!=='draw')result=duelSeries.result;
+ }
  active=false;paintArcaneReady();paintDashStrikeReady();paintComboRoute();pendingRelic=0;relicFrameAsleep=false;updateRelics();chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;clearEclipse();resetDiscipline();updateDiscipline();roundRead();rivalPlan=null;bladeBind=null;held.clear();releaseStick();lifecycle.clearFrame();
  root.dataset.gameplayActive='false';clearInterval(clock);
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
@@ -1154,8 +1196,8 @@ async function finish(result:'win'|'loss'){
  if(mode==='match'){matchFinished=true;pixelText('Unranked match finished.');pixelControls();if(pixel)lifecycle.frame(frame);return;}
  if(mode==='training'){$('#log').textContent='Practice complete · no score saved or XP awarded.';return;}
  if(ascendant()){
-  cue(result==='win'?'Ascendant Duel won':'Ascendant Duel ended');
-  $('#log').textContent='Unranked duel complete. Your build stays selected for a rematch. No score or XP awarded.';return;
+  cue(duelSeries.result==='draw'?'Ascendant Duel drawn':result==='win'?'Ascendant Duel won':'Ascendant Duel lost');
+  $('#log').textContent='Match: '+duelSeries.player+'–'+duelSeries.rival+'. Your build stays selected for a rematch. No score or XP awarded.';return;
  }
  if(mode==='rush'){
   const best=bestRush(rush,readNumber(RUSH_BEST));
@@ -1202,7 +1244,7 @@ function updateBladeLabel(){
 }
 function updateAccuracyControls(){$('#accuracyControls').hidden=!accuracyDrill();}
 $<HTMLSelectElement>('#bossDrill').addEventListener('change',()=>{updateBladeLabel();updateAccuracyControls();},{signal});
-$('#start').onclick=start;
+$('#start').onclick=()=>roundBreak?beginNextAscendantRound():start();
 $('#quickAscendant').onclick=()=>{
  if(active||mode!=='solo')return;
  const choose=$<HTMLSelectElement>('#mode');
@@ -1241,7 +1283,7 @@ function drive(e:PointerEvent){
  }
 }
 joystick.addEventListener('pointerdown',e=>{
- if(!active||mode==='online'||stickId!==null||e.button!==0)return;
+ if(!active||roundBreak||mode==='online'||stickId!==null||e.button!==0)return;
  const oldTap=lastEdgeTap;lastEdgeTap=null;
  stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);
  if(e.pointerType!=='touch'||!isArcadeCombat()||bladeBind||nextWaveAt||stickIntent!=='move'||Math.abs(stickX)<.78)return;
@@ -1264,6 +1306,7 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  mode=(e.target as HTMLSelectElement).value as Mode;
+ duelSeries=freshAscendantSeries();paintSeries();
  const difficultyChoice=$<HTMLSelectElement>('#difficulty');
  const masterChoice=difficultyChoice.querySelector<HTMLOptionElement>('option[value="4"]')!;masterChoice.disabled=mode!=='solo';
  if(masterChoice.disabled&&difficulty===MASTER_RIVAL_DIFFICULTY){difficulty=2;difficultyChoice.value='2';}
@@ -1277,7 +1320,7 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  for(const kind of ['flight','low-strike','low-kick'])root.querySelector<HTMLButtonElement>('[data-action='+kind+']')!.hidden=mode==='online';
  for(const [kind,capt] of [['quick',mode==='online'?'Quick':'High strike'],['heavy',mode==='online'?'Heavy':'High kick']] as const){root.querySelector('[data-action='+kind+'] span')!.textContent=capt;}
  updateBladeLabel();updateAccuracyControls();updateNames();
- $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':ascendant()?'Unranked Master duel. Spend three points before fighting.': 'Fight a rival who can close distance and defend.';
+ $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':ascendant()?'Unranked best of three. Two minutes per round. Spend three points before fighting.': 'Fight a rival who can close distance and defend.';
  if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':ascendant()?'Ascendant Duel · prepare three skills':'Ready for the dojo');
 };
 ($<HTMLSelectElement>('#difficulty')).onchange=e=>{
