@@ -42,3 +42,13 @@ export function auraBreakDecision(now:number,launchUntil:number,used:boolean,ene
  if(energy<AURA_BREAK_COST)return 'short' as const;
  return 'ready' as const;
 }
+
+// Boss Solo closes a small gap after a real grounded miss. Movement, the
+// sweep, and its recovery still use the normal engine.
+export const RIVAL_SWEEP_STEP_MS=120;
+export const RIVAL_SWEEP_TELL_MS=238;
+export const RIVAL_SWEEP_COOLDOWN_MS=2600;
+export function rivalSweepStep(gap:number,reach:number){
+ if(gap<24||gap>46||gap>reach+14)return 0;
+ return Math.min(14,Math.max(6,gap-reach+7));
+}

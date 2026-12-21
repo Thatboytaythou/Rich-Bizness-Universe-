@@ -1,5 +1,5 @@
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
-import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, type MasterIntent} from './samurai-rival-tactics';
+import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, rivalSweepStep, RIVAL_SWEEP_STEP_MS, RIVAL_SWEEP_TELL_MS, RIVAL_SWEEP_COOLDOWN_MS, type MasterIntent} from './samurai-rival-tactics';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {createFightAudio} from './samurai-fight-audio';
 import {powerContact} from './samurai-power-contact';
@@ -170,7 +170,7 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;variant:'normal'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;stepSweep?:boolean;variant:'normal'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact']};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
@@ -214,8 +214,8 @@ const reversalMode=()=>ascendant()||guardDrill()||diveDrill();
 const airFinishMode=()=>skyfallMode()||reversalMode();
 const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill()||diveDrill();
 let rivalDiveAt=0;
-let rivalPlan:{move:Move|'dive';at:number;intent?:MasterIntent;since?:number}|null=null;
-let playerWhiffUntil=0,rivalLaunchUntil=0,auraBreakUsed=false;
+let rivalPlan:{move:Move|'dive';at:number;intent?:MasterIntent;since?:number;stepSweep?:boolean}|null=null;
+let playerWhiffUntil=0,rivalLaunchUntil=0,rivalSweepReady=0,auraBreakUsed=false;
 const masterRival=()=>ascendant()||mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
 const BLADE_SYNC=84,BLADE_READY=150,BLADE_END=490;
 let bladeBind:{ready:number;expires:number;shown:boolean}|null=null;
@@ -1041,13 +1041,26 @@ function resolve(side:0|1){
  f.pending=null;
  if(f.stun>tick)return;
  const {kind,variant}=pending;
+ if(pending.stepSweep&&rivalReadUntil>tick){rivalReadUntil=0;roundRead();}
  const rushMove=variant==='rush-entry'||variant==='rush-low'||variant==='rush-finish';
  const move=variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
   variant==='rush-low'?{name:'Phantom Low',height:'low',damage:9,reach:40} as const:
   variant==='rush-finish'?{name:'Phantom Kick',height:'high',damage:17,reach:43} as const:variant==='falling-fang'?{name:'Falling Fang',height:'high',damage:14,reach:31} as const:variant==='moon-breaker'?{name:'Moon Breaker',height:'low',damage:15,reach:44} as const:variant==='crosswind'?{name:'Crosswind',height:'high',damage:9,reach:48} as const:variant==='dash-strike'?{name:'Dash Strike',height:'high',damage:10,reach:31} as const:moves[kind];f.pose=variant==='rush-entry'||variant==='chase-strike'?'blade':variant==='rush-low'?'low-strike':variant==='rush-finish'?'moon-breaker':variant==='dash-strike'?'blade':variant==='moon-breaker'?'moon-breaker':variant==='moon-link'?'low-strike':variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
  const whiff=(label:string)=>{
+  if(side===0&&mode==='solo'&&difficulty===3&&variant==='normal'&&kind!=='special'&&f.y===0&&g.y===0&&
+    !rivalPlan&&tick>=rivalSweepReady&&g.stun<=tick&&g.busy<=tick&&g.guard<=tick&&g.openUntil<=tick){
+   const step=rivalSweepStep(Math.abs(g.x-f.x),moves['low-kick'].reach*styles[g.profile.style].reach);
+   if(step){
+    rivalSweepReady=tick+RIVAL_SWEEP_COOLDOWN_MS;
+    g.face=f.x>=g.x?1:-1;g.pose='dash';g.busy=tick+RIVAL_SWEEP_STEP_MS;
+    g.slide=g.face*step/(RIVAL_SWEEP_STEP_MS/1000);g.slideUntil=g.busy;g.dashCurve=true;
+    rivalPlan={move:'low-kick',at:tick+RIVAL_SWEEP_TELL_MS,stepSweep:true};
+    roundRead('Rival steps in · sweep coming','low');fightAudio.play('warning');
+   }
+  }
   if(side===1&&(mode==='solo'||variant==='falling-fang')){
-   f.openUntil=Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead(variant==='falling-fang'?'Master Dive missed · counter now':'Rival open · counter now','punish');
+   if(pending.stepSweep)f.busy=Math.max(f.busy,tick+665);
+   f.openUntil=pending.stepSweep?f.busy:Math.min(f.busy,tick+395);rivalReadUntil=f.openUntil;roundRead(variant==='falling-fang'?'Master Dive missed · counter now':'Rival open · counter now','punish');
    nextAI=Math.max(nextAI,f.openUntil+140);
   }
   if(side===0&&masterRival()&&f.y<12&&Math.abs(g.x-f.x)<=44){
@@ -1187,14 +1200,15 @@ function soloRival(gap:number,a:Body,b:Body){
     rivalPlan={move:reveal.move,at:tick+reveal.delay,intent:reveal.intent,since:tick};
     roundRead(reveal.label,reveal.state);return 0;
    }
-   const move=rivalPlan.move;
+   const {move,stepSweep}=rivalPlan;
    rivalPlan=null;
    if(move==='dive'){
     if(b.y>=12){startFang(b,150);roundRead('Master Dive · watch the kick','master-dive');}
     else roundRead();
     nextAI=tick+780;return 0;
    }
-   roundRead();command(1,move);
+   if(stepSweep){roundRead('Sweep · jump or low guard','low');rivalReadUntil=tick+moves['low-kick'].wind+32;}else roundRead();
+   command(1,move);if(stepSweep&&b.pending)b.pending.stepSweep=true;
    nextAI=tick+(masterRival()?masterRecovery(p2<=48):Math.max(670,1160-difficulty*115));
   }
   return 0;
@@ -1335,7 +1349,7 @@ function beginNextAscendantRound(){
  if(!active||!ascendant()||!roundBreak||duelSeries.result)return;
  duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;rushCharge=0;impactHold=0;
  p1=p2=100;energy1=ASCENDANT_START_AURA;energy2=0;timer=ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
- tick=last=0;rivalBeat=0;rivalDiveAt=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
+ tick=last=0;rivalBeat=0;rivalDiveAt=0;rivalSweepReady=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
  auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
  fighters=[body(120,1,fighters[0].profile),body(264,-1,fighters[1].profile)];
  clearEclipse();resetDiscipline();roundRead();held.clear();pads[0]=pads[1]=null;releaseStick();updateDiscipline();
@@ -1349,7 +1363,7 @@ function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;
  matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;rivalSweepReady=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(120,1,a),body(264,-1,b)];if(!fixedRoster)paintFighterNames(a,b);held.clear();pads[0]=pads[1]=null;releaseStick();active=true;

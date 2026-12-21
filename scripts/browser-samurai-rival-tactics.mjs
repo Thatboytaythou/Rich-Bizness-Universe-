@@ -50,6 +50,38 @@ export async function testSamuraiRivalTactics(ctx,origin) {
   await until(pose,'wind',350);
   for(let i=0;i<22&&(await hp())==='100';i++)await step(16);
   assert.ok(Number(await hp())<100,'A real punish lands if the player does not react');
+  await p.reload();
+  await sel.selectOption('3');
+  async function baitSweep(){
+   await begin();
+   await p.keyboard.down('d');
+   for(let t=0;t<800&&(await gap())>48;t+=16)await step(16);
+   await p.keyboard.up('d');
+   assert.ok((await gap())>=45&&(await gap())<=48);
+   await tap('quick');
+   await until(()=>read.textContent(),'Rival steps in · sweep coming',190);
+   const edge=await gap();
+   assert.equal(await hp(),'100','Closing step cannot deal damage');
+   await step(120);
+   assert.ok((await gap())<edge-5,'Rival actually closes the gap rather than attacking at phantom range');
+   assert.equal(await hp(),'100');
+   await until(pose,'wind',280);
+  }
+  await baitSweep();
+  await until(hp,'90',285);
+  await baitSweep();
+  const sweepStick=await p.locator('#stick').boundingBox();assert.ok(sweepStick);
+  await step(48);
+  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sweepStick.x+sweepStick.width*.5,y:sweepStick.y+sweepStick.height*.12}]});
+  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await until(state,'punish',270);
+  assert.equal(await hp(),'100','Jumping the step-in sweep prevents all damage');
+  assert.match(await read.textContent(),/Rival open/);
+  await until(()=>board.getAttribute('data-p1-y'),'0',610);
+  assert.equal(await state(),'punish','The rival stays vulnerable long enough to land and retaliate');
+  await tap('quick');
+  await until(()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'),'93',160);
+  console.log('Samurai Boss Solo PASS: real step-in sweep, clean damage, touch jump, and immediate player counter.');
   console.log('Samurai Rival Tactics Browser PASS: feint into swept lane, touch dodge and real whiff punish.');
  }finally{await p.close();}
 }
