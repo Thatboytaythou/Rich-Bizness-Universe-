@@ -4,6 +4,7 @@ export async function testSamuraiMoonBreaker(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  const rankedBefore=await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
   await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideAccuracyDrill').tap();
   const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue'),kick=p.locator('[data-action=low-kick]');
   const attr=key=>board.getAttribute('data-'+key);
@@ -47,7 +48,7 @@ export async function testSamuraiMoonBreaker(ctx,origin){
   await tap('low-strike');await until('Low strike hit',185);assert.equal(await ready(),null);
   await tap('low-kick');await step(48);assert.equal(await cue.textContent(),'Sweep kick startup');
   await prep('stand');await tap('low-kick');assert.equal(await cue.textContent(),'Sweep kick startup');
-  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Unranked practice preserves the prior ranked record');
   console.log('Samurai Moon Breaker PASS: real damage, grounded knockdown and recovery, launch branch, block, expiry and raw sweep.');
  }finally{await p.close();}
 }

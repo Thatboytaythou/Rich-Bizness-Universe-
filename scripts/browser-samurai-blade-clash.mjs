@@ -4,6 +4,7 @@ export async function testSamuraiBladeClash(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  const rankedBefore=await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
   const blade=p.locator('[data-action=quick]'),guard=p.locator('[data-action=guard]');
   assert.match(await blade.textContent(),/High strike/,'Default Solo remains unchanged');
   await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideClashDrill').tap();
@@ -58,7 +59,7 @@ export async function testSamuraiBladeClash(ctx,origin){
   await tap(dash);await step(125);
   assert.ok((await gap())<=after+1,'Disengage consumes the normal Dash cooldown');
   console.log('Samurai Blade Backstep PASS: gold cue, actual retreat, no damage, shared cooldown.');
-  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Unranked practice preserves the prior ranked record');
   console.log('Samurai Blade Clash PASS: touch clash, gold guard window, real counter, early loss, timeout and no ranked record.');
  }finally{await p.close();}
 }

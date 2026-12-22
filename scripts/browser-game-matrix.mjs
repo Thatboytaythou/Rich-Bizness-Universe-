@@ -238,11 +238,12 @@ try{
    }
    if(game.slug==='rich-samurais-son-ninja'){
      await p.locator('#mode').selectOption('local');
+     assert.equal(await p.locator('#fightCanvas').evaluate(el=>el.width*el.height),384*176,'Idle dojo retains original backing size');
      await p.clock.install();
      await p.clock.pauseAt(await p.evaluate(()=>Date.now()+300));
      await p.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
      const arena=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
-     assert.equal(await arena.evaluate(el=>el.width*el.height),384*176,'Pixel dojo fixed backing size');
+     assert.ok(await arena.evaluate(el=>{const left=Number(el.dataset.cameraLeft),width=Number(el.dataset.cameraWidth),a=Number(el.dataset.p1X),b=Number(el.dataset.p2X);return width===el.width&&width>=176&&width<=384&&el.height>=176&&el.height<=480&&el.width*el.height<=384*480&&left>=0&&left+width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width;}),'Pixel dojo bounded portrait backing size and both fighters visible');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      const life=async()=>Number(await p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
      // The controller advances from animation-frame timestamps, not the key event.
@@ -637,6 +638,17 @@ try{
        console.log('Samurai Boss Rush Start PASS: two prep points, carried skill, starting Aura and fixed first boss.');
      }finally{await rush.close();}
 
+     // Do not leave the initial local replay running against wall-clock time
+     // while dozens of separate practice pages execute. Return to that battle
+     // and start a real fresh round if its timer elapsed.
+     await p.bringToFront();
+     if(await p.locator('#app').getAttribute('data-gameplay-active')==='false'){
+       await p.locator('#start').tap();
+     }else if(await p.locator('#havocResume').isVisible()){
+       await p.locator('#havocResume').tap();
+     }
+     await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      console.log('Rich Samurai Pixel Arena PASS: physical joystick, jump, spacing, heavy windup, local guard, combo, Aura, knockout and replay.');
    }
    if(game.slug==='rich-court-king'){

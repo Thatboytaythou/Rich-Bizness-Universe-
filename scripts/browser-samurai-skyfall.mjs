@@ -3,6 +3,7 @@ export async function testSamuraiSkyfall(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  const rankedBefore=await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
   await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideComboDrill').tap();
   assert.equal(await p.locator('#mode').inputValue(),'training');
   assert.equal(await p.locator('#bossDrill').inputValue(),'combo');
@@ -50,7 +51,7 @@ export async function testSamuraiSkyfall(ctx,origin){
   assert.doesNotMatch(await cue.textContent(),/Skyfall startup/,'An expired chain cannot activate the finisher');
   await prepare();await tap('heavy');assert.equal(await cue.textContent(),'High kick startup','An unearned kick does not become a finisher');
   await prepare();await tap('low-kick');assert.equal(await cue.textContent(),'Sweep kick startup','A raw Low Kick stays a normal sweep');
-  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Unranked practice preserves the prior ranked record');
   console.log('Samurai Skyfall PASS: four real touch hits, downward finish, Crosswind spacing and faster recovery, timeout, no raw finisher or ranked record.');
  }finally{await p.close();}
 }

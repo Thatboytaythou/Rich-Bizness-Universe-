@@ -4,6 +4,7 @@ export async function testSamuraiFighterStyles(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  const rosterBefore=await p.evaluate(()=>localStorage.getItem('rb-samurai-pixel-roster-v1'));
   await p.locator('#samuraiGuideOpen').waitFor({state:'attached'});
   await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideAccuracyDrill').tap();
   const cue=p.locator('#fightCue'),board=p.locator('#fightCanvas'),fighter=p.locator('#fighterA');
@@ -65,7 +66,7 @@ export async function testSamuraiFighterStyles(ctx,origin){
   await until('Iron Break · guard shattered',190);assert.equal(await hp(),62);
   await prep('style:iron');await earnAura();await stance('duck');await ironAttack();
   await until('Ducked the high attack',420);assert.equal(await hp(),79);assert.equal(await aura(),'12%','Ducking can waste the attacker’s Aura');
-  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-samurai-pixel-roster-v1')),null,'Presets do not modify saved fighters');
+  assert.equal(await p.evaluate(()=>localStorage.getItem('rb-samurai-pixel-roster-v1')),rosterBefore,'Presets do not modify saved fighters');
   await p.clock.resume();await p.reload();
   await p.locator('#quickHavoc').waitFor({state:'attached'});
   await p.locator('#rosterCard summary').tap();
