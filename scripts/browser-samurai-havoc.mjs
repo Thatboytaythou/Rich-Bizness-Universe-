@@ -116,6 +116,40 @@ export async function testSamuraiHavoc(ctx,origin){
   await step(720);assert.ok(await hp()<=62,'Upgraded Fire leaves stronger delayed embers');
   await start();
   assert.equal(await p.locator('#powerCastLabel').textContent(),'Inferno Chain','Rematch keeps the equipped tree');
+  for(const [school,name,cost] of [
+   ['earth','Stone Bastion',25],['water','Slipstream',25],['air','Gale Step',25],['fire','Flashpoint',30],
+   ['light','Halo Counter',25],['dark','Phantom Step',25],['necromancer','Grave Snare',25],['summoner','Wisp Screen',30],
+  ]){
+   await p.reload();
+   assert.ok(await button('technique').isHidden(),'No extra button in classic Solo');
+   await p.locator('#havocLoadout').tap();
+   await select.selectOption(school);
+   await start(true);
+   const rect=await button('technique').boundingBox();
+   assert.ok(rect&&rect.x>=0&&rect.x+rect.width<=p.viewportSize().width&&rect.height>=44,school+' touch target fits');
+   assert.match(await button('technique').textContent(),new RegExp(name));
+   if(school==='fire'||school==='summoner'){
+    await p.keyboard.down('d');await until(async()=>await gap()<27,'Approach for close technique');await p.keyboard.up('d');
+   }
+   const beforeX=await n('p1-x');
+   await tap('technique');
+   assert.equal(await cue.textContent(),name);
+   assert.equal(await aura(),(60-cost)+'%');
+   assert.equal(await hp(),100,'No technique damage at input');
+   await tap('technique');
+   assert.equal(await cue.textContent(),name+' recovering');
+   assert.equal(await aura(),(60-cost)+'%','Cooldown rejects double spend');
+   assert.equal(await p.locator('#powerMeter').textContent(),(60-cost)+'/60 Aura','Technique doesn’t start the signature cooldown');
+   if(school==='air'||school==='water'||school==='dark'){
+    await step(175);
+    assert.ok(school==='dark'?await n('p1-x')>beforeX+20:await n('p1-x')<beforeX-16,school+' moves the fighter');
+    if(school==='air')assert.ok(await n('p1-y')>8,'Gale Step lifts off the ground');
+   }
+   if(school==='fire'||school==='summoner'){
+    await until(async()=>await hp()<100,name+' deals damage at impact',450);
+   }
+  }
+  console.log('Havoc techniques PASS: all eight touch casts fit, spend Aura once, and leave the signature cooldown alone.');
   await p.reload();
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());

@@ -111,6 +111,9 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-skill-inspector p{margin:4px 0;color:#bee4e1}
 .rs-skill-inspector .rs-btn{width:100%;margin-top:4px}
 #powerMeter:not([hidden]){display:block;font-size:.57rem;color:#ceeedd;font-variant-numeric:tabular-nums}
+.rs-utility:has(.rs-technique:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}
+.rs-utility .rs-technique{overflow-wrap:anywhere;background:linear-gradient(165deg,#2f2248,#181728);border-color:#9577bf;line-height:1.1;font-size:.72rem}
+#techniqueMeter{display:block;font-size:.57rem;color:#e4d6ff;font-variant-numeric:tabular-nums}
 /* Keep Start and both thumb decks above the fold on compact phones. */
 @media(max-width:360px) and (max-height:620px) and (orientation:portrait){
  .rs-top{margin-bottom:5px}
