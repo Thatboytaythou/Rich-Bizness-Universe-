@@ -1,7 +1,7 @@
 import {gateAt,gateLine,type HavocGates} from './samurai-havoc-gates';
 import {paintArenaBackdrop,SCENE_PAD} from './samurai-arena-art';
 import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
-import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
+import {drawDisciplineFx,drawAwakenedAura,type Discipline,type DisciplineFx} from './samurai-disciplines';
 import {createArticulatedFighters,type FighterView} from './samurai-pixel-fighter';
 import {palettes,starter,challenger} from './samurai-pixel-roster';
 type View=FighterView;
@@ -91,7 +91,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   ghost.x=f.x;ghost.y=f.y;ghost.t=t;trail.push(ghost);
  }
  let last=0,lastEpoch=-1;
- return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0,gates:HavocGates|null=null)=>{
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0,gates:HavocGates|null=null,awakening:Discipline|null=null)=>{
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;
@@ -137,6 +137,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
     if((fighter.pose==='dash'||fighter.pose==='flight'&&fighter.movingAttack)&&(!recent||t-recent.t>=32))stamp(side,fighter,t);
    }
   }
+  if(awakening&&fighters[0]){const f=fighters[0];drawAwakenedAura(c,awakening,f.x,FLOOR-f.y,f.face,t,reduced);}
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
   for(const fx of disciplines)drawDisciplineFx(c,fx,t,reduced);
   for(const fx of effects)paintStageImpact(c,fx,t,reduced);

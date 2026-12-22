@@ -178,6 +178,53 @@ export async function testSamuraiHavoc(ctx,origin){
   }
   assert.equal(ultimateFrames.size,8,'All eight school effects produce unique rendered frames');
   console.log('Havoc ultimate PASS: eight distinct casts, charged by melee, real delayed damage, cooldown and separate rendered effects.');
+  const awakenedFrames=new Set();
+  async function awakenSchool(school,name){
+   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
+   assert.ok(await button('awaken').isHidden());
+   await p.locator('#havocLoadout').tap();await select.selectOption(school);await start(true);
+   const rect=await button('awaken').boundingBox();assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x+rect.width<=p.viewportSize().width);
+   assert.match(await button('awaken').textContent(),new RegExp(name));
+   async function touchAwaken(){
+    await button('awaken').evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}));await tap('awaken');
+    await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   }
+   await touchAwaken();assert.equal(await cue.textContent(),name+' · Awakened');assert.equal(await aura(),'0%');assert.equal(await hp(),100);
+   await step(32);assert.equal(await board.getAttribute('data-awakening'),school);
+   awakenedFrames.add(await board.evaluate(el=>el.toDataURL()));
+   await touchAwaken();assert.equal(await cue.textContent(),name+' already active');assert.equal(await aura(),'0%');
+   await step(210);assert.match(await p.locator('#awakeMeter').textContent(),/Active/);
+  }
+  async function closeAwaken(){
+   await p.keyboard.down('d');await until(async()=>await gap()<=19,'Approach with transformation',420);await p.keyboard.up('d');
+  }
+  await awakenSchool('fire','Inferno Form');await closeAwaken();await tap('quick');
+  await until(async()=>await hp()===90,'Fire adds three actual melee damage');
+  await awakenSchool('summoner','Astral Host');await closeAwaken();await tap('quick');
+  await until(async()=>await hp()===93,'Summoner normal melee connects');
+  await until(async()=>await hp()===89,'Delayed spirit hits for four, not on button input');
+  await awakenSchool('necromancer','Revenant Crown');await closeAwaken();await tap('quick');await until(async()=>await hp()===93,'Necromancer melee connects');
+  await step(280);assert.equal(await board.getAttribute('data-p2-pose'),'hit','Revenant prolongs real hit stun');
+  await awakenSchool('dark','Void Shade');const beforeDash=await n('p1-x');await p.keyboard.down('a');await tap('dash');await p.keyboard.up('a');await step(155);
+  assert.ok(await n('p1-x')<beforeDash-35,'Void Shade increases retreat dash distance');
+  await awakenSchool('air','Tempest Form');await jump();await step(380);
+  assert.ok(await n('p1-y')>=43,'Tempest makes the actual jump higher');
+  await awakenSchool('earth','Titan Armor');await until(async()=>await ownHp()<100,'Rival hits Earth Armor',1800);
+  assert.equal(await ownHp(),93,'Earth reduces a 10-damage sweep by 30 percent');
+  await step(6200);assert.equal(await board.getAttribute('data-awakening'),null,'Aura expires after six seconds');
+  assert.doesNotMatch(await p.locator('#awakeMeter').textContent(),/Active/);
+  await awakenSchool('light','Radiant Aegis');
+  await until(async()=>await read.getAttribute('data-read')==='low','Rival reveals a sweep',1400);
+  await until(async()=>await board.getAttribute('data-p2-pose')==='wind','Sweep winds up');
+  await p.keyboard.down('s');await step(16);await tap('guard');await p.keyboard.up('s');
+  await until(async()=>await cue.textContent()==='Radiant Aegis · no chip','Early ordinary low guard blocks with no chip',350);assert.equal(await ownHp(),100);
+  await awakenSchool('water','Leviathan Flow');await until(async()=>await ownHp()<100,'Rival hits Water form',1800);
+  const damaged=await ownHp();await step(300);
+  await closeAwaken();await tap('quick');await until(async()=>await hp()===93,'Water lands a clean hit',450);
+  assert.equal(await ownHp(),damaged+3,'Leviathan Flow heals on actual melee contact');
+  assert.equal(awakenedFrames.size,8,'Each school draws its distinctive aura');
+  await start();assert.equal(await board.getAttribute('data-awakening'),null,'Reset clears awakening state');
+  console.log('Havoc Awakening PASS: eight separate forms, aura cost, expiration, reset and school-specific movement/combat effects.');
   async function confirmTechnique(school,name){
    await p.reload();
    await p.locator('#havocLoadout').tap();
@@ -320,6 +367,7 @@ export async function testSamuraiHavoc(ctx,origin){
   assert.ok(await p.locator('#quickHavoc').isHidden());
   assert.ok(await button('throw').isHidden());
   assert.ok(await button('ultimate').isHidden());
+  assert.ok(await button('awaken').isHidden());
   console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach complete Skyfall chain, breakable gates, and Crescent Reversal into Crosswind.');
  }finally{await p.close();}
 }

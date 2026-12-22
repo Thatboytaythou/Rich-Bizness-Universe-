@@ -1,5 +1,6 @@
 // Display-only pose tracks. Coordinates are in native arena pixels; neither
 // the joints nor the effects feed hit detection or the network snapshot.
+import type {Discipline} from './samurai-disciplines';
 import {palettes,type FighterProfile} from './samurai-pixel-roster';
 
 type Point=readonly [x:number,y:number];
@@ -91,7 +92,11 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
 };
 export type ContactCue={at:number;kind:'high'|'low'|'air'|'guard'|'guard-low';power:number};
 const kicks=new Set(['comet-rise','comet-crash','comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
-export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
+const awakenedArmor:Record<Discipline,readonly [string,string]>={
+ earth:['#e5bf78','#73513e'],water:['#8cf6ff','#266c9a'],air:['#bdfaf0','#286d70'],fire:['#ffb05e','#a12f37'],
+ light:['#fff2b2','#b0792c'],dark:['#be8bff','#44346f'],necromancer:['#dbf4a9','#436945'],summoner:['#f7a9f8','#764a99'],
+};
+export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;awakened?:Discipline|null;
  windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean;contact?:ContactCue|null;}
 type Track={pose:string;at:number;last:number;joints:number[]};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
@@ -144,7 +149,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
    j[foot*2+1]=-Math.round(Math.abs(Math.sin(age*Math.PI/180))*5);
    j[(foot===5?3:5)*2+1]=0;
   }
-  const [vivid,deep]=palettes[v.profile?.palette??(index===0?'mint':'ember')];
+  const [vivid,deep]=v.awakened?awakenedArmor[v.awakened]:palettes[v.profile?.palette??(index===0?'mint':'ember')];
   const px=Math.round(v.x),py=Math.round(floor-v.y);
   if(!stamp){c.fillStyle='#060f198f';c.beginPath();c.ellipse(px,floor+1,Math.max(4,14-v.y*.085),3,0,0,Math.PI*2);c.fill();}
   c.save();c.translate(px,py);c.scale(v.face<0?-1:1,1);c.lineCap='square';
@@ -153,7 +158,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
    stroke(x(a),y(a),x(b),y(b),w+2,outline);stroke(x(a),y(a),x(b),y(b),w,ink);
   };
   const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
-  const armor=v.profile?.style==='sentinel',scarfLong=v.profile?.style==='comet'?5:0;
+  const armor=v.profile?.style==='sentinel'||v.awakened==='earth',scarfLong=v.profile?.style==='comet'?5:0;
   const bladeOn=v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
   const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow');
   // Show carried gear behind the rig; it never changes reach.
@@ -189,6 +194,12 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   box(hx-6,hy-6,8,1,vivid);box(hx-2,hy-8,7,2,deep);box(hx+3,hy-5,4,3,outline);
   box(hx+1,hy-4,3,1,gold);
   box(hx-7,hy-1,13,3,vivid);box(hx+2,hy+1,3,1,'#fff0cb');box(hx-5,hy+5,10,1,shade);
+  if(v.awakened){
+   // The crest and charged chestplate follow the animated joints, not the background.
+   box(hx-8,hy-10,16,3,outline);box(hx-8,hy-12,3,5,vivid);box(hx+5,hy-12,3,5,vivid);
+   box(hx-2,hy-15,4,7,deep);box(hx-1,hy-14,2,6,vivid);
+   box(x(1)-4,y(1)+4,8,9,outline);box(x(1)-3,y(1)+5,6,7,vivid);box(x(1)-1,y(1)+7,2,3,'#fff8d9');
+  }
   const scarf=reduced?0:Math.round(Math.sin(t*.022+index)*2);
   box(hx-12,hy+scarf-1,6,2,vivid);box(hx-16-scarfLong,hy+scarf+1,5+scarfLong,1,deep);
   box(hx-17-scarfLong,hy+scarf+2,3+scarfLong,1,vivid);

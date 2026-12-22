@@ -182,6 +182,19 @@ function paintUltimate(c:CanvasRenderingContext2D,fx:DisciplineFx,p:number,reduc
  }
  c.restore();
 }
+// Persistent transformation aura tracks the actual fighter; it is drawn behind
+// the character so inputs, limbs and the rival remain readable.
+export function drawAwakenedAura(c:CanvasRenderingContext2D,school:Discipline,x:number,y:number,face:number,t:number,reduced:boolean){
+ const {color,edge}=disciplines[school],phase=reduced?.20:.15+.10*(1+Math.sin(t/210));
+ c.save();c.translate(Math.round(x),Math.round(y));c.scale(.56,.72);
+ paintUltimate(c,{kind:school,x:0,y:0,face,at:t,impact:false,ultimate:true},phase,reduced);
+ c.restore();c.save();c.translate(Math.round(x),Math.round(y));
+ c.strokeStyle=color;c.globalAlpha=reduced?.55:.75;c.lineWidth=1.5;
+ c.beginPath();c.ellipse(0,-17,18,22,0,0,Math.PI*2);c.stroke();
+ c.strokeStyle=edge;c.globalAlpha=.7;c.beginPath();c.ellipse(0,-17,21,25,0,Math.PI*.15,Math.PI*1.65);c.stroke();
+ c.strokeStyle=color;c.beginPath();c.moveTo(-13,-28);c.lineTo(-17,-42);c.lineTo(-6,-35);c.lineTo(0,-45);c.lineTo(6,-35);c.lineTo(17,-42);c.lineTo(13,-28);c.stroke();
+ c.restore();
+}
 export function drawDisciplineFx(c:CanvasRenderingContext2D,fx:DisciplineFx,now:number,reduced:boolean){
  const age=now-fx.at;if(age<0||age>=620)return;
  const p=age/620,{color,edge}=disciplines[fx.kind];

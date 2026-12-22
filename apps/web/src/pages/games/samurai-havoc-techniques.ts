@@ -35,3 +35,22 @@ export const havocUltimates:Record<Discipline,Ultimate>={
  necromancer:{name:'Grave Sovereign',tip:'Mark the rival’s ground position; two eruptions punish anyone who stays.',recovery:490,pulses:[wave(275,17,26,'spot',0,300),wave(525,22,38,'spot',22,380)]},
  summoner:{name:'Astral Legion',tip:'Three spirits strike at increasing radius as long as you stay nearby.',recovery:520,pulses:[wave(120,9,48,'near',4,160),wave(300,10,60,'near',7,200),wave(510,17,80,'near',23,340)]},
 };
+
+export const HAVOC_AWAKEN_COST=60;
+export const HAVOC_AWAKEN_DURATION=6000;
+export const HAVOC_AWAKEN_COOLDOWN=12000;
+type Awakening={name:string;tip:string;speed:number;jump:number;dash:number;wind:number;
+ armor:number;damage:number;heal:number;stagger:number;zeroChip:boolean;spirit:boolean};
+const awake=(name:string,tip:string,mods:Partial<Awakening>):Awakening=>({
+ name,tip,speed:1,jump:1,dash:0,wind:1,armor:1,damage:0,heal:0,stagger:0,zeroChip:false,spirit:false,...mods
+});
+export const havocAwakenings:Record<Discipline,Awakening>={
+ earth:awake('Titan Armor','Take 30% less strike damage, with heavier footing.',{armor:.7,speed:.86}),
+ water:awake('Leviathan Flow','Recover 3 HP per clean melee hit; move faster.',{heal:3,speed:1.14}),
+ air:awake('Tempest Form','Run 28% faster, jump higher and dash farther.',{speed:1.28,jump:1.25,dash:12}),
+ fire:awake('Inferno Form','Clean melee hits ignite for 3 extra damage.',{damage:3,speed:1.08}),
+ light:awake('Radiant Aegis','Correct blocks take no chip damage.',{zeroChip:true,speed:1.06}),
+ dark:awake('Void Shade','20% faster attack startup and longer dashes.',{wind:.8,dash:12}),
+ necromancer:awake('Revenant Crown','Clean melee hits stagger rivals 120 ms longer.',{stagger:120}),
+ summoner:awake('Astral Host','Clean melee hits call a short-range spirit follow-up; 650 ms recharge.',{spirit:true,speed:1.08}),
+};
