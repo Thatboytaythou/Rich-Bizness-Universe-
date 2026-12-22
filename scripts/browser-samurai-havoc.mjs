@@ -251,6 +251,39 @@ export async function testSamuraiHavoc(ctx,origin){
   await tap('quick');await until(async()=>/Air strike · High Kick/.test(await cue.textContent()),'Air follow-up');
   await tap('heavy');await until(async()=>await cue.textContent()==='Skyfall · 3 hits','Slip flows into a three-hit counter');
   console.log('Guard Slip PASS: paid backstep, no free opening, cooldown, actual sweep evade, and counter combo.');
+  async function styleStart(id,close=true){
+   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
+   await p.locator('#fighterA').selectOption(id);await start(true);
+   if(close){
+    await p.keyboard.down('d');await until(async()=>await gap()<=19,'Approach with '+id,440);await p.keyboard.up('d');
+   }
+  }
+  await styleStart('style:flash',false);
+  await tap('quick');await until(async()=>await cue.textContent()==='Out of range','Flash opener misses at long range');
+  assert.doesNotMatch(await button('low-kick').textContent(),/Slip Cut/);
+  await styleStart('style:flash');
+  await tap('quick');await until(async()=>await hp()===93,'Flash opens with quick strike');
+  await tap('low-kick');await until(async()=>await cue.textContent()==='Slip Cut · High Strike for Flash Return','Slip Cut confirms');assert.equal(await hp(),85);
+  const flashX=await n('p1-x');await tap('quick');await step(112);assert.ok(await n('p1-x')<flashX-10,'Flash first steps back before it can return');
+  await until(async()=>await cue.textContent()==='Flash Return · knockdown','Flash Return closes the three-hit chain',400);
+  assert.equal(await hp(),73);assert.equal(await p.locator('#combo').textContent(),'3');assert.equal(await board.getAttribute('data-p2-pose'),'knockdown');
+  await styleStart('style:iron');
+  await p.keyboard.down('d');await tap('heavy');await p.keyboard.up('d');
+  assert.equal(await cue.textContent(),'Iron Break startup');assert.equal(await aura(),'30%');
+  await until(async()=>await cue.textContent()==='Iron Break · Low Kick for Orbit Slam','Iron Break confirms',500);
+  assert.equal(await hp(),83);assert.match(await button('low-kick').textContent(),/Orbit Slam/);
+  await tap('low-kick');await until(async()=>await cue.textContent()==='Orbit Slam · knockdown','Orbit Slam lands',400);
+  assert.equal(await hp(),65);assert.equal(await board.getAttribute('data-p2-pose'),'knockdown');
+  await styleStart('style:comet');
+  await tap('low-strike');await until(async()=>await hp()===94,'Comet opens low');assert.match(await button('heavy').textContent(),/Comet Rise/);
+  await tap('heavy');await until(async()=>await cue.textContent()==='Comet Rise · follow with High Strike','Comet launches');
+  assert.equal(await hp(),80);await tap('quick');
+  await until(async()=>/High Kick: Comet Crash/.test(await cue.textContent()),'Comet opens the aerial finisher');
+  const highY=await n('p2-y');assert.ok(highY>12,'Comet carries the rival high into the air');
+  await tap('heavy');await until(async()=>await cue.textContent()==='Comet Crash · 4 hits','Comet Crash connects',400);
+  assert.equal(await hp(),55);await step(160);assert.ok(await n('p2-y')<highY,'Comet Crash drives the rival down');
+  console.log('Havoc distinctive styles PASS: Flash retreat and return, Iron guard breaker to slam, Comet aerial rise and crash.');
+
   console.log('Havoc techniques PASS: all eight touch casts fit, spend Aura once, and leave the signature cooldown alone.');
   await p.reload();
   await p.locator('#mode').selectOption('training');

@@ -2,7 +2,7 @@ export const styles={
   balanced:{label:'Moon Blade',detail:'Balanced reach and recovery. Havoc: Perfect Guard → High Strike for Crescent Reversal',speed:110,dash:36,jump:188,reach:1,wind:1,recover:1},
   flash:{label:'Flash Fist',detail:'Fast and short range. High Strike → Low Kick: Slip Cut',speed:138,dash:45,jump:205,reach:.78,wind:.85,recover:.86},
   sentinel:{label:'Iron Orbit',detail:'Long reach and slow startup. Forward + High Kick: Iron Break (30 Aura)',speed:89,dash:28,jump:172,reach:1.24,wind:1.22,recover:1.18},
-  comet:{label:'Comet Step',detail:'High jumps and long dashes, slow recovery',speed:113,dash:54,jump:238,reach:.94,wind:1.04,recover:1.17}
+  comet:{label:'Comet Step',detail:'High jumps and long dashes. Havoc: Comet Rise and Comet Crash',speed:113,dash:54,jump:238,reach:.94,wind:1.04,recover:1.17}
 } as const;
 export type Style=keyof typeof styles;
 export const forms=['aura edge','pulse gloves','orbit staff','bare hands'] as const;
@@ -19,6 +19,7 @@ export const challenger:FighterProfile={id:'rival',name:'Shadow Rival',style:'ba
 export const stylePresets:readonly FighterProfile[]=[
  {id:'style:flash',name:'Flash Fist',style:'flash',palette:'ice',form:'pulse gloves'},
  {id:'style:iron',name:'Iron Orbit',style:'sentinel',palette:'gold',form:'orbit staff'},
+ {id:'style:comet',name:'Comet Step',style:'comet',palette:'violet',form:'aura edge'},
 ];
 const KEY='rb-samurai-pixel-roster-v1',MAX=96;
 export function safeFighter(value:unknown):FighterProfile|null{
