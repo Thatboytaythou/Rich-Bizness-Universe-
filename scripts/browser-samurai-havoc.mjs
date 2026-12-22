@@ -89,6 +89,34 @@ export async function testSamuraiHavoc(ctx,origin){
   await until(async()=>await cue.textContent()==='Crosswind · 3 hits','Crosswind finishes the Crescent combo');
   assert.ok(await hp()<78);
   await p.reload();
+  const select=p.locator('#discipline');
+  const powers={earth:'Continental Break',water:'Tidal Eclipse',air:'Tempest Breaker',fire:'Inferno Chain',light:'Solar Reversal',dark:'Eclipse Veil',necromancer:'Twin Revenants',summoner:'Astral Pack'};
+  await p.locator('#havocLoadout').tap();
+  assert.equal(await select.inputValue(),'fire');
+  assert.ok(await p.locator('#disciplineBranch').evaluate(el=>el.open));
+  const inspect=i=>p.locator('[data-skill="'+i+'"]').evaluate(el=>el.click());
+  const learn=p.locator('#learnSkill');
+  for(const [school,signature] of Object.entries(powers).sort(([a],[b])=>Number(a==='fire')-Number(b==='fire'))){
+   await select.selectOption(school);
+   assert.match(await p.locator('#disciplinePoints').textContent(),/0\/10 · 10 available/);
+   await inspect(9);assert.ok(await learn.isDisabled(),'Signature cannot skip prerequisites');
+   for(let i=0;i<10;i++){
+    await inspect(i);
+    assert.ok(await learn.isEnabled(),school+' skill '+i+' is reachable');
+    await learn.evaluate(el=>el.click());
+   }
+   assert.match(await p.locator('#disciplinePoints').textContent(),/10\/10 · 0 available/);
+   assert.equal(await p.locator('#powerCastLabel').textContent(),signature);
+  }
+  await start(true);
+  assert.equal(await p.locator('#powerCastLabel').textContent(),'Inferno Chain');
+  assert.ok(await select.isDisabled(),'No mid-match swapping');
+  assert.ok(await learn.isDisabled(),'No mid-match skill purchases');
+  await tap('special');await until(async()=>await hp()===80,'Upgraded Fire hits for 20 instead of 16');
+  await step(720);assert.ok(await hp()<=62,'Upgraded Fire leaves stronger delayed embers');
+  await start();
+  assert.equal(await p.locator('#powerCastLabel').textContent(),'Inferno Chain','Rematch keeps the equipped tree');
+  await p.reload();
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());
   assert.ok(await p.locator('#quickHavoc').isHidden());
