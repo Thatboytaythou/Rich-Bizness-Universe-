@@ -1,3 +1,4 @@
+import {testSamuraiDepth} from './browser-samurai-depth.mjs';
 import {testSamuraiUnified} from './browser-samurai-unified.mjs';
 import {testSamuraiHavoc} from './browser-samurai-havoc.mjs';
 import {testSamuraiFighterStyles} from './browser-samurai-fighter-styles.mjs';
@@ -619,6 +620,7 @@ try{
      await testSamuraiFighterStyles(ctx,origin);
      await testSamuraiHavoc(ctx,origin);
      await testSamuraiUnified(ctx,origin);
+     await testSamuraiDepth(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

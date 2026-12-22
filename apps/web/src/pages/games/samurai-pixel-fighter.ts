@@ -6,7 +6,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['sky-chase-strike'|'phantom-sweep'|'flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -29,6 +29,10 @@ const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[
 const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
 const vaultDive:Rig=[[4,-14],[12,-25],[-7,-14],[-15,-11],[11,-12],[14,-6],[-4,-24],[-13,-28],[16,-20],[24,-12]];
 const clips:readonly Mark[]=[
+ ['sky-chase-strike',dash,[[1,-16],[8,-29],[-13,-7],[-23,-1],[6,-17],[11,-12],[-13,-27],[-22,-21],[6,-26],[14,-29]],
+ [[9,-15],[18,-29],[-11,-8],[-25,-4],[15,-17],[25,-13],[25,-26],[43,-29],[10,-19],[18,-16]],204],
+ ['phantom-sweep',crouch,[[-12,-6],[-20,-15],[-16,-4],[-23,0],[3,-6],[-2,-2],[-23,-12],[-31,-9],[-4,-14],[4,-10]],
+ [[2,-6],[-13,-13],[-15,-3],[-23,0],[19,-5],[39,-1],[-21,-12],[-30,-8],[-2,-13],[6,-9]],328],
  ['flash-return',dash,[[-3,-14],[-6,-27],[-10,-6],[-17,0],[9,-5],[14,0],[-12,-23],[-20,-27],[6,-21],[12,-24]],
  [[8,-15],[16,-26],[-5,-8],[-15,0],[20,-8],[26,0],[22,-24],[39,-25],[6,-20],[14,-17]],225],
  ['orbit-slam',guard,[[0,-16],[-3,-28],[-8,-8],[-13,0],[7,-8],[11,0],[-8,-26],[-14,-36],[4,-27],[11,-33]],
@@ -91,7 +95,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
  }
 };
 export type ContactCue={at:number;kind:'high'|'low'|'air'|'guard'|'guard-low';power:number};
-const kicks=new Set(['comet-rise','comet-crash','comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
+const kicks=new Set(['phantom-sweep','comet-rise','comet-crash','comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
 const awakenedArmor:Record<Discipline,readonly [string,string]>={
  earth:['#e5bf78','#73513e'],water:['#8cf6ff','#266c9a'],air:['#bdfaf0','#286d70'],fire:['#ffb05e','#a12f37'],
  light:['#fff2b2','#b0792c'],dark:['#be8bff','#44346f'],necromancer:['#dbf4a9','#436945'],summoner:['#f7a9f8','#764a99'],
@@ -160,7 +164,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
   const armor=v.profile?.style==='sentinel'||v.awakened==='earth',scarfLong=v.profile?.style==='comet'?5:0;
   const bladeOn=v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
-  const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow');
+  const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow'||v.pose==='sky-chase-strike');
   // Show carried gear behind the rig; it never changes reach.
   if(!bladeOn&&!attackTool&&(form==='aura edge'||form==='orbit staff')){
    const hip=x(0),chest=x(1),ay=y(0),by=y(1),long=form==='orbit staff';

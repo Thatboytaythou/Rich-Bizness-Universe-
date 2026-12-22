@@ -338,3 +338,6 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 [data-havoc-screen] .rs-battle-menu-card:has(#battleSetupFields:not([hidden])){display:flex;flex-direction:column;overflow:hidden;max-height:min(100%,680px);gap:7px;padding:12px}
 [data-havoc-screen] .rs-battle-menu-card:has(#battleSetupFields:not([hidden])) #battleSetupFields{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
 [data-havoc-screen] .rs-battle-menu-card:has(#battleSetupFields:not([hidden]))>.rs-btn{flex:none}
+
+.rs-btn[data-sky-chase]{border-color:#a5f3ff!important;background:linear-gradient(135deg,#254b66,#25304a)!important;color:#dafbff;box-shadow:inset 0 0 0 1px #9df0ff!important}
+.rs-btn[data-impact-escape]{border-color:#ffe19f!important;background:linear-gradient(135deg,#6c492d,#3e2a39)!important;color:#fff1c2;box-shadow:inset 0 0 0 1px #ffe0a7!important}

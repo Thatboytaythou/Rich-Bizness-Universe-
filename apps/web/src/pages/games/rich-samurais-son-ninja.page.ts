@@ -83,6 +83,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Strike spacing:</strong> Hold the stick toward the rival while pressing High or Low Strike to step into the hit. Neutral strikes stay in place. Lows still miss airborne rivals.</p>
  <p><strong>Hit Accuracy:</strong> Test highs, lows, and powers against a standing, crouching, airborne, or guarding dummy.</p>
  <button class="rs-btn" id="guideAccuracyDrill" data-guide-drill="accuracy">Open Hit Accuracy drill</button>
+ <p><strong>Sky Chase:</strong> In Havoc and elemental practice/challenges, launch your opponent, hold toward them and tap Dash (14 Aura). High Strike follows them in the air; High Kick slams down, Low Kick sends them away.</p>
+ <p><strong>Phantom Sweep:</strong> After a clean High Strike, hold toward the rival and press Low Kick. A sliding low sweep only confirms from the landed attack. <strong>Impact Escape:</strong> When you are caught in a grounded combo, hold away and press Dash (32 Aura). It breaks the follow-up and moves you out; it does not deal damage.</p>
  <p><strong>Master Dive:</strong> From Round 2 of Ascendant Duel, the Master can leap, then dive at the spot he aimed for. Read the leap first. For Perfect Guard, tap Guard when the Master snaps his leg straight just above the floor. You can also jump clear or backdash. If he misses, he’s open for a counter.</p>
  <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
@@ -202,8 +204,8 @@ function paintSeries(){
  board.setAttribute('aria-label','Round '+duelSeries.round+' of '+ASCENDANT_MAX_ROUNDS+'. You '+duelSeries.player+', rival '+duelSeries.rival+'.');
 }
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||ascendant()||waveMode();
-type ChainLink=Move|'palm-open'|'palm-double'|'palm-low'|'vault-impact'|'technique-ground'|'flash-link'|'flash-return-link'|'orbit-link'|'chase-ready'|'chase-strike'|'rush-low'|'rush-finish'|'launch'|'skyfall'|'moon-link'|'dash-link'|'fang-link';
-const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-link'||from==='dash-link'||from==='fang-link')&&(to==='low-strike'||to==='heavy')
+type ChainLink=Move|'palm-open'|'palm-double'|'palm-low'|'vault-impact'|'technique-ground'|'flash-link'|'flash-return-link'|'orbit-link'|'chase-ready'|'chase-strike'|'rush-low'|'rush-finish'|'launch'|'air-chase'|'skyfall'|'moon-link'|'dash-link'|'fang-link';
+const canChain=(from:ChainLink|null,to:Move,player=true)=>(from==='quick'||from==='flash-link'||from==='dash-link'||from==='fang-link')&&(to==='low-strike'||to==='heavy')
  ||from==='palm-open'&&(to==='quick'||to==='low-strike')
  ||from==='palm-double'&&(to==='heavy'||to==='low-strike')
  ||from==='palm-low'&&to==='heavy'
@@ -211,9 +213,11 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||from==='flash-link'&&to==='low-kick'
  ||from==='flash-return-link'&&to==='quick'||from==='orbit-link'&&to==='low-kick'
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
- ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
+ ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='air-chase'&&to==='quick'||from==='quick'&&to==='low-kick'&&player&&advancedPowers()&&(localAxis()*fighters[0].face>.4||(fighters[0].phantomUntil??0)>tick)||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
 const havocStyleMoves={
+ 'sky-chase-strike':{name:'Sky Chase Strike',height:'high',damage:10,reach:48,wind:78,recover:205},
+ 'phantom-sweep':{name:'Phantom Sweep',height:'low',damage:12,reach:37,wind:143,recover:390},
  'flash-return':{name:'Flash Return',height:'high',damage:12,reach:31,wind:100,recover:330},
  'orbit-slam':{name:'Orbit Slam',height:'low',damage:18,reach:44,wind:138,recover:440},
  'comet-rise':{name:'Comet Rise',height:'high',damage:14,reach:43,wind:124,recover:370},
@@ -221,13 +225,13 @@ const havocStyleMoves={
 } as const;
 type HavocStyleMove=keyof typeof havocStyleMoves;
 const isHavocStyleMove=(variant:string):variant is HavocStyleMove=>Object.hasOwn(havocStyleMoves,variant);
-type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;opener?:OpenerLane|undefined;variant:'normal'|HavocStyleMove|'rift-throw'|PalmCounter|'twin-palm'|'comet-heel'|'spring-kick'|'crescent'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;bufferedSweep?:boolean;stepSweep?:boolean;opener?:OpenerLane|undefined;variant:'normal'|HavocStyleMove|'rift-throw'|PalmCounter|'twin-palm'|'comet-heel'|'spring-kick'|'crescent'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean;phantomUntil?:number};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0,impactHold=0;
 function finisherHold(variant:PendingStrike['variant']){
- return variant==='flash-return'?42:variant==='orbit-slam'?56:variant==='comet-crash'?60:variant==='rift-throw'?55:variant==='comet-heel'?46:variant==='rift-sweep'?48:variant==='rush-finish'?52:variant==='moon-breaker'?44:variant==='skyfall'?36:0;
+ return variant==='phantom-sweep'?42:variant==='flash-return'?42:variant==='orbit-slam'?56:variant==='comet-crash'?60:variant==='rift-throw'?55:variant==='comet-heel'?46:variant==='rift-sweep'?48:variant==='rush-finish'?52:variant==='moon-breaker'?44:variant==='skyfall'?36:0;
 }
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
@@ -260,7 +264,7 @@ function predictionFor(p:PendingStrike):ChainLink|null{
   case 'rush-low':return 'rush-finish';
   case 'twin-palm':return 'palm-double';
   case 'spring-kick':case 'crescent':case 'guard-launch':case 'launcher':return 'launch';
-  case 'air-follow':return airFinishMode()?'skyfall':'quick';
+  case 'sky-chase-strike':case 'air-follow':return airFinishMode()?'skyfall':'quick';
   case 'falling-fang':return 'fang-link';
   case 'dash-strike':return 'dash-link';
   case 'moon-link':return 'moon-link';
@@ -942,7 +946,37 @@ const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
 const renderViews:[FighterView,FighterView]=[{x:0,y:0,face:1,pose:'idle'},{x:0,y:0,face:-1,pose:'idle'}];
 let dashStrikeUntil=0,lastDashStrikeReady=false;
-let slipUntil=0,nextSlip=0;
+let slipUntil=0,nextSlip=0,nextImpactEscape=0;
+const SKY_CHASE_COST=14,IMPACT_ESCAPE_COST=32,IMPACT_ESCAPE_COOLDOWN=3600;
+function skyChaseReady(f:Body,g:Body){
+ return active&&advancedPowers()&&!roundBreak&&!bladeBind&&f.chainFrom==='launch'&&tick<=f.chainUntil&&f.y>=1&&g.y>=1&&Math.abs(f.x-g.x)<=72&&f.stun<=tick&&!f.airDashed&&!f.pending&&energy1>=SKY_CHASE_COST;
+}
+function impactEscapeWindow(f:Body,g:Body){
+ return active&&advancedPowers()&&!roundBreak&&!bladeBind&&f.stun>tick&&f.pose==='hit'&&f.y<2&&g.y<8&&Math.abs(f.x-g.x)<=52&&
+  !!g.chainFrom&&tick<=g.chainUntil;
+}
+function startSkyChase(f:Body,g:Body){
+ const direction=Math.sign(g.x-f.x)||f.face;
+ const travel=clamp(Math.abs(g.x-f.x)-18,0,36);
+ energy1-=SKY_CHASE_COST;f.airDashed=true;f.guard=0;f.airUntil=0;f.face=direction;
+ f.vy=Math.max(f.vy,g.vy);f.pose='dash';f.busy=tick+120;
+ f.slide=direction*travel/.12;f.slideUntil=tick+120;f.dashCurve=true;
+ f.queue=null;f.chainFrom='air-chase';f.chainAt=tick+80;f.chainUntil=tick+265;
+ effect(f.x,FLOOR_FOR_FX-f.y,1.15,'wave',direction,'dash');
+ cue('Sky Chase · High Strike to pursue');paintComboRoute();paintDashStrikeReady();paint();
+}
+function startImpactEscape(f:Body,g:Body){
+ if(nextImpactEscape>tick){cue('Impact Escape recovering');return;}
+ if(energy1<IMPACT_ESCAPE_COST){cue('Impact Escape needs 32 Aura');return;}
+ const direction=Math.sign(g.x-f.x)||f.face;
+ energy1-=IMPACT_ESCAPE_COST;nextImpactEscape=tick+IMPACT_ESCAPE_COOLDOWN;
+ f.stun=0;f.busy=tick+155;f.pending=null;f.queue=null;f.guard=0;f.chainFrom=null;f.chainUntil=0;f.pose='dash';
+ f.face=direction;f.slide=-direction*26/.12;f.slideUntil=tick+120;f.dashCurve=true;f.dash=tick+540;
+ g.pending=null;g.queue=null;g.chainFrom=null;g.chainUntil=0;g.slideUntil=0;g.busy=Math.max(g.busy,tick+200);
+ nextAI=Math.max(nextAI,tick+360);rivalLaunchUntil=0;
+ effect(f.x,FLOOR_FOR_FX-f.y,1.45,'perfect',-direction,'break');
+ cue('Impact Escape · 32 Aura spent');roundRead('Ground combo escaped','counter');paintComboRoute();paintDashStrikeReady();paint();
+}
 const SLIP_COST=18,SLIP_WINDOW=165,SLIP_RECHARGE=1700;
 function slipAvailable(f:Body){return active&&havocSolo()&&!roundBreak&&!bladeBind&&f.y<2&&f.stun<=tick&&f.guard>tick&&!f.pending;}
 function startGuardSlip(f:Body,g:Body){
@@ -970,9 +1004,11 @@ function dashStrikeReady(f:Body){
 function paintDashStrikeReady(){
  const ready=active&&dashStrikeReady(fighters[0]);
  const slip=slipAvailable(fighters[0]),dash=$('#dashLabel');
- const label=slip?(nextSlip>tick?'Slip cooling':energy1<SLIP_COST?'Slip · 18 Aura':'Guard Slip'):'Dash';
+ const escape=impactEscapeWindow(fighters[0],fighters[1]),sky=skyChaseReady(fighters[0],fighters[1]);
+ const label=escape?(nextImpactEscape>tick?'Escape cooling':energy1<IMPACT_ESCAPE_COST?'Escape · 32':'Back + Dash'):sky?'Sky Chase · 14':slip?(nextSlip>tick?'Slip cooling':energy1<SLIP_COST?'Slip · 18 Aura':'Guard Slip'):'Dash';
  if(dash.textContent!==label)dash.textContent=label;
  rushDash.toggleAttribute('data-guard-slip',slip&&nextSlip<=tick&&energy1>=SLIP_COST);
+ rushDash.toggleAttribute('data-sky-chase',sky);rushDash.toggleAttribute('data-impact-escape',escape&&nextImpactEscape<=tick&&energy1>=IMPACT_ESCAPE_COST);
  if(ready===lastDashStrikeReady)return;
  lastDashStrikeReady=ready;dashStrikeButton.toggleAttribute('data-dash-strike',ready);
 }
@@ -1040,6 +1076,8 @@ function paintComboRoute(){
  const bridge=linked&&grounded&&(f.chainFrom==='dash-link'||f.chainFrom==='fang-link');
  const moon=linked&&grounded&&f.chainFrom==='moon-link';
  const launch=linked&&f.chainFrom==='launch'&&f.y>0&&g.y>0&&airFinishMode();
+ const pursuit=linked&&f.chainFrom==='air-chase'&&f.y>0&&g.y>0;
+ const phantom=linked&&grounded&&advancedPowers()&&f.chainFrom==='quick'&&localAxis()*f.face>.4;
  const air=linked&&f.chainFrom==='skyfall'&&f.y>1&&g.y>1;
  const power=moon&&arcaneReady(f);
  const slip=linked&&f.chainFrom==='flash-link'&&flashGrounded(f,g),iron=ironBreakReady(f,g);
@@ -1058,23 +1096,23 @@ function paintComboRoute(){
  if(rushDash.hasAttribute('data-player-rush')!==rush)rushDash.toggleAttribute('data-player-rush',rush);
  const rushText=rushCharge===3?(rush?'RUSH READY':'RUSH CHARGED'):'RUSH '+rushCharge+'/3';
  rushMeter.hidden=!playerRushMode();if(rushMeter.textContent!==rushText)rushMeter.textContent=rushText;
- const route=flashReturn?'High Strike · Flash Return':orbit?'Low Kick · Orbit Slam':cometRise?'High Kick · Comet Rise':cometCrash?'High Kick · Comet Crash / Low Kick · Crosswind':palmGuard?'High Strike · Mirror Palm / Low Strike · Anchor Palm':palm?'High Strike · Twin Palm / Low Strike · mix up':heel?'High Kick · Comet Heel / Low Strike · mix up':spring?'High Kick · Spring Kick':crescent?'High Strike · Crescent Reversal':rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
-  launch?'High Strike · air follow-up':air?'High Kick · slam / Low Kick · send away':dive?'Low Kick · Falling Fang':'';
+ const route=pursuit?'High Strike · Sky Chase Strike':phantom?'Forward + Low Kick · Phantom Sweep':flashReturn?'High Strike · Flash Return':orbit?'Low Kick · Orbit Slam':cometRise?'High Kick · Comet Rise':cometCrash?'High Kick · Comet Crash / Low Kick · Crosswind':palmGuard?'High Strike · Mirror Palm / Low Strike · Anchor Palm':palm?'High Strike · Twin Palm / Low Strike · mix up':heel?'High Kick · Comet Heel / Low Strike · mix up':spring?'High Kick · Spring Kick':crescent?'High Strike · Crescent Reversal':rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
+  launch?(skyChaseReady(f,g)?'High Strike · air follow-up / Forward + Dash · Sky Chase':'High Strike · air follow-up'):air?'High Kick · slam / Low Kick · send away':dive?'Low Kick · Falling Fang':'';
  const next=f.pending?.buffered?predictionFor(f.pending):null;
  paintAttackLabels(
-  mode==='online'?'Quick':flashReturn?'Flash Return':palmGuard?'Mirror Palm':palm?'Twin Palm':crescent?'Crescent Reversal':vault?'Vault Strike':chaseHit?'Chase Strike':active&&dashStrikeReady(f)?'Dash Strike':launch?'Air Strike':bladeMode()?'Blade Strike':'High strike',
+  mode==='online'?'Quick':pursuit?'Sky Chase Strike':flashReturn?'Flash Return':palmGuard?'Mirror Palm':palm?'Twin Palm':crescent?'Crescent Reversal':vault?'Vault Strike':chaseHit?'Chase Strike':active&&dashStrikeReady(f)?'Dash Strike':launch?'Air Strike':bladeMode()?'Blade Strike':'High strike',
   palmGuard?'Anchor Palm':lowRush||next==='rush-low'?'Phantom Low':'Low strike',
   mode==='online'?'Heavy':cometRise?'Comet Rise':cometCrash?'Comet Crash':heel?'Comet Heel':spring?'Spring Kick':rift?'Rift Lift':iron?'Iron Break':reversal?'Rising Reversal':finishRush||next==='rush-finish'?'Phantom Kick':air?'Skyfall':moon?'Launch':'High kick',
-  orbit?'Orbit Slam':rift?'Rift Sweep':air?'Crosswind':moon?'Moon Breaker':dive?'Falling Fang':slip?'Slip Cut':'Low kick',
+  phantom?'Phantom Sweep':orbit?'Orbit Slam':rift?'Rift Sweep':air?'Crosswind':moon?'Moon Breaker':dive?'Falling Fang':slip?'Slip Cut':'Low kick',
  );
  if(route===lastComboRoute)return;
  lastComboRoute=route;
  bridgeButton.toggleAttribute('data-fusion-link',bridge||lowRush||palmGuard);
- dashStrikeButton.toggleAttribute('data-fusion-link',flashReturn||launch||chaseHit||vault||crescent||palm||palmGuard);
+ dashStrikeButton.toggleAttribute('data-fusion-link',pursuit||flashReturn||launch||chaseHit||vault||crescent||palm||palmGuard);
  launchButton.toggleAttribute('data-fusion-link',cometRise||rift||moon||air||reversal||finishRush||iron||heel||spring);
  launchButton.toggleAttribute('data-guard-reversal',reversal);
  moonButton.toggleAttribute('data-moon-breaker',moon);
- moonButton.toggleAttribute('data-fusion-link',orbit||rift||air||slip);
+ moonButton.toggleAttribute('data-fusion-link',phantom||orbit||rift||air||slip);
  moonButton.toggleAttribute('data-falling-fang',dive);
  routeRead.textContent=route;routeRead.hidden=!route;
 }
@@ -1150,10 +1188,15 @@ function command(side:0|1,kind:string){
  if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.includes(kind as PixelAction))localNetActions.push(kind as PixelAction);return;}
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
  const f=fighters[side],tuning=styles[f.profile.style];
+ // A two-thumb direction is captured when the player presses the attack,
+ // so releasing the stick during its confirm/buffer window isn't a lost input.
+ if(side===0&&kind==='low-kick'&&advancedPowers()&&f.stun<=tick&&f.chainFrom==='quick'&&tick<=f.chainUntil&&localAxis()*f.face>.4)f.phantomUntil=f.chainUntil;
  if(f.stun>tick){
+  if(side===0&&kind==='dash'&&impactEscapeWindow(f,fighters[1])&&localAxis()*Math.sign(fighters[1].x-f.x||f.face)<-.4){startImpactEscape(f,fighters[1]);return;}
   if(side===0&&kind==='guard'&&masterRival())attemptAuraBreak();
   return;
  }
+ if(side===0&&kind==='dash'&&skyChaseReady(f,fighters[1])&&localAxis()*Math.sign(fighters[1].x-f.x||f.face)>.4){startSkyChase(f,fighters[1]);return;}
  if(side===0&&kind==='dash'&&slipAvailable(f)){startGuardSlip(f,fighters[1]);return;}
  if(kind==='throw'){
   if(f.busy>tick||f.pending||f.y>=2||f.vy>0)return;
@@ -1213,10 +1256,10 @@ function command(side:0|1,kind:string){
  if(f.busy>tick){
   if(!isMove(kind))return;
   if(side===0&&f.pending){
-   if(acceptsEarlyStrike(f,f.pending,kind)){f.pending.buffered=kind;paintBufferedStrike(f);}
+   if(acceptsEarlyStrike(f,f.pending,kind)){f.pending.buffered=kind;f.pending.bufferedSweep=kind==='low-kick'&&predictionFor(f.pending)==='quick'&&advancedPowers()&&localAxis()*f.face>.4;paintBufferedStrike(f);}
    return;
   }
-  if(isArcadeCombat()&&tick<=f.chainUntil&&canChain(f.chainFrom,kind)){
+  if(isArcadeCombat()&&tick<=f.chainUntil&&canChain(f.chainFrom,kind,side===0)){
    if(tick<f.chainAt){f.queue=kind;return;}
    // Confirmed hits open a branch during recovery, never on block or whiff.
    f.busy=tick;
@@ -1280,7 +1323,10 @@ function command(side:0|1,kind:string){
  const rift=side===0&&ground&&(link==='vault-impact'||link==='technique-ground')&&(kind==='heavy'||kind==='low-kick');
  const bare=side===0&&bareGrounded(f,rival);
  const palmMove=bare&&(link==='palm-open'&&kind==='quick'?'twin-palm':link==='palm-double'&&kind==='heavy'?'comet-heel':link==='palm-low'&&kind==='heavy'?'spring-kick':null);
- const styleMove=side===0&&havocSolo()&&(ground&&link==='flash-return-link'&&kind==='quick'?'flash-return':
+ const pursuitStrike=side===0&&advancedPowers()&&link==='air-chase'&&kind==='quick'&&f.y>0&&rival.y>0;
+ const phantomSweep=side===0&&advancedPowers()&&ground&&link==='quick'&&kind==='low-kick'&&(localAxis()*f.face>.4||(f.phantomUntil??0)>tick);
+ f.phantomUntil=0;
+ const styleMove=pursuitStrike?'sky-chase-strike':phantomSweep?'phantom-sweep':side===0&&havocSolo()&&(ground&&link==='flash-return-link'&&kind==='quick'?'flash-return':
   ground&&link==='orbit-link'&&kind==='low-kick'?'orbit-slam':
   cometStyle(f)&&ground&&(link==='low-strike'||link==='moon-link')&&kind==='heavy'?'comet-rise':
   cometStyle(f)&&link==='skyfall'&&f.y>1&&rival.y>1&&kind==='heavy'?'comet-crash':null);
@@ -1300,6 +1346,10 @@ function command(side:0|1,kind:string){
  if(variant==='moon-link'&&link==='dash-link'&&!advancing){
   const bridge=clamp((rival.x-f.x)*f.face-22,0,9);
   if(bridge){f.slide=f.face*bridge/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;}
+ }
+ if(variant==='phantom-sweep'){
+  f.face=Math.sign(rival.x-f.x)||f.face;
+  const step=clamp(Math.abs(rival.x-f.x)-21,0,22);f.slide=f.face*step/(wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
  if(styleMove&&(variant==='flash-return'||variant==='orbit-slam'||variant==='comet-rise')){
   f.face=Math.sign(rival.x-f.x)||f.face;
@@ -1418,7 +1468,7 @@ function resolve(side:0|1){
  // Normal grounded arcade strikes include the rival's near edge, not just their center.
  // Do not widen a dash, finisher, AI attack, power, or networked match.
  const contactEdge=side===0&&isArcadeCombat()&&(variant==='normal'||variant==='moon-link')&&f.y<2?(kind==='quick'?4:kind==='low-strike'?6:0):0;
- const reach=variant==='rift-throw'?24:(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'||variant==='comet-crash'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
+ const reach=variant==='rift-throw'?24:(variant==='sky-chase-strike'||variant==='air-follow'||variant==='skyfall'||variant==='crosswind'||variant==='comet-crash'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
  // The escape window is short; only a nearby, aimed grounded strike can open a counter.
  if(side===1&&havocSolo()&&tick<slipUntil&&g.y<2&&f.y<8&&dx*f.face>=0&&Math.abs(dx)<=reach+12){
   finishGuardSlip(g,f);return;
@@ -1427,7 +1477,7 @@ function resolve(side:0|1){
  if(Math.abs(dx)>reach||dx*f.face<0){whiff(variant==='rift-throw'?'Rift Throw missed · too far':variant==='crescent'?'Crescent Reversal missed':variant==='vault-cut'?'Vault Strike missed':variant==='falling-fang'?'Falling Fang missed · open landing':'Out of range');return;}
  if(variant!=='falling-fang'&&move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8||isArcadeCombat()&&(f.y>8||g.y>8))){whiff('Low attack missed airborne target');return;}
- if(((variant==='air-follow'||variant==='skyfall'||variant==='crosswind'||variant==='comet-crash')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){
+ if(((variant==='sky-chase-strike'||variant==='air-follow'||variant==='skyfall'||variant==='crosswind'||variant==='comet-crash')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){
   whiff(side===0&&isArcadeCombat()&&variant==='normal'&&kind==='quick'?(g.y>f.y?'High attack missed · rival above you':'High attack missed · rival below you'):'Out of range');return;
  }
  if(pending.opener&&side===0&&havocSolo())rememberOpener(adaptMemory,pending.opener,tick);
@@ -1490,14 +1540,14 @@ function resolve(side:0|1){
  if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
   if(side===0&&playerRushMode()&&!rushMove&&kind!=='special')rushCharge=Math.min(3,rushCharge+1);
-  const chainable=isArcadeCombat()&&variant!=='flash-return'&&variant!=='crescent'&&variant!=='chase-strike'&&variant!=='vault-cut'&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
+  const chainable=isArcadeCombat()&&variant!=='flash-return'&&variant!=='crescent'&&variant!=='sky-chase-strike'&&variant!=='chase-strike'&&variant!=='vault-cut'&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
   if(chainable){f.chainFrom=palmStrike?palmStrike.link:variant==='twin-palm'?'palm-double':side===0&&variant==='normal'&&bareGrounded(f,g)?(kind==='quick'?'palm-open':'palm-low'):side===0&&variant==='normal'&&kind==='quick'&&flashGrounded(f,g)?'flash-link':variant==='rush-entry'?'rush-low':variant==='rush-low'?'rush-finish':variant==='falling-fang'?'fang-link':variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+38;f.chainUntil=tick+(f.chainFrom==='palm-open'||f.chainFrom==='palm-double'||f.chainFrom==='palm-low'?220:rushMove?235:178);}
   if(palmStrike){g.openUntil=0;rivalReadUntil=0;roundRead();}
-  g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
+  g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.phantomUntil=0;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(variant==='vault-cut'?20:variant==='falling-fang'||kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
-  if(variant==='air-follow'&&side===0&&airFinishMode()){
+  if((variant==='sky-chase-strike'||variant==='air-follow')&&side===0&&airFinishMode()){
    f.chainFrom='skyfall';f.chainAt=tick+48;f.chainUntil=tick+184;
-   f.vy=Math.max(f.vy,35);g.vy=Math.max(g.vy,25);
+   f.vy=Math.max(f.vy,35);g.vy=Math.max(g.vy,25);if(variant==='sky-chase-strike')g.stun=Math.max(g.stun,tick+250);
   }
   if(variant==='comet-crash'){
    f.airUntil=g.airUntil=0;f.vy=-220;g.vy=-310;g.stun=tick+550;f.busy=tick+470;
@@ -1537,7 +1587,7 @@ function resolve(side:0|1){
   }else if(variant==='falling-fang')f.busy=tick+166;
   else if(variant==='comet-heel'){
    g.x=clamp(g.x+f.face*18,16,ARENA_W-16);g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+455;g.pose='knockdown';
-  }else if(variant==='rift-sweep'||variant==='moon-breaker'||variant==='rush-finish'){
+  }else if(variant==='phantom-sweep'||variant==='rift-sweep'||variant==='moon-breaker'||variant==='rush-finish'){
    g.x=clamp(g.x+f.face*12,16,ARENA_W-16);g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+450;g.pose='knockdown';
   }else if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
   if(side===0&&form?.stagger&&kind!=='special')g.stun+=form.stagger;
@@ -1549,12 +1599,13 @@ function resolve(side:0|1){
    strikeHavocGate(dir,variant==='comet-crash'||variant==='orbit-slam'||variant==='skyfall'||variant==='crosswind'||variant==='moon-breaker'||variant==='comet-heel'?2:1);
   keepInsideHavoc(g);
  }
+ if(side===0&&!blocked&&!god&&pending.bufferedSweep&&f.chainFrom==='quick')f.phantomUntil=f.chainUntil;
  if(side===0&&!blocked&&!god&&pending.buffered&&tick<=f.chainUntil&&canChain(f.chainFrom,pending.buffered))f.queue=pending.buffered;
  const impactTime=side===0&&!blocked&&!god&&(mode==='solo'||mode==='training'||ascendant())?finisherHold(variant):0;
  if(impactTime&&!reduced.matches)impactHold=impactTime;
  const impact=blocked?'guard':riposte||brokenGuard||palmStrike||variant==='crescent'?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'||variant==='chase-strike'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'||variant==='vault-cut'?'heavy':'strike';
  effect(g.x,FLOOR_FOR_FX-g.y,impactTime?1.65:kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:impactTime?'finisher':!blocked&&(variant==='spring-kick'||variant==='crescent'||variant==='launcher'||variant==='guard-launch')?'launch':impact);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&form?.zeroChip?'Radiant Aegis · no chip':side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='flash-return'?'Flash Return · knockdown':variant==='orbit-slam'?'Orbit Slam · knockdown':variant==='comet-rise'?'Comet Rise · follow with High Strike':variant==='comet-crash'?'Comet Crash · '+combo+' hits':variant==='rift-throw'?(brokenGuard?'Rift Throw · guard broken':'Rift Throw · knockdown'):palmStrike?palmStrike.cue:variant==='twin-palm'?'Twin Palm · High Kick for Comet Heel':variant==='comet-heel'?'Comet Heel · knockdown':variant==='spring-kick'?'Spring Kick · follow with High Strike':variant==='crescent'?'Crescent Reversal · follow with High Strike':variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(havocSolo()?'Iron Break · Low Kick for Orbit Slam':brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?(havocSolo()?'Slip Cut · High Strike for Flash Return':'Slip Cut · retreat'):variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?(cometStyle(f)?'Air strike · High Kick: Comet Crash / Low Kick: Crosswind':'Air strike · High Kick: Skyfall / Low Kick: Crosswind'):'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&form?.zeroChip?'Radiant Aegis · no chip':side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='sky-chase-strike'?'Sky Chase Strike · High Kick or Low Kick':variant==='phantom-sweep'?'Phantom Sweep · knockdown':variant==='flash-return'?'Flash Return · knockdown':variant==='orbit-slam'?'Orbit Slam · knockdown':variant==='comet-rise'?'Comet Rise · follow with High Strike':variant==='comet-crash'?'Comet Crash · '+combo+' hits':variant==='rift-throw'?(brokenGuard?'Rift Throw · guard broken':'Rift Throw · knockdown'):palmStrike?palmStrike.cue:variant==='twin-palm'?'Twin Palm · High Kick for Comet Heel':variant==='comet-heel'?'Comet Heel · knockdown':variant==='spring-kick'?'Spring Kick · follow with High Strike':variant==='crescent'?'Crescent Reversal · follow with High Strike':variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(havocSolo()?'Iron Break · Low Kick for Orbit Slam':brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?(havocSolo()?'Slip Cut · High Strike for Flash Return':'Slip Cut · retreat'):variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?(cometStyle(f)?'Air strike · High Kick: Comet Crash / Low Kick: Crosswind':'Air strike · High Kick: Skyfall / Low Kick: Crosswind'):'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -1697,7 +1748,7 @@ function simulate(dt:number){
  keepInsideHavoc(a);keepInsideHavoc(b);
  if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
- for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
+ for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue,side===0)))command(side,f.queue);}
  masterFollow();
  beginBladeBind(a,b);if(bladeBind)return;
  resolve(0);if(active&&!roundBreak&&!nextWaveAt)resolve(1);
@@ -1764,7 +1815,7 @@ function beginNextAscendantRound(){
  tick=last=0;rivalBeat=0;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;nextAI=havocSolo()?540:820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
  auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
  fighters=[body(havocSolo()?156:120,1,fighters[0].profile),body(havocSolo()?228:264,-1,fighters[1].profile)];
- havocGates=freshHavocGates();adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=0;
+ havocGates=freshHavocGates();adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=nextImpactEscape=0;
  clearEclipse();resetDiscipline();roundRead();held.clear();pads[0]=pads[1]=null;releaseStick();updateDiscipline();
  $('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';
  const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='Fight in progress';
@@ -1811,7 +1862,7 @@ function setHavocScreen(enabled:boolean){
 }
 function updateBattleHint(){
  if(!cockpitMode()||!root.hasAttribute('data-havoc-screen'))return;
- const text=techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
+ const text=impactEscapeWindow(fighters[0],fighters[1])?'COMBO ESCAPE · Hold back + Dash':skyChaseReady(fighters[0],fighters[1])?'SKY CHASE · Hold forward + Dash':techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
   arcaneReady(fighters[0])?'LINK NOW · '+$('#powerCastLabel').textContent:
   mode==='training'?'Pause → powers, skill tree, practice settings':
   discipline!=='none'&&advancedPowers()?'Jump → Dash · Low Strike → lit Technique':
@@ -1870,7 +1921,7 @@ function resumeHavoc(){
 }
 function stopOfflineBattle(){
  active=false;havocPaused=false;roundBreak=false;clearInterval(clock);lifecycle.clearFrame();impactHold=0;
- held.clear();pads[0]=pads[1]=null;releaseStick();rivalPlan=null;adaptGuard=null;slipUntil=nextSlip=0;
+ held.clear();pads[0]=pads[1]=null;releaseStick();rivalPlan=null;adaptGuard=null;slipUntil=nextSlip=nextImpactEscape=0;
  for(const f of fighters){f.pending=null;f.queue=null;f.chainUntil=0;f.chainFrom=null;f.slideUntil=0;}
  pendingRelic=0;relicFrameAsleep=false;nextWaveAt=0;updateRelics();chooseBoss(null);clearEclipse();
  resetDiscipline();root.dataset.gameplayActive='false';
@@ -1893,7 +1944,7 @@ function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  havocPaused=false;closeBattleMenu();
  roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;havocGates=freshHavocGates();
- adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=0;
+ adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=nextImpactEscape=0;
  matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
  p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:havocSolo()?HAVOC_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
