@@ -70,7 +70,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
- <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher or a linked power. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
+ <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher, linked power or technique. A clean linked technique can open a follow-up; a blocked one cannot. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
  <p><strong>Vault Strike:</strong> In Boss Solo, miss a neutral High Strike just outside reach. Jump when the rival steps in for the sweep, then tap High Strike when it reads Vault Strike. On a clean landing, Low Kick chases into Rift Sweep, or High Kick launches with Rift Lift. Follow the launch with High Strike.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Crosswind Chase:</strong> After a clean Crosswind, hold toward the rival and tap Dash while it glows. Tap High Strike during the burst for Chase Strike. The chase uses your normal dash cooldown. Leave it alone if you wanted the space.</p>
@@ -188,12 +188,12 @@ function paintSeries(){
  board.setAttribute('aria-label','Round '+duelSeries.round+' of '+ASCENDANT_MAX_ROUNDS+'. You '+duelSeries.player+', rival '+duelSeries.rival+'.');
 }
 const isArcadeCombat=()=>mode==='solo'||mode==='local'||mode==='training'||ascendant()||waveMode();
-type ChainLink=Move|'palm-open'|'palm-double'|'palm-low'|'vault-impact'|'flash-link'|'chase-ready'|'chase-strike'|'rush-low'|'rush-finish'|'launch'|'skyfall'|'moon-link'|'dash-link'|'fang-link';
+type ChainLink=Move|'palm-open'|'palm-double'|'palm-low'|'vault-impact'|'technique-ground'|'flash-link'|'chase-ready'|'chase-strike'|'rush-low'|'rush-finish'|'launch'|'skyfall'|'moon-link'|'dash-link'|'fang-link';
 const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-link'||from==='dash-link'||from==='fang-link')&&(to==='low-strike'||to==='heavy')
  ||from==='palm-open'&&(to==='quick'||to==='low-strike')
  ||from==='palm-double'&&(to==='heavy'||to==='low-strike')
  ||from==='palm-low'&&to==='heavy'
- ||from==='vault-impact'&&(to==='heavy'||to==='low-kick')
+ ||(from==='vault-impact'||from==='technique-ground')&&(to==='heavy'||to==='low-kick')
  ||from==='flash-link'&&to==='low-kick'
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
@@ -467,7 +467,7 @@ function chooseRelic(kind:Relic){
  if(resume){last=0;lifecycle.frame(frame);}
 }
 let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextTechnique=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
-type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean};
+type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean;techLink?:boolean};
 let phaseName='Night Slip',parryName='Dawn Guard',parryCounterName='Solar Reversal';
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
 const canDiscipline=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
@@ -569,8 +569,17 @@ function arcaneWindow(f:Body){
 function arcaneReady(f:Body){return arcaneWindow(f)&&powerCost>0&&energy1>=powerCost&&tick>=nextSpell;}
 const arcaneButton=$('#powerCastLabel').parentElement!;
 let lastArcaneReady=false;
+function techniqueWindow(f:Body){
+ return havocSolo()&&discipline!=='none'&&f.stun<=tick&&f.y<=8&&tick<=f.chainUntil&&
+  (f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low');
+}
+function techniqueReady(f:Body){
+ return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=nextTechnique&&energy1>=havocTechniques[discipline].cost;
+}
 function paintArcaneReady(){
  const ready=active&&arcaneReady(fighters[0]);
+ const technique=techniqueReady(fighters[0]);
+ if(techniqueButton.hasAttribute('data-arcane-ready')!==technique)techniqueButton.toggleAttribute('data-arcane-ready',technique);
  if(lastArcaneReady===ready)return;
  lastArcaneReady=ready;arcaneButton.toggleAttribute('data-arcane-ready',ready);
 }
@@ -596,21 +605,26 @@ function castHavocTechnique(kind:Discipline){
  const f=fighters[0],g=fighters[1],tech=havocTechniques[kind];
  if(nextTechnique>tick){cue(tech.name+' recovering');return;}
  if(energy1<tech.cost){cue('Build '+tech.cost+' Aura for '+tech.name);return;}
- if(f.busy>tick){cue('Finish the current move first');return;}
+ const linked=techniqueWindow(f);
+ if(f.busy>tick&&!linked){cue('Finish the current move first');return;}
  energy1-=tech.cost;nextTechnique=tick+tech.cooldown;
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;
  f.busy=tick+230;f.pose='special';f.face=g.x>=f.x?1:-1;
- if(tech.step){f.slide=tech.step*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
+ if(tech.step){f.slide=(linked&&kind==='air'?-12:tech.step)*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
  if(tech.lift){f.airUntil=tick+tech.lift;f.y=Math.max(f.y,21);f.vy=0;}
  if(tech.heal)p1=Math.min(100,p1+tech.heal);
  if(tech.brace)braceUntil=Math.max(braceUntil,tick+tech.brace);
  if(tech.phase){phaseUntil=tick+tech.phase;dodgeAura=0;phaseName=tech.name;}
  if(tech.parry){parryUntil=tick+tech.parry;parryPower=12;parryName=tech.name;parryCounterName=tech.name;}
  const mark=clamp(g.x,f.x-95,f.x+95);
- for(const pulse of tech.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?mark:f.x,face:f.face,kind,burnCount:0,burnDamage:0,castName:tech.name});
+ tech.pulses.forEach((pulse,i)=>{
+  const techLink=linked&&i===0;
+  pulses.push({...pulse,reach:pulse.reach+(techLink&&kind==='air'?14:0),at:tick+(techLink?Math.min(pulse.delay,195):pulse.delay),
+   x:pulse.target==='spot'?mark:f.x,face:f.face,kind,burnCount:0,burnDamage:0,castName:tech.name,linked:techLink,techLink});
+ });
  pulses.sort((a,b)=>a.at-b.at);
  powerFx(kind,kind==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face);
- fightAudio.play('cast');cue(tech.name);paintArcaneReady();renderPowerReadiness();paint();
+ fightAudio.play('cast');cue(linked?tech.name+' · technique link':tech.name);paintArcaneReady();renderPowerReadiness();paint();
 }
 function resolvePowers(){
  while(pulses.length&&pulses[0]!.at<=tick){
@@ -638,8 +652,20 @@ function resolvePowers(){
    if(guarded){combo=0;comboEnd=0;}
    else if(combo>0&&tick<comboEnd){combo++;comboEnd=tick+1150;bestCombo=Math.max(bestCombo,combo);}
   }
+  let follow='';
+  if(evt.techLink&&!guarded&&p2>0&&f.pose==='special'&&f.stun<=tick&&Math.abs(f.x-g.x)<=55){
+   f.busy=tick;f.slideUntil=tick;f.chainAt=tick+32;
+   if(evt.kind==='air'){
+    f.airUntil=0;f.vy=135;g.y=Math.max(8,f.y-10);g.vy=145;
+    f.chainFrom='launch';f.chainUntil=tick+200;g.stun=Math.max(g.stun,tick+340);
+    follow=evt.castName+' · High Strike for Air Strike';
+   }else if(f.y<2&&g.y<2){
+    f.chainFrom='technique-ground';f.chainUntil=tick+305;g.stun=Math.max(g.stun,tick+380);
+    follow=evt.castName+' · High Kick: Rift Lift / Low Kick: Rift Sweep';
+   }
+  }
   if(evt.target!=='burn')fightAudio.play(guarded?'guard':evt.linked?'counter':'aura');
-  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':evt.linked?'Arcane Link hit · '+combo+' hits':evt.castName+' hit');
+  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':follow|| (evt.techLink?evt.castName+' link · '+combo+' hits':evt.linked?'Arcane Link hit · '+combo+' hits':evt.castName+' hit'));
   paint();
   if(p2<=0){pulses=[];if(waveMode())nextChaosWave();else void finish('win');return;}
  }
@@ -906,7 +932,7 @@ function paintComboRoute(){
  const spring=linked&&grounded&&f.chainFrom==='palm-low';
  const dive=active&&!roundBreak&&fallingFangReady(f);
  const palmGuard=palmCounterReady(f,g),crescent=crescentReady(f,g),reversal=reversalReady(f,g),vault=vaultStrikeReady(f,g);
- const rift=linked&&grounded&&f.chainFrom==='vault-impact';
+ const rift=linked&&grounded&&(f.chainFrom==='vault-impact'||f.chainFrom==='technique-ground');
  const lowRush=linked&&f.chainFrom==='rush-low',finishRush=linked&&f.chainFrom==='rush-finish';
  const rush=playerRushReady(f),chase=crosswindChaseReady(f),chaseHit=linked&&f.chainFrom==='chase-strike';
  if(rushDash.hasAttribute('data-crosswind-chase')!==chase)rushDash.toggleAttribute('data-crosswind-chase',chase);
@@ -1112,7 +1138,7 @@ function command(side:0|1,kind:string){
  const rival=fighters[side===0?1:0];
  const ground=f.y<2&&rival.y<2&&f.vy<=0&&rival.vy<=0;
  const moonMode=side===0&&skyfallMode();
- const rift=side===0&&ground&&link==='vault-impact'&&(kind==='heavy'||kind==='low-kick');
+ const rift=side===0&&ground&&(link==='vault-impact'||link==='technique-ground')&&(kind==='heavy'||kind==='low-kick');
  const bare=side===0&&bareGrounded(f,rival);
  const palmMove=bare&&(link==='palm-open'&&kind==='quick'?'twin-palm':link==='palm-double'&&kind==='heavy'?'comet-heel':link==='palm-low'&&kind==='heavy'?'spring-kick':null);
  const variant=palmCounter||palmMove|| (crescent?'crescent':rift?(kind==='heavy'?'rift-lift':'rift-sweep'):iron?'iron-break':side===0&&kind==='low-kick'&&link==='flash-link'&&flashGrounded(f,rival)?'flash-cut':side===0&&link==='chase-strike'&&kind==='quick'?'chase-strike':side===0&&link==='rush-low'&&kind==='low-strike'?'rush-low':side===0&&link==='rush-finish'&&kind==='heavy'?'rush-finish':reversal?'guard-launch':dashStrike?'dash-strike':moonMode&&ground&&link==='moon-link'&&kind==='low-kick'?'moon-breaker':
@@ -1558,7 +1584,7 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Low Strike opens launch or Power. Technique shares Aura and has its own cooldown. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Land Low Strike, then tap the lit Technique button to link. Follow the on-screen kick or air prompts. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss',tied=false){

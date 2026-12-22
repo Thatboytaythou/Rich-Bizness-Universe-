@@ -149,6 +149,37 @@ export async function testSamuraiHavoc(ctx,origin){
     await until(async()=>await hp()<100,name+' deals damage at impact',450);
    }
   }
+  async function confirmTechnique(school,name){
+   await p.reload();
+   await p.locator('#havocLoadout').tap();
+   await select.selectOption(school);
+   await start(true);
+   assert.equal(await button('technique').getAttribute('data-arcane-ready'),null);
+   await tap('low-strike');await step(215);
+   assert.equal(await hp(),100,'Whiffed low does not connect');
+   assert.equal(await button('technique').getAttribute('data-arcane-ready'),null,'Whiff does not unlock a link');
+   await start();
+   await p.keyboard.down('d');await until(async()=>await gap()<=20,'Approach for low confirm');await p.keyboard.up('d');
+   await tap('low-strike');await until(async()=>await hp()===94,'Low strike lands');
+   assert.notEqual(await button('technique').getAttribute('data-arcane-ready'),null);
+   await tap('technique');assert.equal(await cue.textContent(),name+' · technique link','Cancel during recovery');
+   assert.equal(await hp(),94,'Linked technique has a real wind-up');
+  }
+  await confirmTechnique('fire','Flashpoint');
+  await until(async()=>/Flashpoint · High Kick: Rift Lift/.test(await cue.textContent()),'Flashpoint opens a genuine kick branch');
+  assert.equal(await hp(),83);
+  await tap('low-kick');await until(async()=>await cue.textContent()==='Rift Sweep · knockdown','Low Kick cashes out on the ground');
+  assert.equal(await hp(),69);assert.equal(await p.locator('#combo').textContent(),'3');
+  await confirmTechnique('fire','Flashpoint');
+  await until(async()=>/Flashpoint · High Kick: Rift Lift/.test(await cue.textContent()),'Restart the branch');
+  await tap('heavy');await until(async()=>await cue.textContent()==='Rift Lift · follow with High Strike','High Kick launches');
+  await tap('quick');await until(async()=>/Air strike · High Kick/.test(await cue.textContent()),'Rift Lift extends into air');
+  await tap('low-kick');await until(async()=>await cue.textContent()==='Crosswind · 5 hits','Fire cleanly links to a five-hit aerial finish');
+  await confirmTechnique('air','Gale Step');
+  await until(async()=>await cue.textContent()==='Gale Step · High Strike for Air Strike','Linked Air technique lifts the rival');
+  await tap('quick');await until(async()=>/Air strike · High Kick/.test(await cue.textContent()),'Gale Step enables an air follow');
+  await tap('heavy');await until(async()=>await cue.textContent()==='Skyfall · 4 hits','Gale Step skips straight to the air route');
+  console.log('Havoc technique links PASS: no link on a miss; both Fire kick branches and the Air finisher connect.');
   console.log('Havoc techniques PASS: all eight touch casts fit, spend Aura once, and leave the signature cooldown alone.');
   await p.reload();
   await p.locator('#mode').selectOption('training');
