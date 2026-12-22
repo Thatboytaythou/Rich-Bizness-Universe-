@@ -149,6 +149,35 @@ export async function testSamuraiHavoc(ctx,origin){
     await until(async()=>await hp()<100,name+' deals damage at impact',450);
    }
   }
+  const ultimateFrames=new Set();
+  for(const [school,name,damage] of [
+   ['earth','Titan Rupture',35],['water','Leviathan Tide',27],['air','Tempest Crown',31],['fire','Solar Cataclysm',37],
+   ['light','Celestial Verdict',32],['dark','Event Horizon',33],['necromancer','Grave Sovereign',39],['summoner','Astral Legion',36],
+  ]){
+   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
+   assert.ok(await button('ultimate').isHidden(),'Ultimate hidden before Havoc starts');
+   await p.locator('#havocLoadout').tap();await select.selectOption(school);await start(true);
+   const rect=await button('ultimate').boundingBox();assert.ok(rect&&rect.height>=44&&rect.width>=44&&rect.x>=0&&rect.x+rect.width<=p.viewportSize().width);
+   assert.match(await button('ultimate').textContent(),new RegExp(name));
+   async function tapUltimate(){
+    await button('ultimate').evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}));await tap('ultimate');
+    await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   }
+   await tapUltimate();assert.equal(await cue.textContent(),'Build 80 Aura for '+name);assert.equal(await aura(),'60%');
+   await p.keyboard.down('d');await until(async()=>await gap()<=18,'Approach for '+name);await p.keyboard.up('d');
+   await tap('quick');await until(async()=>await hp()===93,'First hit charges Aura');
+   await tap('low-strike');await until(async()=>await hp()===87,'Low hit confirms and charges Aura');
+   assert.equal(await aura(),'88%');await tapUltimate();assert.equal(await cue.textContent(),name+' · Ultimate');
+   assert.equal(await aura(),'8%');assert.equal(await hp(),87,'No impact on input');
+   await step(64);
+   ultimateFrames.add(await board.evaluate(el=>el.toDataURL()));
+   await tapUltimate();assert.equal(await cue.textContent(),name+' recovering');assert.equal(await aura(),'8%','Double cast costs nothing');
+   await until(async()=>await hp()===87-damage,name+' lands every wave',800);
+   assert.ok(Number(await p.locator('#combo').textContent())>=4,'Ultimate counts real linked impacts');
+   await step(100);assert.match(await p.locator('#ultimateMeter').textContent(),/s$/);
+  }
+  assert.equal(ultimateFrames.size,8,'All eight school effects produce unique rendered frames');
+  console.log('Havoc ultimate PASS: eight distinct casts, charged by melee, real delayed damage, cooldown and separate rendered effects.');
   async function confirmTechnique(school,name){
    await p.reload();
    await p.locator('#havocLoadout').tap();
@@ -290,6 +319,7 @@ export async function testSamuraiHavoc(ctx,origin){
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());
   assert.ok(await p.locator('#quickHavoc').isHidden());
   assert.ok(await button('throw').isHidden());
+  assert.ok(await button('ultimate').isHidden());
   console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach complete Skyfall chain, breakable gates, and Crescent Reversal into Crosswind.');
  }finally{await p.close();}
 }

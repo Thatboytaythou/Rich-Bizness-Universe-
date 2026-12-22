@@ -221,3 +221,8 @@ body[data-page="rich-samurais-son-ninja"]{margin:0;background:#0b1020}
 .rs-utility:has(.rs-throw:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr))}
 .rs-utility .rs-throw{border-color:#f2b787;background:linear-gradient(165deg,#533443,#322439);color:#ffdfc3;font-size:.72rem}
 @media(max-width:360px){.rs-utility:has(.rs-throw:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.rs-btn.rs-ultimate:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;margin-top:5px;background:linear-gradient(105deg,#31254b,#202333);border-color:#b6a1d6;color:#e6d5ff;text-align:left;padding:6px 10px;font-size:.78rem}
+.rs-ultimate small{font-size:.65rem;color:#f9e4a8;margin-left:auto}
+.rs-ultimate[data-ready]{background:linear-gradient(110deg,#624061,#47605e);border-color:#ffe0a4;box-shadow:inset 0 0 0 1px #ffe0a4}
+@media(max-width:710px){.rs-ultimate kbd{display:none}}

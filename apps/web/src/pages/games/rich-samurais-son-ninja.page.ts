@@ -1,5 +1,5 @@
 import {freshRivalMemory,rememberOpener,readRepeatedOpener,ADAPT_TELL,ADAPT_GUARD,type OpenerLane} from './samurai-havoc-rival';
-import {havocTechniques} from './samurai-havoc-techniques';
+import {havocTechniques,havocUltimates,HAVOC_ULTIMATE_COST,HAVOC_ULTIMATE_COOLDOWN} from './samurai-havoc-techniques';
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
 import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, rivalSweepStep, RIVAL_SWEEP_STEP_MS, RIVAL_SWEEP_TELL_MS, RIVAL_SWEEP_COOLDOWN_MS, type MasterIntent} from './samurai-rival-tactics';
 import {freshHavocGates,gateAt,gateLine,havocBounds,hitHavocGate,type GateDir} from './samurai-havoc-gates';
@@ -71,7 +71,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
- <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher, linked power or technique. A clean linked technique can open a follow-up; a blocked one cannot. Tap Guard then Dash to spend 18 Aura on a short Guard Slip; evade a nearby strike to open a counter. Repeat the same high or low opener three times and the rival may show a matching guard. Switch lanes or interrupt during the tell. Throw (T / R3) beats a grounded guard at close range, but misses airborne rivals and leaves you open if you miss. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
+ <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher, linked power or technique. A clean linked technique can open a follow-up; a blocked one cannot. Each school has an Ultimate (Y / D-pad down, 80 Aura): use it from neutral or a confirmed Low Strike. Tap Guard then Dash to spend 18 Aura on a short Guard Slip; evade a nearby strike to open a counter. Repeat the same high or low opener three times and the rival may show a matching guard. Switch lanes or interrupt during the tell. Throw (T / R3) beats a grounded guard at close range, but misses airborne rivals and leaves you open if you miss. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
  <p><strong>Vault Strike:</strong> In Boss Solo, miss a neutral High Strike just outside reach. Jump when the rival steps in for the sweep, then tap High Strike when it reads Vault Strike. On a clean landing, Low Kick chases into Rift Sweep, or High Kick launches with Rift Lift. Follow the launch with High Strike.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Crosswind Chase:</strong> After a clean Crosswind, hold toward the rival and tap Dash while it glows. Tap High Strike during the burst for Chase Strike. The chase uses your normal dash cooldown. Leave it alone if you wanted the space.</p>
@@ -106,6 +106,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 </div>
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button><button class="rs-btn rs-throw" data-action="throw" hidden>Throw <kbd>T · R3</kbd></button></div>
+<button class="rs-btn rs-ultimate" data-action="ultimate" hidden><span id="ultimateName">Ultimate</span><small id="ultimateMeter"></small><kbd>Y · D↓</kbd></button>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button><button id="quickHavoc" class="rs-btn rs-havoc">Play Havoc Arena</button><button id="havocLoadout" class="rs-btn" aria-controls="disciplineLab">Set Havoc powers</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
@@ -481,8 +482,8 @@ function chooseRelic(kind:Relic){
  updateRelics();cue(relics[kind].name+' earned');paint();
  if(resume){last=0;lifecycle.frame(frame);}
 }
-let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextTechnique=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
-type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean;techLink?:boolean};
+let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextTechnique=0, nextUltimate=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
+type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean;techLink?:boolean;ultimate?:boolean};
 let phaseName='Night Slip',parryName='Dawn Guard',parryCounterName='Solar Reversal';
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
 const canDiscipline=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
@@ -493,9 +494,17 @@ function resetAscendantBuild(){affinity=freshAffinity();affinity.points=ASCENDAN
 const powerMeter=$('#powerMeter'), techniqueMeter=$('#techniqueMeter');
 const techniqueButton=$<HTMLButtonElement>('[data-action=technique]');
 const throwButton=$<HTMLButtonElement>('[data-action=throw]');
+const ultimateButton=$<HTMLButtonElement>('[data-action=ultimate]');
+const ultimateMeter=$('#ultimateMeter');
 const resetPractice=$<HTMLButtonElement>('#resetSkills');
 function updatePracticeReset(){resetPractice.disabled=(ascendant()||havocSolo()?active:!active)||!affinity.skills||pulses.length>0;}
 function renderPowerReadiness(){
+ if(active&&havocSolo()&&discipline!=='none'){
+  const remain=Math.max(0,Math.ceil((nextUltimate-tick)/100)/10);
+  const label=remain?remain.toFixed(1)+'s':energy1>=HAVOC_ULTIMATE_COST?'Ready · 80 Aura':energy1+'/80 Aura';
+  if(ultimateMeter.textContent!==label)ultimateMeter.textContent=label;
+  ultimateButton.toggleAttribute('data-ready',!remain&&energy1>=HAVOC_ULTIMATE_COST);
+ }
  if(active&&havocSolo()&&discipline!=='none'){
   const cost=havocTechniques[discipline].cost,left=Math.ceil(Math.max(0,nextTechnique-tick)/100)/10;
   const status=left>0?left.toFixed(1)+'s':energy1>=cost?'Ready · '+cost+' Aura':energy1+'/'+cost+' Aura';
@@ -553,10 +562,12 @@ function updateDiscipline(){
  const technique=havocSolo()&&discipline!=='none'?havocTechniques[discipline]:null;
  techniqueButton.hidden=!technique||!active;
  throwButton.hidden=!havocSolo()||!active;
+ const ultimate=havocSolo()&&discipline!=='none'?havocUltimates[discipline]:null;
+ ultimateButton.hidden=!active||!ultimate;$('#ultimateName').textContent=ultimate?.name??'Ultimate';ultimateButton.title=ultimate?.tip??'';
  $('#techniqueName').textContent=technique?.name??'Technique';
  techniqueButton.title=technique?.tip??'';
  $('#powerCastLabel').textContent=kit&&discipline!=='none'?abilityName(discipline,affinity):'Aura';
- $('#disciplineTips').textContent=kit&&discipline!=='none'?disciplineTip(discipline)+(havocSolo()&&!active?' · Spend up to ten points in the tree before starting. '+(technique?technique.name+' (P / L3, '+technique.cost+' Aura): '+technique.tip:''):''):'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
+ $('#disciplineTips').textContent=kit&&discipline!=='none'?disciplineTip(discipline)+(havocSolo()&&!active?' · Spend up to ten points in the tree before starting. '+(technique?technique.name+' (P / L3, '+technique.cost+' Aura): '+technique.tip:'')+(ultimate?' · Ultimate: '+ultimate.name+' (80 Aura). '+ultimate.tip:''):''):'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
  powerCost=kit&&discipline!=='none'?spellPlan(discipline,affinity).cost:0;renderPowerReadiness();
  $('#disciplinePoints').textContent=(kit?.label??'Power')+' skills · '+treeCount(affinity.skills)+'/10'+(mode==='training'?' · practice':' · '+affinity.points+' available');
  const tree=discipline==='none'?null:skillTrees[discipline];
@@ -574,10 +585,10 @@ function updateDiscipline(){
 
 }
 function resetDiscipline(){
- nextSpell=nextTechnique=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=nextPowerRead=0;pulses=[];disciplineFx=[];
+ nextSpell=nextTechnique=nextUltimate=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=nextPowerRead=0;pulses=[];disciplineFx=[];
 }
-function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false){
- disciplineFx.push({kind,x,y,at:tick,face,impact});
+function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false,ultimate=false){
+ disciplineFx.push({kind,x,y,at:tick,face,impact,ultimate});
  if(disciplineFx.length>6)disciplineFx.shift();
 }
 function arcaneWindow(f:Body){
@@ -643,6 +654,28 @@ function castHavocTechnique(kind:Discipline){
  powerFx(kind,kind==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face);
  fightAudio.play('cast');cue(linked?tech.name+' · technique link':tech.name);paintArcaneReady();renderPowerReadiness();paint();
 }
+function castHavocUltimate(kind:Discipline){
+ const f=fighters[0],g=fighters[1],ult=havocUltimates[kind];
+ if(tick<nextUltimate){cue(ult.name+' recovering');return;}
+ if(energy1<HAVOC_ULTIMATE_COST){cue('Build 80 Aura for '+ult.name);return;}
+ const linked=techniqueWindow(f);
+ if(f.pending||f.busy>tick&&!linked){cue('Finish the current move first');return;}
+ energy1-=HAVOC_ULTIMATE_COST;nextUltimate=tick+HAVOC_ULTIMATE_COOLDOWN;
+ f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;f.face=g.x>=f.x?1:-1;
+ f.busy=tick+ult.recovery;f.pose='special';
+ if(ult.step){f.slide=ult.step*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
+ if(ult.lift){f.airUntil=tick+ult.lift;f.y=Math.max(19,f.y);f.vy=0;}
+ if(ult.heal)p1=Math.min(100,p1+ult.heal);
+ if(ult.brace)braceUntil=Math.max(braceUntil,tick+ult.brace);
+ if(ult.parry){parryUntil=tick+ult.parry;parryPower=12;parryName=ult.name;parryCounterName=ult.name;}
+ if(ult.phase){phaseUntil=tick+ult.phase;dodgeAura=0;phaseName=ult.name;}
+ const mark=clamp(g.x,f.x-100,f.x+100);
+ for(const pulse of ult.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?mark:f.x,
+  face:f.face,kind,burnCount:0,burnDamage:0,castName:ult.name,linked,ultimate:true});
+ pulses.sort((a,b)=>a.at-b.at);
+ powerFx(kind,kind==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face,false,true);
+ fightAudio.play('cast');cue(ult.name+' · Ultimate');paintArcaneReady();renderPowerReadiness();paint();
+}
 function resolvePowers(){
  while(pulses.length&&pulses[0]!.at<=tick){
   const evt=pulses.shift()!;
@@ -651,7 +684,7 @@ function resolvePowers(){
   const hit=contact.miss===null;
   const guarded=hit&&(!!boss?.tell||g.guard>tick&&(contact.lane==='any'||g.guardLow===(contact.lane==='low')))&&evt.target!=='burn';
   powerFx(evt.kind,hit?g.x:contact.origin+(contact.directed?evt.reach*evt.face*.65:0),
-   FLOOR_FOR_FX-(hit?g.y:contact.lane==='low'?0:f.y),evt.face,hit&&!guarded);
+   FLOOR_FOR_FX-(hit?g.y:contact.lane==='low'?0:f.y),evt.face,hit&&!guarded,evt.ultimate??false);
   if(contact.miss){if(evt.linked){combo=0;comboEnd=0;paint();}cue(evt.castName+' missed · '+contact.miss);continue;}
   if(guarded)effect(g.x,FLOOR_FOR_FX-g.y,.9,'guard',evt.face,null);
   const bonus=!guarded&&evt.target!=='burn'?useBossOpening():0;
@@ -681,8 +714,11 @@ function resolvePowers(){
     follow=evt.castName+' · High Kick: Rift Lift / Low Kick: Rift Sweep';
    }
   }
-  if(evt.target!=='burn')fightAudio.play(guarded?'guard':evt.linked?'counter':'aura');
-  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':follow|| (evt.techLink?evt.castName+' link · '+combo+' hits':evt.linked?'Arcane Link hit · '+combo+' hits':evt.castName+' hit'));
+  if(evt.ultimate&&hit&&!guarded){
+   effect(g.x,FLOOR_FOR_FX-g.y,1.7,'aura',evt.face,'heavy');
+   if(!reduced.matches)impactHold=Math.max(impactHold,32);
+  }else if(evt.target!=='burn')fightAudio.play(guarded?'guard':evt.linked?'counter':'aura');
+  cue(guarded?'Power blocked':evt.target==='burn'?'Ember burn':follow|| (evt.ultimate?evt.castName+' hit':evt.techLink?evt.castName+' link · '+combo+' hits':evt.linked?'Arcane Link hit · '+combo+' hits':evt.castName+' hit'));
   paint();
   if(p2<=0){pulses=[];if(waveMode())nextChaosWave();else void finish('win');return;}
  }
@@ -740,7 +776,7 @@ let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchSt
 const TOUCH_JUMP_BUFFER_MS=145;
 const STICK_TAP_MAX=145,STICK_DOUBLE_WINDOW=290;
 let stickTapAt=0,stickTapDir=0,lastEdgeTap:{at:number;dir:number}|null=null;
-const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[10,'technique'],[11,'throw'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
+const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[10,'technique'],[11,'throw'],[13,'ultimate'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
 function pollPads(){
@@ -1057,6 +1093,7 @@ function startFang(f:Body,speed:number){
 }
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt||roundBreak)return;
+ if(kind==='ultimate'&&(!havocSolo()||discipline==='none'||side!==0))return;
  if(kind==='throw'&&(!havocSolo()||side!==0))return;
  if(kind==='technique'&&(!havocSolo()||discipline==='none'||side!==0))return;
  if(bladeBind){
@@ -1088,6 +1125,7 @@ function command(side:0|1,kind:string){
   f.pending={kind:'heavy',after:tick+wind,since:tick,airborne:false,variant:'rift-throw'};
   f.busy=tick+wind+440;f.pose='wind';cue('Rift Throw · reach');return;
  }
+ if(kind==='ultimate'&&discipline!=='none'){castHavocUltimate(discipline);return;}
  if(kind==='technique'&&discipline!=='none'){castHavocTechnique(discipline);return;}
  if(side===0&&kind==='special'&&arcaneWindow(f)&&discipline!=='none'){
   if(!arcaneReady(f)){cue(tick<nextSpell?'Power recovering':'Build '+powerCost+' Aura for Arcane Link');return;}
@@ -1883,7 +1921,7 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  else if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
  else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
 };
-const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',t:'throw',g:'flight',w:'jump',shift:'dash',' ':'jump'};
+const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',t:'throw',y:'ultimate',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
  if(!active||guide.open||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;

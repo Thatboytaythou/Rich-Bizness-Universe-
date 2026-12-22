@@ -97,10 +97,95 @@ export function skillForecast(key:Discipline,s:Affinity,index:number){
  metric('Aura refunded on dodge',before.dodgeAura,after.dodgeAura);
  return {learned,missing,stats};
 }
-export type DisciplineFx={kind:Discipline;x:number;y:number;at:number;face:number;impact:boolean};
+export type DisciplineFx={kind:Discipline;x:number;y:number;at:number;face:number;impact:boolean;ultimate?:boolean};
+// Directional silhouette for every ultimate, with bounded layers and no
+// per-frame particle allocation. Reduced motion keeps a steady translucent mark.
+function paintUltimate(c:CanvasRenderingContext2D,fx:DisciplineFx,p:number,reduced:boolean){
+ const {color,edge}=disciplines[fx.kind],r=reduced?(fx.impact?39:30):(fx.impact?48+52*Math.sqrt(p):32+68*Math.sqrt(p));
+ const fade=(1-p)*(reduced?.46:.9),core='#fff5d3';
+ c.save();c.translate(Math.round(fx.x),Math.round(fx.y));c.scale(fx.face,1);
+ const ink=(color:string,a=1,w=1)=>{c.globalAlpha=fade*a;c.strokeStyle=color;c.fillStyle=color;c.lineWidth=w;};
+ const ellipse=(x:number,y:number,rx:number,ry:number)=>{c.beginPath();c.ellipse(x,y,Math.max(1,rx),Math.max(1,ry),0,0,Math.PI*2);c.stroke();};
+ const line=(x:number,y:number,x2:number,y2:number)=>{c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke();};
+ const polygon=(points:readonly (readonly [number,number])[])=>{c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+ const rings=reduced?2:4;
+ // A large, translucent impact halo behind the school silhouette without
+ // washing out the whole screen or forcing a camera shake.
+ if(fx.impact){
+  ink(edge,.22,5);ellipse(0,-r*.18,r*1.12,r*.48);
+  ink(color,.49,2);ellipse(0,-r*.18,r*1.02,r*.41);
+  ink(core,.63,1);ellipse(0,0,r*.82,r*.22);
+ }
+ ink(edge,.44,3);ellipse(0,0,r*.9,r*.26);
+ ink(color,.65,1);ellipse(0,0,r*.95,r*.29);
+ switch(fx.kind){
+ case 'earth':
+  for(let i=-2;i<=4;i++){
+   const x=i*r*.24,h=r*(.56+((i+5)%3)*.20);
+   ink(edge,.82);polygon([[x-7,1],[x-5,-h*.62],[x+2,-h],[x+8,-h*.51],[x+8,1]]);
+   ink(color,.85);polygon([[x-4,0],[x+2,-h],[x+4,-h*.42],[x+1,0]]);
+   ink(core,.55);line(x+2,-h,x+8,-h*.51);
+  }
+  break;
+ case 'water':
+  for(let i=0;i<rings;i++){
+   const w=r*(.98+i*.13),h=r*(.68-i*.09);
+   ink(i%2?edge:color,.8-i*.1,4-i*.7);
+   c.beginPath();c.moveTo(-r*.6,i*5);c.bezierCurveTo(-r*.15,-h,w*.6,-h*1.6,w,-4-i*2);c.stroke();
+  }
+  ink(core,.78,2);c.beginPath();c.moveTo(-r*.25,-7);c.quadraticCurveTo(r*.3,-r*1.1,r*.88,-r*.3);c.stroke();
+  break;
+ case 'air':
+  for(let i=0;i<rings;i++){
+   const h=-i*r*.26;
+   ink(i%2?color:edge,.9,2);ellipse(0,h,r*(1-i*.17),7+i*2);
+   ink(core,.55);line(-r*.45,h-6,r*.55,h-11);
+  }break;
+ case 'fire':
+  for(let i=-3;i<=3;i++){
+   const x=i*r*.19,h=r*(.72+(3-Math.abs(i))*.16);
+   ink(edge,.9);polygon([[x-9,0],[x-14,-h*.48],[x-5,-h*.39],[x+2,-h],[x+9,-h*.36],[x+13,-h*.59],[x+12,0]]);
+   ink(color,.85);polygon([[x-5,-2],[x-4,-h*.41],[x+2,-h*.76],[x+7,-h*.22],[x+5,-2]]);
+   ink(core,.68);polygon([[x-2,0],[x+1,-h*.42],[x+4,0]]);
+  }break;
+ case 'light':
+  ink(edge,.65);polygon([[-r*.45,-12],[r*.3,-r*.45],[r*1.1,-12],[r*.3,r*.12]]);
+  ink(color,.8);polygon([[-r*.25,-12],[r*.32,-r*.3],[r,-12],[r*.32,-2]]);
+  ink(core,.85,2);line(-r*.35,-12,r*1.15,-12);
+  for(let i=0;i<rings;i++){ink(i%2?edge:color,.75,2);ellipse(i*r*.16,-r*.22,r*(.45+i*.1),r*.5);}
+  break;
+ case 'dark':
+  ink('#100b2b',.92);c.beginPath();c.arc(0,-r*.46,r*.41,0,Math.PI*2);c.fill();
+  for(let i=0;i<rings;i++){ink(i%2?edge:color,.8,2);c.beginPath();c.ellipse(0,-r*.46,r*(.4+i*.11),r*(.29+i*.09),i*.65,0,Math.PI*2);c.stroke();}
+  break;
+ case 'necromancer':
+  ink(edge,.85,2);ellipse(0,-2,r*.8,r*.22);
+  for(let i=-2;i<=2;i++){
+   const x=i*r*.26,h=r*(.44+(2-Math.abs(i))*.20);
+   ink(edge,.9);polygon([[x-8,0],[x-8,-h*.5],[x-5,-h],[x+6,-h],[x+8,-h*.5],[x+8,0]]);
+   ink(color,.9);c.fillRect(x-5,-h-6,10,9);c.fillRect(x-3,-h+4,6,9);
+   ink('#14241d',.9);c.fillRect(x-3,-h-3,2,2);c.fillRect(x+1,-h-3,2,2);
+  }break;
+ case 'summoner':
+  for(let i=0;i<3;i++){
+   const a=i*2.094+(reduced?0:p*2),x=Math.cos(a)*r*.68,y=-r*.38+Math.sin(a)*r*.30;
+   ink(edge,.75,4);c.beginPath();c.moveTo(x-r*.41,y+r*.15);c.quadraticCurveTo(x-r*.22,y-r*.23,x,y);c.stroke();
+   ink(color,.85);polygon([[x-12,y+3],[x-4,y-8],[x+4,y-10],[x+13,y],[x+4,y+7],[x-4,y+6]]);
+   ink(core,.9);c.fillRect(x-3,y-3,7,4);
+  }break;
+ }
+ if(!reduced){
+  for(let i=0;i<(fx.impact?20:12);i++){
+   const a=i*2.39996,dist=r*(.45+(i%5)*.14),x=Math.cos(a)*dist,y=Math.sin(a)*dist*.6-r*.25;
+   ink(i%3===0?core:color,.65,1);line(x*.82,y*.82,x,y);
+  }
+ }
+ c.restore();
+}
 export function drawDisciplineFx(c:CanvasRenderingContext2D,fx:DisciplineFx,now:number,reduced:boolean){
  const age=now-fx.at;if(age<0||age>=620)return;
  const p=age/620,{color,edge}=disciplines[fx.kind];
+ if(fx.ultimate){paintUltimate(c,fx,p,reduced);return;}
  const extent=reduced?.45:.75+p;
  const rect=(x:number,y:number,w:number,h:number,ink:string)=>{c.fillStyle=ink;c.fillRect(Math.round(x*extent),Math.round(y*extent),w,h);};
  c.save();c.translate(Math.round(fx.x),Math.round(fx.y));c.scale(fx.face,1);
