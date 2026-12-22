@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiTouchStick(ctx, origin) {
  const page=await ctx.newPage();
@@ -46,7 +47,7 @@ export async function testSamuraiTouchStick(ctx, origin) {
   assert.ok((await y())>0,'Upward touch jumps');
   await touch('touchEnd');
   const faceCue=()=>page.locator('#fightCue').textContent();
-  const reset=async()=>{await page.locator('#reset').tap();await page.clock.runFor(48);};
+  const reset=async()=>{await restartBattle(page);await page.clock.runFor(48);};
   // Hold the left thumb through a real air strike, then reverse without releasing it.
   await reset();
   const initialAirX=await x();

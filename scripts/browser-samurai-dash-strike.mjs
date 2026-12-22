@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiDashStrike(ctx,origin){
  const p=await ctx.newPage();
@@ -12,7 +13,7 @@ export async function testSamuraiDashStrike(ctx,origin){
   const x=i=>board.getAttribute('data-p'+i+'-x').then(Number);
   const gap=async()=>Math.abs(await x(1)-await x(2));
   async function prep(stance){
-   await p.locator('#accuracyPose').selectOption(stance);
+   await selectBattleSetting(p,'#accuracyPose',stance);
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await step(48);await p.keyboard.down('d');
    for(let t=0;t<1500&&(await gap())>53;t+=16)await step(16);

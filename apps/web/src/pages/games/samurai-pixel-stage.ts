@@ -90,6 +90,22 @@ export function pixelStage(canvas:HTMLCanvasElement){
   ghost.draw(stampView,side,0,false);
   ghost.x=f.x;ghost.y=f.y;ghost.t=t;trail.push(ghost);
  }
+ // Reuse padded portrait backdrops. One opaque blit per frame, even at
+ // close-up zoom; bounded cache avoids accumulating canvases across stages.
+ const portraitLayers=new Map<string,HTMLCanvasElement>();
+ function portraitScene(map:number,h:number,top:number){
+  const base=scene(map);if(h===ARENA_H)return base;
+  const key=map+':'+h+':'+top;const found=portraitLayers.get(key);
+  if(found){portraitLayers.delete(key);portraitLayers.set(key,found);return found;}
+  const layer=document.createElement('canvas');layer.width=base.width;layer.height=h+2*SCENE_PAD;
+  const ctx=layer.getContext('2d',{alpha:false})!;ctx.imageSmoothingEnabled=false;
+  if(top)ctx.drawImage(base,0,0,base.width,1,0,0,base.width,top);
+  ctx.drawImage(base,0,top);
+  const lower=layer.height-top-base.height;
+  if(lower>0)ctx.drawImage(base,0,base.height-1,base.width,1,0,top+base.height,base.width,lower);
+  portraitLayers.set(key,layer);if(portraitLayers.size>6)portraitLayers.delete(portraitLayers.keys().next().value!);
+  return layer;
+ }
  let last=0,lastEpoch=-1,viewWidth=ARENA_W;
  // A portrait camera zooms in on the actual world, not on a stretched sprite.
  // Discrete zoom steps and hysteresis avoid reallocating the canvas on every hit.
@@ -107,24 +123,16 @@ export function pixelStage(canvas:HTMLCanvasElement){
   const camera=battleCamera(fighters,battleAspect,epoch);
   if(canvas.width!==camera.w)canvas.width=camera.w;if(canvas.height!==camera.h)canvas.height=camera.h;
   c.imageSmoothingEnabled=false;
-  if(battleAspect){canvas.dataset.cameraLeft=String(camera.left);canvas.dataset.cameraWidth=String(camera.w);}else{delete canvas.dataset.cameraLeft;delete canvas.dataset.cameraWidth;}
+  if(battleAspect){canvas.dataset.cameraLeft=String(camera.left);canvas.dataset.cameraWidth=String(camera.w);canvas.dataset.cameraTop=String(camera.top);}else{delete canvas.dataset.cameraLeft;delete canvas.dataset.cameraWidth;delete canvas.dataset.cameraTop;}
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;
   c.save();
-  if(camera.top||camera.w!==ARENA_W){
-   // Extend the art's real top/bottom rows to fill the portrait world. The
-   // camera still uses the same world physics, floor and fighter positions.
-   const layer=scene(map),width=layer.width;
-   if(camera.top)c.drawImage(layer,0,0,width,1,-camera.left-SCENE_PAD,0,width,camera.top+1);
-   const lower=camera.h-camera.top-ARENA_H;
-   if(lower>0)c.drawImage(layer,0,layer.height-1,width,1,-camera.left-SCENE_PAD,camera.top+ARENA_H-1,width,lower+2);
-   c.translate(-camera.left,camera.top);
-  }
+  if(camera.top||camera.w!==ARENA_W)c.translate(-camera.left,camera.top);
   const [tx,ty]=impactCamera(effects,t,!motion);
   if(tx||ty)c.translate(tx,ty);
-  // Padded cached art covers every camera offset in one opaque blit.
-  c.drawImage(scene(map),-SCENE_PAD,-SCENE_PAD);
+  // Cached portrait art includes sky/floor extension before the frame loop.
+  c.drawImage(portraitScene(map,camera.h,camera.top),-SCENE_PAD,-SCENE_PAD-camera.top);
   if(gates){
    for(const dir of [-1,1] as const){
     const gate=gateAt(gates,dir),x=gateLine(dir,ARENA_W),age=t-gate.hitAt;

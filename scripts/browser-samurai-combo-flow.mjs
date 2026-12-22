@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 
 export async function testSamuraiComboFlow(ctx,origin){
@@ -17,12 +18,12 @@ export async function testSamuraiComboFlow(ctx,origin){
    await p.touchscreen.tap(button.x+button.width/2,button.y+button.height/2);
   }
   async function prep(stance,fill=false){
-   await p.locator('#accuracyPose').selectOption(stance);
+   await selectBattleSetting(p,'#accuracyPose',stance);
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await step(48);await p.keyboard.down('d');
    for(let t=0;t<1500&&(await gap())>63;t+=16)await step(16);
    await p.keyboard.up('d');assert.ok((await gap())>60&&(await gap())<=63);
-   if(fill){await p.locator('#fillAura').tap();await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));}
+   if(fill){await tapBattleSetting(p,'#fillAura');await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));}
   }
   async function dashIn(){
    const a=await p.locator('#stick').boundingBox(),b=await dash.boundingBox();assert.ok(a&&b);

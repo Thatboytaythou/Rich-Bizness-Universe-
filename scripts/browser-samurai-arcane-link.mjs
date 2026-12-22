@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiArcaneLink(ctx,origin){
  const p=await ctx.newPage();
@@ -13,12 +14,12 @@ export async function testSamuraiArcaneLink(ctx,origin){
   const ready=()=>special.getAttribute('data-arcane-ready');
   const gap=async()=>Math.abs(Number(await board.getAttribute('data-p1-x'))-Number(await board.getAttribute('data-p2-x')));
   async function prep(stance,fill=true){
-   await p.locator('#accuracyPose').selectOption(stance);
+   await selectBattleSetting(p,'#accuracyPose',stance);
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await step(48);await p.keyboard.down('d');
    for(let t=0;t<1500&&(await gap())>23;t+=16)await step(16);
    await p.keyboard.up('d');assert.ok(await gap()<=24);
-   if(fill)await p.locator('#fillAura').tap();
+   if(fill)await tapBattleSetting(p,'#fillAura');
   }
   async function until(label,ms){
    for(let t=0;t<ms&&await cue.textContent()!==label;t+=16)await step(16);

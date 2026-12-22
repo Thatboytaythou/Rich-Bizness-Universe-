@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiFighterStyles(ctx,origin){
  const p=await ctx.newPage();
@@ -22,11 +23,11 @@ export async function testSamuraiFighterStyles(ctx,origin){
    assert.equal(await cue.textContent(),label);
   }
   async function stance(type){
-   await p.locator('#accuracyPose').selectOption(type);
+   await selectBattleSetting(p,'#accuracyPose',type);
    await p.evaluate(()=>{document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});});await step(16);
   }
   async function prep(id){
-   await fighter.selectOption(id);await stance('stand');
+   await selectBattleSetting(p,'#fighterA',id);await stance('stand');
    await p.evaluate(()=>{Math.random=()=>.5;document.querySelector('#reset').click();});
    await step(48);
    const expected={'style:flash':'Flash Fist','style:iron':'Iron Orbit'}[id];

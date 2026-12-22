@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 
 export async function testSamuraiStrikeSpacing(ctx,origin,{baseline=false}={}){
@@ -12,7 +13,7 @@ export async function testSamuraiStrikeSpacing(ctx,origin,{baseline=false}={}){
   await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
   const step=p.clock.runFor.bind(p.clock),cd=await ctx.newCDPSession(p);
   async function prep(stance,target){
-   await p.locator('#accuracyPose').selectOption(stance);
+   await selectBattleSetting(p,'#accuracyPose',stance);
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await step(48);await p.keyboard.down('d');
    for(let t=0;t<1500&&(await gap())>target;t+=16)await step(16);

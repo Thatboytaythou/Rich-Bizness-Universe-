@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiPlayerRush(ctx,origin){
  const p=await ctx.newPage();
@@ -20,7 +21,7 @@ export async function testSamuraiPlayerRush(ctx,origin){
    assert.equal(await cue.textContent(),label);
   }
   async function stance(type){
-   await p.locator('#accuracyPose').selectOption(type);
+   await selectBattleSetting(p,'#accuracyPose',type);
    await p.evaluate(()=>{document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});});
    await step(32);
   }

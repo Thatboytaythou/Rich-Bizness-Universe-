@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiHitAccuracy(ctx,origin){
  for(const school of ['none','water','fire','necromancer']){
@@ -11,12 +12,12 @@ export async function testSamuraiHitAccuracy(ctx,origin){
    const hp=()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow');
    const gap=async()=>Math.abs(Number(await board.getAttribute('data-p1-x'))-Number(await board.getAttribute('data-p2-x')));
    async function prep(stance,gapTarget=23){
-    await p.locator('#accuracyPose').selectOption(stance);
+    await selectBattleSetting(p,'#accuracyPose',stance);
     await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
     await advance(48);await p.keyboard.down('d');
     for(let t=0;t<1500&&(await gap())>gapTarget;t+=16)await advance(16);
     await p.keyboard.up('d');assert.ok(await gap()<=gapTarget+1);
-    if(school!=='none')await p.locator('#fillAura').tap();
+    if(school!=='none')await tapBattleSetting(p,'#fillAura');
    }
    async function doAction(input,result,health,ms=800){
     await p.locator('[data-action='+input+']').tap();

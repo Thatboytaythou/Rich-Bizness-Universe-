@@ -32,6 +32,7 @@ export async function testSamuraiFinisherWeight(ctx,origin){
    await tap('quick');await until('Air strike · High Kick: Skyfall / Low Kick: Crosswind');
    await tap('heavy');await until('Skyfall · 4 hits');assert.equal(await hp(),60);
   }
+  await p.emulateMedia({reducedMotion:'no-preference'});
   await prep();await slam();assert.equal(await held(),'true');
   const contact=await y();assert.ok(contact>0);
   await step(18);assert.equal(await y(),contact,'Contact pause holds actual body motion');

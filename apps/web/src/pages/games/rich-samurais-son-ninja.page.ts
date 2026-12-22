@@ -87,7 +87,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
-<div class="rs-battle-head" id="havocBattleHead" hidden><div><small>RICH BIZNESS · UNRANKED</small><strong>HAVOC ARENA</strong></div><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div>
+<div class="rs-battle-head" id="havocBattleHead" hidden><div><small id="battleSub">RICH BIZNESS · UNRANKED</small><strong id="battleName">HAVOC ARENA</strong></div><div class="rs-battle-tools" id="battleTools"><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div></div>
 <div class="rs-hud">
  <div><b id="playerName">Rich Ninja</b><div class="rs-life" role="meter" aria-label="Rich Ninja health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p1Life"></span></div><div class="rs-energy"><span id="aura1"></span></div></div>
  <strong id="timer" class="rs-timer">90</strong>
@@ -95,6 +95,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 <div class="rs-stage"><canvas id="fightCanvas" width="${ARENA_W}" height="${ARENA_H}" aria-label="Pixel dojo fighters"></canvas><div id="mapTitle" class="rs-scene-title">EMBER GATE · NIGHT DOJO</div><span id="seriesScore" class="rs-series" hidden></span><div id="bossMark" class="rs-boss-mark" aria-hidden="true" hidden></div><div id="roundRead" class="rs-round-read" hidden></div><div id="fusionRoute" class="rs-fusion-route" aria-hidden="true" hidden></div></div>
 <div class="rs-feedback"><strong id="fightCue" role="status">Ready for the dojo</strong><span class="rs-fight-meters">COMBO <b id="combo">0</b><small id="playerRushMeter" hidden></small></span></div>
+<div id="battleHint" class="rs-battle-hint" hidden></div>
 <section id="relicPick" class="rs-relic-pick" aria-labelledby="relicTitle" hidden><h2 id="relicTitle">Boss clear · choose one relic</h2><p class="rs-log">The next wave waits for your choice. Relics are for this run only.</p>
 <div class="rs-relic-grid">${Object.entries(relics).map(([id,relic])=>`<button class="rs-btn" data-relic="${id}"><strong>${relic.name}</strong><small>${relic.detail}</small></button>`).join('')}</div></section>
 <p id="rushSummary" class="rs-relic-summary" hidden></p><p id="relicSummary" class="rs-relic-summary" hidden></p>
@@ -110,8 +111,8 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button><button class="rs-btn rs-throw" data-action="throw" hidden>Throw <kbd>T · R3</kbd></button></div>
 <div class="rs-havoc-super"><button class="rs-btn rs-ultimate" data-action="ultimate" hidden><span id="ultimateName">Ultimate</span><small id="ultimateMeter"></small><kbd>Y · View</kbd></button><button class="rs-btn rs-ultimate rs-awaken" data-action="awaken" hidden><span id="awakeName">Awaken</span><small id="awakeMeter"></small><kbd>B · Menu</kbd></button></div></div>
 <div class="rs-battle-menu" id="havocBattleMenu" role="dialog" aria-modal="true" aria-labelledby="havocBattleTitle" hidden>
- <div class="rs-battle-menu-card"><small>HAVOC ARENA · RIFT DOJO</small><h2 id="havocBattleTitle">Paused</h2><p id="havocBattleNote">Your fight is frozen.</p>
- <button class="rs-btn primary" id="havocResume">Resume fight</button><button class="rs-btn" id="havocRematch">Restart fight</button><button class="rs-btn" id="havocExit">Exit to dojo</button></div>
+ <div class="rs-battle-menu-card"><small id="battleMenuLabel">HAVOC ARENA · RIFT DOJO</small><h2 id="havocBattleTitle">Paused</h2><p id="havocBattleNote">Your fight is frozen.</p>
+ <button class="rs-btn primary" id="havocResume">Resume fight</button><button class="rs-btn" id="havocRematch">Restart fight</button><button class="rs-btn" id="battleSetup">Powers & controls</button><button class="rs-btn" id="battleSetupBack" hidden>Back to battle menu</button><button class="rs-btn" id="battleChangeBuild" hidden>End match &amp; change powers</button><div id="battleSetupFields" hidden></div><button class="rs-btn" id="havocExit">Exit to dojo</button></div>
 </div>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button><button id="quickHavoc" class="rs-btn rs-havoc">Play Havoc Arena</button><button id="havocLoadout" class="rs-btn" aria-controls="disciplineLab">Set Havoc powers</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
@@ -153,7 +154,7 @@ function paint(){
   if(life.style.width!==amount+'%'){life.style.width=amount+'%';life.parentElement?.setAttribute('aria-valuenow',amount)}
   $('#aura'+i).style.width=energy+'%';
  }
- $('#combo').textContent=String(combo);$('#timer').textContent=mode==='chaos'?'W'+wave:mode==='rush'?wave+'/'+rushCourse.length:String(timer);
+ $('#combo').textContent=String(combo);$('#timer').textContent=mode==='training'?'∞':mode==='chaos'?'W'+wave:mode==='rush'?wave+'/'+rushCourse.length:String(timer);
 }
 function damage(base:number,guard:boolean){return Math.max(1,Math.round(base*(guard?.38:1)*(0.85+Math.random()*.3)))}
 function classicAction(who:1|2,kind:string,remote=false){if(disposed||!active||!['quick','heavy','special','guard'].includes(kind))return;let atk=kind==='quick'?7:kind==='heavy'?13:kind==='special'?22:0;if(kind==='guard'){if(who===1)guard1=true;else guard2=true;$('#log').textContent=`${who===1?'Rich Ninja':'Rival'} enters guard stance.`;return}if(kind==='special'){const e=who===1?energy1:energy2;if(e<60){$('#log').textContent='Build 60 aura energy first.';return}if(who===1)energy1=0;else energy2=0}if(who===1){p2-=damage(atk,guard2);energy1=Math.min(100,energy1+14);combo++;bestCombo=Math.max(bestCombo,combo);score+=atk*combo;guard2=false;classicPose(1,kind,2)}else{p1-=damage(atk,guard1);energy2=Math.min(100,energy2+14);combo=0;guard1=false;classicPose(2,kind,1)}paint();$('#log').textContent=`${who===1?'Rich Ninja':'Shadow Rival'} used ${kind.toUpperCase()}.`;if(mode==='online'&&room&&!remote)void sendMove(kind);if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss')}
@@ -169,6 +170,11 @@ const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
 const HAVOC_DIFFICULTY=5;
 const havocSolo=()=>mode==='solo'&&difficulty===HAVOC_DIFFICULTY;
+const cockpitMode=()=>mode!=='online'&&mode!=='match';
+const advancedPowers=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
+const HAVOC_ROUND_SECONDS=150;
+const seriesMode=()=>ascendant()||havocSolo();
+const battleModeName=()=>havocSolo()?'HAVOC ARENA':mode==='training'?'PRACTICE LAB':mode==='chaos'?'CHAOS RUN':mode==='rush'?'BOSS RUSH':ascendant()?'ASCENDANT DUEL':mode==='local'?'LOCAL VERSUS':'PIXEL ARENA';
 let havocGates=freshHavocGates();
 function keepInsideHavoc(f:Body){
  if(!havocSolo())return;
@@ -190,8 +196,8 @@ function gateAim(f:Body):GateDir|undefined{
 let duelSeries=freshAscendantSeries(),roundBreak=false;
 function paintSeries(){
  const board=$('#seriesScore');
- board.hidden=!ascendant();
- if(!ascendant())return;
+ board.hidden=!seriesMode();
+ if(!seriesMode())return;
  board.textContent='R'+duelSeries.round+'/'+ASCENDANT_MAX_ROUNDS+' · '+duelSeries.player+'–'+duelSeries.rival;
  board.setAttribute('aria-label','Round '+duelSeries.round+' of '+ASCENDANT_MAX_ROUNDS+'. You '+duelSeries.player+', rival '+duelSeries.rival+'.');
 }
@@ -270,7 +276,7 @@ const playerRushMode=()=>mode==='solo'||skyfallMode();
 let rushCharge=0;
 const diveDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='dive';
 const reversalMode=()=>ascendant()||guardDrill()||diveDrill();
-const airFinishMode=()=>skyfallMode()||reversalMode();
+const airFinishMode=()=>advancedPowers()||skyfallMode()||reversalMode();
 const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill()||diveDrill();
 let rivalDiveAt=0;
 let rivalPlan:{move:Move|'dive';at:number;intent?:MasterIntent;since?:number;stepSweep?:boolean}|null=null;
@@ -493,7 +499,7 @@ type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnC
 let phaseName='Night Slip',parryName='Dawn Guard',parryCounterName='Solar Reversal';
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
 let awakeUntil=0,nextAwake=0,nextSpirit=0;
-const awakenedSchool=():Discipline|null=>active&&havocSolo()&&discipline!=='none'&&tick<awakeUntil?discipline:null;
+const awakenedSchool=():Discipline|null=>active&&advancedPowers()&&discipline!=='none'&&tick<awakeUntil?discipline:null;
 const awakeningFor=(f:Body)=>{const school=awakenedSchool();return school&&f===fighters[0]?havocAwakenings[school]:null;};
 
 const canDiscipline=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
@@ -510,7 +516,7 @@ const awakeButton=$<HTMLButtonElement>('[data-action=awaken]'),awakeMeter=$('#aw
 const resetPractice=$<HTMLButtonElement>('#resetSkills');
 function updatePracticeReset(){resetPractice.disabled=(ascendant()||havocSolo()?active:!active)||!affinity.skills||pulses.length>0;}
 function renderPowerReadiness(){
- if(active&&havocSolo()&&discipline!=='none'){
+ if(active&&advancedPowers()&&discipline!=='none'){
   const remain=Math.max(0,Math.ceil((nextUltimate-tick)/100)/10);
   const label=remain?remain.toFixed(1)+'s':energy1>=HAVOC_ULTIMATE_COST?'Ready · 80 Aura':energy1+'/80 Aura';
   if(ultimateMeter.textContent!==label)ultimateMeter.textContent=label;
@@ -521,7 +527,7 @@ function renderPowerReadiness(){
   awakeButton.toggleAttribute('data-ready',!left&&energy1>=HAVOC_AWAKEN_COST);
   awakeButton.toggleAttribute('data-awake',!!awake);
  }
- if(active&&havocSolo()&&discipline!=='none'){
+ if(active&&advancedPowers()&&discipline!=='none'){
   const cost=havocTechniques[discipline].cost,left=Math.ceil(Math.max(0,nextTechnique-tick)/100)/10;
   const status=left>0?left.toFixed(1)+'s':energy1>=cost?'Ready · '+cost+' Aura':energy1+'/'+cost+' Aura';
   if(techniqueMeter.textContent!==status)techniqueMeter.textContent=status;
@@ -575,17 +581,17 @@ function updateDiscipline(){
  $<HTMLButtonElement>('#resetSkills').hidden=(mode!=='training'&&!ascendant()&&!havocSolo())||!kit;
  $('#resetSkills').textContent=havocSolo()?'Reset Havoc tree':ascendant()?'Reset duel build':'Clear practice tree';
  updatePracticeReset();
- const technique=havocSolo()&&discipline!=='none'?havocTechniques[discipline]:null;
+ const technique=advancedPowers()&&discipline!=='none'?havocTechniques[discipline]:null;
  techniqueButton.hidden=!technique||!active;
- throwButton.hidden=!havocSolo()||!active;
- const ultimate=havocSolo()&&discipline!=='none'?havocUltimates[discipline]:null;
+ throwButton.hidden=!advancedPowers()||!active;
+ const ultimate=advancedPowers()&&discipline!=='none'?havocUltimates[discipline]:null;
  ultimateButton.hidden=!active||!ultimate;$('#ultimateName').textContent=ultimate?.name??'Ultimate';ultimateButton.title=ultimate?.tip??'';
- const awakening=havocSolo()&&discipline!=='none'?havocAwakenings[discipline]:null;
+ const awakening=advancedPowers()&&discipline!=='none'?havocAwakenings[discipline]:null;
  awakeButton.hidden=!active||!awakening;$('#awakeName').textContent=awakening?.name??'Awaken';awakeButton.title=awakening?.tip??'';
  $('#techniqueName').textContent=technique?.name??'Technique';
  techniqueButton.title=technique?.tip??'';
  $('#powerCastLabel').textContent=kit&&discipline!=='none'?abilityName(discipline,affinity):'Aura';
- $('#disciplineTips').textContent=kit&&discipline!=='none'?disciplineTip(discipline)+(havocSolo()&&!active?' · Spend up to ten points in the tree before starting. '+(technique?technique.name+' (P / L3, '+technique.cost+' Aura): '+technique.tip:'')+(ultimate?' · Ultimate: '+ultimate.name+' (80 Aura). '+ultimate.tip:'')+(awakening?' · Awaken: '+awakening.name+' (60 Aura, six seconds). '+awakening.tip:''):''):'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
+ $('#disciplineTips').textContent=kit&&discipline!=='none'?disciplineTip(discipline)+(advancedPowers()?' · '+(havocSolo()&&!active?'Spend up to ten points in the tree before starting. ':'')+(technique?technique.name+' (P / L3, '+technique.cost+' Aura): '+technique.tip:'')+(ultimate?' · Ultimate: '+ultimate.name+' (80 Aura). '+ultimate.tip:'')+(awakening?' · Awaken: '+awakening.name+' (60 Aura, six seconds). '+awakening.tip:''):''):'Classic Aura keeps the standard attacks. Choose a school for a different playstyle.';
  powerCost=kit&&discipline!=='none'?spellPlan(discipline,affinity).cost:0;renderPowerReadiness();
  $('#disciplinePoints').textContent=(kit?.label??'Power')+' skills · '+treeCount(affinity.skills)+'/10'+(mode==='training'?' · practice':' · '+affinity.points+' available');
  const tree=discipline==='none'?null:skillTrees[discipline];
@@ -617,7 +623,7 @@ function arcaneReady(f:Body){return arcaneWindow(f)&&powerCost>0&&energy1>=power
 const arcaneButton=$('#powerCastLabel').parentElement!;
 let lastArcaneReady=false;
 function techniqueWindow(f:Body){
- return havocSolo()&&discipline!=='none'&&f.stun<=tick&&f.y<=8&&tick<=f.chainUntil&&
+ return advancedPowers()&&discipline!=='none'&&f.stun<=tick&&f.y<=8&&tick<=f.chainUntil&&
   (f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low');
 }
 function techniqueReady(f:Body){
@@ -627,6 +633,7 @@ function paintArcaneReady(){
  const ready=active&&arcaneReady(fighters[0]);
  const technique=techniqueReady(fighters[0]);
  if(techniqueButton.hasAttribute('data-arcane-ready')!==technique)techniqueButton.toggleAttribute('data-arcane-ready',technique);
+ updateBattleHint();
  if(lastArcaneReady===ready)return;
  lastArcaneReady=ready;arcaneButton.toggleAttribute('data-arcane-ready',ready);
 }
@@ -1072,6 +1079,7 @@ function paintComboRoute(){
  routeRead.textContent=route;routeRead.hidden=!route;
 }
 function frameDraw(){
+ updateBattleHint();
  paintArcaneReady();paintDashStrikeReady();paintComboRoute();
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
@@ -1125,10 +1133,10 @@ function startFang(f:Body,speed:number){
 }
 function command(side:0|1,kind:string){
  if(havocPaused||!active||disposed||nextWaveAt||roundBreak)return;
- if(kind==='awaken'&&(!havocSolo()||discipline==='none'||side!==0))return;
- if(kind==='ultimate'&&(!havocSolo()||discipline==='none'||side!==0))return;
- if(kind==='throw'&&(!havocSolo()||side!==0))return;
- if(kind==='technique'&&(!havocSolo()||discipline==='none'||side!==0))return;
+ if(kind==='awaken'&&(!advancedPowers()||discipline==='none'||side!==0))return;
+ if(kind==='ultimate'&&(!advancedPowers()||discipline==='none'||side!==0))return;
+ if(kind==='throw'&&(!advancedPowers()||side!==0))return;
+ if(kind==='technique'&&(!advancedPowers()||discipline==='none'||side!==0))return;
  if(bladeBind){
   if(side===0&&kind==='guard'){
    if(tick>=bladeBind.ready&&tick<bladeBind.expires)releaseBladeBind(true);
@@ -1224,7 +1232,7 @@ function command(side:0|1,kind:string){
  f.queue=null;
  if(kind==='guard'){f.guard=tick+GUARD_HOLD_MS;f.guardLow=crouching(side);f.busy=tick+325;f.pose=f.guardLow?'guard-low':'guard';cue(f.guardLow?'Low guard':'High guard');return;}
  if(kind==='dash'){
-  if(side===0&&havocSolo()&&f.y>=1){
+  if(side===0&&advancedPowers()&&f.y>=1){
    if(f.airDashed||f.airUntil>tick){cue('Air Dash resets when you land');return;}
    const axis=localAxis(),dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
    f.airDashed=true;f.guard=0;f.pose='dash';f.busy=tick+136;
@@ -1750,75 +1758,151 @@ function armFightClock(){
  },1000);
 }
 function beginNextAscendantRound(){
- if(!active||!ascendant()||!roundBreak||duelSeries.result)return;
+ if(!active||!seriesMode()||!roundBreak||duelSeries.result)return;
  duelSeries={...duelSeries,round:duelSeries.round+1};roundBreak=false;rushCharge=0;impactHold=0;
- p1=p2=100;energy1=ASCENDANT_START_AURA;energy2=0;timer=ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
- tick=last=0;rivalBeat=0;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;nextAI=820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
+ p1=p2=100;energy1=havocSolo()?60:ASCENDANT_START_AURA;energy2=0;timer=havocSolo()?HAVOC_ROUND_SECONDS:ASCENDANT_ROUND_SECONDS;combo=0;comboEnd=0;
+ tick=last=0;rivalBeat=0;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;nextAI=havocSolo()?540:820;rivalReadUntil=perfectCounterUntil=playerWhiffUntil=rivalLaunchUntil=0;
  auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;effects=[];
- fighters=[body(120,1,fighters[0].profile),body(264,-1,fighters[1].profile)];
+ fighters=[body(havocSolo()?156:120,1,fighters[0].profile),body(havocSolo()?228:264,-1,fighters[1].profile)];
+ havocGates=freshHavocGates();adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=0;
  clearEclipse();resetDiscipline();roundRead();held.clear();pads[0]=pads[1]=null;releaseStick();updateDiscipline();
- $('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';
+ $('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';
  const button=$<HTMLButtonElement>('#start');button.disabled=true;button.textContent='Fight in progress';
  paintSeries();paint();cue('Round '+duelSeries.round+' · Fight!');
- $('#log').textContent='Two minutes. First to two round wins. Build stays equipped.';
- frameDraw();armFightClock();lifecycle.frame(frame);
+ $('#log').textContent=(havocSolo()?'Two and a half minutes.':'Two minutes.')+' First to two round wins. Build stays equipped.';
+ closeBattleMenu();frameDraw();armFightClock();lifecycle.frame(frame);
 }
 function readBattleAspect(){
  const stage=root.querySelector<HTMLElement>('.rs-stage');
  battleAspect=stage&&stage.clientWidth?stage.clientHeight/stage.clientWidth:0;
 }
+// One battle surface for every offline mode. Move existing controls, never duplicate handlers.
+const battleHomes=new Map<HTMLElement,Comment>();
+function moveBattleNode(id:string,dest:HTMLElement){
+ const node=$('#'+id);if(!battleHomes.has(node)){const home=document.createComment('battle home '+id);node.before(home);battleHomes.set(node,home);}
+ dest.append(node);
+}
+function restoreBattleNode(id:string){
+ const node=$('#'+id),home=battleHomes.get(node);if(home){home.replaceWith(node);battleHomes.delete(node);}
+}
+function restoreBattleSetup(){
+ for(const id of ['disciplineLab','disciplineBranch','practiceLab','fighterA','fighterB','styleInfo'])restoreBattleNode(id);
+ $('#battleSetupFields').hidden=true;$('#battleSetupFields').replaceChildren();$('#battleSetupBack').hidden=true;$('#battleChangeBuild').hidden=true;$('#start').hidden=false;$('#reset').hidden=false;
+}
+function closeBattleMenu(){
+ restoreBattleSetup();
+ for(const id of ['start','reset'])restoreBattleNode(id);
+ $('#havocBattleMenu').hidden=true;$('#havocCombatDeck').inert=false;root.removeAttribute('data-havoc-menu');
+}
 function setHavocScreen(enabled:boolean){
  root.toggleAttribute('data-havoc-screen',enabled);
- if(enabled)readBattleAspect();else battleAspect=0;
+ if(enabled){
+  root.dataset.battleMode=advancedPowers()?'advanced':'standard';
+  $('#battleName').textContent=battleModeName();
+  $('#battleSub').textContent=mode==='solo'&&!havocSolo()||mode==='local'?'RICH BIZNESS · PIXEL ARENA':'RICH BIZNESS · UNRANKED';
+  $('#battleMenuLabel').textContent=battleModeName();
+  moveBattleNode('samuraiGuideOpen',$('#battleTools'));
+  readBattleAspect();
+ }else{
+  battleAspect=0;havocPaused=false;closeBattleMenu();restoreBattleNode('samuraiGuideOpen');delete root.dataset.battleMode;
+ }
  $('#havocBattleHead').hidden=!enabled;
- if(!enabled){havocPaused=false;$('#havocBattleMenu').hidden=true;$('#havocCombatDeck').inert=false;root.removeAttribute('data-havoc-menu');}
+ $('#battleHint').hidden=!enabled;
 }
-function showBattleMenu(result?:'win'|'loss'){
- const panel=$('#havocBattleMenu');
- root.setAttribute('data-havoc-menu',result?'result':'pause');
- $('#havocBattleTitle').textContent=result?(result==='win'?'Victory':'Defeat'):'Battle paused';
- $('#havocBattleNote').textContent=result?'Round complete. No XP or ranked score awarded.':'Your fight, cooldowns and timer are frozen.';
- $('#havocResume').hidden=!!result;
+function updateBattleHint(){
+ if(!cockpitMode()||!root.hasAttribute('data-havoc-screen'))return;
+ const text=techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
+  arcaneReady(fighters[0])?'LINK NOW · '+$('#powerCastLabel').textContent:
+  mode==='training'?'Pause → powers, skill tree, practice settings':
+  discipline!=='none'&&advancedPowers()?'Jump → Dash · Low Strike → lit Technique':
+  'Move with joystick · Low Strike → High Kick';
+ if($('#battleHint').textContent!==text)$('#battleHint').textContent=text;
+}
+function showBattleMenu(result?:'win'|'loss',intermission=false){
+ closeBattleMenu();
+ const panel=$('#havocBattleMenu'),kind=intermission?'round':result?'result':'pause';
+ root.setAttribute('data-havoc-menu',kind);
+ $('#havocBattleTitle').textContent=intermission?'Round complete':result?(seriesMode()&&duelSeries.result==='draw'?'Draw':result==='win'?'Victory':'Defeat'):'Battle paused';
+ $('#havocBattleNote').textContent=intermission?'Health and Aura refill. Your build stays equipped.':result?$('#log').textContent:'Your fight, cooldowns and timer are frozen.';
+ $('#havocResume').hidden=!!result||intermission;
  $('#havocRematch').textContent=result?'Fight again':'Restart fight';
+ $('#havocRematch').hidden=!havocSolo();
+ if(!havocSolo()||intermission){
+  const card=panel.querySelector<HTMLElement>('.rs-battle-menu-card')!;
+  if(result||intermission){moveBattleNode('start',card);$('#start').classList.add('primary');}
+  moveBattleNode('reset',card);
+ }
+ $('#battleSetup').hidden=!(advancedPowers()||!active)||intermission;
+ $('#battleSetup').textContent=!active?'Change fighter / powers':'Powers & controls';
  $('#havocCombatDeck').inert=true;panel.hidden=false;
- (result?$('#havocRematch'):$('#havocResume')).focus({preventScroll:true});
+ (intermission||result&&!havocSolo()?$('#start'):result?$('#havocRematch'):$('#havocResume')).focus({preventScroll:true});
+}
+function openBattleSetup(){
+ const menu=$('#havocBattleMenu');if(menu.hidden)return;
+ const dest=$('#battleSetupFields');dest.hidden=false;$('#battleSetupBack').hidden=false;$('#battleSetup').hidden=true;$('#battleChangeBuild').hidden=!(active&&(havocSolo()||ascendant()));
+ if(!active||mode==='training'){
+  const label=document.createElement('p');label.textContent=active?'New fighter selections take effect when you restart.':'Choose your fighters and powers before the next battle.';dest.prepend(label);
+  for(const [id,name] of [['fighterA','Player one'],['fighterB','Rival']] as const){const field=document.createElement('label');field.htmlFor=id;field.textContent=name;dest.append(field);moveBattleNode(id,dest);}moveBattleNode('styleInfo',dest);
+ }
+ if(canDiscipline()){moveBattleNode('disciplineLab',dest);moveBattleNode('disciplineBranch',dest);$<HTMLDetailsElement>('#disciplineBranch').open=true;}
+ if(mode==='training')moveBattleNode('practiceLab',dest);
+ $('#havocResume').hidden=true;$('#havocRematch').hidden=true;$('#start').hidden=true;$('#reset').hidden=true;
+ dest.scrollTop=0;
+}
+function backBattleSetup(){
+ const wasResult=root.dataset.havocMenu==='result';
+ restoreBattleSetup();$('#battleSetupFields').replaceChildren();
+ $('#start').hidden=false;$('#reset').hidden=false;
+ if(wasResult){$('#havocRematch').hidden=!havocSolo();}else{$('#havocResume').hidden=false;$('#havocRematch').hidden=!havocSolo();}
+ $('#battleSetup').hidden=false;
 }
 function pauseHavoc(){
- if(!active||!havocSolo()||havocPaused)return;
+ if(!active||!cockpitMode()||havocPaused||roundBreak)return;
  havocPaused=true;clearInterval(clock);lifecycle.clearFrame();last=0;
  held.clear();pads[0]=pads[1]=null;releaseStick();fightAudio.silence();
  showBattleMenu();
 }
 function resumeHavoc(){
- if(!active||!havocPaused||!havocSolo())return;
- havocPaused=false;$('#havocBattleMenu').hidden=true;$('#havocCombatDeck').inert=false;root.removeAttribute('data-havoc-menu');
+ if(!active||!havocPaused||!cockpitMode())return;
+ havocPaused=false;closeBattleMenu();
  last=0;held.clear();pads[0]=pads[1]=null;releaseStick();
  $('#havocPause').focus({preventScroll:true});armFightClock();lifecycle.frame(frame);
 }
-function leaveHavoc(){
- if(!havocSolo()||!root.hasAttribute('data-havoc-screen'))return;
- active=false;havocPaused=false;clearInterval(clock);lifecycle.clearFrame();impactHold=0;
+function stopOfflineBattle(){
+ active=false;havocPaused=false;roundBreak=false;clearInterval(clock);lifecycle.clearFrame();impactHold=0;
  held.clear();pads[0]=pads[1]=null;releaseStick();rivalPlan=null;adaptGuard=null;slipUntil=nextSlip=0;
  for(const f of fighters){f.pending=null;f.queue=null;f.chainUntil=0;f.chainFrom=null;f.slideUntil=0;}
- resetDiscipline();setHavocScreen(false);root.dataset.gameplayActive='false';
+ pendingRelic=0;relicFrameAsleep=false;nextWaveAt=0;updateRelics();chooseBoss(null);clearEclipse();
+ resetDiscipline();root.dataset.gameplayActive='false';
  $<HTMLButtonElement>('#start').disabled=false;$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;
- $('#start').textContent='Start fight';cue('Ready for Havoc');$('#log').textContent='Build preserved. No score or XP recorded.';
- updateDiscipline();roundRead();frameDraw();$('#quickHavoc').focus({preventScroll:true});
+ $<HTMLSelectElement>('#bossDrill').disabled=false;
+ $('#start').textContent='Start fight';cue('Ready for the dojo');$('#log').textContent='Build preserved. No score or XP recorded for an abandoned fight.';
+ updateDiscipline();roundRead();frameDraw();
+}
+function leaveHavoc(){
+ if(!cockpitMode()||!root.hasAttribute('data-havoc-screen'))return;
+ stopOfflineBattle();setHavocScreen(false);$('#start').focus({preventScroll:true});
+}
+function changeBattleBuild(){
+ if(!active||!havocPaused||!(havocSolo()||ascendant()))return;
+ stopOfflineBattle();$('#start').textContent='Fight again';showBattleMenu('loss');
+ $('#havocBattleTitle').textContent='Choose your next build';$('#havocBattleNote').textContent='Previous match ended without recording a result.';
+ openBattleSetup();
 }
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
- havocPaused=false;$('#havocBattleMenu').hidden=true;$('#havocCombatDeck').inert=false;root.removeAttribute('data-havoc-menu');
+ havocPaused=false;closeBattleMenu();
  roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;havocGates=freshHavocGates();
  adaptMemory=freshRivalMemory();adaptGuard=null;slipUntil=nextSlip=0;
  matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:havocSolo()?HAVOC_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
  fighters=[body(havocSolo()?156:120,1,a),body(havocSolo()?228:264,-1,b)];if(!fixedRoster)paintFighterNames(a,b);held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
  if(mode==='rush'){if(rushStarted)resetRushBuild();rushStarted=true;rush=freshRush();rushHudAt=0;energy1=60;waveSeed=0;}else if(ascendant())energy1=ASCENDANT_START_AURA;else if(havocSolo())energy1=60;else affinity=freshAffinity();
  resetDiscipline();updateDiscipline();
  relicRun=freshRelics();pendingRelic=0;relicFrameAsleep=false;updateRelics();
- root.dataset.gameplayActive='true';setHavocScreen(havocSolo());$('#start').textContent='Fight in progress';
+ root.dataset.gameplayActive='true';setHavocScreen(cockpitMode());$('#start').textContent='Fight in progress';
  $<HTMLButtonElement>('#start').disabled=true;$<HTMLSelectElement>('#mode').disabled=true;$<HTMLSelectElement>('#difficulty').disabled=true;
  armFightClock();paintSeries();
  if(waveMode()){loadWave(true);$('#log').textContent=mode==='rush'?'Clear all three bosses. Between-fight choices do not run the clock.':'Win a wave to recover some health. Every fifth rival is a boss.';}
@@ -1826,13 +1910,13 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Land Low Strike, then tap the lit Technique button to link. Follow the on-screen kick or air prompts. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':seriesMode()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Land Low Strike, then tap the lit Technique button to link. Follow the on-screen kick or air prompts. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss',tied=false){
  if(!active||roundBreak)return;
  impactHold=0;
- if(ascendant()){
+ if(seriesMode()){
   duelSeries=scoreAscendantRound(duelSeries,tied?'draw':result);paintSeries();
   if(!duelSeries.result){
    roundBreak=true;clearInterval(clock);lifecycle.clearFrame();clearEclipse();roundRead();resetDiscipline();
@@ -1841,7 +1925,7 @@ async function finish(result:'win'|'loss',tied=false){
    const button=$<HTMLButtonElement>('#start');button.disabled=false;button.textContent='Next round';
    cue('Round '+duelSeries.round+(tied?' tied':result==='win'?' won':' lost'));
    $('#log').textContent='Tap Next round when you’re ready. Health and Aura refill; your skill build stays.';
-   frameDraw();return;
+   frameDraw();showBattleMenu(undefined,true);return;
   }
   if(duelSeries.result!=='draw')result=duelSeries.result;
  }
@@ -1854,27 +1938,28 @@ async function finish(result:'win'|'loss',tied=false){
  $('#log').textContent='Duel complete · '+points.toLocaleString()+' points.';
  if(mode==='match'){matchFinished=true;pixelText('Unranked match finished.');pixelControls();if(pixel)lifecycle.frame(frame);return;}
  if(havocSolo()){
-  $('#log').textContent='Havoc Arena complete · no score saved or XP awarded.';showBattleMenu(result);return;
+  $('#log').textContent='Havoc series '+duelSeries.player+'–'+duelSeries.rival+' · no score saved or XP awarded.';showBattleMenu(result);return;
  }
- if(mode==='training'){$('#log').textContent='Practice complete · no score saved or XP awarded.';return;}
+ if(mode==='training'){$('#log').textContent='Practice complete · no score saved or XP awarded.';showBattleMenu(result);return;}
  if(ascendant()){
   cue(duelSeries.result==='draw'?'Ascendant Duel drawn':result==='win'?'Ascendant Duel won':'Ascendant Duel lost');
-  $('#log').textContent='Match: '+duelSeries.player+'–'+duelSeries.rival+'. Your build stays selected for a rematch. No score or XP awarded.';return;
+  $('#log').textContent='Match: '+duelSeries.player+'–'+duelSeries.rival+'. Your build stays selected for a rematch. No score or XP awarded.';showBattleMenu(result);return;
  }
  if(mode==='rush'){
   const best=bestRush(rush,readNumber(RUSH_BEST));
   if(result==='win'&&best!==null){try{localStorage.setItem(RUSH_BEST,String(best));}catch{}}
   cue(result==='win'?'Boss Rush complete':'Boss Rush ended');
   $('#log').textContent=result==='win'?'All three bosses cleared. Fastest clear stays on this device.':'Only a full three-boss clear can set a best time.';
-  paintRush(result);return;
+  paintRush(result);showBattleMenu(result);return;
  }
  if(mode==='chaos'){
   const best=Math.max(wave,readNumber(CHAOS_BEST));try{localStorage.setItem(CHAOS_BEST,String(best));}catch{}
-  cue('Chaos Run · Wave '+wave);$('#log').textContent='Best here: wave '+best+'. No ranked points or XP.';recordLine();return;
+  cue('Chaos Run · Wave '+wave);$('#log').textContent='Best here: wave '+best+'. No ranked points or XP.';recordLine();showBattleMenu(result);return;
  }
  const best=Math.max(points,readNumber('rb-rich-samurai-best'));
  try{localStorage.setItem('rb-rich-samurai-best',String(best));}catch{}
  if(!user)$('#best').textContent=best.toLocaleString();
+ if(cockpitMode())showBattleMenu(result);
  const epoch=matchEpoch;const status=await cloudGame.complete(points,mode,result,{p1,p2,score,combo,bestCombo,round});
  if(!disposed&&epoch===matchEpoch){
   $('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';
@@ -1931,7 +2016,7 @@ $('#reset').onclick=()=>{
 };
 $('#havocPause').onclick=pauseHavoc;$('#havocResume').onclick=resumeHavoc;
 $('#havocRematch').onclick=()=>{if(root.hasAttribute('data-havoc-screen'))$('#reset').click();};
-$('#havocExit').onclick=leaveHavoc;
+$('#havocExit').onclick=leaveHavoc;$('#battleSetup').onclick=openBattleSetup;$('#battleSetupBack').onclick=backBattleSetup;$('#battleChangeBuild').onclick=changeBattleBuild;
 $('#create').onclick=()=>void createRoom();
 $('#join').onclick=()=>void joinRoom();
 const joystick=$('#stick');
@@ -1960,7 +2045,7 @@ function drive(e:PointerEvent){
  }
 }
 joystick.addEventListener('pointerdown',e=>{
- if(!active||roundBreak||mode==='online'||stickId!==null||e.button!==0)return;
+ if(havocPaused||!active||roundBreak||mode==='online'||stickId!==null||e.button!==0)return;
  const oldTap=lastEdgeTap;lastEdgeTap=null;
  stickId=e.pointerId;joystick.setPointerCapture(e.pointerId);drive(e);
  if(e.pointerType!=='touch'||!isArcadeCombat()||bladeBind||nextWaveAt||stickIntent!=='move'||Math.abs(stickX)<.78)return;
@@ -2013,14 +2098,14 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
   $<HTMLSelectElement>('#discipline').value='fire';
  }
  updateDiscipline();
- if(havocSolo())$('#modeHint').textContent='Faster rival, air dash, and enough Aura for an opening power. Unranked.';
+ if(havocSolo())$('#modeHint').textContent='Best of three · 150 seconds per round · faster rival, air dash, and opening Aura. Unranked.';
  else if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
  else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
 };
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',t:'throw',y:'ultimate',b:'awaken',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
- if(e.key==='Escape'&&havocSolo()&&active){e.preventDefault();if(havocPaused)resumeHavoc();else pauseHavoc();return;}
+ if(e.key==='Escape'&&cockpitMode()&&active&&!guide.open&&!roundBreak){e.preventDefault();if(havocPaused)resumeHavoc();else pauseHavoc();return;}
  if(havocPaused||!active||guide.open||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
  if(e.target instanceof HTMLElement&&(e.target.closest('input,select,textarea,[contenteditable]')||e.key===' '&&e.target.closest('button')))return;
  const key=e.key.toLowerCase();
@@ -2030,7 +2115,7 @@ addEventListener('keydown',e=>{
 },{signal});
 addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),{signal});
 const loseFocus=()=>{last=0;held.clear();pads[0]=pads[1]=null;const f=fighters[0];if(f.pending)delete f.pending.buffered;f.queue=null;paintBufferedStrike(f);releaseStick();};
-addEventListener('blur',loseFocus,{signal});document.addEventListener('visibilitychange',()=>{loseFocus();if(document.hidden&&havocSolo())pauseHavoc();},{signal});
+addEventListener('blur',loseFocus,{signal});document.addEventListener('visibilitychange',()=>{loseFocus();if(document.hidden&&cockpitMode())pauseHavoc();},{signal});
 for(const id of ['fighterA','fighterB'])$<HTMLSelectElement>('#'+id).onchange=updateNames;
 $<HTMLSelectElement>('#editFighter').onchange=editing;
 $('#saveFighter').onclick=()=>{
@@ -2091,12 +2176,14 @@ const guide=$<HTMLDialogElement>('#samuraiGuide');
 const guideNotice=$('#samuraiGuideNotice');
 const guideActions=root.querySelectorAll<HTMLButtonElement>('[data-guide-school],[data-guide-mode],[data-guide-drill]');
 function guideLocked(){return active||$<HTMLSelectElement>('#mode').disabled;}
+let guideOwnPause=false;
 $('#samuraiGuideOpen').onclick=()=>{
  const locked=guideLocked();guideNotice.hidden=!locked;
  guideActions.forEach(b=>{b.disabled=locked;});
- if(!guide.open){held.clear();pads[0]=pads[1]=null;releaseStick();guide.showModal();guide.scrollTop=0;}
+ if(!guide.open){guideOwnPause=active&&cockpitMode()&&!havocPaused&&!roundBreak;if(guideOwnPause)pauseHavoc();held.clear();pads[0]=pads[1]=null;releaseStick();guide.showModal();guide.scrollTop=0;}
 };
 $('#samuraiGuideClose').onclick=()=>guide.close();
+guide.addEventListener('close',()=>{if(guideOwnPause){guideOwnPause=false;resumeHavoc();}},{signal});
 function guideSet(select:HTMLSelectElement,value:string){
  if(select.value===value)return;
  select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));

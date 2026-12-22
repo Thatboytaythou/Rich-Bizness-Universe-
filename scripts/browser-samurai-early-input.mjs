@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 export async function testSamuraiEarlyInput(ctx,origin){
  const p=await ctx.newPage();
@@ -20,7 +21,7 @@ export async function testSamuraiEarlyInput(ctx,origin){
    assert.equal(await fn(),expected);
   }
   async function prep(stance,target){
-   await p.locator('#accuracyPose').selectOption(stance);
+   await selectBattleSetting(p,'#accuracyPose',stance);
    await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector('#reset').click();});
    await step(48);await p.keyboard.down('d');
    for(let i=0;i<100&&(await gap())>target;i++)await step(16);

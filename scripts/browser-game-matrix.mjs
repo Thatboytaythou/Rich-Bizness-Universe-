@@ -1,3 +1,4 @@
+import {testSamuraiUnified} from './browser-samurai-unified.mjs';
 import {testSamuraiHavoc} from './browser-samurai-havoc.mjs';
 import {testSamuraiFighterStyles} from './browser-samurai-fighter-styles.mjs';
 import {testSamuraiCrosswindChase} from './browser-samurai-crosswind-chase.mjs';
@@ -371,7 +372,7 @@ try{
        await arcade.goto(origin+'/rich-samurais-son-ninja.html');
        await arcade.setViewportSize({width:320,height:568});
        await arcade.locator('#stick').waitFor();
-       assert.equal(await arcade.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]')].every(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;})),true,'All face buttons must fit on a compact phone');
+       assert.equal(await arcade.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden])')].every(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;})),true,'All face buttons must fit on a compact phone');
        await arcade.locator('#mode').selectOption('local');
        await arcade.evaluate(()=>{window.scrollTo(0,0);document.activeElement.blur();});
        await arcade.clock.install();
@@ -473,7 +474,7 @@ try{
        await arcade.evaluate(()=>document.querySelector('#reset').click());
        await arcade.clock.runFor(64);
        const art=()=>board.evaluate(el=>{
-        const pixels=el.getContext('2d').getImageData(91,94,68,56).data;
+        const pixels=el.getContext('2d').getImageData(91-Number(el.dataset.cameraLeft??0),94+Number(el.dataset.cameraTop??0),68,56).data;
         let hash=2166136261;
         for(let i=0;i<pixels.length;i++)hash=Math.imul(hash^pixels[i],16777619);
         return hash>>>0;
@@ -584,8 +585,8 @@ try{
         assert.equal(await powers.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),rankedBefore,'Power practice grants no ranked score');
        }
        await powers.setViewportSize({width:320,height:568});
-       await powers.evaluate(()=>{document.querySelector('#disciplineBranch').open=false;window.scrollTo({top:0,behavior:'instant'});});
-       assert.ok(await powers.locator('#start').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44;}),'Compact Training leaves Start and the fight controls in view');
+       await powers.locator('#havocPause').tap();
+       assert.ok(await powers.locator('#reset').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.height>=44;}),'Compact Training keeps Restart reachable from the pause menu');
        console.log('Samurai Elemental Disciplines PASS: eight touch casts, ten skills per school, and the four-hit Astral Pack.');
      }finally{await powers.close();}
      await testSamuraiBosses(ctx,origin);
@@ -616,6 +617,7 @@ try{
      await testSamuraiCrosswindChase(ctx,origin);
      await testSamuraiFighterStyles(ctx,origin);
      await testSamuraiHavoc(ctx,origin);
+     await testSamuraiUnified(ctx,origin);
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');

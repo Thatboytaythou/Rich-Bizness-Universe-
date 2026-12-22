@@ -1,3 +1,4 @@
+import {selectBattleSetting,tapBattleSetting,restartBattle} from './browser-samurai-battle-ui.mjs';
 import assert from 'node:assert/strict';
 
 export async function testSamuraiSeries(ctx,origin){
@@ -35,7 +36,7 @@ export async function testSamuraiSeries(ctx,origin){
   assert.equal(await ranked(),saved);
   await start.tap();assert.equal(await series.textContent(),'R1/3 · 0–0');
   await advance(120000);assert.equal(await start.textContent(),'Next round');
-  await p.locator('#reset').tap();assert.equal(await series.textContent(),'R1/3 · 0–0');assert.equal(await timer.textContent(),'120');
+  await restartBattle(p);assert.equal(await series.textContent(),'R1/3 · 0–0');assert.equal(await timer.textContent(),'120');
   console.log('Samurai Series PASS: two-minute clock, three timed rounds, safe intermission, preserved build, draw, rematch, reset and no score.');
  }finally{await p.close();}
 }
