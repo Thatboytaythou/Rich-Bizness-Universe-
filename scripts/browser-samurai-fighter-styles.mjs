@@ -3,6 +3,7 @@ export async function testSamuraiFighterStyles(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  await p.locator('#samuraiGuideOpen').waitFor({state:'attached'});
   await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideAccuracyDrill').tap();
   const cue=p.locator('#fightCue'),board=p.locator('#fightCanvas'),fighter=p.locator('#fighterA');
   const x=i=>board.getAttribute('data-p'+i+'-x').then(Number);
@@ -64,6 +65,37 @@ export async function testSamuraiFighterStyles(ctx,origin){
   await prep('style:iron');await earnAura();await stance('duck');await ironAttack();
   await until('Ducked the high attack',420);assert.equal(await hp(),79);assert.equal(await aura(),'12%','Ducking can waste the attacker’s Aura');
   assert.equal(await p.evaluate(()=>localStorage.getItem('rb-samurai-pixel-roster-v1')),null,'Presets do not modify saved fighters');
+  await p.clock.resume();await p.reload();
+  await p.locator('#quickHavoc').waitFor({state:'attached'});
+  await p.locator('#rosterCard summary').tap();
+  await p.locator('#fighterName').fill('Palm Test');
+  await p.locator('#fightForm').selectOption('bare hands');
+  await p.locator('#saveFighter').tap();
+  const hands=await p.locator('#editFighter').inputValue();assert.ok(hands);
+  await p.locator('#samuraiGuideOpen').tap();await p.locator('#guideAccuracyDrill').tap();
+  await p.clock.pauseAt(await p.evaluate(()=>Date.now()+500));
+  const pose=i=>board.getAttribute('data-p'+i+'-pose');
+  await prep(hands);await tap('quick');await tap('quick');
+  await until('Twin Palm · High Kick for Comet Heel',350);
+  assert.equal(await hp(),85,'Early second tap confirms only after the first strike lands');
+  assert.equal(await pose(1),'twin-palm');assert.equal(await caption('heavy'),'Comet Heel');
+  await tap('heavy');assert.equal(await hp(),85);
+  await until('Comet Heel · knockdown',380);
+  assert.equal(await hp(),70);assert.equal(await pose(2),'knockdown');
+  await prep(hands);await tap('quick');await until('High strike hit');
+  await tap('low-strike');await until('2-hit combo');
+  assert.equal(await caption('heavy'),'Spring Kick');
+  await tap('heavy');await until('Spring Kick · follow with High Strike',380);
+  assert.ok(Number(await board.getAttribute('data-p2-y'))>=5);
+  await tap('quick');await until('Air strike · High Kick: Skyfall / Low Kick: Crosswind');
+  await tap('low-kick');await until('Crosswind · 5 hits',400);
+  assert.equal(await hp(),60);
+  await prep(hands);await stance('duck');await tap('quick');await tap('quick');
+  await until('Ducked the high attack');await step(260);
+  assert.equal(await hp(),100);assert.notEqual(await caption('quick'),'Twin Palm');
+  await prep(hands);await stance('low');await tap('low-strike');
+  await until('Blocked · chip damage');assert.notEqual(await caption('heavy'),'Spring Kick');
+  console.log('Bare Hands PASS: buffered Twin Palm into Comet Heel, high-low mix into Spring Kick and Crosswind, duck and low guard shut off the routes.');
   console.log('Samurai style PASS: Flash Fist confirm and retreat, Iron Orbit guarded target, slow windup, no-Aura fallback, and duck.');
  }finally{await p.close();}
 }

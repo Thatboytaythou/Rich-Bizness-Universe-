@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -28,6 +28,12 @@ const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[
 const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
 const vaultDive:Rig=[[4,-14],[12,-25],[-7,-14],[-15,-11],[11,-12],[14,-6],[-4,-24],[-13,-28],[16,-20],[24,-12]];
 const clips:readonly Mark[]=[
+ ['twin-palm',guard,[[-3,-13],[-5,-27],[-9,-7],[-12,0],[8,-7],[12,0],[-12,-20],[-17,-25],[1,-24],[5,-26]],
+ [[5,-15],[11,-28],[-6,-7],[-10,0],[11,-7],[17,0],[13,-26],[25,-25],[17,-23],[32,-22]],162],
+ ['comet-heel',idle,[[-7,-15],[-10,-28],[-13,-8],[-18,0],[5,-20],[-2,-17],[-16,-22],[-23,-17],[-3,-20],[5,-22]],
+ [[0,-15],[-12,-27],[-7,-7],[-13,0],[22,-18],[38,-27],[-19,-20],[-28,-16],[-3,-23],[8,-26]],305],
+ ['spring-kick',crouch,[[-6,-9],[-8,-21],[-9,-5],[-15,0],[9,-12],[6,-3],[-12,-16],[-18,-18],[2,-15],[11,-19]],
+ [[3,-18],[-4,-33],[-10,-14],[-18,-9],[17,-28],[28,-45],[-9,-24],[-17,-26],[6,-23],[14,-26]],245],
  ['vault-cut',crouch,vaultDive,[[7,-11],[15,-20],[-4,-7],[-13,0],[13,-6],[18,0],[-2,-17],[-13,-19],[23,-19],[33,-22]],242],
  ['flash-cut',crouch,[[-6,-10],[-8,-22],[-12,-6],[-16,0],[8,-7],[5,-4],[-8,-21],[-15,-25],[4,-15],[9,-11]],
  [[-5,-11],[-9,-22],[-12,-6],[-16,0],[14,-9],[27,-9],[-15,-19],[-22,-15],[4,-20],[8,-24]],125],
@@ -70,7 +76,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
  }
 };
 export type ContactCue={at:number;kind:'high'|'low'|'air'|'guard'|'guard-low';power:number};
-const kicks=new Set(['flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
+const kicks=new Set(['comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
 export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;
  windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean;contact?:ContactCue|null;}
 type Track={pose:string;at:number;last:number;joints:number[]};
