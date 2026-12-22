@@ -26,6 +26,45 @@ export async function testSamuraiHavoc(ctx,origin){
    await step(48);
   }
   await start(true);
+  assert.ok(await p.locator('#app').evaluate(el=>el.hasAttribute('data-havoc-screen')),'Havoc is a dedicated battle screen');
+  assert.ok(await p.locator('.rs-side').isHidden(),'No loadout or scoreboard tabs during combat');
+  const cockpit=await p.evaluate(()=>{
+   const deck=document.querySelector('#havocCombatDeck'),arena=document.querySelector('#arena');
+   const list=[document.querySelector('#stick'),...deck.querySelectorAll('[data-action]:not([hidden])')];
+   return {rect:arena.getBoundingClientRect().toJSON(),viewport:{w:innerWidth,h:innerHeight},
+    stage:document.querySelector('.rs-stage').getBoundingClientRect().toJSON(),
+    controls:list.map(el=>{const b=el.getBoundingClientRect();return {name:el.id||el.dataset.action,...b.toJSON(),hit:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}})};
+  });
+  assert.equal(cockpit.controls.length,13,'Joystick and all twelve actions are visible together');
+  for(const c of cockpit.controls){
+   assert.ok(c.width>=44&&c.height>=44&&c.left>=0&&c.top>=0&&c.right<=cockpit.viewport.w&&c.bottom<=cockpit.viewport.h&&c.hit,'Reachable '+c.name+' '+JSON.stringify(c));
+  }
+  for(let i=0;i<cockpit.controls.length;i++)for(let j=0;j<i;j++){
+   const a=cockpit.controls[i],b=cockpit.controls[j];
+   assert.ok(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom,'Controls must not overlap: '+a.name+' / '+b.name);
+  }
+  assert.ok(cockpit.stage.height>=125,'Arena remains visible above controls');
+  const cameraFits=async()=>{
+   const left=await n('camera-left'),width=await n('camera-width'),a=await n('p1-x'),b=await n('p2-x');
+   assert.ok(width>=176&&width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width,'Adaptive camera keeps both fighters in frame');
+  };
+  await cameraFits();
+  if(p.viewportSize().width>=380)assert.ok(await n('camera-width')<384,'Portrait camera closes in during close combat');
+
+  const oldTime=await p.locator('#timer').textContent(),oldX=await n('p1-x');
+  await p.locator('#havocPause').tap();assert.ok(await p.locator('#havocBattleMenu').isVisible());
+  await step(2200);assert.equal(await p.locator('#timer').textContent(),oldTime,'Pause freezes round clock');assert.equal(await n('p1-x'),oldX,'Pause freezes physics');assert.equal(await hp(),100);
+  await p.locator('#havocResume').tap();assert.ok(await p.locator('#havocBattleMenu').isHidden());
+  await start();
+  const moveBox=await p.locator('#stick').boundingBox(),hitBox=await button('quick').boundingBox();
+  const thumb={x:moveBox.x+moveBox.width*.88,y:moveBox.y+moveBox.height*.5,id:1};
+  const hitThumb={x:hitBox.x+hitBox.width*.5,y:hitBox.y+hitBox.height*.5,id:2};
+  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
+  await until(async()=>await gap()<=22,'Steer on the new thumb deck',380);
+  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,hitThumb]});
+  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await until(async()=>await hp()===93,'Two thumbs can move and attack in one gesture');
+  await cameraFits();await start();
   assert.equal(await p.locator('#difficulty').inputValue(),'5');
   assert.match(await p.locator('#mapTitle').textContent(),/HAVOC/);
   assert.equal(await aura(),'60%');
@@ -55,6 +94,7 @@ export async function testSamuraiHavoc(ctx,origin){
   assert.equal(await rightGate(),2);
   await p.keyboard.down('a');
   await until(async()=>await n('p1-x')===72,'Intact gate blocks movement',850);
+  await cameraFits();
   await step(48);
   assert.equal(await n('p1-x'),72);
   await tap('heavy');
@@ -361,6 +401,12 @@ export async function testSamuraiHavoc(ctx,origin){
   console.log('Havoc distinctive styles PASS: Flash retreat and return, Iron guard breaker to slam, Comet aerial rise and crash.');
 
   console.log('Havoc techniques PASS: all eight touch casts fit, spend Aura once, and leave the signature cooldown alone.');
+  await start();await p.locator('#havocPause').tap();await p.locator('#havocExit').tap();
+  assert.ok(await p.locator('.rs-side').isVisible(),'Exit returns to the original dojo and loadout');
+  assert.ok(await p.locator('#mode').isEnabled());assert.ok(await p.locator('#quickHavoc').isVisible());
+  assert.ok(await button('ultimate').isHidden());assert.ok(await p.locator('#havocBattleMenu').isHidden());
+  await start(true);assert.ok(await p.locator('#havocBattleHead').isVisible(),'Reenter reuses the same battle screen');
+  console.log('Havoc cockpit PASS: all controls visible, hit testable, nonoverlapping; Pause, Resume and Exit work.');
   await p.reload();
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());

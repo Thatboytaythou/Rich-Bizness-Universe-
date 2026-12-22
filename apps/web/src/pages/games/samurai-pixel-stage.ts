@@ -90,12 +90,37 @@ export function pixelStage(canvas:HTMLCanvasElement){
   ghost.draw(stampView,side,0,false);
   ghost.x=f.x;ghost.y=f.y;ghost.t=t;trail.push(ghost);
  }
- let last=0,lastEpoch=-1;
- return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0,gates:HavocGates|null=null,awakening:Discipline|null=null)=>{
+ let last=0,lastEpoch=-1,viewWidth=ARENA_W;
+ // A portrait camera zooms in on the actual world, not on a stretched sprite.
+ // Discrete zoom steps and hysteresis avoid reallocating the canvas on every hit.
+ function battleCamera(fighters:readonly View[],aspect:number,epoch:number){
+  if(!aspect||aspect<.66||!fighters[0]||!fighters[1]){viewWidth=ARENA_W;return {w:ARENA_W,h:ARENA_H,left:0,top:0};}
+  const a=fighters[0],b=fighters[1],gap=Math.abs(a.x-b.x),need=Math.min(ARENA_W,Math.max(176,Math.ceil(ARENA_H/aspect),gap+82));
+  const sizes=[176,208,240,256,288,320,352,384] as const;
+  if(epoch!==lastEpoch||need>viewWidth||need<viewWidth-35)viewWidth=sizes.find(w=>w>=need)??ARENA_W;
+  const h=Math.max(ARENA_H,Math.min(480,Math.round(viewWidth*aspect)));
+  const mid=(a.x+b.x)/2,left=Math.max(0,Math.min(ARENA_W-viewWidth,Math.round(mid-viewWidth/2)));
+  return {w:viewWidth,h,left,top:Math.round((h-ARENA_H)*.55)};
+ }
+
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0,gates:HavocGates|null=null,awakening:Discipline|null=null,battleAspect=0)=>{
+  const camera=battleCamera(fighters,battleAspect,epoch);
+  if(canvas.width!==camera.w)canvas.width=camera.w;if(canvas.height!==camera.h)canvas.height=camera.h;
+  c.imageSmoothingEnabled=false;
+  if(battleAspect){canvas.dataset.cameraLeft=String(camera.left);canvas.dataset.cameraWidth=String(camera.w);}else{delete canvas.dataset.cameraLeft;delete canvas.dataset.cameraWidth;}
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;
   c.save();
+  if(camera.top||camera.w!==ARENA_W){
+   // Extend the art's real top/bottom rows to fill the portrait world. The
+   // camera still uses the same world physics, floor and fighter positions.
+   const layer=scene(map),width=layer.width;
+   if(camera.top)c.drawImage(layer,0,0,width,1,-camera.left-SCENE_PAD,0,width,camera.top+1);
+   const lower=camera.h-camera.top-ARENA_H;
+   if(lower>0)c.drawImage(layer,0,layer.height-1,width,1,-camera.left-SCENE_PAD,camera.top+ARENA_H-1,width,lower+2);
+   c.translate(-camera.left,camera.top);
+  }
   const [tx,ty]=impactCamera(effects,t,!motion);
   if(tx||ty)c.translate(tx,ty);
   // Padded cached art covers every camera offset in one opaque blit.
