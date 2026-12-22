@@ -68,6 +68,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
+ <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher or a linked power. Faster movement and rival reads only apply here.</p>
  <p><strong>Vault Strike:</strong> In Boss Solo, miss a neutral High Strike just outside reach. Jump when the rival steps in for the sweep, then tap High Strike when it reads Vault Strike. On a clean landing, Low Kick chases into Rift Sweep, or High Kick launches with Rift Lift. Follow the launch with High Strike.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Crosswind Chase:</strong> After a clean Crosswind, hold toward the rival and tap Dash while it glows. Tap High Strike during the burst for Chase Strike. The chase uses your normal dash cooldown. Leave it alone if you wanted the space.</p>
@@ -102,12 +103,12 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 </div>
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden>Dash <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
-<div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button></div>
+<div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button><button id="quickHavoc" class="rs-btn rs-havoc">Play Havoc Arena</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
-<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option></select>
+<section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option><option value="5">Havoc Arena · Unranked</option></select>
 <details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
@@ -156,6 +157,8 @@ const moves={
 } as const;
 const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
+const HAVOC_DIFFICULTY=5;
+const havocSolo=()=>mode==='solo'&&difficulty===HAVOC_DIFFICULTY;
 let duelSeries=freshAscendantSeries(),roundBreak=false;
 function paintSeries(){
  const board=$('#seriesScore');
@@ -173,7 +176,7 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
 type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;stepSweep?:boolean;variant:'normal'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
-type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact']};
+type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0,impactHold=0;
@@ -186,7 +189,7 @@ const clashDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value
 const bladeMode=()=>ascendant()||clashDrill();
 const comboDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='combo';
 const accuracyDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='accuracy';
-const skyfallMode=()=>ascendant()||comboDrill()||accuracyDrill();
+const skyfallMode=()=>havocSolo()||ascendant()||comboDrill()||accuracyDrill();
 const arcaneMode=skyfallMode;
 const signatureMode=()=>mode==='solo'||skyfallMode();
 const IRON_BREAK_COST=30;
@@ -218,7 +221,7 @@ const perfectGuardMode=()=>mode==='solo'||ascendant()||guardDrill()||clashDrill(
 let rivalDiveAt=0;
 let rivalPlan:{move:Move|'dive';at:number;intent?:MasterIntent;since?:number;stepSweep?:boolean}|null=null;
 let playerWhiffUntil=0,rivalLaunchUntil=0,rivalSweepReady=0,vaultUntil=0,auraBreakUsed=false;
-const masterRival=()=>ascendant()||mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
+const masterRival=()=>havocSolo()||ascendant()||mode==='solo'&&difficulty===MASTER_RIVAL_DIFFICULTY;
 const BLADE_SYNC=84,BLADE_READY=150,BLADE_END=490;
 let bladeBind:{ready:number;expires:number;shown:boolean}|null=null;
 function beginBladeBind(a:Body,b:Body){
@@ -432,7 +435,7 @@ function chooseRelic(kind:Relic){
 let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
 type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean};
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
-const canDiscipline=()=>mode==='training'||ascendant()||waveMode();
+const canDiscipline=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
 const buildPrep=()=>rushPrep()||ascendant()&&!active;
 function resetAscendantBuild(){affinity=freshAffinity();affinity.points=ASCENDANT_SKILL_POINTS;selectedSkill=0;}
 const powerMeter=$('#powerMeter');
@@ -868,7 +871,7 @@ function frameDraw(){
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
  }
- draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:0,disciplineFx,arcade&&mode!=='match',matchEpoch);
+ draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade&&mode!=='match',matchEpoch);
  const values={impactHeld:String(impactHold>0),p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }
@@ -969,9 +972,16 @@ function command(side:0|1,kind:string){
  f.queue=null;
  if(kind==='guard'){f.guard=tick+GUARD_HOLD_MS;f.guardLow=crouching(side);f.busy=tick+325;f.pose=f.guardLow?'guard-low':'guard';cue(f.guardLow?'Low guard':'High guard');return;}
  if(kind==='dash'){
+  if(side===0&&havocSolo()&&f.y>=1){
+   if(f.airDashed||f.airUntil>tick){cue('Air Dash resets when you land');return;}
+   const axis=localAxis(),dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
+   f.airDashed=true;f.guard=0;f.pose='dash';f.busy=tick+136;
+   f.slide=dir*(tuning.dash+9)/.12;f.slideUntil=tick+120;f.dashCurve=true;
+   fightAudio.play('dash');cue('Air Dash');return;
+  }
   if(f.dash>tick||f.y>0)return;
-  const distance=tuning.dash+(mode==='training'&&side===0&&perk==='burst'?18:0);
-  f.dash=tick+(waveMode()&&side===0?dashDelay:670);f.busy=tick+125;f.pose='dash';
+  const distance=tuning.dash+(havocSolo()&&side===0?6:0)+(mode==='training'&&side===0&&perk==='burst'?18:0);
+  f.dash=tick+(waveMode()&&side===0?dashDelay:havocSolo()&&side===0?520:670);f.busy=tick+125;f.pose='dash';
   if(isArcadeCombat()){
    const axis=side===0?localAxis():Number(held.has('arrowright'))-Number(held.has('arrowleft'))+(pads[1]?.x??0);
    const dir=Math.abs(axis)>.28?Math.sign(axis):f.face;
@@ -1207,6 +1217,7 @@ function resolve(side:0|1){
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
 function moveBody(f:Body,dir:number,down:boolean,dt:number,pace=1){
+ if(f.airDashed&&f.y===0&&f.vy===0)f.airDashed=false;
  f.crouch=down&&f.y===0&&f.airUntil<=tick;
  if(f.stun>tick){if(f.pose!=='knockdown')f.pose='hit';}
  else if(f.busy<=tick){f.pose=f.airUntil>tick?'flight':f.y>0?'jump':f.crouch?'crouch':dir?'walk':'idle';f.x=clamp(f.x+dir*styles[f.profile.style].speed*pace*dt/1000*(f.crouch?.38:1),16,ARENA_W-16);}
@@ -1242,7 +1253,7 @@ function soloRival(gap:number,a:Body,b:Body){
    }
    if(stepSweep){roundRead('Sweep · jump or low guard','low');rivalReadUntil=tick+moves['low-kick'].wind+32;}else roundRead();
    command(1,move);if(stepSweep&&b.pending)b.pending.stepSweep=true;
-   nextAI=tick+(masterRival()?masterRecovery(p2<=48):Math.max(670,1160-difficulty*115));
+   nextAI=tick+(masterRival()?masterRecovery(p2<=48)-(havocSolo()?110:0):Math.max(670,1160-difficulty*115));
   }
   return 0;
  }
@@ -1306,8 +1317,8 @@ function simulate(dt:number){
   else if(b.airUntil>tick||b.stun<=tick||b.y===0&&b.vy<=0){b.airUntil=0;b.y=0;b.vy=0;}
   b.guard=dummy==='high'||dummy==='low'?tick+32:0;b.guardLow=dummy==='low';
  }
- moveBody(a,dir,crouching(0),dt,waveMode()?paceBoost:1);
- moveBody(b,rivalDir,dummy==='duck'||dummy==='low'||(mode==='local'||mode==='match')&&crouching(1),dt);
+ moveBody(a,dir,crouching(0),dt,waveMode()?paceBoost:havocSolo()?1.17:1);
+ moveBody(b,rivalDir,dummy==='duck'||dummy==='low'||(mode==='local'||mode==='match')&&crouching(1),dt,havocSolo()?1.12:1);
  // The impact tell follows the descending body, never a timer detached from contact.
  if(b.pending?.variant==='falling-fang'&&b.y>0&&b.y<=17&&$('#roundRead').dataset.read==='master-dive'){
   roundRead('Impact · Guard now','master-impact');fightAudio.play('dive-impact');
@@ -1395,12 +1406,12 @@ function beginNextAscendantRound(){
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
  roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;
- matchEpoch++;guard1=guard2=false;if(mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
- p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
+ matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
+ p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
- fighters=[body(120,1,a),body(264,-1,b)];if(!fixedRoster)paintFighterNames(a,b);held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
- if(mode==='rush'){if(rushStarted)resetRushBuild();rushStarted=true;rush=freshRush();rushHudAt=0;energy1=60;waveSeed=0;}else if(ascendant())energy1=ASCENDANT_START_AURA;else affinity=freshAffinity();
+ fighters=[body(havocSolo()?156:120,1,a),body(havocSolo()?228:264,-1,b)];if(!fixedRoster)paintFighterNames(a,b);held.clear();pads[0]=pads[1]=null;releaseStick();active=true;
+ if(mode==='rush'){if(rushStarted)resetRushBuild();rushStarted=true;rush=freshRush();rushHudAt=0;energy1=60;waveSeed=0;}else if(ascendant())energy1=ASCENDANT_START_AURA;else{affinity=freshAffinity();if(havocSolo())energy1=60;}
  resetDiscipline();updateDiscipline();
  relicRun=freshRelics();pendingRelic=0;relicFrameAsleep=false;updateRelics();
  root.dataset.gameplayActive='true';$('#start').textContent='Fight in progress';
@@ -1411,7 +1422,7 @@ function start(){
   const drill=mode==='training'?$<HTMLSelectElement>('#bossDrill').value:'none';
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
-  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent='EMBER GATE · NIGHT DOJO';$('#log').textContent=mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
+  paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':ascendant()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Low Strike opens launch or Power. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
  frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss',tied=false){
@@ -1438,6 +1449,9 @@ async function finish(result:'win'|'loss',tied=false){
  cue(result==='win'?'Rich Ninja wins':mode==='local'?'Player Two wins':'Shadow Rival wins');
  $('#log').textContent='Duel complete · '+points.toLocaleString()+' points.';
  if(mode==='match'){matchFinished=true;pixelText('Unranked match finished.');pixelControls();if(pixel)lifecycle.frame(frame);return;}
+ if(havocSolo()){
+  $('#log').textContent='Havoc Arena complete · no score saved or XP awarded.';return;
+ }
  if(mode==='training'){$('#log').textContent='Practice complete · no score saved or XP awarded.';return;}
  if(ascendant()){
   cue(duelSeries.result==='draw'?'Ascendant Duel drawn':result==='win'?'Ascendant Duel won':'Ascendant Duel lost');
@@ -1490,6 +1504,11 @@ $('#quickAscendant').onclick=()=>{
  if(active||mode!=='solo')return;
  const choose=$<HTMLSelectElement>('#mode');
  choose.value='ascendant';choose.dispatchEvent(new Event('change',{bubbles:true}));start();
+};
+$('#quickHavoc').onclick=()=>{
+ if(active||mode!=='solo')return;
+ const choose=$<HTMLSelectElement>('#difficulty');
+ choose.value=String(HAVOC_DIFFICULTY);choose.dispatchEvent(new Event('change',{bubbles:true}));start();
 };
 $('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
 $('#reset').onclick=()=>{
@@ -1550,8 +1569,9 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  duelSeries=freshAscendantSeries();rushCharge=0;paintSeries();paintComboRoute();
  const difficultyChoice=$<HTMLSelectElement>('#difficulty');
  const masterChoice=difficultyChoice.querySelector<HTMLOptionElement>('option[value="4"]')!;masterChoice.disabled=mode!=='solo';
- if(masterChoice.disabled&&difficulty===MASTER_RIVAL_DIFFICULTY){difficulty=2;difficultyChoice.value='2';}
- $('#quickAscendant').hidden=mode!=='solo';stickMotion.hidden=mode==='online';paintStickMotion('');
+ difficultyChoice.querySelector<HTMLOptionElement>('option[value="'+HAVOC_DIFFICULTY+'"]')!.disabled=mode!=='solo';
+ if(masterChoice.disabled&&(difficulty===MASTER_RIVAL_DIFFICULTY||difficulty===HAVOC_DIFFICULTY)){difficulty=2;difficultyChoice.value='2';}
+ $('#quickAscendant').hidden=mode!=='solo';$('#quickHavoc').hidden=mode!=='solo';stickMotion.hidden=mode==='online';paintStickMotion('');
  $('#pixelMatch').hidden=mode!=='match';dashButton.hidden=!isArcadeCombat();
  chooseBoss(null);$<HTMLSelectElement>('#bossDrill').disabled=false;if(mode==='rush')resetRushBuild();if(ascendant())resetAscendantBuild();clearEclipse();resetDiscipline();updateDiscipline();pendingRelic=0;relicFrameAsleep=false;updateRelics();paintRush();
  if(mode==='match'){cue('Private match · Unranked');pixelControls();}
@@ -1565,9 +1585,15 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
 };
 ($<HTMLSelectElement>('#difficulty')).onchange=e=>{
  const select=e.target as HTMLSelectElement;
- const value=Number(select.value);difficulty=value===MASTER_RIVAL_DIFFICULTY&&mode!=='solo'?2:value;
+ const value=Number(select.value);difficulty=(value===MASTER_RIVAL_DIFFICULTY||value===HAVOC_DIFFICULTY)&&mode!=='solo'?2:value;
  select.value=String(difficulty);
- if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
+ if(havocSolo()&&discipline==='none'){
+  discipline='fire';affinity=freshAffinity();selectedSkill=0;
+  $<HTMLSelectElement>('#discipline').value='fire';
+ }
+ updateDiscipline();
+ if(havocSolo())$('#modeHint').textContent='Faster rival, air dash, and enough Aura for an opening power. Unranked.';
+ else if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
  else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
 };
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',g:'flight',w:'jump',shift:'dash',' ':'jump'};

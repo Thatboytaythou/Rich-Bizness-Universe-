@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+export async function testSamuraiHavoc(ctx,origin){
+ const p=await ctx.newPage();
+ try{
+  await p.goto(origin+'/rich-samurais-son-ninja.html');
+  await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+1500));
+  const step=p.clock.runFor.bind(p.clock),cd=await ctx.newCDPSession(p);
+  const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue'),button=k=>p.locator('[data-action='+k+']');
+  const n=k=>board.getAttribute('data-'+k).then(Number);
+  const gap=async()=>Math.abs(await n('p1-x')-await n('p2-x'));
+  const hp=()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow').then(Number);
+  const aura=()=>p.locator('#aura1').evaluate(el=>el.style.width);
+  async function until(test,message,ms=400){
+   for(let t=0;t<ms;t+=16){if(await test())return;await step(16);}
+   assert.ok(await test(),message+' ('+await cue.textContent()+', gap '+await gap()+')');
+  }
+  async function touchAt(b,xx=.5,yy=.5){
+   assert.ok(b);
+   await p.touchscreen.tap(b.x+b.width*xx,b.y+b.height*yy);
+  }
+  async function tap(action){await touchAt(await button(action).boundingBox());}
+  async function jump(){await touchAt(await p.locator('#stick').boundingBox(),.5,.12);}
+  async function start(first=false){
+   await p.evaluate(first=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector(first?'#quickHavoc':'#reset').click();},first);
+   await step(48);
+  }
+  await start(true);
+  assert.equal(await p.locator('#difficulty').inputValue(),'5');
+  assert.match(await p.locator('#mapTitle').textContent(),/HAVOC/);
+  assert.equal(await aura(),'60%');
+  assert.match(await button('special').textContent(),/Cinder Rush/);
+  await tap('special');await until(async()=>await hp()<100,'Opening power reaches the rival');
+  assert.equal(await hp(),84);assert.equal(await aura(),'0%');
+  await step(500);assert.ok(await hp()<84,'Cinder Rush leaves damaging embers');
+  await start();await jump();await step(115);
+  assert.ok(await n('p1-y')>8,'The touch stick starts a jump');
+  const x=await n('p1-x');
+  await tap('dash');await until(async()=>await cue.textContent()==='Air Dash','First airborne dash');
+  await step(155);assert.ok(await n('p1-x')>x+23);assert.ok(await n('p1-y')>8);
+  await tap('dash');assert.equal(await cue.textContent(),'Air Dash resets when you land');
+  await start();
+  const stick=await p.locator('#stick').boundingBox();assert.ok(stick);
+  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+stick.width*.89,y:stick.y+stick.height*.5}]});
+  await until(async()=>await gap()<=21,'Touch steer into range',380);
+  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await tap('low-strike');await until(async()=>await hp()===94,'Ground low strike connects');
+  await tap('heavy');await until(async()=>await n('p2-y')>=5,'Launcher lifts the rival');
+  await tap('quick');await until(async()=>await cue.textContent()==='Air strike · High Kick: Skyfall / Low Kick: Crosswind','Air strike opens two finishers');
+  await tap('heavy');await until(async()=>await cue.textContent()==='Skyfall · 4 hits','Skyfall closes the full chain');
+  assert.equal(await hp(),60);
+  await p.reload();
+  await p.locator('#mode').selectOption('training');
+  assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());
+  assert.ok(await p.locator('#quickHavoc').isHidden());
+  console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach and a complete four-hit Skyfall chain.');
+ }finally{await p.close();}
+}
