@@ -180,6 +180,34 @@ export async function testSamuraiHavoc(ctx,origin){
   await tap('quick');await until(async()=>/Air strike · High Kick/.test(await cue.textContent()),'Gale Step enables an air follow');
   await tap('heavy');await until(async()=>await cue.textContent()==='Skyfall · 4 hits','Gale Step skips straight to the air route');
   console.log('Havoc technique links PASS: no link on a miss; both Fire kick branches and the Air finisher connect.');
+  async function makeRivalRead(lane){
+   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});await start(true);
+   assert.ok(!(await read.getAttribute('data-read')).startsWith('adapt'));
+   await p.keyboard.down('d');await until(async()=>await gap()<=20,'Reach neutral opener range');await p.keyboard.up('d');
+   for(let i=0;i<3;i++){
+    const health=await hp();await tap(lane==='high'?'quick':'low-strike');
+    await until(async()=>await hp()<health,'Repeated opener '+(i+1)+' reaches rival',390);
+    if(i<2){
+     assert.ok(!(await read.getAttribute('data-read')).startsWith('adapt'),'No adaptation after fewer than three');
+     await step(233);
+    }
+   }
+   await until(async()=>await read.getAttribute('data-read')==='adapt-tell','Rival reads three completed openers',1500);
+   assert.match(await read.textContent(),new RegExp(lane+' opener'));
+   assert.ok(!(await board.getAttribute('data-p2-pose')).startsWith('guard'),'The tell comes before the guard');
+   await until(async()=>await read.getAttribute('data-read')==='adapt-'+lane,'Rival commits to one guard',300);
+  }
+  await makeRivalRead('high');
+  let before=await hp();
+  await tap('quick');await until(async()=>await cue.textContent()==='Blocked · chip damage','Repeated high meets matching guard');
+  assert.ok(await hp()>before-7&&await hp()<before);
+  await makeRivalRead('low');
+  before=await hp();
+  await tap('quick');await until(async()=>await hp()===before-7,'Switching high beats the low guard');
+  assert.notEqual(await cue.textContent(),'Blocked · chip damage');
+  await start();
+  assert.ok(!(await read.getAttribute('data-read')).startsWith('adapt'),'Match restart clears the read');
+  console.log('Havoc rival PASS: tell, matching guard, opposite-lane damage, and clean restart.');
   console.log('Havoc techniques PASS: all eight touch casts fit, spend Aura once, and leave the signature cooldown alone.');
   await p.reload();
   await p.locator('#mode').selectOption('training');
