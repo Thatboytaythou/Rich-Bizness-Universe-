@@ -69,10 +69,29 @@ export async function testSamuraiHavoc(ctx,origin){
   await p.keyboard.up('a');
   await start();
   assert.equal(await leftGate(),2,'A new match restores the gate');
+  await start();
+  const ownHp=()=>p.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow').then(Number);
+  const read=p.locator('#roundRead');
+  await until(async()=>await read.getAttribute('data-read')==='low','Rival reveals a low sweep',2000);
+  await until(async()=>await board.getAttribute('data-p2-pose')==='wind','Rival winds up the sweep',420);
+  await step(104);
+  await p.keyboard.down('s');await step(16);await tap('guard');await p.keyboard.up('s');
+  await until(async()=>await cue.textContent()==='Perfect guard · +12 Aura','Timed low guard takes no damage',160);
+  assert.equal(await ownHp(),100);assert.equal(await hp(),100);
+  assert.match(await button('quick').textContent(),/Crescent Reversal/);
+  await tap('quick');
+  assert.equal(await hp(),100,'Crescent does not hit before the animation connects');
+  await until(async()=>await cue.textContent()==='Crescent Reversal · follow with High Strike','Crescent lands and launches',230);
+  assert.equal(await hp(),87);assert.ok(await n('p2-y')>=5);
+  await tap('quick');
+  await until(async()=>await cue.textContent()==='Air strike · High Kick: Skyfall / Low Kick: Crosswind','Crescent leads into the aerial branch');
+  await tap('low-kick');
+  await until(async()=>await cue.textContent()==='Crosswind · 3 hits','Crosswind finishes the Crescent combo');
+  assert.ok(await hp()<78);
   await p.reload();
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());
   assert.ok(await p.locator('#quickHavoc').isHidden());
-  console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach and a complete four-hit Skyfall chain.');
+  console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach complete Skyfall chain, breakable gates, and Crescent Reversal into Crosswind.');
  }finally{await p.close();}
 }

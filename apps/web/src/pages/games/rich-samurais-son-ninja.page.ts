@@ -64,7 +64,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Blade Clash:</strong> In Ascendant Duel or the Blade Clash drill, meet the rival’s grounded Blade Strike with your own. On the gold cue, tap Guard for a counter opening or Dash to backstep. Backstep needs room and uses your normal dash cooldown.</p>
  <button class="rs-btn" id="guideClashDrill" data-guide-drill="clash">Open Blade Clash drill</button>
  <p><strong>Aura Break:</strong> In Master Solo, tap Guard while the rival has you in the air. Costs 24 Aura and works once per round.</p>
- <p><strong>Fighter styles:</strong> Pick Flash Fist or Iron Orbit directly in Fighter Forge. Flash Fist: land High Strike, then tap Low Kick for Slip Cut, a quick hit that steps you out. Iron Orbit: with 30 Aura, hold toward the rival and tap High Kick for Iron Break. It cracks a standing high guard but a crouching rival can duck it. Style moves are for Solo, Ascendant and combo practice.</p>
+ <p><strong>Fighter styles:</strong> Pick Flash Fist or Iron Orbit directly in Fighter Forge. Flash Fist: land High Strike, then tap Low Kick for Slip Cut, a quick hit that steps you out. Iron Orbit: with 30 Aura, hold toward the rival and tap High Kick for Iron Break. It cracks a standing high guard but a crouching rival can duck it. Style moves are for Solo, Ascendant and combo practice. In Havoc, Moon Blade turns a Perfect Guard into Crescent Reversal: tap High Strike, then High Strike again in the air to open Skyfall or Crosswind.</p>
  <p><strong>Quick follow-ups:</strong> You can tap the next attack just before a combo hit connects. The button lights when that tap is held, and the attack only comes out if the hit lands clean.</p>
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
@@ -194,7 +194,7 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;variant:'normal'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;variant:'normal'|'crescent'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
@@ -218,7 +218,7 @@ function predictionFor(p:PendingStrike):ChainLink|null{
  switch(p.variant){
   case 'rush-entry':return 'rush-low';
   case 'rush-low':return 'rush-finish';
-  case 'guard-launch':case 'launcher':return 'launch';
+  case 'crescent':case 'guard-launch':case 'launcher':return 'launch';
   case 'air-follow':return airFinishMode()?'skyfall':'quick';
   case 'falling-fang':return 'fang-link';
   case 'dash-strike':return 'dash-link';
@@ -818,6 +818,10 @@ function vaultStrikeReady(f:Body,g:Body){
  return active&&!roundBreak&&!bladeBind&&mode==='solo'&&difficulty===3&&tick<vaultUntil&&tick<g.openUntil&&
   f.y>=9&&f.airUntil<=tick&&g.y<2&&Math.abs(f.x-g.x)<=51&&f.stun<=tick&&f.busy<=tick&&!f.pending;
 }
+function crescentReady(f:Body,g:Body){
+ return active&&!roundBreak&&!bladeBind&&havocSolo()&&f.profile.style==='balanced'&&
+  perfectCounterUntil>tick&&g.openUntil>tick&&f.stun<=tick&&!f.pending&&f.y===0&&g.y<2&&Math.abs(f.x-g.x)<=47;
+}
 function reversalReady(f:Body,g:Body){
  return active&&!roundBreak&&reversalMode()&&perfectCounterUntil>tick&&g.openUntil>tick&&
   f.stun<=tick&&!f.pending&&f.y<2&&g.y<2;
@@ -841,7 +845,7 @@ function paintComboRoute(){
  const power=moon&&arcaneReady(f);
  const slip=linked&&f.chainFrom==='flash-link'&&flashGrounded(f,g),iron=ironBreakReady(f,g);
  const dive=active&&!roundBreak&&fallingFangReady(f);
- const reversal=reversalReady(f,g),vault=vaultStrikeReady(f,g);
+ const crescent=crescentReady(f,g),reversal=reversalReady(f,g),vault=vaultStrikeReady(f,g);
  const rift=linked&&grounded&&f.chainFrom==='vault-impact';
  const lowRush=linked&&f.chainFrom==='rush-low',finishRush=linked&&f.chainFrom==='rush-finish';
  const rush=playerRushReady(f),chase=crosswindChaseReady(f),chaseHit=linked&&f.chainFrom==='chase-strike';
@@ -849,11 +853,11 @@ function paintComboRoute(){
  if(rushDash.hasAttribute('data-player-rush')!==rush)rushDash.toggleAttribute('data-player-rush',rush);
  const rushText=rushCharge===3?(rush?'RUSH READY':'RUSH CHARGED'):'RUSH '+rushCharge+'/3';
  rushMeter.hidden=!playerRushMode();if(rushMeter.textContent!==rushText)rushMeter.textContent=rushText;
- const route=rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
+ const route=crescent?'High Strike · Crescent Reversal':rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
   launch?'High Strike · air follow-up':air?'High Kick · slam / Low Kick · send away':dive?'Low Kick · Falling Fang':'';
  const next=f.pending?.buffered?predictionFor(f.pending):null;
  paintAttackLabels(
-  mode==='online'?'Quick':vault?'Vault Strike':chaseHit?'Chase Strike':active&&dashStrikeReady(f)?'Dash Strike':launch?'Air Strike':bladeMode()?'Blade Strike':'High strike',
+  mode==='online'?'Quick':crescent?'Crescent Reversal':vault?'Vault Strike':chaseHit?'Chase Strike':active&&dashStrikeReady(f)?'Dash Strike':launch?'Air Strike':bladeMode()?'Blade Strike':'High strike',
   lowRush||next==='rush-low'?'Phantom Low':'Low strike',
   mode==='online'?'Heavy':rift?'Rift Lift':iron?'Iron Break':reversal?'Rising Reversal':finishRush||next==='rush-finish'?'Phantom Kick':air?'Skyfall':moon?'Launch':'High kick',
   rift?'Rift Sweep':air?'Crosswind':moon?'Moon Breaker':dive?'Falling Fang':slip?'Slip Cut':'Low kick',
@@ -861,7 +865,7 @@ function paintComboRoute(){
  if(route===lastComboRoute)return;
  lastComboRoute=route;
  bridgeButton.toggleAttribute('data-fusion-link',bridge||lowRush);
- dashStrikeButton.toggleAttribute('data-fusion-link',launch||chaseHit||vault);
+ dashStrikeButton.toggleAttribute('data-fusion-link',launch||chaseHit||vault||crescent);
  launchButton.toggleAttribute('data-fusion-link',rift||moon||air||reversal||finishRush||iron);
  launchButton.toggleAttribute('data-guard-reversal',reversal);
  moonButton.toggleAttribute('data-moon-breaker',moon);
@@ -881,7 +885,7 @@ function frameDraw(){
   v.x=f.x;v.y=f.y;v.face=f.face;v.profile=f.profile;v.articulated=arcade;
   v.pose=feint&&!still?'wind':f.pose;
   v.windKind=feint?'heavy':tell?(tell.beat.move==='sweep'?'low-kick':tell.beat.move==='cleave'?'heavy':'special'):
-   p?.variant==='iron-break'?'iron-break':p?.variant==='flash-cut'?'flash-cut':p?.variant==='rush-entry'||p?.variant==='chase-strike'?'blade':p?.variant==='rush-finish'?'moon-breaker':p?.variant==='guard-launch'?'guard-launch':p?.variant==='launcher'?'launcher':p?.variant==='air-follow'?'air-follow':p?.variant==='skyfall'?'skyfall':
+   p?.variant==='crescent'?'blade':p?.variant==='iron-break'?'iron-break':p?.variant==='flash-cut'?'flash-cut':p?.variant==='rush-entry'||p?.variant==='chase-strike'?'blade':p?.variant==='rush-finish'?'moon-breaker':p?.variant==='guard-launch'?'guard-launch':p?.variant==='launcher'?'launcher':p?.variant==='air-follow'?'air-follow':p?.variant==='skyfall'?'skyfall':
    p?.variant==='rift-lift'?'launcher':p?.variant==='rift-sweep'?'moon-breaker':p?.variant==='falling-fang'?'falling-fang':p?.variant==='moon-breaker'?'moon-breaker':p?.variant==='crosswind'?'crosswind':p?.variant==='dash-strike'?'blade':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
   v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
    tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
@@ -966,9 +970,11 @@ function command(side:0|1,kind:string){
   f.busy=tick+515;f.pending={kind:'quick',after:tick+120,since:tick,airborne:false,variant:'rush-entry'};f.pose='dash';
   fightAudio.play('dash');cue('Phantom Rush · opening slash');return;
  }
- const dashStrike=side===0&&kind==='quick'&&dashStrikeReady(f);
+ const crescent=side===0&&kind==='quick'&&crescentReady(f,fighters[1]);
+ const dashStrike=!crescent&&side===0&&kind==='quick'&&dashStrikeReady(f);
  const reversal=side===0&&kind==='heavy'&&reversalReady(f,fighters[1]);
  const iron=side===0&&kind==='heavy'&&!reversal&&ironBreakReady(f,fighters[1]);
+ if(crescent){perfectCounterUntil=0;f.busy=tick;f.guard=0;}
  if(reversal){perfectCounterUntil=0;f.busy=tick;f.guard=0;}
  if(dashStrike){dashStrikeUntil=0;f.busy=tick;paintDashStrikeReady();}
  if(f.busy>tick){
@@ -1039,16 +1045,16 @@ function command(side:0|1,kind:string){
  const ground=f.y<2&&rival.y<2&&f.vy<=0&&rival.vy<=0;
  const moonMode=side===0&&skyfallMode();
  const rift=side===0&&ground&&link==='vault-impact'&&(kind==='heavy'||kind==='low-kick');
- const variant=rift?(kind==='heavy'?'rift-lift':'rift-sweep'):iron?'iron-break':side===0&&kind==='low-kick'&&link==='flash-link'&&flashGrounded(f,rival)?'flash-cut':side===0&&link==='chase-strike'&&kind==='quick'?'chase-strike':side===0&&link==='rush-low'&&kind==='low-strike'?'rush-low':side===0&&link==='rush-finish'&&kind==='heavy'?'rush-finish':reversal?'guard-launch':dashStrike?'dash-strike':moonMode&&ground&&link==='moon-link'&&kind==='low-kick'?'moon-breaker':
+ const variant=crescent?'crescent':rift?(kind==='heavy'?'rift-lift':'rift-sweep'):iron?'iron-break':side===0&&kind==='low-kick'&&link==='flash-link'&&flashGrounded(f,rival)?'flash-cut':side===0&&link==='chase-strike'&&kind==='quick'?'chase-strike':side===0&&link==='rush-low'&&kind==='low-strike'?'rush-low':side===0&&link==='rush-finish'&&kind==='heavy'?'rush-finish':reversal?'guard-launch':dashStrike?'dash-strike':moonMode&&ground&&link==='moon-link'&&kind==='low-kick'?'moon-breaker':
   moonMode&&ground&&(link==='flash-link'||link==='quick'||link==='dash-link'||link==='fang-link')&&kind==='low-strike'?'moon-link':
   (link==='low-strike'||link==='moon-link')&&kind==='heavy'&&f.y<3&&rival.y<3?'launcher':
   link==='launch'&&kind==='quick'&&f.y>0&&rival.y>0?'air-follow':
   link==='skyfall'&&f.y>1&&rival.y>1?(kind==='heavy'?'skyfall':kind==='low-kick'?'crosswind':'normal'):'normal';
- const wind=(variant==='rift-lift'?126:variant==='rift-sweep'?112:variant==='iron-break'?252:variant==='flash-cut'?78:variant==='chase-strike'?88:variant==='rush-low'?75:variant==='rush-finish'?125:variant==='guard-launch'?100:variant==='moon-breaker'?115:variant==='launcher'?130:variant==='air-follow'?68:variant==='skyfall'?94:variant==='crosswind'?74:variant==='dash-strike'?106:move.wind)*tuning.wind;
+ const wind=(variant==='crescent'?108:variant==='rift-lift'?126:variant==='rift-sweep'?112:variant==='iron-break'?252:variant==='flash-cut'?78:variant==='chase-strike'?88:variant==='rush-low'?75:variant==='rush-finish'?125:variant==='guard-launch'?100:variant==='moon-breaker'?115:variant==='launcher'?130:variant==='air-follow'?68:variant==='skyfall'?94:variant==='crosswind'?74:variant==='dash-strike'?106:move.wind)*tuning.wind;
  const airborne=isArcadeCombat()&&kind==='heavy'&&f.y>4&&f.airUntil<=tick;
  const advancing=isArcadeCombat()&&side===0&&localAxis()*f.face>.4&&!crouching(0);
  const groundStep=(variant==='normal'||variant==='moon-link')&&kind==='low-strike'&&f.y===0&&f.vy<=0&&f.airUntil<=tick;
- if(advancing&&!reversal&&!iron&&variant!=='rush-finish'&&variant!=='chase-strike'&&variant!=='dash-strike'&&variant!=='skyfall'&&(kind==='heavy'||groundStep||kind==='quick'&&!(stickId!==null&&f.y>0))){
+ if(advancing&&!crescent&&!reversal&&!iron&&variant!=='rush-finish'&&variant!=='chase-strike'&&variant!=='dash-strike'&&variant!=='skyfall'&&(kind==='heavy'||groundStep||kind==='quick'&&!(stickId!==null&&f.y>0))){
   f.slide=f.face*(kind==='heavy'?26:groundStep?12:10)/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
  // A confirmed dash can flow into a grounded strike, but never teleports across the stage.
@@ -1066,6 +1072,11 @@ function command(side:0|1,kind:string){
   const step=clamp(Math.abs(rival.x-f.x)-24,0,18);
   f.slide=f.face*step/Math.max(.05,wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
  }
+ if(crescent){
+  f.face=Math.sign(rival.x-f.x)||f.face;
+  const step=clamp(Math.abs(rival.x-f.x)-23,0,18);
+  f.slide=f.face*step/(wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
+ }
  if(reversal){
   f.face=rival.x>=f.x?1:-1;
   const step=clamp(Math.abs(rival.x-f.x)-21,0,15);
@@ -1073,7 +1084,7 @@ function command(side:0|1,kind:string){
  }
  if(airborne&&variant!=='skyfall')f.vy=Math.min(f.vy,-105);
  f.busy=tick+wind+(variant==='flash-cut'?166:variant==='iron-break'?480:variant==='moon-breaker'?415:variant==='crosswind'?238:variant==='dash-strike'?360:move.recover)*tuning.recover;f.pending={kind,after:tick+wind,since:tick,airborne,variant};f.pose='wind';
- if(side===0)cue(variant==='rift-lift'?'Rift Lift · closing in':variant==='rift-sweep'?'Rift Sweep · closing in':variant==='iron-break'?'Iron Break startup':variant==='flash-cut'?'Slip Cut startup':variant==='chase-strike'?'Chase Strike startup':variant==='rush-low'?'Phantom Rush · low strike':variant==='rush-finish'?'Phantom Rush · finishing kick':variant==='guard-launch'?'Rising Reversal startup':variant==='moon-breaker'?'Moon Breaker startup':variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':variant==='skyfall'?'Skyfall startup':variant==='crosswind'?'Crosswind startup':variant==='dash-strike'?'Dash Strike startup':kind==='special'?'Aura charging':bladeMode()&&kind==='quick'?'Blade Strike startup':move.name+' startup');
+ if(side===0)cue(variant==='crescent'?'Crescent Reversal · winding up':variant==='rift-lift'?'Rift Lift · closing in':variant==='rift-sweep'?'Rift Sweep · closing in':variant==='iron-break'?'Iron Break startup':variant==='flash-cut'?'Slip Cut startup':variant==='chase-strike'?'Chase Strike startup':variant==='rush-low'?'Phantom Rush · low strike':variant==='rush-finish'?'Phantom Rush · finishing kick':variant==='guard-launch'?'Rising Reversal startup':variant==='moon-breaker'?'Moon Breaker startup':variant==='launcher'?'Rising kick startup':variant==='air-follow'?'Air strike startup':variant==='skyfall'?'Skyfall startup':variant==='crosswind'?'Crosswind startup':variant==='dash-strike'?'Dash Strike startup':kind==='special'?'Aura charging':bladeMode()&&kind==='quick'?'Blade Strike startup':move.name+' startup');
 }
 function attemptAuraBreak(){
  const [p,r]=fighters;
@@ -1112,9 +1123,9 @@ function resolve(side:0|1){
  }
  if(pending.stepSweep&&rivalReadUntil>tick){rivalReadUntil=0;roundRead();}
  const rushMove=variant==='rush-entry'||variant==='rush-low'||variant==='rush-finish';
- const move=variant==='rift-lift'?{name:'Rift Lift',height:'high',damage:12,reach:35} as const:variant==='rift-sweep'?{name:'Rift Sweep',height:'low',damage:14,reach:36} as const:variant==='vault-cut'?{name:'Vault Strike',height:'any',damage:16,reach:32} as const:variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
+ const move=variant==='crescent'?{name:'Crescent Reversal',height:'high',damage:13,reach:33} as const:variant==='rift-lift'?{name:'Rift Lift',height:'high',damage:12,reach:35} as const:variant==='rift-sweep'?{name:'Rift Sweep',height:'low',damage:14,reach:36} as const:variant==='vault-cut'?{name:'Vault Strike',height:'any',damage:16,reach:32} as const:variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
   variant==='rush-low'?{name:'Phantom Low',height:'low',damage:9,reach:40} as const:
-  variant==='rush-finish'?{name:'Phantom Kick',height:'high',damage:17,reach:43} as const:variant==='falling-fang'?{name:'Falling Fang',height:'high',damage:14,reach:31} as const:variant==='moon-breaker'?{name:'Moon Breaker',height:'low',damage:15,reach:44} as const:variant==='crosswind'?{name:'Crosswind',height:'high',damage:9,reach:48} as const:variant==='dash-strike'?{name:'Dash Strike',height:'high',damage:10,reach:31} as const:moves[kind];f.pose=variant==='rift-lift'?'launcher':variant==='rift-sweep'?'moon-breaker':variant==='rush-entry'||variant==='chase-strike'?'blade':variant==='rush-low'?'low-strike':variant==='rush-finish'?'moon-breaker':variant==='dash-strike'?'blade':variant==='moon-breaker'?'moon-breaker':variant==='moon-link'?'low-strike':variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
+  variant==='rush-finish'?{name:'Phantom Kick',height:'high',damage:17,reach:43} as const:variant==='falling-fang'?{name:'Falling Fang',height:'high',damage:14,reach:31} as const:variant==='moon-breaker'?{name:'Moon Breaker',height:'low',damage:15,reach:44} as const:variant==='crosswind'?{name:'Crosswind',height:'high',damage:9,reach:48} as const:variant==='dash-strike'?{name:'Dash Strike',height:'high',damage:10,reach:31} as const:moves[kind];f.pose=variant==='crescent'?'blade':variant==='rift-lift'?'launcher':variant==='rift-sweep'?'moon-breaker':variant==='rush-entry'||variant==='chase-strike'?'blade':variant==='rush-low'?'low-strike':variant==='rush-finish'?'moon-breaker':variant==='dash-strike'?'blade':variant==='moon-breaker'?'moon-breaker':variant==='moon-link'?'low-strike':variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
  const whiff=(label:string)=>{
   if(side===0&&mode==='solo'&&difficulty===3&&variant==='normal'&&kind!=='special'&&f.y===0&&g.y===0&&
     !rivalPlan&&tick>=rivalSweepReady&&g.stun<=tick&&g.busy<=tick&&g.guard<=tick&&g.openUntil<=tick){
@@ -1156,7 +1167,7 @@ function resolve(side:0|1){
  // Do not widen a dash, finisher, AI attack, power, or networked match.
  const contactEdge=side===0&&isArcadeCombat()&&(variant==='normal'||variant==='moon-link')&&f.y<2?(kind==='quick'?4:kind==='low-strike'?6:0):0;
  const reach=(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
- if(Math.abs(dx)>reach||dx*f.face<0){whiff(variant==='vault-cut'?'Vault Strike missed':variant==='falling-fang'?'Falling Fang missed · open landing':'Out of range');return;}
+ if(Math.abs(dx)>reach||dx*f.face<0){whiff(variant==='crescent'?'Crescent Reversal missed':variant==='vault-cut'?'Vault Strike missed':variant==='falling-fang'?'Falling Fang missed · open landing':'Out of range');return;}
  if(variant!=='falling-fang'&&move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8||isArcadeCombat()&&(f.y>8||g.y>8))){whiff('Low attack missed airborne target');return;}
  if(((variant==='air-follow'||variant==='skyfall'||variant==='crosswind')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){
@@ -1184,14 +1195,14 @@ function resolve(side:0|1){
   f.openUntil=tick+GUARD_COUNTER_MS;f.slideUntil=0;f.queue=null;
   perfectCounterUntil=f.openUntil;rivalReadUntil=f.openUntil;nextAI=Math.max(nextAI,f.openUntil+170);
   energy1=Math.min(100,energy1+GUARD_AURA);
-  effect(g.x,FLOOR_FOR_FX-g.y,1.15,'perfect',f.face);roundRead(reversalReady(g,f)?'Perfect guard · High Kick to reverse':'Perfect guard · strike now','punish');
+  effect(g.x,FLOOR_FOR_FX-g.y,1.15,'perfect',f.face);roundRead(crescentReady(g,f)?'Perfect guard · High Strike for Crescent Reversal':reversalReady(g,f)?'Perfect guard · High Kick to reverse':'Perfect guard · strike now','punish');
   cue('Perfect guard · +12 Aura');paint();return;
  }
  const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
  if(riposte){perfectCounterUntil=0;g.openUntil=0;rivalReadUntil=tick+340;roundRead('Guard counter landed','counter');}
  if(isArcadeCombat()&&!god&&!armor){
   g.visualContact={at:tick,kind:blocked?(g.guardLow?'guard-low':'guard'):
-   g.y>2||variant==='launcher'||variant==='guard-launch'?'air':move.height==='low'?'low':'high',
+   g.y>2||variant==='crescent'||variant==='launcher'||variant==='guard-launch'?'air':move.height==='low'?'low':'high',
    power:Math.min(1,move.damage/18)};
  }
  if(variant==='falling-fang'&&(blocked||god))f.busy=tick+300;
@@ -1207,7 +1218,7 @@ function resolve(side:0|1){
  if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
   if(side===0&&playerRushMode()&&!rushMove&&kind!=='special')rushCharge=Math.min(3,rushCharge+1);
-  const chainable=isArcadeCombat()&&variant!=='chase-strike'&&variant!=='vault-cut'&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
+  const chainable=isArcadeCombat()&&variant!=='crescent'&&variant!=='chase-strike'&&variant!=='vault-cut'&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
   if(chainable){f.chainFrom=side===0&&variant==='normal'&&kind==='quick'&&flashGrounded(f,g)?'flash-link':variant==='rush-entry'?'rush-low':variant==='rush-low'?'rush-finish':variant==='falling-fang'?'fang-link':variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+38;f.chainUntil=tick+(rushMove?235:178);}
   g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.chainUntil=0;g.pose='hit';
   g.x=clamp(g.x+f.face*(variant==='vault-cut'?20:variant==='falling-fang'||kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:12),16,ARENA_W-16);
@@ -1223,9 +1234,9 @@ function resolve(side:0|1){
    g.vy=Math.max(g.vy,30);g.stun=tick+260;
    if(side===0){f.chainFrom='chase-ready';f.chainAt=tick;f.chainUntil=tick+290;}
   }
-  if(variant==='rift-lift'||variant==='launcher'||variant==='guard-launch'){
+  if(variant==='crescent'||variant==='rift-lift'||variant==='launcher'||variant==='guard-launch'){
    g.y=5;g.vy=150;g.stun=tick+360;
-   if(variant==='guard-launch'){g.openUntil=0;rivalReadUntil=0;roundRead();}
+   if(variant==='guard-launch'||variant==='crescent'){g.openUntil=0;rivalReadUntil=0;roundRead();}
   f.y=3;f.vy=135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+180;
    if(side===1&&masterRival()){
     rivalLaunchUntil=tick+RIVAL_LAUNCH_BREAK_MS;
@@ -1254,9 +1265,9 @@ function resolve(side:0|1){
  if(side===0&&!blocked&&!god&&pending.buffered&&tick<=f.chainUntil&&canChain(f.chainFrom,pending.buffered))f.queue=pending.buffered;
  const impactTime=side===0&&!blocked&&!god&&(mode==='solo'||mode==='training'||ascendant())?finisherHold(variant):0;
  if(impactTime&&!reduced.matches)impactHold=impactTime;
- const impact=blocked?'guard':riposte||brokenGuard?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'||variant==='chase-strike'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'||variant==='vault-cut'?'heavy':'strike';
- effect(g.x,FLOOR_FOR_FX-g.y,impactTime?1.65:kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:impactTime?'finisher':!blocked&&(variant==='launcher'||variant==='guard-launch')?'launch':impact);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?'Slip Cut · retreat':variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
+ const impact=blocked?'guard':riposte||brokenGuard||variant==='crescent'?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'||variant==='chase-strike'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'||variant==='vault-cut'?'heavy':'strike';
+ effect(g.x,FLOOR_FOR_FX-g.y,impactTime?1.65:kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:impactTime?'finisher':!blocked&&(variant==='crescent'||variant==='launcher'||variant==='guard-launch')?'launch':impact);
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='crescent'?'Crescent Reversal · follow with High Strike':variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?'Slip Cut · retreat':variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }

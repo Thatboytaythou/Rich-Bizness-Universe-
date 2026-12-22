@@ -1,5 +1,5 @@
 export const styles={
-  balanced:{label:'Moon Blade',detail:'Balanced reach and recovery',speed:110,dash:36,jump:188,reach:1,wind:1,recover:1},
+  balanced:{label:'Moon Blade',detail:'Balanced reach and recovery. Havoc: Perfect Guard → High Strike for Crescent Reversal',speed:110,dash:36,jump:188,reach:1,wind:1,recover:1},
   flash:{label:'Flash Fist',detail:'Fast and short range. High Strike → Low Kick: Slip Cut',speed:138,dash:45,jump:205,reach:.78,wind:.85,recover:.86},
   sentinel:{label:'Iron Orbit',detail:'Long reach and slow startup. Forward + High Kick: Iron Break (30 Aura)',speed:89,dash:28,jump:172,reach:1.24,wind:1.22,recover:1.18},
   comet:{label:'Comet Step',detail:'High jumps and long dashes, slow recovery',speed:113,dash:54,jump:238,reach:.94,wind:1.04,recover:1.17}
