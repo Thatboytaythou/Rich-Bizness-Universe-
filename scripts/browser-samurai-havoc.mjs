@@ -208,6 +208,25 @@ export async function testSamuraiHavoc(ctx,origin){
   await start();
   assert.ok(!(await read.getAttribute('data-read')).startsWith('adapt'),'Match restart clears the read');
   console.log('Havoc rival PASS: tell, matching guard, opposite-lane damage, and clean restart.');
+  const throwTarget=await button('throw').boundingBox();
+  assert.ok(throwTarget&&throwTarget.width>=44&&throwTarget.height>=44&&throwTarget.x>=0&&throwTarget.x+throwTarget.width<=p.viewportSize().width,'Throw has a usable touch target');
+  await tap('throw');assert.equal(await cue.textContent(),'Rift Throw · reach');
+  assert.equal(await hp(),100,'Throw does not hit on input');
+  await until(async()=>await cue.textContent()==='Rift Throw missed · too far','Long range throw fails');
+  assert.equal(await hp(),100);
+  await tap('throw');assert.equal(await cue.textContent(),'Rift Throw missed · too far','Throw has whiff recovery');
+  for(const lane of ['high','low']){
+   await makeRivalRead(lane);
+   const health=await hp(),rivalX=await n('p2-x');
+   await tap('throw');assert.equal(await cue.textContent(),'Rift Throw · reach');
+   assert.equal(await hp(),health,'No instant throw damage');
+   await until(async()=>await cue.textContent()==='Rift Throw · guard broken','Throw beats '+lane+' guard',350);
+   assert.equal(await hp(),health-16);
+   assert.equal(await board.getAttribute('data-p2-pose'),'knockdown');
+   assert.ok(await n('p2-x')>rivalX+20,'Throw pushes the rival away');
+  }
+  console.log('Rift Throw PASS: separate touch input, whiff recovery, both guard lanes, full damage and knockdown.');
+
   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});await start(true);
   const xBefore=await n('p1-x');
   await tap('guard');await step(16);
@@ -237,6 +256,7 @@ export async function testSamuraiHavoc(ctx,origin){
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());
   assert.ok(await p.locator('#quickHavoc').isHidden());
+  assert.ok(await button('throw').isHidden());
   console.log('Samurai Havoc PASS: opening Cinder Rush, real air dash limit, touch approach complete Skyfall chain, breakable gates, and Crescent Reversal into Crosswind.');
  }finally{await p.close();}
 }

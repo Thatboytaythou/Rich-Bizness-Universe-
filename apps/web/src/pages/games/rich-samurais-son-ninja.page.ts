@@ -71,7 +71,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
- <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher, linked power or technique. A clean linked technique can open a follow-up; a blocked one cannot. Tap Guard then Dash to spend 18 Aura on a short Guard Slip; evade a nearby strike to open a counter. Repeat the same high or low opener three times and the rival may show a matching guard. Switch lanes or interrupt during the tell. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
+ <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher, linked power or technique. A clean linked technique can open a follow-up; a blocked one cannot. Tap Guard then Dash to spend 18 Aura on a short Guard Slip; evade a nearby strike to open a counter. Repeat the same high or low opener three times and the rival may show a matching guard. Switch lanes or interrupt during the tell. Throw (T / R3) beats a grounded guard at close range, but misses airborne rivals and leaves you open if you miss. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
  <p><strong>Vault Strike:</strong> In Boss Solo, miss a neutral High Strike just outside reach. Jump when the rival steps in for the sweep, then tap High Strike when it reads Vault Strike. On a clean landing, Low Kick chases into Rift Sweep, or High Kick launches with Rift Lift. Follow the launch with High Strike.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Crosswind Chase:</strong> After a clean Crosswind, hold toward the rival and tap Dash while it glows. Tap High Strike during the burst for Chase Strike. The chase uses your normal dash cooldown. Leave it alone if you wanted the space.</p>
@@ -105,7 +105,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" data-action="low-kick" data-height="low"><span>Low kick</span><kbd>O · ×</kbd></button>
 </div>
 </div>
-<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button></div>
+<div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button><button class="rs-btn rs-throw" data-action="throw" hidden>Throw <kbd>T · R3</kbd></button></div>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button><button id="quickHavoc" class="rs-btn rs-havoc">Play Havoc Arena</button><button id="havocLoadout" class="rs-btn" aria-controls="disciplineLab">Set Havoc powers</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
 <div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
@@ -199,13 +199,13 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;opener?:OpenerLane|undefined;variant:'normal'|PalmCounter|'twin-palm'|'comet-heel'|'spring-kick'|'crescent'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;opener?:OpenerLane|undefined;variant:'normal'|'rift-throw'|PalmCounter|'twin-palm'|'comet-heel'|'spring-kick'|'crescent'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
 let tick=0,last=0,nextAI=0,comboEnd=0,impactHold=0;
 function finisherHold(variant:PendingStrike['variant']){
- return variant==='comet-heel'?46:variant==='rift-sweep'?48:variant==='rush-finish'?52:variant==='moon-breaker'?44:variant==='skyfall'?36:0;
+ return variant==='rift-throw'?55:variant==='comet-heel'?46:variant==='rift-sweep'?48:variant==='rush-finish'?52:variant==='moon-breaker'?44:variant==='skyfall'?36:0;
 }
 let rivalBeat=0,rivalReadUntil=0,perfectCounterUntil=0;
 const guardDrill=()=>mode==='training'&&$<HTMLSelectElement>('#bossDrill').value==='guard';
@@ -480,6 +480,7 @@ function resetHavocBuild(){affinity=freshAffinity();affinity.points=HAVOC_SKILL_
 function resetAscendantBuild(){affinity=freshAffinity();affinity.points=ASCENDANT_SKILL_POINTS;selectedSkill=0;}
 const powerMeter=$('#powerMeter'), techniqueMeter=$('#techniqueMeter');
 const techniqueButton=$<HTMLButtonElement>('[data-action=technique]');
+const throwButton=$<HTMLButtonElement>('[data-action=throw]');
 const resetPractice=$<HTMLButtonElement>('#resetSkills');
 function updatePracticeReset(){resetPractice.disabled=(ascendant()||havocSolo()?active:!active)||!affinity.skills||pulses.length>0;}
 function renderPowerReadiness(){
@@ -539,6 +540,7 @@ function updateDiscipline(){
  updatePracticeReset();
  const technique=havocSolo()&&discipline!=='none'?havocTechniques[discipline]:null;
  techniqueButton.hidden=!technique||!active;
+ throwButton.hidden=!havocSolo()||!active;
  $('#techniqueName').textContent=technique?.name??'Technique';
  techniqueButton.title=technique?.tip??'';
  $('#powerCastLabel').textContent=kit&&discipline!=='none'?abilityName(discipline,affinity):'Aura';
@@ -726,7 +728,7 @@ let stickId:number|null=null,stickX=0,stickDown=false,stickIntent=neutralTouchSt
 const TOUCH_JUMP_BUFFER_MS=145;
 const STICK_TAP_MAX=145,STICK_DOUBLE_WINDOW=290;
 let stickTapAt=0,stickTapDir=0,lastEdgeTap:{at:number;dir:number}|null=null;
-const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[10,'technique'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
+const padButtons=[[3,'quick'],[1,'heavy'],[2,'low-strike'],[0,'low-kick'],[4,'guard'],[5,'special'],[10,'technique'],[11,'throw'],[6,'dash'],[7,'flight'],[12,'jump']] as const;
 let padCount=-1;
 const pads:[PadState|null,PadState|null]=[null,null];
 function pollPads(){
@@ -999,7 +1001,7 @@ function frameDraw(){
   v.x=f.x;v.y=f.y;v.face=f.face;v.profile=f.profile;v.articulated=arcade;
   v.pose=feint&&!still?'wind':f.pose;
   v.windKind=feint?'heavy':tell?(tell.beat.move==='sweep'?'low-kick':tell.beat.move==='cleave'?'heavy':'special'):
-   p&&(isPalmCounter(p.variant)||p.variant==='twin-palm'||p?.variant==='comet-heel'||p.variant==='spring-kick')?p.variant:p?.variant==='crescent'?'blade':p?.variant==='iron-break'?'iron-break':p?.variant==='flash-cut'?'flash-cut':p?.variant==='rush-entry'||p?.variant==='chase-strike'?'blade':p?.variant==='rush-finish'?'moon-breaker':p?.variant==='guard-launch'?'guard-launch':p?.variant==='launcher'?'launcher':p?.variant==='air-follow'?'air-follow':p?.variant==='skyfall'?'skyfall':
+   p?.variant==='rift-throw'?'rift-throw':p&&(isPalmCounter(p.variant)||p.variant==='twin-palm'||p?.variant==='comet-heel'||p.variant==='spring-kick')?p.variant:p?.variant==='crescent'?'blade':p?.variant==='iron-break'?'iron-break':p?.variant==='flash-cut'?'flash-cut':p?.variant==='rush-entry'||p?.variant==='chase-strike'?'blade':p?.variant==='rush-finish'?'moon-breaker':p?.variant==='guard-launch'?'guard-launch':p?.variant==='launcher'?'launcher':p?.variant==='air-follow'?'air-follow':p?.variant==='skyfall'?'skyfall':
    p?.variant==='rift-lift'?'launcher':p?.variant==='rift-sweep'?'moon-breaker':p?.variant==='falling-fang'?'falling-fang':p?.variant==='moon-breaker'?'moon-breaker':p?.variant==='crosswind'?'crosswind':p?.variant==='dash-strike'?'blade':bladeMode()&&p?.kind==='quick'?'blade':p?.kind??'';
   v.windProgress=feint?clamp((tick-(feint.since??tick))/Math.max(1,feint.at-(feint.since??tick)),0,1):
    tell?clamp(1-(tell.at-tick)/tell.beat.read,0,1):p?clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1):0;
@@ -1039,6 +1041,7 @@ function startFang(f:Body,speed:number){
 }
 function command(side:0|1,kind:string){
  if(!active||disposed||nextWaveAt||roundBreak)return;
+ if(kind==='throw'&&(!havocSolo()||side!==0))return;
  if(kind==='technique'&&(!havocSolo()||discipline==='none'||side!==0))return;
  if(bladeBind){
   if(side===0&&kind==='guard'){
@@ -1058,6 +1061,17 @@ function command(side:0|1,kind:string){
   return;
  }
  if(side===0&&kind==='dash'&&slipAvailable(f)){startGuardSlip(f,fighters[1]);return;}
+ if(kind==='throw'){
+  if(f.busy>tick||f.pending||f.y>=2||f.vy>0)return;
+  const rival=fighters[1];
+  f.face=Math.sign(rival.x-f.x)||f.face;
+  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;dashStrikeUntil=0;
+  // Committed reach: step only a little; damage happens at contact.
+  const wind=172,step=clamp(Math.abs(rival.x-f.x)-18,0,10);
+  f.slide=f.face*step/(wind/1000);f.slideUntil=tick+wind;f.dashCurve=false;
+  f.pending={kind:'heavy',after:tick+wind,since:tick,airborne:false,variant:'rift-throw'};
+  f.busy=tick+wind+440;f.pose='wind';cue('Rift Throw · reach');return;
+ }
  if(kind==='technique'&&discipline!=='none'){castHavocTechnique(discipline);return;}
  if(side===0&&kind==='special'&&arcaneWindow(f)&&discipline!=='none'){
   if(!arcaneReady(f)){cue(tick<nextSpell?'Power recovering':'Build '+powerCost+' Aura for Arcane Link');return;}
@@ -1256,7 +1270,7 @@ function resolve(side:0|1){
  if(pending.stepSweep&&rivalReadUntil>tick){rivalReadUntil=0;roundRead();}
  const rushMove=variant==='rush-entry'||variant==='rush-low'||variant==='rush-finish';
  const palmStrike=isPalmCounter(variant)?palmCounters[variant]:null;
- const move=palmStrike??(variant==='twin-palm'?{name:'Twin Palm',height:'high',damage:8,reach:31} as const:variant==='comet-heel'?{name:'Comet Heel',height:'high',damage:15,reach:40} as const:variant==='spring-kick'?{name:'Spring Kick',height:'high',damage:11,reach:35} as const:variant==='crescent'?{name:'Crescent Reversal',height:'high',damage:13,reach:33} as const:variant==='rift-lift'?{name:'Rift Lift',height:'high',damage:12,reach:35} as const:variant==='rift-sweep'?{name:'Rift Sweep',height:'low',damage:14,reach:36} as const:variant==='vault-cut'?{name:'Vault Strike',height:'any',damage:16,reach:32} as const:variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
+ const move=palmStrike??(variant==='rift-throw'?{name:'Rift Throw',height:'any',damage:16,reach:24} as const:variant==='twin-palm'?{name:'Twin Palm',height:'high',damage:8,reach:31} as const:variant==='comet-heel'?{name:'Comet Heel',height:'high',damage:15,reach:40} as const:variant==='spring-kick'?{name:'Spring Kick',height:'high',damage:11,reach:35} as const:variant==='crescent'?{name:'Crescent Reversal',height:'high',damage:13,reach:33} as const:variant==='rift-lift'?{name:'Rift Lift',height:'high',damage:12,reach:35} as const:variant==='rift-sweep'?{name:'Rift Sweep',height:'low',damage:14,reach:36} as const:variant==='vault-cut'?{name:'Vault Strike',height:'any',damage:16,reach:32} as const:variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
   variant==='rush-low'?{name:'Phantom Low',height:'low',damage:9,reach:40} as const:
   variant==='rush-finish'?{name:'Phantom Kick',height:'high',damage:17,reach:43} as const:variant==='falling-fang'?{name:'Falling Fang',height:'high',damage:14,reach:31} as const:variant==='moon-breaker'?{name:'Moon Breaker',height:'low',damage:15,reach:44} as const:variant==='crosswind'?{name:'Crosswind',height:'high',damage:9,reach:48} as const:variant==='dash-strike'?{name:'Dash Strike',height:'high',damage:10,reach:31} as const:moves[kind]);f.pose=variant==='crescent'?'blade':variant==='rift-lift'?'launcher':variant==='rift-sweep'?'moon-breaker':variant==='rush-entry'||variant==='chase-strike'?'blade':variant==='rush-low'?'low-strike':variant==='rush-finish'?'moon-breaker':variant==='dash-strike'?'blade':variant==='moon-breaker'?'moon-breaker':variant==='moon-link'?'low-strike':variant==='normal'?(bladeMode()&&kind==='quick'?'blade':kind):variant;
  const whiff=(label:string)=>{
@@ -1299,12 +1313,13 @@ function resolve(side:0|1){
  // Normal grounded arcade strikes include the rival's near edge, not just their center.
  // Do not widen a dash, finisher, AI attack, power, or networked match.
  const contactEdge=side===0&&isArcadeCombat()&&(variant==='normal'||variant==='moon-link')&&f.y<2?(kind==='quick'?4:kind==='low-strike'?6:0):0;
- const reach=(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
+ const reach=variant==='rift-throw'?24:(variant==='air-follow'||variant==='skyfall'||variant==='crosswind'?48:move.reach)*styles[f.profile.style].reach+contactEdge;
  // The escape window is short; only a nearby, aimed grounded strike can open a counter.
  if(side===1&&havocSolo()&&tick<slipUntil&&g.y<2&&f.y<8&&dx*f.face>=0&&Math.abs(dx)<=reach+12){
   finishGuardSlip(g,f);return;
  }
- if(Math.abs(dx)>reach||dx*f.face<0){whiff(variant==='crescent'?'Crescent Reversal missed':variant==='vault-cut'?'Vault Strike missed':variant==='falling-fang'?'Falling Fang missed · open landing':'Out of range');return;}
+ if(variant==='rift-throw'&&(g.y>=2||g.vy>0||g.pose==='knockdown')){whiff('Rift Throw missed · rival not standing');return;}
+ if(Math.abs(dx)>reach||dx*f.face<0){whiff(variant==='rift-throw'?'Rift Throw missed · too far':variant==='crescent'?'Crescent Reversal missed':variant==='vault-cut'?'Vault Strike missed':variant==='falling-fang'?'Falling Fang missed · open landing':'Out of range');return;}
  if(variant!=='falling-fang'&&move.height==='high'&&g.crouch&&g.y<2){whiff('Ducked the high attack');return;}
  if(move.height==='low'&&(g.y-f.y>6||f.y-g.y>8||isArcadeCombat()&&(f.y>8||g.y>8))){whiff('Low attack missed airborne target');return;}
  if(((variant==='air-follow'||variant==='skyfall'||variant==='crosswind')&&(f.y<1||g.y<1))||Math.abs(f.y-g.y)>(pending.airborne?32:22)){
@@ -1323,7 +1338,7 @@ function resolve(side:0|1){
   }
  }
  const armor=side===0&&!!boss?.tell;
- const brokenGuard=variant==='iron-break'&&!armor&&g.guard>tick&&!g.guardLow;
+ const brokenGuard=!armor&&g.guard>tick&&(variant==='rift-throw'||variant==='iron-break'&&!g.guardLow);
  const blocked=armor||(side===1&&canDiscipline()&&tick<braceUntil)||!brokenGuard&&g.guard>tick&&(move.height==='any'||g.guardLow===(move.height==='low')),god=side===1&&mode==='training'&&$<HTMLInputElement>('#godMode').checked;
  const bonus=side===0&&!blocked&&!god?useBossOpening():0;
  // Perfect Guard is offline counterplay only: match/room damage and boss scripts are unchanged.
@@ -1336,7 +1351,7 @@ function resolve(side:0|1){
   effect(g.x,FLOOR_FOR_FX-g.y,1.15,'perfect',f.face);roundRead(palmCounterReady(g,f)?'Perfect guard · choose high or low palm':crescentReady(g,f)?'Perfect guard · High Strike for Crescent Reversal':reversalReady(g,f)?'Perfect guard · High Kick to reverse':'Perfect guard · strike now','punish');
   cue('Perfect guard · +12 Aura');paint();return;
  }
- const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'):0;
+ const riposte=side===0?takeGuardCounter(tick,perfectCounterUntil,!blocked&&!god&&kind!=='special'&&variant!=='rift-throw'):0;
  if(riposte){perfectCounterUntil=0;g.openUntil=0;rivalReadUntil=tick+340;roundRead('Guard counter landed','counter');}
  if(isArcadeCombat()&&!god&&!armor){
   g.visualContact={at:tick,kind:blocked?(g.guardLow?'guard-low':'guard'):
@@ -1389,6 +1404,9 @@ function resolve(side:0|1){
   if(brokenGuard){g.guard=0;g.stun=tick+395;}
   if(variant==='flash-cut'){
    f.slide=-f.face*18/.11;f.slideUntil=tick+110;f.dashCurve=false;
+  }else if(variant==='rift-throw'){
+   g.guard=0;g.x=clamp(g.x+f.face*25,16,ARENA_W-16);
+   g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+540;g.pose='knockdown';
   }else if(variant==='falling-fang')f.busy=tick+166;
   else if(variant==='comet-heel'){
    g.x=clamp(g.x+f.face*18,16,ARENA_W-16);g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+455;g.pose='knockdown';
@@ -1408,7 +1426,7 @@ function resolve(side:0|1){
  if(impactTime&&!reduced.matches)impactHold=impactTime;
  const impact=blocked?'guard':riposte||brokenGuard||palmStrike||variant==='crescent'?'counter':kind==='special'?'aura':variant==='dash-strike'||variant==='rush-entry'||variant==='chase-strike'?'counter':variant==='rush-finish'||variant==='falling-fang'||variant==='crosswind'||variant==='moon-breaker'?'wave':kind==='heavy'||kind==='low-kick'||variant==='vault-cut'?'heavy':'strike';
  effect(g.x,FLOOR_FOR_FX-g.y,impactTime?1.65:kind==='special'?1.65:kind==='heavy'?1.2:.8,impact,f.face,god?null:impactTime?'finisher':!blocked&&(variant==='spring-kick'||variant==='crescent'||variant==='launcher'||variant==='guard-launch')?'launch':impact);
- cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(palmStrike?palmStrike.cue:variant==='twin-palm'?'Twin Palm · High Kick for Comet Heel':variant==='comet-heel'?'Comet Heel · knockdown':variant==='spring-kick'?'Spring Kick · follow with High Strike':variant==='crescent'?'Crescent Reversal · follow with High Strike':variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?'Slip Cut · retreat':variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
+ cue(god?'God Mode · no damage':armor?'Boss braced · wait for the opening':blocked?(side===1&&variant==='falling-fang'?'Master Dive blocked':'Blocked · chip damage'):riposte?'Guard counter · +4 damage':bonus?'Boss counter · +12 Aura':side===0?(variant==='rift-throw'?(brokenGuard?'Rift Throw · guard broken':'Rift Throw · knockdown'):palmStrike?palmStrike.cue:variant==='twin-palm'?'Twin Palm · High Kick for Comet Heel':variant==='comet-heel'?'Comet Heel · knockdown':variant==='spring-kick'?'Spring Kick · follow with High Strike':variant==='crescent'?'Crescent Reversal · follow with High Strike':variant==='rift-lift'?'Rift Lift · follow with High Strike':variant==='rift-sweep'?'Rift Sweep · knockdown':variant==='vault-cut'?'Vault Strike · counter landed':variant==='iron-break'?(brokenGuard?'Iron Break · guard shattered':'Iron Break hit'):variant==='flash-cut'?'Slip Cut · retreat':variant==='chase-strike'?'Chase Strike hit':variant==='rush-entry'?'Phantom Rush hit · Low Strike':variant==='rush-low'?'Phantom low hit · High Kick':variant==='rush-finish'?'Phantom Rush · knockdown':variant==='guard-launch'?'Rising Reversal · follow with High Strike':variant==='falling-fang'?'Falling Fang hit · follow with Low Strike':variant==='moon-breaker'?'Moon Breaker · knockdown':f.chainFrom==='moon-link'?'Low confirmed · Low Kick: Moon Breaker / High Kick: launch':variant==='launcher'?'Launch · follow with High Strike':variant==='air-follow'?(airFinishMode()?'Air strike · High Kick: Skyfall / Low Kick: Crosswind':'Air strike · '+combo+' hits'):variant==='skyfall'?'Skyfall · '+combo+' hits':variant==='crosswind'?'Crosswind · '+combo+' hits':kind==='special'?'Aura hit':combo>1?combo+'-hit combo':move.name+' hit'):variant==='falling-fang'?'Master Dive hit':masterRival()&&variant==='launcher'?'Rival launched you · Guard to break':masterRival()&&variant==='air-follow'?'Rival air combo hit':'Rival hit');
  paint();
  if(waveMode()&&p2<=0)nextChaosWave();else if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss');
 }
@@ -1832,7 +1850,7 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  else if(masterRival())$('#modeHint').textContent='Master feints, launches and follows into the air. Guard while launched for a once-per-round Aura Break (24 Aura).';
  else if(mode==='solo')$('#modeHint').textContent='Fight a rival who can close distance and defend.';
 };
-const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',g:'flight',w:'jump',shift:'dash',' ':'jump'};
+const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',t:'throw',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
  if(!active||guide.open||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
