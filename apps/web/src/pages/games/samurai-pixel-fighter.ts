@@ -5,7 +5,7 @@ import {palettes,type FighterProfile} from './samurai-pixel-roster';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -28,6 +28,10 @@ const divePose:Rig=[[4,-13],[8,-26],[-10,-12],[-16,-8],[13,-6],[25,7],[-7,-23],[
 const masterDiveClose:Rig=[[3,-14],[2,-26],[-12,-11],[-22,-9],[17,-6],[31,5],[-11,-26],[-22,-30],[10,-24],[17,-18]];
 const vaultDive:Rig=[[4,-14],[12,-25],[-7,-14],[-15,-11],[11,-12],[14,-6],[-4,-24],[-13,-28],[16,-20],[24,-12]];
 const clips:readonly Mark[]=[
+ ['mirror-palm',guard,[[-5,-14],[-8,-27],[-10,-7],[-14,0],[6,-8],[11,0],[-9,-24],[-16,-27],[6,-23],[12,-27]],
+ [[4,-16],[10,-29],[-5,-8],[-12,0],[14,-8],[20,0],[0,-24],[-9,-20],[22,-27],[36,-28]],188],
+ ['anchor-palm',lowGuard,[[-8,-11],[-6,-21],[-11,-6],[-16,0],[6,-8],[11,0],[-12,-15],[-18,-17],[5,-16],[10,-17]],
+ [[5,-10],[11,-19],[-4,-6],[-13,0],[16,-4],[22,0],[-1,-17],[-10,-18],[23,-15],[35,-14]],194],
  ['twin-palm',guard,[[-3,-13],[-5,-27],[-9,-7],[-12,0],[8,-7],[12,0],[-12,-20],[-17,-25],[1,-24],[5,-26]],
  [[5,-15],[11,-28],[-6,-7],[-10,0],[11,-7],[17,0],[13,-26],[25,-25],[17,-23],[32,-22]],162],
  ['comet-heel',idle,[[-7,-15],[-10,-28],[-13,-8],[-18,0],[5,-20],[-2,-17],[-16,-22],[-23,-17],[-3,-20],[5,-22]],

@@ -95,6 +95,41 @@ export async function testSamuraiFighterStyles(ctx,origin){
   assert.equal(await hp(),100);assert.notEqual(await caption('quick'),'Twin Palm');
   await prep(hands);await stance('low');await tap('low-strike');
   await until('Blocked · chip damage');assert.notEqual(await caption('heavy'),'Spring Kick');
+  await p.clock.resume();await p.reload();
+  await p.locator('#quickHavoc').waitFor({state:'attached'});
+  await fighter.selectOption(hands);
+  await p.clock.pauseAt(await p.evaluate(()=>Date.now()+500));
+  const read=p.locator('#roundRead'),ownHp=()=>p.locator('#p1Life').locator('..').getAttribute('aria-valuenow').then(Number);
+  async function waitFor(check,ms){
+   for(let elapsed=0;elapsed<ms;elapsed+=16){if(await check())return;await step(16);}
+   assert.ok(await check(),await cue.textContent());
+  }
+  async function faceSweep(timed){
+   await p.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector(document.querySelector('#difficulty').value==='5'?'#reset':'#quickHavoc').click();});
+   await step(48);
+   await waitFor(async()=>await read.getAttribute('data-read')==='low',1500);
+   await waitFor(async()=>await pose(2)==='wind',440);
+   if(timed)await step(104);
+   await p.keyboard.down('s');await step(16);await tap('guard');await p.keyboard.up('s');
+   await until(timed?'Perfect guard · +12 Aura':'Blocked · chip damage',270);
+  }
+  await faceSweep(true);
+  assert.equal(await ownHp(),100);assert.equal(await hp(),100);
+  assert.equal(await caption('quick'),'Mirror Palm');assert.equal(await caption('low-strike'),'Anchor Palm');
+  await tap('quick');assert.equal(await hp(),100,'A counter still has real windup');
+  await until('Mirror Palm · High Strike for Twin Palm');assert.equal(await hp(),89);
+  await tap('quick');await until('Twin Palm · High Kick for Comet Heel');
+  await tap('heavy');await until('Comet Heel · knockdown',370);assert.equal(await hp(),66);
+  await faceSweep(true);await tap('low-strike');
+  await until('Anchor Palm · High Kick for Spring Kick');assert.equal(await hp(),90);
+  await tap('heavy');await until('Spring Kick · follow with High Strike');
+  await tap('quick');await until('Air strike · High Kick: Skyfall / Low Kick: Crosswind');
+  await tap('low-kick');await until('Crosswind · 4 hits');assert.equal(await hp(),63);
+  await faceSweep(false);
+  assert.equal(await ownHp(),96);assert.equal(await hp(),100);
+  assert.notEqual(await caption('quick'),'Mirror Palm');
+  assert.notEqual(await caption('low-strike'),'Anchor Palm');
+  console.log('Bare Hands counter PASS: low Perfect Guard into either high knockdown or low launch; ordinary guard gives no counter.');
   console.log('Bare Hands PASS: buffered Twin Palm into Comet Heel, high-low mix into Spring Kick and Crosswind, duck and low guard shut off the routes.');
   console.log('Samurai style PASS: Flash Fist confirm and retreat, Iron Orbit guarded target, slow windup, no-Aura fallback, and duck.');
  }finally{await p.close();}
