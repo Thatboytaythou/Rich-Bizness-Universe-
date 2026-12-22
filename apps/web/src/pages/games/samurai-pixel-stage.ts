@@ -1,3 +1,4 @@
+import {gateAt,gateLine,type HavocGates} from './samurai-havoc-gates';
 import {paintArenaBackdrop,SCENE_PAD} from './samurai-arena-art';
 import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
 import {drawDisciplineFx,type DisciplineFx} from './samurai-disciplines';
@@ -90,7 +91,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   ghost.x=f.x;ghost.y=f.y;ghost.t=t;trail.push(ghost);
  }
  let last=0,lastEpoch=-1;
- return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0)=>{
+ return (fighters:readonly View[],t:number,reduced:boolean,effects:readonly StageImpact[]=[],map=0,disciplines:readonly DisciplineFx[]=[],cinematic=true,epoch=0,gates:HavocGates|null=null)=>{
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;
@@ -99,6 +100,27 @@ export function pixelStage(canvas:HTMLCanvasElement){
   if(tx||ty)c.translate(tx,ty);
   // Padded cached art covers every camera offset in one opaque blit.
   c.drawImage(scene(map),-SCENE_PAD,-SCENE_PAD);
+  if(gates){
+   for(const dir of [-1,1] as const){
+    const gate=gateAt(gates,dir),x=gateLine(dir,ARENA_W),age=t-gate.hitAt;
+    const glow=gate.hitAt>=0&&age<240;
+    if(gate.integrity){
+     c.fillStyle='#101226';c.fillRect(x-5,FLOOR-68,10,68);
+     c.fillStyle=gate.integrity===2?'#774269':'#a55161';c.fillRect(x-3,FLOOR-66,6,65);
+     c.fillStyle=glow?'#fff0bc':'#eba175';c.fillRect(x-1,FLOOR-64,2,62);
+     c.fillStyle='#efc098';c.fillRect(x-7,FLOOR-70,14,4);
+     if(gate.integrity===1){
+      c.fillStyle='#13142c';c.fillRect(x-4,FLOOR-38,7,3);c.fillRect(x-1,FLOOR-35,6,3);c.fillRect(x-4,FLOOR-32,6,2);
+     }
+    }else{
+     c.fillStyle='#5c3d57';c.fillRect(x-7,FLOOR-5,14,5);
+     if(glow&&!reduced){
+      c.fillStyle='#ffcb85';
+      for(let j=0;j<7;j++)c.fillRect(x+dir*(j-3)*age*.09,FLOOR-52+j*6+age*.1,2+j%3,3);
+     }
+    }
+   }
+  }
   if(motion){
    for(let i=0;i<2;i++){
     const side=i as 0|1,fighter=fighters[i],tail=tails[side];

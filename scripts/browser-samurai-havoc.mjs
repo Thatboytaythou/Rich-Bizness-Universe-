@@ -3,6 +3,7 @@ export async function testSamuraiHavoc(ctx,origin){
  const p=await ctx.newPage();
  try{
   await p.goto(origin+'/rich-samurais-son-ninja.html');
+  await p.locator('#quickHavoc').waitFor({state:'attached'});
   await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+1500));
   const step=p.clock.runFor.bind(p.clock),cd=await ctx.newCDPSession(p);
   const board=p.locator('#fightCanvas'),cue=p.locator('#fightCue'),button=k=>p.locator('[data-action='+k+']');
@@ -48,6 +49,26 @@ export async function testSamuraiHavoc(ctx,origin){
   await tap('quick');await until(async()=>await cue.textContent()==='Air strike · High Kick: Skyfall / Low Kick: Crosswind','Air strike opens two finishers');
   await tap('heavy');await until(async()=>await cue.textContent()==='Skyfall · 4 hits','Skyfall closes the full chain');
   assert.equal(await hp(),60);
+  await start();
+  const leftGate=()=>n('left-gate'),rightGate=()=>n('right-gate');
+  assert.equal(await leftGate(),2);
+  assert.equal(await rightGate(),2);
+  await p.keyboard.down('a');
+  await until(async()=>await n('p1-x')===72,'Intact gate blocks movement',850);
+  await step(48);
+  assert.equal(await n('p1-x'),72);
+  await tap('heavy');
+  assert.equal(await leftGate(),2,'No damage while the kick winds up');
+  await until(async()=>await leftGate()===1,'First gate kick cracks it',240);
+  assert.equal(await n('p1-x'),72,'Cracked gate still blocks movement');
+  await step(300);
+  await tap('heavy');
+  await until(async()=>await leftGate()===0,'Second gate kick breaks it',320);
+  assert.equal(await rightGate(),2,'Gates break independently');
+  await until(async()=>await n('p1-x')<60,'Broken gate opens playable floor',690);
+  await p.keyboard.up('a');
+  await start();
+  assert.equal(await leftGate(),2,'A new match restores the gate');
   await p.reload();
   await p.locator('#mode').selectOption('training');
   assert.ok(await p.locator('#difficulty option[value="5"]').isDisabled());

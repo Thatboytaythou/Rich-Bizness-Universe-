@@ -1,5 +1,6 @@
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
 import {chooseMasterRead, revealMasterFeint, masterRecovery, MASTER_RIVAL_DIFFICULTY, masterComboLink, auraBreakDecision, AURA_BREAK_COST, RIVAL_LAUNCH_BREAK_MS, rivalSweepStep, RIVAL_SWEEP_STEP_MS, RIVAL_SWEEP_TELL_MS, RIVAL_SWEEP_COOLDOWN_MS, type MasterIntent} from './samurai-rival-tactics';
+import {freshHavocGates,gateAt,gateLine,havocBounds,hitHavocGate,type GateDir} from './samurai-havoc-gates';
 import {dashStep,type StageImpact} from './samurai-fight-fx';
 import {createFightAudio} from './samurai-fight-audio';
 import {powerContact} from './samurai-power-contact';
@@ -68,7 +69,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <p><strong>Phantom Rush:</strong> Land three clean melee hits to charge Rush. Hold toward the rival and tap Dash to spend it on an opening slash. If it connects, tap Low Strike then High Kick as the buttons light up. Blocks and misses stop the string. Available in Solo, Ascendant and combo practice.</p>
  <p><strong>Combo routes:</strong> A clean Dash Strike lights Low Strike and gives that follow-up a short step. From the low hit, choose knockdown, launch into the air chain, or the equipped Power if you have enough Aura. You can practice all three routes in Hit Accuracy.</p>
  <p><strong>Falling Fang:</strong> Jump or fly, then tap the glowing Low Kick. Aim left or right with the stick before you strike. Landing near a grounded rival beats crouch but loses to high guard. Chain Low Strike on a clean landing; a miss leaves you open.</p>
- <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher or a linked power. Faster movement and rival reads only apply here.</p>
+ <p><strong>Havoc Arena:</strong> In Solo, pick Havoc or tap Play Havoc Arena. Start with a charged power, jump and Dash once before landing, then use Low Strike to open a launcher or a linked power. Faster movement and rival reads only apply here. Hold toward a side gate and kick it twice to open that flank. A clean finisher can shatter a gate if it sends the rival into it.</p>
  <p><strong>Vault Strike:</strong> In Boss Solo, miss a neutral High Strike just outside reach. Jump when the rival steps in for the sweep, then tap High Strike when it reads Vault Strike. On a clean landing, Low Kick chases into Rift Sweep, or High Kick launches with Rift Lift. Follow the launch with High Strike.</p>
  <p><strong>Moon Breaker:</strong> Land High Strike → Low Strike. Tap the glowing Low Kick to knock the rival down and create space, or choose High Kick to launch instead. Available in Ascendant Duel and the Skyfall and Hit Accuracy drills.</p>
  <p><strong>Crosswind Chase:</strong> After a clean Crosswind, hold toward the rival and tap Dash while it glows. Tap High Strike during the burst for Chase Strike. The chase uses your normal dash cooldown. Leave it alone if you wanted the space.</p>
@@ -159,6 +160,24 @@ const waveMode=()=>mode==='chaos'||mode==='rush';
 const ascendant=()=>mode==='ascendant';
 const HAVOC_DIFFICULTY=5;
 const havocSolo=()=>mode==='solo'&&difficulty===HAVOC_DIFFICULTY;
+let havocGates=freshHavocGates();
+function keepInsideHavoc(f:Body){
+ if(!havocSolo())return;
+ const [lo,hi]=havocBounds(havocGates,ARENA_W);f.x=clamp(f.x,lo,hi);
+}
+function strikeHavocGate(dir:GateDir,strength:1|2){
+ const result=hitHavocGate(havocGates,dir,strength,tick);
+ if(!result)return null;
+ effect(gateLine(dir,ARENA_W),FLOOR_FOR_FX-20,result==='broken'?1.8:1.05,'wave',dir);
+ roundRead(result==='broken'?'Gate shattered · flank open':'Gate cracked','counter');
+ rivalReadUntil=tick+900;
+ if(result==='broken'&&!reduced.matches)impactHold=Math.max(impactHold,42);
+ return result;
+}
+function gateAim(f:Body):GateDir|undefined{
+ const axis=localAxis(),dir=axis<-.45?-1:axis>.45?1:0;
+ return dir&&gateAt(havocGates,dir).integrity&&f.y===0&&Math.abs(gateLine(dir,ARENA_W)-f.x)<=37?dir:undefined;
+}
 let duelSeries=freshAscendantSeries(),roundBreak=false;
 function paintSeries(){
  const board=$('#seriesScore');
@@ -175,7 +194,7 @@ const canChain=(from:ChainLink|null,to:Move)=>(from==='quick'||from==='flash-lin
  ||from==='chase-strike'&&to==='quick'||from==='rush-low'&&to==='low-strike'||from==='rush-finish'&&to==='heavy'
  ||(from==='low-strike'||from==='moon-link')&&(to==='low-kick'||to==='heavy')||from==='launch'&&to==='quick'||from==='skyfall'&&(to==='heavy'||to==='low-kick');
 const isMove=(v:string):v is Move=>Object.hasOwn(moves,v);
-type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;buffered?:Move;stepSweep?:boolean;variant:'normal'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
+type PendingStrike={kind:Move;after:number;since:number;airborne:boolean;gateAim?:GateDir;buffered?:Move;stepSweep?:boolean;variant:'normal'|'rift-lift'|'rift-sweep'|'vault-cut'|'flash-cut'|'iron-break'|'chase-strike'|'rush-entry'|'rush-low'|'rush-finish'|'guard-launch'|'falling-fang'|'moon-link'|'moon-breaker'|'launcher'|'air-follow'|'skyfall'|'crosswind'|'dash-strike'};
 type Body={x:number;y:number;vy:number;face:number;pose:string;busy:number;stun:number;guard:number;guardLow:boolean;crouch:boolean;dash:number;airUntil:number;nextFlight:number;profile:FighterProfile;pending:PendingStrike|null;queue:Move|null;slide:number;slideUntil:number;dashCurve:boolean;chainFrom:ChainLink|null;chainAt:number;chainUntil:number;openUntil:number;visualContact?:FighterView['contact'];airDashed?:boolean};
 const body=(x:number,face:number,profile=face>0?starter:challenger):Body=>({x,y:0,vy:0,face,pose:'idle',busy:0,stun:0,guard:0,guardLow:false,crouch:false,dash:0,airUntil:0,nextFlight:0,profile,pending:null,queue:null,slide:0,slideUntil:0,dashCurve:false,chainFrom:null,chainAt:0,chainUntil:0,openUntil:0});
 let fighters=[body(120,1),body(264,-1)] as [Body,Body];
@@ -871,7 +890,9 @@ function frameDraw(){
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
  }
- draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade&&mode!=='match',matchEpoch);
+ draw(renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade&&mode!=='match',matchEpoch,havocSolo()?havocGates:null);
+ if(havocSolo()){canvas.dataset.leftGate=String(havocGates.left.integrity);canvas.dataset.rightGate=String(havocGates.right.integrity);}
+ else{delete canvas.dataset.leftGate;delete canvas.dataset.rightGate;}
  const values={impactHeld:String(impactHold>0),p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose};
  for(const [key,value] of Object.entries(values))if(canvas.dataset[key]!==value)canvas.dataset[key]=value;
 }
@@ -1001,6 +1022,14 @@ function command(side:0|1,kind:string){
   if(side===0)cue('Air step');return;
  }
  if(!isMove(kind))return;
+ if(side===0&&havocSolo()&&kind==='heavy'&&!link){
+  const direction=gateAim(f);
+  if(direction){
+   f.face=direction;f.guard=0;f.busy=tick+425;f.pose='wind';
+   f.pending={kind,after:tick+150,since:tick,airborne:false,variant:'normal',gateAim:direction};
+   cue('Gate kick · winding up');return;
+  }
+ }
  if(kind==='special'&&side===0&&canDiscipline()&&discipline!=='none'){castDiscipline(discipline);return;}
  const energy=side===0?energy1:energy2;
  if(kind==='special'&&energy<60){if(side===0)cue('Land more hits to charge Aura');return;}
@@ -1074,6 +1103,13 @@ function resolve(side:0|1){
  f.pending=null;
  if(f.stun>tick)return;
  const {kind,variant}=pending;
+ if(pending.gateAim){
+  f.pose='heavy';
+  const dir=pending.gateAim;
+  const hit=havocSolo()&&f.y===0&&Math.abs(gateLine(dir,ARENA_W)-f.x)<=37?strikeHavocGate(dir,1):null;
+  cue(hit==='broken'?'Gate shattered · flank open':hit==='cracked'?'Gate cracked · one more kick':'Gate kick missed');
+  return;
+ }
  if(pending.stepSweep&&rivalReadUntil>tick){rivalReadUntil=0;roundRead();}
  const rushMove=variant==='rush-entry'||variant==='rush-low'||variant==='rush-finish';
  const move=variant==='rift-lift'?{name:'Rift Lift',height:'high',damage:12,reach:35} as const:variant==='rift-sweep'?{name:'Rift Sweep',height:'low',damage:14,reach:36} as const:variant==='vault-cut'?{name:'Vault Strike',height:'any',damage:16,reach:32} as const:variant==='flash-cut'?{name:'Slip Cut',height:'low',damage:8,reach:41} as const:variant==='iron-break'?{name:'Iron Break',height:'high',damage:17,reach:39} as const:variant==='chase-strike'?{name:'Chase Strike',height:'high',damage:11,reach:40} as const:variant==='rush-entry'?{name:'Phantom Slash',height:'high',damage:12,reach:34} as const:
@@ -1166,6 +1202,7 @@ function resolve(side:0|1){
   else{combo=0;comboEnd=0;}
  }
  else{p1-=amount;energy2=Math.min(100,energy2+14);combo=0;}
+ const preImpactX=g.x;
  const punished=(mode==='solo'||ascendant()||diveDrill())&&side===0&&!blocked&&!god&&g.openUntil>tick;
  if(punished){g.openUntil=0;rivalReadUntil=tick+420;roundRead('Clean counter','counter');}
  if(!blocked&&!god){
@@ -1206,6 +1243,13 @@ function resolve(side:0|1){
   else if(variant==='rift-sweep'||variant==='moon-breaker'||variant==='rush-finish'){
    g.x=clamp(g.x+f.face*12,16,ARENA_W-16);g.y=0;g.vy=0;g.airUntil=0;g.stun=tick+450;g.pose='knockdown';
   }else if(isArcadeCombat()&&kind==='low-kick'&&g.y===0){g.vy=96;g.stun=tick+360;}
+ }
+ if(havocSolo()&&!blocked&&!god&&g.x!==preImpactX){
+  const [lo,hi]=havocBounds(havocGates,ARENA_W);
+  const dir=g.x<lo?-1:g.x>hi?1:0;
+  if(dir&&(kind==='heavy'||kind==='low-kick'||variant==='crosswind'))
+   strikeHavocGate(dir,variant==='skyfall'||variant==='crosswind'||variant==='moon-breaker'?2:1);
+  keepInsideHavoc(g);
  }
  if(side===0&&!blocked&&!god&&pending.buffered&&tick<=f.chainUntil&&canChain(f.chainFrom,pending.buffered))f.queue=pending.buffered;
  const impactTime=side===0&&!blocked&&!god&&(mode==='solo'||mode==='training'||ascendant())?finisherHold(variant):0;
@@ -1328,6 +1372,7 @@ function simulate(dt:number){
   const sign=Math.sign(isArcadeCombat()?gap:b.x-a.x)||1,center=clamp((a.x+b.x)/2,25,ARENA_W-25);
   a.x=center-sign*9;b.x=center+sign*9;
  }
+ keepInsideHavoc(a);keepInsideHavoc(b);
  if(a.busy<=tick)a.face=b.x>=a.x?1:-1;
  if(b.busy<=tick)b.face=a.x>=b.x?1:-1;
  for(const side of [0,1] as const){const f=fighters[side];if(f.queue&&f.stun<=tick&&(f.busy<=tick||isArcadeCombat()&&tick>=f.chainAt&&tick<=f.chainUntil&&canChain(f.chainFrom,f.queue)))command(side,f.queue);}
@@ -1335,6 +1380,7 @@ function simulate(dt:number){
  beginBladeBind(a,b);if(bladeBind)return;
  resolve(0);if(active&&!roundBreak&&!nextWaveAt)resolve(1);
  if(active&&!roundBreak&&!nextWaveAt&&canDiscipline()&&pulses.length){resolvePowers();if(!pulses.length)updatePracticeReset();}
+ keepInsideHavoc(a);keepInsideHavoc(b);
  if(combo&&tick>=comboEnd){combo=0;paint();}
 }
 function frame(now:number){
@@ -1405,7 +1451,7 @@ function beginNextAscendantRound(){
 }
 function start(){
  if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!peerReady)))return;
- roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;
+ roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;havocGates=freshHavocGates();
  matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
  p1=p2=100;energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=ascendant()?ASCENDANT_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
