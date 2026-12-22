@@ -1198,4 +1198,5 @@ try{
  await testRunnerRoom(browser,origin);
  await testRushRooms(browser,origin);
  await testPixelMatch(browser,origin);
+ for(const style of ['flash','comet','flash-guest','comet-guest'])await testPixelMatch(browser,origin,style);
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

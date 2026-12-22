@@ -24,18 +24,25 @@ assert.equal(checked.video?.canSubscribe,false);
 
 assert.equal(pixelGrant({...rpc,seat:'spectator'},epoch),null);
 assert.equal(pixelGrant({...rpc,expires_at:'2026-12-20T00:00:00Z'},epoch),null);
-const input={type:'input',axis:-.5,crouch:true,actions:['guard','low-kick']};
+const input={type:'input',fighter:'style:flash',axis:-.5,crouch:true,actions:[{action:'guard',axis:0,crouch:true},{action:'low-kick',axis:-1,crouch:false}]};
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
+assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
+const legacy=new TextEncoder().encode(JSON.stringify({v:2,match:id,seq:7,...input}));
+assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');
 assert.equal(receivePixel(wire,'guest','host','different',6),null,'wrong match ignored');
 assert.equal(receivePixel(wire,'guest','guest',id,6),null,'guest only accepts host frames');
-for(const invalid of [{...input,axis:2},{...input,actions:['unknown']},{...input,actions:['guard','guard']},{...input,crouch:'true'}])
+for(const invalid of [{...input,fighter:'untrusted'},{...input,axis:2},{...input,actions:['unknown']},{...input,actions:[{action:'quick',axis:2,crouch:false}]},{...input,actions:[{action:'quick',axis:0,crouch:'false'}]},{...input,actions:[input.actions[0],input.actions[0]]},{...input,crouch:'true'}])
  assert.equal(receivePixel(encodePixel(id,7,invalid),'guest','host',id,6),null);
-const actor={x:120,y:0,face:1,pose:'idle'};
+const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',wind:'',progress:0,reverse:false,contact:null};
 const frame={actors:[actor,{...actor,x:264,face:-1}],p1:100,p2:93,a1:14,a2:0,remaining:83,phase:'live'};
 assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame}),'host','guest',id,7).frame.p2,93);
+const sweep={...frame,actors:[{...actor,pose:'phantom-sweep'},{...actor,pose:'knockdown'}]};
+assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame:sweep}),'host','guest',id,7).frame.actors[1].pose,'knockdown');
 assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame:{...frame,p2:101}}),'host','guest',id,7),null);
+assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame:{...frame,actors:[{...actor,hint:'fake'},actor]}}),'host','guest',id,7),null);
+assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame:{...frame,actors:[{...actor,progress:3},actor]}}),'host','guest',id,7),null);
 assert.equal(receivePixel(new Uint8Array(801),'host','guest',id,7),null);
 console.log('SAMURAI_PIXEL_NET_PASS: scoped data grant, seat direction, match IDs, sequence, packet size and payload bounds.');

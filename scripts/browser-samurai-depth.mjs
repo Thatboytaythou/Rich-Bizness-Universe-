@@ -37,7 +37,11 @@ export async function testSamuraiDepth(ctx,origin){
    await start();await approach();
    await tap('quick');await steerTap('low-kick');
    await until(textIs('Phantom Sweep · knockdown'),580);assert.equal(await hp(2),81,'Early directional input survives thumb release only after confirmed high strike');
-   console.log('PASS',width,'confirmed and buffered directional sweep, real delayed damage and knockdown');
+   await start();await approach();
+   await tap('quick');await steerTap('low-kick');await p.evaluate(()=>dispatchEvent(new Event('blur')));
+   await until(async()=>await hp(2)===93);await tap('low-kick');await step(220);
+   assert.notEqual(await cue.textContent(),'Phantom Sweep · knockdown','Blur clears buffered directional input');
+   console.log('PASS',width,'confirmed and buffered directional sweep, real delayed damage and knockdown; blur clears input');
    await selectBattleSetting(p,'#accuracyPose','high');await start();await approach();
    await tap('quick');await until(textIs('Blocked · chip damage'));
    await steerTap('low-kick');await step(240);
