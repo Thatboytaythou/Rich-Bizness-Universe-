@@ -1,5 +1,5 @@
 import type {Discipline,SpellPulse} from './samurai-disciplines';
-type PowerPulse=SpellPulse&{kind:Discipline;x:number;face:number};
+type PowerPulse=SpellPulse&{kind:Discipline;x:number;face:number;laneOverride?:'high'|'low'};
 type Position={x:number;y:number;crouch?:boolean};
 type Lane='low'|'high'|'any';
 type Miss='out of reach'|'behind the cast'|'rival airborne'|'rival ducked'|'wrong height';
@@ -7,8 +7,8 @@ type Miss='out of reach'|'behind the cast'|'rival airborne'|'rival ducked'|'wron
 export function powerContact(evt:PowerPulse,caster:Position,rival:Position){
  const directed=evt.target==='ground'||evt.target==='forward';
  const origin=evt.target==='near'||evt.target==='forward'&&evt.kind!=='air'?caster.x:evt.x;
- const lane:Lane=evt.target==='ground'||evt.target==='spot'?'low':
-  evt.target==='forward'&&evt.kind!=='air'?'high':'any';
+ const lane:Lane=evt.laneOverride??(evt.target==='ground'||evt.target==='spot'?'low':
+  evt.target==='forward'&&evt.kind!=='air'?'high':'any');
  const dx=rival.x-origin;
  let miss:Miss|null=null;
  if(evt.target!=='burn'){

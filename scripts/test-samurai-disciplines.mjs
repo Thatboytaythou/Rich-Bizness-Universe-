@@ -107,3 +107,23 @@ for(const a of FUSION_SCHOOLS){
 for(const [i,school] of FUSION_SCHOOLS.entries())assert.equal(fusionAction(FUSION_ACTIONS[i]),school);
 assert.equal(fusionAction('fusion-hacked'),null);
 console.log('FUSION_RECIPES_PASS all 28 distinct combinations, 56 orientations, dual-element real contacts, bounded cost and damage');
+const {newFusionConfirm,fusionContact,fusionInterrupted,fusionReady,fusionFinisher,FUSION_FINISH_WINDOW}=await import('../apps/web/src/pages/games/samurai-fusion-finisher.ts');
+const {powerContact}=await import('../apps/web/src/pages/games/samurai-power-contact.ts');
+for(const p of FUSIONS)for(const primary of p.schools){
+ const catalyst=p.schools.find(k=>k!==primary);let state=newFusionConfirm(12,p,primary,catalyst,100);
+ assert.equal(fusionReady(state,0),false);
+ assert.equal(fusionContact(state,12,0,false,100),null,'A missed or blocked opening cancels confirmation');
+ assert.equal(fusionContact(state,11,0,true,100),state,'Older cast cannot affect new one');
+ assert.equal(fusionInterrupted(state,99,false,100),null);assert.equal(fusionInterrupted(state,100,true,100),null);
+ for(let i=0;i<p.pulses.length;i++)state=fusionContact(state,12,i,true,100+i*150);
+ const now=100+(p.pulses.length-1)*150;assert.ok(fusionReady(state,now));assert.equal(fusionReady(state,now+FUSION_FINISH_WINDOW),false);
+ for(const branch of ['sky','ground']){
+  const fin=fusionFinisher(state,branch);assert.equal(fin.pulses.length,2);assert.equal(fin.pulses[1].finisher,branch);
+  assert.deepEqual(fin.pulses.map(x=>x.kind),[primary,catalyst]);
+  assert.equal(fin.pulses.reduce((a,b)=>a+b.damage,0),branch==='sky'?22:18);
+  const evt={...fin.pulses[0],x:0,face:1},caster={x:0,y:0},rival={x:25,y:0,crouch:true};
+  assert.equal(powerContact(evt,caster,rival).miss,branch==='sky'?'rival ducked':null);
+  assert.equal(powerContact(evt,caster,{x:25,y:40}).miss,branch==='ground'?'rival airborne':'wrong height');
+ }
+}
+console.log('FUSION_FINISHER_PASS 28 recipes, both orientations, two manual branches, interruption, expiry, high/low geometry');

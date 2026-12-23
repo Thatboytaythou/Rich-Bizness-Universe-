@@ -28,7 +28,7 @@ const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
 assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
-const legacy=new TextEncoder().encode(JSON.stringify({v:6,match:id,seq:7,...input}));
+const legacy=new TextEncoder().encode(JSON.stringify({v:7,match:id,seq:7,...input}));
 assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');

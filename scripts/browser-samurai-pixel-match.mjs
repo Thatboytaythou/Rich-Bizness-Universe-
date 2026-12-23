@@ -85,7 +85,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const touch=await ctxA.newCDPSession(host);
    async function press(page,kind){
     if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',throw:'t',guard:'l'}[kind]);
+    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-kick':'o',throw:'t',guard:'l'}[kind]);
    }
    const costs={earth:54,water:52,air:53,fire:53,light:55,dark:54,necromancer:53,summoner:53};
    const techCosts={earth:25,water:25,air:25,fire:30,light:25,dark:25,necromancer:25,summoner:30};
@@ -132,6 +132,15 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await guest.waitForFunction(name=>(document.querySelector('#fightCue').textContent??'').includes(name),fusion.name,{timeout:3500});
      await both(catalyst=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(catalyst),elementTest.catalysts[i]);
      await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});
+     if(elementTest.finishers){
+      const branch=elementTest.finishers[i],kind=branch==='sky'?'heavy':'low-kick',amount=branch==='sky'?22:18;
+      await page.waitForFunction(()=>document.querySelector('#fightCanvas').dataset.fusionReady==='true',undefined,{timeout:3500});
+      assert.equal(await page.locator('[data-action='+kind+'] span').textContent(),branch==='sky'?'Sky Break':'Ground Break');
+      const beforeFinish=await hp(host,other);await press(page,kind);
+      await both(({other,beforeFinish,amount})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeFinish-amount,{other,beforeFinish,amount});
+      assert.equal(await page.locator('#fightCanvas').getAttribute('data-fusion-ready'),'false');
+      console.log('MATCH_FUSION_FINISH_PASS',school,branch,'seat',side,'actual damage',amount);continue;
+     }
      await page.keyboard.press('f');
      assert.ok(await page.locator('[data-fusion-school="'+elementTest.catalysts[i]+'"]').isDisabled(),'Host-authoritative fusion cooldown');
      await page.keyboard.press(String(FUSION_SCHOOLS.filter(x=>x!==school).indexOf(elementTest.catalysts[i])+1));
