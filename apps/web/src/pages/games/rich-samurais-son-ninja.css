@@ -457,3 +457,15 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-forge-private-head{display:grid;gap:4px;margin:6px 0 9px;color:#fae2a6;font:800 .86rem Georgia,serif}.rs-forge-private-head small{font:600 .68rem/1.4 system-ui;color:#c3d7d0}
 .rs-match-forge-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}.rs-match-forge-fields label{min-width:0;display:grid;gap:2px}.rs-match-forge-fields select,.rs-match-forge-fields input{margin:0;min-width:0;font-size:.72rem}
 .rs-match-forge .rs-forge-portrait canvas{max-height:130px}.rs-match-forge #pixelForgeStatus{border-left:2px solid #84c4ad;padding:6px 8px;background:#102b31}
+
+/* Small portrait lobby: preserve the header identity without pushing any
+   44px combat target below a 568px viewport. The live cockpit is unchanged. */
+@media(max-width:360px) and (max-height:620px) and (orientation:portrait){
+ #app:not([data-havoc-screen]) .rs-dojo-banner{padding:4px 5px 5px;margin-bottom:4px;gap:5px}
+ #app:not([data-havoc-screen]) .rs-dojo-banner>div{gap:1px}
+ #app:not([data-havoc-screen]) .rs-dojo-banner strong{font-size:1rem;line-height:1.05}
+ #app:not([data-havoc-screen]) .rs-dojo-banner small{display:none}
+ #app:not([data-havoc-screen]) .rs-dojo-banner span{font-size:.51rem;line-height:1.12}
+ #app:not([data-havoc-screen]) .rs-dojo-badge{padding:3px 5px;border-radius:5px}
+ #app:not([data-havoc-screen]) .rs-stage canvas{max-height:116px;object-fit:contain}
+}

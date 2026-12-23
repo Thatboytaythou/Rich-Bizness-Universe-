@@ -6,6 +6,7 @@ export async function testSamuraiCommandUI(ctx,origin){
    await p.setViewportSize({width,height});await p.goto(origin+'/rich-samurais-son-ninja.html');
    await p.locator('#quickPrivate').waitFor();
    assert.ok(await p.locator('.rs-dojo-banner').isVisible());
+   if(width===320)assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden])')].every(el=>{const r=el.getBoundingClientRect();return r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44;})),'Compact opening lobby keeps every combat target within the screen');
    await p.locator('[data-dojo-mode=match]').click();
    assert.equal(await p.locator('#mode').inputValue(),'match');
    assert.equal(await p.locator('[data-fighter-pick]').count(),13);
