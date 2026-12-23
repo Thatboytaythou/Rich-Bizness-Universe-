@@ -58,7 +58,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     assert.match(await page.locator('#pixelSkillCount').textContent(),/1\/10/);
     await page.locator('#pixelAllSkills').click();
     assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);
-    if(elementTest.slots)await page.locator('#pixelSkillSlot').selectOption(String(elementTest.slots[i]));
+    if(elementTest.slots&&!elementTest.direct)await page.locator('#pixelSkillSlot').selectOption(String(elementTest.slots[i]));
    }
   }
   if(styleTest&&!elementTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
@@ -112,11 +112,17 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      console.log('MATCH_THROW_PASS guard-breaking throw seat',side);continue;
     }
     const equipped=elementTest.slots?activeSkill(school,1023,elementTest.slots[i]):null;
-    if(equipped){assert.equal(await page.locator('#techniqueName').textContent(),equipped.name);assert.ok(await page.locator('#pixelSkillSlot').isDisabled());}
+    if(equipped){if(!elementTest.direct)assert.equal(await page.locator('#techniqueName').textContent(),equipped.name);assert.ok(await page.locator('#pixelSkillSlot').isDisabled());}
     const cost=action==='special'?costs[school]:action==='technique'?(equipped?.cost??techCosts[school]):action==='ultimate'?80:60;
-    assert.ok(beforeAura>=cost,'Aura earned for '+action);await press(page,action);
+    assert.ok(beforeAura>=cost,'Aura earned for '+action);
+    if(elementTest.direct){
+      const slot=elementTest.slots[i];
+      if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('[data-live-skill="'+slot+'"]').tap();}
+      else await page.keyboard.press(String((slot+1)%10));
+    }else await press(page,action);
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
     await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
+    if(elementTest.direct)await page.waitForFunction(name=>document.querySelector('#techniqueName').textContent===name,equipped.name);
     if(action==='awaken')await both(({side,school})=>document.querySelector('#fightCanvas').dataset['p'+side+'Awake']===school,{side,school});
     else if(action==='special'||action==='ultimate'||action==='technique'&&(equipped?equipped.pulses.length>0:['earth','fire','necromancer','summoner'].includes(school))){
      try{await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});}catch(e){console.log('ELEMENT DEBUG',school,action,await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(x=>({...x.dataset})));throw e;}
@@ -127,6 +133,19 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await press(rival,'quick');
      await both(({other,them})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===them-12,{other,them});
      assert.equal(await hp(host,side),me,'Halo Counter absorbs the strike and deals actual return damage');
+    }
+    if(elementTest.direct){
+     const initialSlot=elementTest.slots[i],nextSlot=elementTest.secondSlots[i],second=activeSkill(school,1023,nextSlot);
+     await page.locator('#skillDeckOpen').click();assert.ok(await page.locator('[data-live-skill="'+initialSlot+'"]').isDisabled(),'Used skill is cooling');
+     await page.locator('#skillDeckClose').click();
+     await host.waitForTimeout(690);
+     await page.locator('#skillDeckOpen').click();assert.ok(await page.locator('[data-live-skill="'+initialSlot+'"]').isDisabled(),'Original remains cooling');assert.ok(await page.locator('[data-live-skill="'+nextSlot+'"]').isEnabled(),'Different skill recovers independently');
+     const beforeSecond=await aura(host,side);
+     if(page===host)await page.locator('[data-live-skill="'+nextSlot+'"]').tap();else await page.keyboard.press(String((nextSlot+1)%10));
+     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeSecond-second.cost});
+     await page.waitForFunction(name=>document.querySelector('#techniqueName').textContent===name,second.name);
+     console.log('MATCH_LIVE_ARSENAL_PASS',school,'seat',side,'two distinct direct casts',beforeSecond-second.cost);
+     continue;
     }
     if(action==='technique'){
      const left=await aura(host,side);await press(page,action);await host.waitForTimeout(150);

@@ -110,11 +110,31 @@ const moves:Record<Discipline,readonly Spec[]>={
  move('Astral pack calls four escalating spirit attacks.',48,4600,[n(120,10,60),n(315,11,80),n(510,12,100),n(720,13,122,22)]),
  ],
 };
-const activeMoves=Object.fromEntries(Object.entries(moves).map(([school,plans])=>[school,plans.map((plan,i)=>({...plan,name:skillTrees[school as Discipline][i]!.name}))])) as Record<Discipline,ActiveSkill[]>;
+const activeMoves=Object.fromEntries(Object.entries(moves).map(([school,plans])=>[school,plans.map((plan,i)=>({...plan,name:skillTrees[school as Discipline][i]!.name+(i===9?' Art':'')}))])) as Record<Discipline,ActiveSkill[]>;
 export function unlockedActiveSkill(school:Discipline,mask:number,index:number){
  return Number.isInteger(index)&&index>=0&&index<10&&treeComplete(mask,index);
 }
 export function activeSkill(school:Discipline,mask:number,index:number):ActiveSkill{
  if(!unlockedActiveSkill(school,mask,index))return havocTechniques[school];
  return activeMoves[school][index]!;
+}
+
+// Each active move has its own cooldown; a shared cadence prevents firing all
+// eleven skills on the same frame. Use the same clock for solo and host seats.
+export const SKILL_GLOBAL_COOLDOWN=650;
+export type SkillClock={global:number;slots:number[]};
+export const freshSkillClock=():SkillClock=>({global:0,slots:Array(11).fill(0)});
+export const skillReadyAt=(clock:SkillClock,slot:number)=>Math.max(clock.global,clock.slots[slot+1]??Infinity);
+export function chargeSkillClock(clock:SkillClock,slot:number,now:number,cooldown:number){
+ clock.global=now+SKILL_GLOBAL_COOLDOWN;clock.slots[slot+1]=now+cooldown;
+}
+export const skillCooldowns=(clock:SkillClock,now:number)=>clock.slots.map((_,i)=>Math.ceil(Math.max(0,skillReadyAt(clock,i-1)-now)/100));
+export const SKILL_CAST_ACTIONS=['skill-standard','skill-0','skill-1','skill-2','skill-3','skill-4','skill-5','skill-6','skill-7','skill-8','skill-9'] as const;
+export function skillActionSlot(action:string){const i=(SKILL_CAST_ACTIONS as readonly string[]).indexOf(action);return i===-1?null:i-1;}
+export function nextLearnedSkill(mask:number,slot:number,direction:1|-1){
+ for(let i=1;i<=11;i++){
+  const next=((slot+1+direction*i+22)%11)-1;
+  if(next===-1||Boolean(mask&(1<<next)))return next;
+ }
+ return -1;
 }

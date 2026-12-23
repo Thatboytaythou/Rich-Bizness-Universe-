@@ -1,4 +1,4 @@
-import {activeSkill,unlockedActiveSkill} from './samurai-active-skills';
+import {activeSkill,unlockedActiveSkill,freshSkillClock,skillReadyAt,chargeSkillClock,skillCooldowns,SKILL_CAST_ACTIONS,skillActionSlot,nextLearnedSkill} from './samurai-active-skills';
 import {freshRivalMemory,rememberOpener,readRepeatedOpener,ADAPT_TELL,ADAPT_GUARD,type OpenerLane} from './samurai-havoc-rival';
 import {havocTechniques,havocUltimates,HAVOC_ULTIMATE_COST,HAVOC_ULTIMATE_COOLDOWN,havocAwakenings,HAVOC_AWAKEN_COST,HAVOC_AWAKEN_DURATION,HAVOC_AWAKEN_COOLDOWN} from './samurai-havoc-techniques';
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
@@ -90,7 +90,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena">
-<div class="rs-battle-head" id="havocBattleHead" hidden><div><small id="battleSub">RICH BIZNESS · UNRANKED</small><strong id="battleName">HAVOC ARENA</strong></div><div class="rs-battle-tools" id="battleTools"><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div></div>
+<div class="rs-battle-head" id="havocBattleHead" hidden><div><small id="battleSub">RICH BIZNESS · UNRANKED</small><strong id="battleName">HAVOC ARENA</strong></div><div class="rs-battle-tools" id="battleTools"><button class="rs-btn" id="skillDeckOpen" aria-controls="skillDeck" aria-expanded="false" hidden>Skills</button><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div></div>
 <div class="rs-hud">
  <div><b id="playerName">Rich Ninja</b><small id="p1School" class="rs-school-label" hidden></small><div class="rs-life" role="meter" aria-label="Rich Ninja health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p1Life"></span></div><div class="rs-energy"><span id="aura1"></span></div></div>
  <strong id="timer" class="rs-timer">90</strong>
@@ -113,6 +113,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button><button class="rs-btn rs-throw" data-action="throw" hidden>Throw <kbd>T · R3</kbd></button></div>
 <div class="rs-havoc-super"><button class="rs-btn rs-ultimate" data-action="ultimate" hidden><span id="ultimateName">Ultimate</span><small id="ultimateMeter"></small><kbd>Y · View</kbd></button><button class="rs-btn rs-ultimate rs-awaken" data-action="awaken" hidden><span id="awakeName">Awaken</span><small id="awakeMeter"></small><kbd>B · Menu</kbd></button></div></div>
+<section class="rs-live-skills" id="skillDeck" aria-label="Active elemental skills" hidden><div class="rs-live-skill-head"><div><strong id="skillDeckTitle">Elemental Arsenal</strong><small>Tap to cast now · 650 ms shared recovery</small></div><button class="rs-btn" id="skillDeckClose" aria-label="Close skill arsenal">✕</button></div><div class="rs-live-skill-grid" id="skillDeckGrid">${SKILL_CAST_ACTIONS.map((action,i)=>`<button class="rs-btn" data-live-skill="${i-1}" data-cast="${action}" type="button"><strong></strong><small></small><span></span></button>`).join('')}</div></section>
 <div class="rs-battle-menu" id="havocBattleMenu" role="dialog" aria-modal="true" aria-labelledby="havocBattleTitle" hidden>
  <div class="rs-battle-menu-card"><small id="battleMenuLabel">HAVOC ARENA · RIFT DOJO</small><h2 id="havocBattleTitle">Paused</h2><p id="havocBattleNote">Your fight is frozen.</p>
  <button class="rs-btn primary" id="havocResume">Resume fight</button><button class="rs-btn" id="havocRematch">Restart fight</button><button class="rs-btn" id="battleSetup">Powers & controls</button><button class="rs-btn" id="battleSetupBack" hidden>Back to battle menu</button><button class="rs-btn" id="battleChangeBuild" hidden>End match &amp; change powers</button><div id="battleSetupFields" hidden></div><button class="rs-btn" id="havocExit">Exit to dojo</button></div>
@@ -123,7 +124,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
 <section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option><option value="5">Havoc Arena · Unranked</option></select>
-<details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
+<details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. In elemental battles, hold L1 and tap L3 to cycle learned techniques; L3 casts. PC: C opens arsenal, 1–0 casts learned nodes, [ / ] cycles. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
 <label for="fighterB">Player two / CPU</label><select id="fighterB"></select>
@@ -501,8 +502,8 @@ function chooseRelic(kind:Relic){
  updateRelics();cue(relics[kind].name+' earned');paint();
  if(resume){last=0;lifecycle.frame(frame);}
 }
-let equippedSkill=-1;
-let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextTechnique=0, nextUltimate=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
+let equippedSkill=-1,soloSkillClock=freshSkillClock();
+let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextUltimate=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
 type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean;techLink?:boolean;ultimate?:boolean};
 let phaseName='Night Slip',parryName='Dawn Guard',parryCounterName='Solar Reversal';
 let pulses:TimedPulse[]=[],disciplineFx:DisciplineFx[]=[];
@@ -536,7 +537,7 @@ function renderPowerReadiness(){
   awakeButton.toggleAttribute('data-awake',!!awake);
  }
  if(active&&advancedPowers()&&discipline!=='none'){
-  const cost=selectedTechnique(discipline).cost,left=Math.ceil(Math.max(0,nextTechnique-tick)/100)/10;
+  const cost=selectedTechnique(discipline).cost,left=Math.ceil(Math.max(0,skillReadyAt(soloSkillClock,equippedSkill)-tick)/100)/10;
   const status=left>0?left.toFixed(1)+'s':energy1>=cost?'Ready · '+cost+' Aura':energy1+'/'+cost+' Aura';
   if(techniqueMeter.textContent!==status)techniqueMeter.textContent=status;
  }
@@ -641,7 +642,7 @@ function updateDiscipline(){
 }
 function resetDiscipline(){
  awakeUntil=nextAwake=nextSpirit=0;
- nextSpell=nextTechnique=nextUltimate=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=nextPowerRead=0;pulses=[];disciplineFx=[];
+ soloSkillClock=freshSkillClock();nextSpell=nextUltimate=braceUntil=parryUntil=phaseUntil=parryPower=dodgeAura=nextPowerRead=0;pulses=[];disciplineFx=[];
 }
 function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false,ultimate=false){
  disciplineFx.push({kind,x,y,at:tick,face,impact,ultimate});
@@ -659,7 +660,7 @@ function techniqueWindow(f:Body){
   (f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low');
 }
 function techniqueReady(f:Body){
- return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=nextTechnique&&energy1>=selectedTechnique(discipline).cost;
+ return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=skillReadyAt(soloSkillClock,equippedSkill)&&energy1>=selectedTechnique(discipline).cost;
 }
 function paintArcaneReady(){
  if(mode==='match')return;
@@ -688,13 +689,15 @@ function castDiscipline(kind:Discipline,linked=false){
  powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
  fightAudio.play(linked?'counter':'cast');cue(linked?'Arcane Link · '+castName:castName);paintArcaneReady();updatePracticeReset();renderPowerReadiness();paint();
 }
-function castHavocTechnique(kind:Discipline){
- const f=fighters[0],g=fighters[1],tech=selectedTechnique(kind);
- if(nextTechnique>tick){cue(tech.name+' recovering');return;}
- if(energy1<tech.cost){cue('Build '+tech.cost+' Aura for '+tech.name);return;}
+function castHavocTechnique(kind:Discipline,slot=equippedSkill){
+ if(slot!==-1&&!unlockedActiveSkill(kind,affinity.skills,slot)){cue('Learn this skill first');return false;}
+ const f=fighters[0],g=fighters[1],tech=activeSkill(kind,affinity.skills,slot);
+ if(f.pending){cue('Finish the current move first');return false;}
+ if(skillReadyAt(soloSkillClock,slot)>tick){cue(tech.name+' recovering');return false;}
+ if(energy1<tech.cost){cue('Build '+tech.cost+' Aura for '+tech.name);return false;}
  const linked=techniqueWindow(f);
- if(f.busy>tick&&!linked){cue('Finish the current move first');return;}
- energy1-=tech.cost;nextTechnique=tick+tech.cooldown;
+ if(f.busy>tick&&!linked){cue('Finish the current move first');return false;}
+ energy1-=tech.cost;chargeSkillClock(soloSkillClock,slot,tick,tech.cooldown);equippedSkill=slot;$<HTMLSelectElement>('#activeSkillSlot').value=String(slot);$('#techniqueName').textContent=tech.name;techniqueButton.title=tech.tip;
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;
  f.busy=tick+230;f.pose='special';f.face=g.x>=f.x?1:-1;
  if(tech.step){f.slide=(linked&&kind==='air'?-12:tech.step)*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
@@ -707,11 +710,11 @@ function castHavocTechnique(kind:Discipline){
  tech.pulses.forEach((pulse,i)=>{
   const techLink=linked&&i===0;
   pulses.push({...pulse,reach:pulse.reach+(techLink&&kind==='air'?14:0),at:tick+(techLink?Math.min(pulse.delay,195):pulse.delay),
-   x:pulse.target==='spot'?mark:f.x,face:f.face,kind,burnCount:0,burnDamage:0,castName:tech.name,linked:techLink,techLink});
+   x:pulse.target==='spot'?mark:f.x,face:f.face,kind,burnCount:0,burnDamage:0,castName:tech.name,linked:techLink,techLink,ultimate:slot===9});
  });
  pulses.sort((a,b)=>a.at-b.at);
- powerFx(kind,kind==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face);
- fightAudio.play('cast');cue(linked?tech.name+' · technique link':tech.name);paintArcaneReady();renderPowerReadiness();paint();
+ powerFx(kind,kind==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face,false,slot===9);
+ fightAudio.play('cast');cue(linked?tech.name+' · technique link':tech.name);paintArcaneReady();renderPowerReadiness();paint();return true;
 }
 function castAwakening(kind:Discipline){
  const f=fighters[0],form=havocAwakenings[kind];
@@ -860,15 +863,15 @@ function pollPads(){
    const next=raw?readArcadePad(raw):null;pads[side]=next;
    if(!next||!prev||next.index!==prev.index)continue;
    if(next.up&&!prev.up&&!(next.buttons&(1<<12)))command(side,'jump');
-   for(const [button,action] of padButtons){const flag=1<<button;if((next.buttons&flag)&&!(prev.buttons&flag))command(side,action);}
+   for(const [button,action] of padButtons){const flag=1<<button;if((next.buttons&flag)&&!(prev.buttons&flag)){if(button===10&&side===0&&(next.buttons&(1<<4))&&!$('#skillDeckOpen').hidden)command(side,'skill-next');else command(side,action);}}
   }
 }
 let pixel:PixelTransport|null=null,pixelBusy=false,pixelEpoch=0,peerReady=false,pixelSequence=0,remoteSequence=-1,lastPeer=0,lastNet=0,netAccumulator=0;
 let netAxis=0,netDown=false,netActions:PixelInput[]=[],localNetActions:PixelInput[]=[],netWriting=false;
 let pixelPick:PixelFighterId='original',peerPick:PixelFighterId|null=null,pixelPickChosen=false;
  let pixelBuild:PixelBuild={school:'fire',skills:1023,slot:-1},peerBuild:PixelBuild={school:'none',skills:0,slot:-1};
- type MatchPower=PixelBuild&{nextSpell:number;nextTechnique:number;nextUltimate:number;nextAwake:number;awakeUntil:number;braceUntil:number;parryUntil:number;phaseUntil:number;parryPower:number;dodgeAura:number;nextSpirit:number;pulses:TimedPulse[]};
- const freshMatchPower=(b:PixelBuild):MatchPower=>({...b,nextSpell:0,nextTechnique:0,nextUltimate:0,nextAwake:0,awakeUntil:0,braceUntil:0,parryUntil:0,phaseUntil:0,parryPower:0,dodgeAura:0,nextSpirit:0,pulses:[]});
+ type MatchPower=PixelBuild&{nextSpell:number;skillClock:ReturnType<typeof freshSkillClock>;nextUltimate:number;nextAwake:number;awakeUntil:number;braceUntil:number;parryUntil:number;phaseUntil:number;parryPower:number;dodgeAura:number;nextSpirit:number;pulses:TimedPulse[]};
+ const freshMatchPower=(b:PixelBuild):MatchPower=>({...b,nextSpell:0,skillClock:freshSkillClock(),nextUltimate:0,nextAwake:0,awakeUntil:0,braceUntil:0,parryUntil:0,phaseUntil:0,parryPower:0,dodgeAura:0,nextSpirit:0,pulses:[]});
  let matchPowers:[MatchPower,MatchPower]=[freshMatchPower(pixelBuild),freshMatchPower(peerBuild)];
  let matchFx:(PixelFx&{at:number})[]=[],matchFxSerial=0,remoteFxStamp=0;
  const MATCH_ROUND_SECONDS=150;
@@ -898,25 +901,26 @@ function matchAuraGain(side:0|1,amount:number){if(side===0)energy1=Math.min(100,
 function queueMatchPulse(side:0|1,pulse:TimedPulse){
  const queue=matchPowers[side].pulses;if(queue.length>=18)return;queue.push(pulse);queue.sort((a,b)=>a.at-b.at);
 }
-function castMatchPower(side:0|1,action:MatchCast){
+function castMatchPower(side:0|1,action:MatchCast,slotOverride?:number){
  const m=matchPowers[side],f=fighters[side],g=fighters[side===0?1:0];
  if(!active||m.school==='none'||f.stun>tick||f.pending)return;
- const school=m.school,linked=tick<=f.chainUntil&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low')&&f.y<=8;
- const plan=spellPlan(school,{skills:m.skills,points:0,milestones:0}),tech=activeSkill(school,m.skills,m.slot),ult=havocUltimates[school],form=havocAwakenings[school];
+ const school=m.school,slot=slotOverride??m.slot;if(action==='technique'&&slot!==-1&&!unlockedActiveSkill(school,m.skills,slot)){cue('Learn this skill first');return;}
+ const linked=tick<=f.chainUntil&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low')&&f.y<=8;
+ const plan=spellPlan(school,{skills:m.skills,points:0,milestones:0}),tech=activeSkill(school,m.skills,slot),ult=havocUltimates[school],form=havocAwakenings[school];
  if(action==='awaken'){
   if(tick<m.nextAwake||f.busy>tick||f.y>=2||fighterAura(f)<HAVOC_AWAKEN_COST){cue(form.name+' · needs 60 Aura and grounded readiness');return;}
   spendFighterAura(f,HAVOC_AWAKEN_COST);m.awakeUntil=tick+HAVOC_AWAKEN_DURATION;m.nextAwake=tick+HAVOC_AWAKEN_COOLDOWN;m.nextSpirit=0;
   f.guard=0;f.chainFrom=null;f.chainUntil=0;f.queue=null;f.busy=tick+220;f.pose='special';
   powerFx(school,f.x,FLOOR_FOR_FX-f.y,f.face,false,true);cue(form.name+' · Awakened');paint();return;
  }
- const signature=action==='special',ultimate=action==='ultimate';
+ const signature=action==='special',ultimate=action==='ultimate',showcase=ultimate||action==='technique'&&slot===9;
  const selected=signature?plan:ultimate?ult:tech;
  const name=signature?abilityName(school,{skills:m.skills,points:0,milestones:0}):ultimate?ult.name:tech.name;
  const cost=signature?plan.cost:ultimate?HAVOC_ULTIMATE_COST:tech.cost;
- const next=signature?m.nextSpell:ultimate?m.nextUltimate:m.nextTechnique;
+ const next=signature?m.nextSpell:ultimate?m.nextUltimate:skillReadyAt(m.skillClock,slot);
  if(tick<next||fighterAura(f)<cost||f.busy>tick&&!linked){cue(name+' · charge '+cost+' Aura and recover');return;}
  spendFighterAura(f,cost);
- if(signature)m.nextSpell=tick+plan.cooldown;else if(ultimate)m.nextUltimate=tick+HAVOC_ULTIMATE_COOLDOWN;else m.nextTechnique=tick+tech.cooldown;
+ if(signature)m.nextSpell=tick+plan.cooldown;else if(ultimate)m.nextUltimate=tick+HAVOC_ULTIMATE_COOLDOWN;else {chargeSkillClock(m.skillClock,slot,tick,tech.cooldown);m.slot=slot;}
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;f.phantomUntil=0;f.face=g.x>=f.x?1:-1;
  f.busy=tick+(signature?plan.recovery:ultimate?ult.recovery:230);f.pose='special';
  if(selected.step){f.slide=(linked&&school==='air'&&!signature&&!ultimate?-12:selected.step)*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
@@ -928,8 +932,8 @@ function castMatchPower(side:0|1,action:MatchCast){
  const mark=clamp(g.x,f.x-110,f.x+110);
  selected.pulses.forEach((pulse,i)=>queueMatchPulse(side,{...pulse,reach:pulse.reach+(!signature&&!ultimate&&linked&&school==='air'&&i===0?14:0),
   at:tick+(!signature&&!ultimate&&linked&&i===0?Math.min(pulse.delay,195):pulse.delay),x:pulse.target==='spot'?mark:f.x,face:f.face,kind:school,
-  burnCount:signature?plan.burnCount:0,burnDamage:signature?plan.burnDamage:0,castName:name,linked:linked&&i===0,techLink:!signature&&!ultimate&&linked&&i===0,ultimate}));
- powerFx(school,school==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face,false,ultimate);cue(name+(ultimate?' · Ultimate':linked?' · Link':''));paint();
+  burnCount:signature?plan.burnCount:0,burnDamage:signature?plan.burnDamage:0,castName:name,linked:linked&&i===0,techLink:!signature&&!ultimate&&linked&&i===0,ultimate:showcase}));
+ powerFx(school,school==='necromancer'?mark:f.x,FLOOR_FOR_FX-f.y,f.face,false,showcase);cue(name+(ultimate?' · Ultimate':linked?' · Link':''));paint();
 }
 function matchAvoid(defender:0|1,attacker:Body,target:Body){
  const m=matchPowers[defender];if(m.school==='none')return false;
@@ -971,7 +975,32 @@ function resolveMatchPowers(){
   }
  }
 }
-function matchCooldowns(m:MatchPower):NetFrame['actors'][number]['cd']{return [m.nextSpell,m.nextTechnique,m.nextUltimate,m.nextAwake,m.awakeUntil].map(n=>Math.ceil(Math.max(0,n-tick)/100)) as NetFrame['actors'][number]['cd'];}
+function matchCooldowns(m:MatchPower):NetFrame['actors'][number]['cd']{return [m.nextSpell,skillReadyAt(m.skillClock,m.slot),m.nextUltimate,m.nextAwake,m.awakeUntil].map(n=>Math.ceil(Math.max(0,n-tick)/100)) as NetFrame['actors'][number]['cd'];}
+function closeSkillDeck(){const deck=$('#skillDeck');deck.hidden=true;$('#skillDeckOpen').setAttribute('aria-expanded','false');}
+let lastLiveSkillStamp='';
+function paintSkillDeck(){
+ const side=pixel?.seat==='guest'?1:0,remote=mode==='match'&&side===1?remoteVisual?.[1]:null;
+ const state=mode==='match'?(remote??matchPowers[side]):null;
+ const school=state?.school??discipline,mask=state?.skills??affinity.skills,slot=state?.slot??equippedSkill;
+ const available=active&&root.hasAttribute('data-havoc-screen')&&school!=='none'&&(mode==='match'||advancedPowers())&&!havocPaused&&!roundBreak&&!nextWaveAt;
+ const toggle=$<HTMLButtonElement>('#skillDeckOpen'),deck=$('#skillDeck');toggle.hidden=!available;
+ if(!available){if(!deck.hidden)closeSkillDeck();return;}
+ if(deck.hidden)return;
+ const cd=remote?.sc??skillCooldowns(mode==='match'?matchPowers[side].skillClock:soloSkillClock,tick),aura=side===1?energy2:energy1;
+ const stamp=school+':'+mask+':'+slot+':'+Math.floor(aura)+':'+cd.join(',');
+ if(stamp===lastLiveSkillStamp)return;lastLiveSkillStamp=stamp;
+ $('#skillDeckTitle').textContent=disciplines[school].label+' Arsenal · '+treeCount(mask)+'/10 learned';
+ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-live-skill]')){
+  const i=Number(button.dataset.liveSkill),known=i===-1||unlockedActiveSkill(school,mask,i),tech=activeSkill(school,1023,i),wait=cd[i+1]??0;
+  const text=known?tech.cost+' Aura · '+(wait?(wait/10).toFixed(1)+'s':aura>=tech.cost?'Ready':'Need Aura'):'Locked · learn in tree';
+  button.querySelector('strong')!.textContent=tech.name;button.querySelector('small')!.textContent=text;button.querySelector('span')!.textContent=i===-1?'Base':String((i+1)%10);
+  button.disabled=!known||wait>0||aura<tech.cost;button.dataset.equipped=String(i===slot);button.dataset.learned=String(known);
+ }
+}
+function openSkillDeck(){const deck=$('#skillDeck');if($('#skillDeckOpen').hidden)return;deck.hidden=false;lastLiveSkillStamp='';$('#skillDeckOpen').setAttribute('aria-expanded','true');paintSkillDeck();}
+$('#skillDeckOpen').onclick=()=>{if($('#skillDeck').hidden)openSkillDeck();else closeSkillDeck();};
+$('#skillDeckClose').onclick=()=>closeSkillDeck();
+root.querySelectorAll<HTMLButtonElement>('[data-live-skill]').forEach(button=>button.onclick=()=>{if(button.disabled)return;closeSkillDeck();command(0,button.dataset.cast!);});
  function paintMatchPowers(){
   for(const i of [0,1] as const){const el=$('#p'+(i+1)+'School'),state=pixel?.seat==='guest'?remoteVisual?.[i]:matchPowers[i],key=state?.school;const show=mode==='match'&&active&&key&&key!=='none';el.hidden=!show;if(show){const name=disciplines[key as Discipline].label;if(el.textContent!==name)el.textContent=name;}}
   if(mode!=='match')return;
@@ -1030,7 +1059,7 @@ function matchActor(f:Body):NetFrame['actors'][number]{
  const p=f.pending,c=f.visualContact,side=f===fighters[0]?0:1,b=active?matchPowers[side]:side===0?pixelBuild:peerBuild;
  const wind=p?(p.variant==='normal'?p.kind:p.variant):'';
  return {x:Math.round(f.x*10)/10,y:Math.round(f.y*10)/10,face:f.face as 1|-1,pose:f.pose,
-  fighter:f.profile.id as PixelFighterId,hint:matchHint(f),school:b.school,skills:b.skills,slot:b.slot,cd:active?matchCooldowns(matchPowers[side]):[0,0,0,0,0],wind,progress:p?Math.round(clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1)*100)/100:0,
+  fighter:f.profile.id as PixelFighterId,hint:matchHint(f),school:b.school,skills:b.skills,slot:b.slot,sc:active?skillCooldowns(matchPowers[side].skillClock,tick):Array(11).fill(0),cd:active?matchCooldowns(matchPowers[side]):[0,0,0,0,0],wind,progress:p?Math.round(clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1)*100)/100:0,
   reverse:f.pose==='dash'&&f.slide*f.face<0,contact:c&&tick-c.at<240?{stamp:Math.round(c.at),kind:c.kind,power:c.power}:null};
 }
 const fixedStep=1000/60;
@@ -1364,7 +1393,7 @@ function paintComboRoute(){
 }
 function frameDraw(){
  updateBattleHint();
- paintArcaneReady();paintDashStrikeReady();paintComboRoute();paintMatchPowers();
+ paintArcaneReady();paintDashStrikeReady();paintComboRoute();paintMatchPowers();paintSkillDeck();
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(disciplineFx[0]&&tick-disciplineFx[0].at>620)disciplineFx.shift();
  const arcade=isArcadeCombat(),still=reduced.matches;
@@ -1436,6 +1465,17 @@ function command(side:0|1,kind:string){
  if(mode==='match'&&!peerReady)return;
  if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.some(x=>x.action===kind))localNetActions.push({action:kind as PixelAction,axis:localAxis(),crouch:crouching(0)});return;}
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
+ const direct=skillActionSlot(kind),cycle=kind==='skill-next'||kind==='skill-prev';
+ if(direct!==null||cycle){
+  if(mode==='match'){
+   const state=matchPowers[side];if(state.school==='none')return;
+   if(cycle){state.slot=nextLearnedSkill(state.skills,state.slot,kind==='skill-next'?1:-1);return;}
+   castMatchPower(side,'technique',direct!);return;
+  }
+  if(side!==0||!advancedPowers()||discipline==='none')return;
+  if(cycle){equippedSkill=nextLearnedSkill(affinity.skills,equippedSkill,kind==='skill-next'?1:-1);const tech=selectedTechnique(discipline);$<HTMLSelectElement>('#activeSkillSlot').value=String(equippedSkill);$('#techniqueName').textContent=tech.name;techniqueButton.title=tech.tip;renderPowerReadiness();cue('Equipped '+tech.name);return;}
+  if(fighters[0].stun<=tick)castHavocTechnique(discipline,direct!);return;
+ }
  const f=fighters[side],tuning=styles[f.profile.style],opponent=fighters[side===0?1:0],depthSide=side===0||mode==='match';
  // A two-thumb direction is captured when the player presses the attack,
  // so releasing the stick during its confirm/buffer window isn't a lost input.
@@ -2107,6 +2147,7 @@ function closeBattleMenu(){
  $('#havocBattleMenu').hidden=true;$('#havocCombatDeck').inert=false;root.removeAttribute('data-havoc-menu');
 }
 function setHavocScreen(enabled:boolean){
+ closeSkillDeck();
  root.toggleAttribute('data-havoc-screen',enabled);
  if(enabled){
   root.dataset.battleMode=advancedPowers()||mode==='match'?'advanced':'standard';
@@ -2135,7 +2176,7 @@ function updateBattleHint(){
 }
 function showBattleMenu(result?:'win'|'loss',intermission=false){
  closeBattleMenu();
- const panel=$('#havocBattleMenu'),kind=intermission?'round':result?'result':'pause';
+ closeSkillDeck();const panel=$('#havocBattleMenu'),kind=intermission?'round':result?'result':'pause';
  root.setAttribute('data-havoc-menu',kind);
  $('#havocBattleTitle').textContent=intermission?'Round complete':result?(seriesMode()&&duelSeries.result==='draw'?'Draw':result==='win'?'Victory':'Defeat'):'Battle paused';
  $('#havocBattleNote').textContent=intermission?'Health and Aura refill. Your build stays equipped.':result?$('#log').textContent:'Your fight, cooldowns and timer are frozen.';
@@ -2445,10 +2486,16 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
 const commands:Record<string,string>={j:'quick',k:'heavy',u:'low-strike',o:'low-kick',l:'guard',i:'special',p:'technique',t:'throw',y:'ultimate',b:'awaken',g:'flight',w:'jump',shift:'dash',' ':'jump'};
 const other:Record<string,string>={'1':'quick','2':'heavy','3':'guard','4':'special','5':'flight','6':'low-strike','7':'low-kick','8':'dash',arrowup:'jump'};
 addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#skillDeck').hidden){e.preventDefault();closeSkillDeck();return;}
  if(e.key==='Escape'&&cockpitMode()&&active&&!guide.open&&!roundBreak){e.preventDefault();if(havocPaused)resumeHavoc();else pauseHavoc();return;}
  if(havocPaused||!active||guide.open||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
  if(e.target instanceof HTMLElement&&(e.target.closest('input,select,textarea,[contenteditable]')||e.key===' '&&e.target.closest('button')))return;
  const key=e.key.toLowerCase();
+ if(!$('#skillDeckOpen').hidden&&!e.repeat){
+  if(key==='c'){e.preventDefault();$('#skillDeckOpen').click();return;}
+  if(key==='['||key===']'){e.preventDefault();command(0,key===']'?'skill-next':'skill-prev');return;}
+  if(/^[0-9]$/.test(key)&&mode!=='local'){e.preventDefault();closeSkillDeck();command(0,SKILL_CAST_ACTIONS[key==='0'?10:Number(key)]!);return;}
+ }
  if(['a','d','s','arrowleft','arrowright','arrowdown'].includes(key)){e.preventDefault();held.add(key);return}
  const action=mode==='local'&&other[key]?other[key]:commands[key]??(mode==='solo'&&key==='arrowup'?'jump':undefined);
  if(action){e.preventDefault();if(!e.repeat)command(mode==='local'&&other[key]?1:0,action);}

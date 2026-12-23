@@ -355,3 +355,15 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-discipline-grid [data-pixel-node="9"]{grid-column:1/-1;border-color:#d6a564}
 .rs-discipline-grid [data-state="locked"] small{opacity:.86}
 #activeSkillInfo,#pixelSkillInfo{border-left:2px solid #8debd0;padding:6px 8px;background:#101c29;border-radius:3px;font-variant-numeric:tabular-nums}
+
+/* In-fight arsenal floats over the arena, not an extra section. Combat keeps running. */
+.rs-battle-tools #skillDeckOpen{min-width:44px;min-height:44px;padding:4px 7px;font-size:.68rem;color:#b9f8e5;border-color:#7ed7bd}
+.rs-battle-head>div:first-child{min-width:0;overflow:hidden}.rs-battle-head>div:first-child strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-live-skills:not([hidden]){position:absolute;top:max(58px,calc(env(safe-area-inset-top) + 51px));left:8px;right:8px;z-index:3;max-height:min(58dvh,420px);overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid #9ac7a4;border-radius:12px;background:linear-gradient(150deg,#162738fa,#0b1423fc);box-shadow:0 12px 28px #050b14c0;touch-action:pan-y}
+.rs-live-skill-head{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:5px}.rs-live-skill-head strong{display:block;color:#f7dda8;font:800 .88rem Georgia,serif}.rs-live-skill-head small{font-size:.62rem;color:#c9e8de}.rs-live-skill-head button{min-width:44px;min-height:44px}
+.rs-live-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.rs-live-skill-grid .rs-btn{position:relative;display:grid;gap:2px;min-height:44px;padding:5px 17px 5px 6px;text-align:left;min-width:0;line-height:1.1;font-size:.7rem}
+.rs-live-skill-grid strong{color:#f5e3ba;overflow-wrap:anywhere}.rs-live-skill-grid small{color:#c7dfd8;font-size:.59rem}.rs-live-skill-grid span{position:absolute;right:4px;top:4px;color:#b6d0e0;font-size:.6rem}
+.rs-live-skill-grid [data-equipped=true]{border-color:#a8f5d8;box-shadow:inset 0 0 0 1px #a8f5d8}.rs-live-skill-grid [data-learned=false]{opacity:.5;border-style:dashed}
+@media(min-width:760px) and (orientation:landscape){.rs-live-skills:not([hidden]){left:auto;right:12px;width:min(44%,480px);max-height:75dvh}}
+@media(max-width:350px){.rs-battle-tools #skillDeckOpen{font-size:.61rem;padding:4px}.rs-battle-head button{min-width:54px}.rs-live-skills:not([hidden]){max-height:58dvh}}

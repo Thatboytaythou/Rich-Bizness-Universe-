@@ -71,7 +71,7 @@ const {havocTechniques}=await import('../apps/web/src/pages/games/samurai-havoc-
 const moveFingerprints=new Set();
 for(const school of keys)for(let i=0;i<10;i++){
  const active=activeSkill(school,1023,i);
- assert.equal(active.name,skillTrees[school][i].name);
+ assert.equal(active.name,skillTrees[school][i].name+(i===9?' Art':''));
  assert.equal(unlockedActiveSkill(school,1023,i),true);
  assert.equal(activeSkill(school,0,i),havocTechniques[school],'Locked nodes cannot be cast');
  assert.ok(active.cost>=15&&active.cost<=48&&active.cooldown>=1500);
@@ -83,3 +83,11 @@ for(const school of keys)for(let i=0;i<10;i++){
 }
 assert.equal(moveFingerprints.size,80);
 console.log('SAMURAI_ACTIVE_SKILL_PASS 80 distinct active moves, unlock enforcement, costs and cooldowns');
+const {freshSkillClock,skillReadyAt,chargeSkillClock,skillCooldowns,skillActionSlot,nextLearnedSkill,SKILL_CAST_ACTIONS}=await import('../apps/web/src/pages/games/samurai-active-skills.ts');
+const clock=freshSkillClock();chargeSkillClock(clock,0,100,1900);
+assert.equal(skillReadyAt(clock,0),2000);assert.equal(skillReadyAt(clock,1),750);
+assert.equal(skillCooldowns(clock,100)[1],19);assert.equal(skillCooldowns(clock,100)[2],7);
+chargeSkillClock(clock,1,750,2200);assert.equal(skillReadyAt(clock,0),2000);assert.equal(skillReadyAt(clock,1),2950);
+assert.equal(skillActionSlot('skill-9'),9);assert.equal(skillActionSlot('skill-standard'),-1);assert.equal(skillActionSlot('skill-12'),null);
+assert.equal(SKILL_CAST_ACTIONS.length,11);assert.equal(nextLearnedSkill(1,0,1),-1);assert.equal(nextLearnedSkill(1,-1,-1),0);
+console.log('SKILL_COOLDOWN_PASS separate recovery per move, global anti-spam, unlocked cycling');
