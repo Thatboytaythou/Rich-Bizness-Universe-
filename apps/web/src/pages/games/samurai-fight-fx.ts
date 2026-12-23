@@ -1,5 +1,6 @@
+import type {DirectionalImpact} from './samurai-directional-arts';
 export type ImpactKind='strike'|'heavy'|'guard'|'perfect'|'counter'|'aura'|'wave';
-export type StageImpact={x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number};
+export type StageImpact={x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number;art?:DirectionalImpact};
 const bounded=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const output:Record<ImpactKind,{ink:string;core:string;life:number;rays:number;kick:number}>={
  strike:{ink:'#f5a655',core:'#ffe8b9',life:235,rays:6,kick:0},
@@ -48,6 +49,18 @@ export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:num
    const end=scale*(.64+(i%4)*.20),beg=end*(.46+p*.28);
    c.globalAlpha=fade*(i%2?.68:.90);c.strokeStyle=i%3?look.ink:look.core;c.lineWidth=i%3?1:2;
    c.beginPath();c.moveTo(Math.round(dx*beg),Math.round(dy*beg*.68));c.lineTo(Math.round(dx*end),Math.round(dy*end*.68));c.stroke();
+  }
+  // Contact-centred slash/air trails. A new art has a unique shape rather than a
+  // generic ring, with bounded geometry and no per-frame particle allocation.
+  if(fx.art){
+   const sweep=fx.art==='heel',upper=fx.art==='uppercut',s=Math.max(9,scale);
+   c.globalAlpha=fade*.86;c.lineWidth=2.5;c.strokeStyle=upper?'#d6edff':sweep?'#ffd485':'#a1fff0';
+   c.beginPath();
+   if(upper){c.moveTo(-s*.58*face,s*.75);c.quadraticCurveTo(s*.55*face,-s*.12,s*.35*face,-s*1.55);}
+   else if(sweep){c.moveTo(-s*1.28*face,s*.4);c.quadraticCurveTo(s*.85*face,-s*.95,s*1.35*face,-s*.15);}
+   else{c.moveTo(-s*1.35*face,s*.13);c.lineTo(s*1.2*face,-s*.28);}
+   c.stroke();c.strokeStyle='#fff6d6';c.lineWidth=1;c.globalAlpha=fade*.75;c.stroke();
+   for(let i=0;i<8;i++){const x=(i%4-1.5)*s*.7,y=(i<4?-1:1)*(s*.15+p*15)+(upper?-s*.45:0);c.globalAlpha=fade*.8;c.fillStyle=i%2?look.core:look.ink;c.fillRect(Math.round(x*face),Math.round(y),2+i%2,2);}
   }
   if(!shield&&p<.37){
    c.globalAlpha=(1-p/.37)*.66;c.strokeStyle=look.core;c.lineWidth=big?2:1;

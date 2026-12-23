@@ -107,6 +107,25 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     await close(page,side);
     const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='directional'){
+     const art=elementTest.arts[i],kind=art==='dragon-upper'?'quick':art==='cyclone-heel'?'heavy':'low-strike',amount=art==='dragon-upper'?10:art==='cyclone-heel'?16:9;
+     if(page===host){
+      const a=await page.locator('#stick').boundingBox(),b=await page.locator('[data-action='+kind+']').boundingBox();
+      const thumb={x:a.x+a.width*(art==='fade-palm'?.12:.5),y:a.y+a.height*(art==='fade-palm'?.5:.87),id:1};
+      const attack={x:b.x+b.width/2,y:b.y+b.height/2,id:2};
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,attack]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }else{
+      const key=art==='fade-palm'?'d':'s';await page.keyboard.down(key);await page.keyboard.press(kind==='quick'?'j':kind==='heavy'?'k':'u');await page.keyboard.up(key);
+     }
+     await both(({side,art})=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']===art,{side,art});
+     await both(({other,beforeHp,amount})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeHp-amount,{other,beforeHp,amount});
+     if(art==='dragon-upper')await both(other=>Number(document.querySelector('#fightCanvas').dataset['p'+other+'Y'])>5,other);
+     if(art==='cyclone-heel')await both(other=>document.querySelector('#fightCanvas').dataset['p'+other+'Pose']==='knockdown',other);
+     await page.waitForFunction(()=>document.querySelector('#combo').textContent==='1');
+     console.log('MATCH_DIRECTIONAL_ART_PASS',art,'seat',side,'actual damage',amount);continue;
+    }
     if(action==='throw'){
      await press(page===host?guest:host,'guard');await press(page,'throw');
      await both(({other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset;return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeHp-16&&d['p'+other+'Pose']==='knockdown';},{other,beforeHp});
@@ -141,6 +160,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
       await both(({side,branch})=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='fusion-'+branch,{side,branch});
       await both(({other,beforeFinish,amount})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeFinish-amount,{other,beforeFinish,amount});
       assert.equal(await page.locator('#fightCanvas').getAttribute('data-fusion-ready'),'false');
+      assert.ok(Number(await page.locator('#combo').textContent())>=3,'Actual fusion and finisher contacts contribute to unranked combo count');
       console.log('MATCH_FUSION_FINISH_PASS',school,branch,'seat',side,'actual damage',amount);continue;
      }
      await page.keyboard.press('f');

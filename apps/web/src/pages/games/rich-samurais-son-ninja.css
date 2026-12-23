@@ -450,3 +450,5 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-school-strip .rs-btn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:4px 2px;text-align:center;font-size:.65rem;background:#1b353e;border-color:#587f7e;overflow-wrap:anywhere}
 .rs-school-strip span{color:#f4ce82;font-size:.94rem;line-height:1}
 .rs-school-strip [aria-pressed=true]{background:linear-gradient(135deg,#315e50,#203d42);border-color:#f5d18b;box-shadow:inset 0 0 0 1px #f5d18b66;color:#fff1bc}
+.rs-combat-deck [data-stance-art]{border-color:#f5dda2!important;background:linear-gradient(140deg,#655443,#294f50)!important;box-shadow:inset 0 0 0 1px #ffe7ac,0 0 8px #cbb17660!important;color:#fff5cf}
+.rs-fight-meters[data-live-combo]{color:#ffe29d;text-shadow:0 0 8px #d5b45a7a}.rs-fight-meters[data-live-combo] #combo{color:#fff4bd;font-size:1.04rem;font-weight:900;font-variant-numeric:tabular-nums}

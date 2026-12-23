@@ -7,7 +7,7 @@ import {fighterArt} from './samurai-fighter-art.ts';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['fusion-cast'|'fusion-sky'|'fusion-ground'|'sky-chase-strike'|'phantom-sweep'|'flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['dragon-upper'|'cyclone-heel'|'fade-palm'|'fusion-cast'|'fusion-sky'|'fusion-ground'|'sky-chase-strike'|'phantom-sweep'|'flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -43,6 +43,12 @@ const skyExtend:Rig=[[5,-20],[-3,-33],[-9,-10],[-14,-1],[17,-26],[36,-44],[-12,-
 const groundCoil:Rig=[[-11,-8],[-11,-19],[-14,-5],[-19,0],[9,-10],[3,-4],[-17,-12],[-26,-12],[3,-16],[11,-17]];
 const groundExtend:Rig=[[-3,-7],[-9,-18],[-14,-4],[-22,0],[19,-6],[39,-2],[-18,-15],[-26,-10],[4,-13],[15,-15]];
 const clips:readonly Mark[]=[
+ ['dragon-upper',crouch,[[-8,-8],[-9,-18],[-13,-4],[-16,0],[6,-7],[11,0],[-13,-14],[-21,-14],[7,-16],[10,-10]],
+ [[5,-19],[9,-34],[-9,-12],[-15,-5],[11,-14],[14,-5],[4,-27],[-5,-20],[20,-36],[31,-49]],310],
+ ['cyclone-heel',crouch,[[-7,-10],[-16,-24],[-12,-6],[-16,0],[6,-17],[-4,-8],[-19,-20],[-29,-18],[-5,-27],[0,-31]],
+ [[3,-18],[-9,-30],[-10,-8],[-15,0],[21,-25],[41,-25],[-14,-25],[-27,-30],[0,-20],[10,-19]],380],
+ ['fade-palm',guard,[[-13,-13],[-18,-25],[-18,-6],[-24,0],[4,-7],[9,0],[-22,-19],[-30,-23],[-2,-17],[6,-16]],
+ [[-10,-12],[-5,-24],[-18,-6],[-24,0],[6,-7],[12,0],[-8,-19],[-20,-22],[20,-19],[35,-16]],210],
  ['fusion-cast',idle,fusionGather,fusionRelease,500],
  ['fusion-sky',idle,skyCoil,skyExtend,430],
  ['fusion-ground',crouch,groundCoil,groundExtend,430],
@@ -112,7 +118,7 @@ const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
  }
 };
 export type ContactCue={at:number;kind:'high'|'low'|'air'|'guard'|'guard-low';power:number};
-const kicks=new Set(['fusion-sky','fusion-ground','phantom-sweep','comet-rise','comet-crash','comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
+const kicks=new Set(['cyclone-heel','fusion-sky','fusion-ground','phantom-sweep','comet-rise','comet-crash','comet-heel','spring-kick','flash-cut','falling-fang','guard-launch','moon-breaker','crosswind','skyfall','heavy','low-kick','launcher']);
 const awakenedArmor:Record<Discipline,readonly [string,string]>={
  earth:['#e5bf78','#73513e'],water:['#8cf6ff','#266c9a'],air:['#bdfaf0','#286d70'],fire:['#ffb05e','#a12f37'],
  light:['#fff2b2','#b0792c'],dark:['#be8bff','#44346f'],necromancer:['#dbf4a9','#436945'],summoner:['#f7a9f8','#764a99'],

@@ -1,3 +1,4 @@
+import {testSamuraiDirectional} from "./browser-samurai-directional.mjs";
 import {testSamuraiCommandUI} from "./browser-samurai-command-ui.mjs";
 import './test-samurai-contact-animation.mjs';
 import {testSamuraiCharacterArt,testFusionMotion} from './browser-samurai-character-art.mjs';
@@ -635,6 +636,7 @@ try{
      await testFusionMotion(ctx,origin);
      await testSamuraiUnified(ctx,origin);
      await testSamuraiCommandUI(ctx,origin);
+     await testSamuraiDirectional(ctx,origin);
      await testSamuraiDepth(ctx,origin);
      const rush=await ctx.newPage();
      try{
@@ -1216,6 +1218,8 @@ try{
  for(const style of ['flash','comet','flash-guest','comet-guest'])await testPixelMatch(browser,origin,style);
  for(const action of ['special','technique','ultimate','awaken'])for(const schools of [['earth','water'],['air','fire'],['light','dark'],['necromancer','summoner']]){await testPixelMatch(browser,origin,{schools,action,phoneWidth:schools[0]==='necromancer'?320:390});await testPixelMatch(browser,origin,{schools:[...schools].reverse(),action,phoneWidth:390});}
  await testPixelMatch(browser,origin,{schools:['fire','water'],action:'throw',phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:["water","light"],action:"directional",arts:["dragon-upper","cyclone-heel"],phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:["light","water"],action:"directional",arts:["fade-palm","fade-palm"],phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[1,1],phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['earth','fire'],action:'technique',slots:[1,1],phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[6,5],secondSlots:[1,0],direct:true,phoneWidth:320});

@@ -40,3 +40,15 @@ for(const pose of ['fusion-cast','fusion-sky','fusion-ground']){
 assert.notDeepEqual(sample({pose:'fusion-sky'},190),sample({pose:'fusion-ground'},190));
 assert.notDeepEqual(sample({pose:'idle',profile:stylePresets[0]},90),sample({pose:'idle',profile:stylePresets[1]},90),'Distinct stances even independent of color');
 console.log('SAMURAI_CHARACTER_ART_PASS 13 distinct head/armor silhouettes, legacy customization, independent style, fusion anticipation/contact/recovery');
+const {directionalArt,directionalArts}=await import('../apps/web/src/pages/games/samurai-directional-arts.ts');
+assert.equal(directionalArt('quick',true,0),'dragon-upper');
+assert.equal(directionalArt('heavy',true,1),'cyclone-heel');
+assert.equal(directionalArt('low-strike',false,-1),'fade-palm');
+assert.equal(directionalArt('low-strike',false,1),null);
+assert.equal(directionalArt('quick',false,0),null);
+for(const pose of Object.keys(directionalArts)){
+ assert.notDeepEqual(sample({pose:'wind',windKind:pose,windProgress:0}),sample({pose:'wind',windKind:pose,windProgress:1}));
+ assert.notDeepEqual(sample({pose}),sample({pose},180));
+ assert.ok(!sample({pose},0,true).some(([kind])=>kind==='quadraticCurveTo'),'Reduced motion respected for '+pose);
+}
+console.log('SAMURAI_DIRECTIONAL_ANIMATION_PASS real anticipation, extension and recovery for each art');
