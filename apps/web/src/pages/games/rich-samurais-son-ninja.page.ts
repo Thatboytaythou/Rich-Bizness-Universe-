@@ -167,9 +167,9 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div id="accuracyControls" hidden><label for="accuracyPose">Dummy stance</label><select id="accuracyPose"><option value="stand">Standing</option><option value="duck">Crouching</option><option value="air">Airborne</option><option value="high">High guard</option><option value="low">Low guard</option></select></div>
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
-<section class="rs-card rs-private-lobby" id="pixelMatch" hidden><header class="rs-lobby-head"><span class="rs-lobby-eyebrow">RIFT NETWORK · UNRANKED</span><h2>Private match</h2><p>Phone or PC · real-time invite combat</p><div id="pixelLobbyState" class="rs-lobby-state" role="status">01 · Choose your fighter</div></header><div class="rs-lobby-part"><h3><span>01</span> Fighter &amp; style</h3><label for="pixelFighter">Choose your fighter</label><select id="pixelFighter"></select><figure class="rs-forge-portrait"><canvas id="pixelPortrait" width="108" height="72" aria-label="Private match character preview"></canvas><figcaption id="pixelPortraitDetail"></figcaption></figure><p id="pixelFighterDetail" class="rs-log"></p><div id="pixelRosterStrip" class="rs-roster-strip" aria-label="Fighter portraits"></div><details id="pixelForgePanel" class="rs-match-forge"><summary>Custom Fighter Forge · <span id="pixelForgeCount"></span></summary><div class="rs-forge-private-head"><strong>Build your private duel fighter</strong><small>Save locally or equip now. Your personal fighter name remains on this device.</small></div><label for="pixelSavedFighter">My saved Forge fighters</label><select id="pixelSavedFighter"><option value="">Choose a saved fighter</option></select><div class="rs-match-forge-fields"><label>Outfit<select id="pixelForgeAppearance">${[starter,challenger,...stylePresets,...elementalPresets].map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select></label><label>Fighting style<select id="pixelForgeStyle">${Object.entries(styles).map(([id,v])=>`<option value="${id}">${v.label}</option>`).join('')}</select></label><label>Color palette<select id="pixelForgePalette">${Object.keys(palettes).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Gear<select id="pixelForgeForm">${forms.map(v=>`<option>${v}</option>`).join('')}</select></label><label>Skin tone<select id="pixelForgeSkin"><option value="">Outfit default</option>${Object.keys(skinTones).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Local fighter name<input id="pixelForgeName" maxlength="24" placeholder="Custom Fighter"></label></div><figure class="rs-forge-portrait"><canvas id="pixelForgePortrait" width="108" height="72" aria-label="Custom private fighter preview"></canvas><figcaption id="pixelForgeDescription"></figcaption></figure><div class="rs-grid"><button class="rs-btn primary" id="pixelForgeUse">Equip for duel</button><button class="rs-btn" id="pixelForgeSave">Save a local copy</button></div><p class="rs-log" id="pixelForgeStatus" role="status">Match appearance and style are synchronized; no ranked score or XP.</p></details></div><div class="rs-lobby-part"><h3><span>02</span> Elemental loadout</h3><label for="pixelSchool">Elemental school</label><select id="pixelSchool"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([kind,d])=>`<option value="${kind}">${d.label} · ${d.spell}</option>`).join('')}</select><div id="pixelSchoolStrip" class="rs-school-strip" aria-label="Choose private elemental school"></div><details id="pixelSkillTree" hidden><summary id="pixelSkillCount">Skills · 0/10</summary><div class="rs-tree-progress" id="pixelTreeProgress" role="meter" aria-label="Private match learned skills" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><p class="rs-log" id="pixelSchoolDetail"></p><p class="rs-tree-guide">Learn individual arts or master all ten. Both players can prepare freely.</p><div class="rs-grid"><button id="pixelAllSkills" class="rs-btn">Master all 10</button><button id="pixelClearSkills" class="rs-btn">Reset tree</button></div><label for="pixelSkillSlot">Equip active skill (Technique / P)</label><select id="pixelSkillSlot"></select><p class="rs-log" id="pixelSkillInfo"></p><div class="rs-grid"><button class="rs-btn" id="copyHavocLoadout" type="button" disabled>Use Havoc build</button><button class="rs-btn" id="savePrivateLoadout" type="button">Save school loadout</button></div><p class="rs-log" id="privateLoadoutStatus" role="status">Save this school’s setup on this device.</p><div id="privateAccountTools" hidden><div class="rs-grid"><button class="rs-btn" type="button" id="privateAccountSave">Save to Rich ID</button><button class="rs-btn" type="button" id="privateAccountLoad">Load Rich ID build</button></div><p class="rs-log" id="privateAccountStatus" role="status">Account copies follow your Rich ID across devices. Loading replaces only the current draft.</p></div><div id="pixelNodes" class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button type="button" class="rs-btn" data-pixel-node="${i}"><span class="rs-node-badge"></span><strong></strong><small></small><span class="rs-node-art"></span></button>`).join('')}</div></details></div><div class="rs-lobby-part rs-lobby-invite"><h3><span>03</span> Invite &amp; fight</h3><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelCopy" class="rs-btn" disabled>Copy code</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><div id="pixelStartSlot"></div><p class="rs-log" id="pixelStatus" role="status">Choose from 13 fighters or your own Forge creation, eight schools and ten skills per school. High Strike → forward + Low Kick: Phantom Sweep. Back + Dash during a ground combo: Impact Escape (32 Aura). Low Strike → High Kick → forward + Dash: Sky Chase (14 Aura). No ranked score, XP, or payouts.</p></div></section>
+<section class="rs-card rs-private-lobby" id="pixelMatch" hidden><header class="rs-lobby-head"><span class="rs-lobby-eyebrow">RIFT NETWORK · UNRANKED</span><h2>Private match</h2><p>Phone or PC · real-time invite combat</p><div id="pixelLobbyState" class="rs-lobby-state" role="status">01 · Choose your fighter</div></header><div class="rs-lobby-part"><h3><span>01</span> Fighter &amp; style</h3><label for="pixelFighter">Choose your fighter</label><select id="pixelFighter"></select><figure class="rs-forge-portrait"><canvas id="pixelPortrait" width="108" height="72" aria-label="Private match character preview"></canvas><figcaption id="pixelPortraitDetail"></figcaption></figure><p id="pixelFighterDetail" class="rs-log"></p><div id="pixelRosterStrip" class="rs-roster-strip" aria-label="Fighter portraits"></div><details id="pixelForgePanel" class="rs-match-forge"><summary>Custom Fighter Forge · <span id="pixelForgeCount"></span></summary><div class="rs-forge-private-head"><strong>Build your private duel fighter</strong><small>Save locally or equip now. Your personal fighter name remains on this device.</small></div><label for="pixelSavedFighter">My saved Forge fighters</label><select id="pixelSavedFighter"><option value="">Choose a saved fighter</option></select><div class="rs-match-forge-fields"><label>Outfit<select id="pixelForgeAppearance">${[starter,challenger,...stylePresets,...elementalPresets].map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select></label><label>Fighting style<select id="pixelForgeStyle">${Object.entries(styles).map(([id,v])=>`<option value="${id}">${v.label}</option>`).join('')}</select></label><label>Color palette<select id="pixelForgePalette">${Object.keys(palettes).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Gear<select id="pixelForgeForm">${forms.map(v=>`<option>${v}</option>`).join('')}</select></label><label>Skin tone<select id="pixelForgeSkin"><option value="">Outfit default</option>${Object.keys(skinTones).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Local fighter name<input id="pixelForgeName" maxlength="24" placeholder="Custom Fighter"></label></div><figure class="rs-forge-portrait"><canvas id="pixelForgePortrait" width="108" height="72" aria-label="Custom private fighter preview"></canvas><figcaption id="pixelForgeDescription"></figcaption></figure><div class="rs-grid"><button class="rs-btn primary" id="pixelForgeUse">Equip for duel</button><button class="rs-btn" id="pixelForgeSave">Save a local copy</button></div><p class="rs-log" id="pixelForgeStatus" role="status">Match appearance and style are synchronized; no ranked score or XP.</p></details></div><div class="rs-lobby-part"><h3><span>02</span> Elemental loadout</h3><label for="pixelSchool">Elemental school</label><select id="pixelSchool"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([kind,d])=>`<option value="${kind}">${d.label} · ${d.spell}</option>`).join('')}</select><div id="pixelSchoolStrip" class="rs-school-strip" aria-label="Choose private elemental school"></div><details id="pixelSkillTree" hidden><summary id="pixelSkillCount">Skills · 0/10</summary><div class="rs-tree-progress" id="pixelTreeProgress" role="meter" aria-label="Private match learned skills" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><p class="rs-log" id="pixelSchoolDetail"></p><p class="rs-tree-guide">Learn individual arts or master all ten. Both players can prepare freely.</p><div class="rs-grid"><button id="pixelAllSkills" class="rs-btn">Master all 10</button><button id="pixelClearSkills" class="rs-btn">Reset tree</button></div><label for="pixelSkillSlot">Equip active skill (Technique / P)</label><select id="pixelSkillSlot"></select><p class="rs-log" id="pixelSkillInfo"></p><div class="rs-grid"><button class="rs-btn" id="copyHavocLoadout" type="button" disabled>Use Havoc build</button><button class="rs-btn" id="savePrivateLoadout" type="button">Save school loadout</button></div><p class="rs-log" id="privateLoadoutStatus" role="status">Save this school’s setup on this device.</p><div id="privateAccountTools" hidden><div class="rs-grid"><button class="rs-btn" type="button" id="privateAccountSave">Save to Rich ID</button><button class="rs-btn" type="button" id="privateAccountLoad">Load Rich ID build</button></div><p class="rs-log" id="privateAccountStatus" role="status">Account copies follow your Rich ID across devices. Loading replaces only the current draft.</p></div><div id="pixelNodes" class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button type="button" class="rs-btn" data-pixel-node="${i}"><span class="rs-node-badge"></span><strong></strong><small></small><span class="rs-node-art"></span></button>`).join('')}</div></details></div><div class="rs-lobby-part rs-lobby-invite"><h3><span>03</span> Invite &amp; fight</h3><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" type="button" class="rs-btn primary">Create invite</button><button id="pixelJoin" type="button" class="rs-btn">Join invite</button><button id="pixelCopy" class="rs-btn" disabled>Copy code</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status" aria-live="polite">Choose from 13 fighters or your own Forge creation, eight schools and ten skills per school. High Strike → forward + Low Kick: Phantom Sweep. Back + Dash during a ground combo: Impact Escape (32 Aura). Low Strike → High Kick → forward + Dash: Sky Chase (14 Aura). No ranked score, XP, or payouts.</p><div id="pixelStartSlot"></div><button class="rs-btn" id="pixelSpar" type="button">Practice this fighter &amp; powers now</button><p class="rs-log">Fight a CPU rival with this exact setup without waiting for an invite.</p></div></section>
 <section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
-<section class="rs-card"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
+<section class="rs-card" id="samuraiScores"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
 </aside></section></div></main>`;
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 function paint(){
@@ -1014,6 +1014,7 @@ function pollPads(){
    for(const [button,action] of padButtons){const flag=1<<button;if((next.buttons&flag)&&!(prev.buttons&flag)){if(button===10&&side===0&&(next.buttons&(1<<4))&&!$('#skillDeckOpen').hidden)command(side,'skill-next');else if(button===5&&side===0&&(next.buttons&(1<<4))&&!$('#skillDeckOpen').hidden)cycleFusionChoice();else if(button===7&&side===0&&(next.buttons&(1<<4))&&!$('#skillDeckOpen').hidden)castSelectedFusion();else command(side,action);}}
   }
 }
+let pixelAttempt:AbortController|null=null,pixelAction:'create'|'join'|null=null;
 let pixel:PixelTransport|null=null,pixelBusy=false,pixelEpoch=0,peerReady=false,pixelSequence=0,remoteSequence=-1,lastPeer=0,lastNet=0,netAccumulator=0;
 let netAxis=0,netDown=false,netActions:PixelInput[]=[],localNetActions:PixelInput[]=[],netWriting=false;
 let pixelPick:PixelFighterId='original',peerPick:PixelFighterId|null=null,pixelPickChosen=false;
@@ -1455,7 +1456,13 @@ function pixelControls(){
  $('#pixelLobbyState').textContent=pixelBusy?'03 · Connecting…':peerReady?'03 · Both players connected':pixel?'03 · Waiting for opponent':'01–02 · Prepare your fighter & arts';
  $<HTMLButtonElement>('#pixelCopy').disabled=!pixel||pixelBusy;
 
- $<HTMLButtonElement>('#start').disabled=active||!peerReady||peerPick===null||pixel?.seat!=='host';
+ const ready=!active&&peerReady&&peerPick!==null&&pixel?.seat==='host';
+ const startButton=$<HTMLButtonElement>('#start');startButton.disabled=!ready;
+ if(!active)startButton.textContent=ready?'Start fight':pixel?.seat==='guest'?'Waiting for host to start':pixelBusy?'Connecting…':'Waiting for opponent';
+ $('#pixelCreate').textContent=pixelBusy&&pixelAction==='create'?'Creating invite…':'Create invite';
+ $('#pixelJoin').textContent=pixelBusy&&pixelAction==='join'?'Joining invite…':'Join invite';
+ $('#pixelLeave').textContent=pixelBusy?'Cancel connection':'Leave match';
+ $<HTMLButtonElement>('#pixelSpar').disabled=active||pixelBusy||Boolean(pixel);
  $<HTMLButtonElement>('#reset').disabled=true;$<HTMLSelectElement>('#pixelFighter').disabled=active;for(const b of root.querySelectorAll<HTMLButtonElement>('[data-fighter-pick]'))b.disabled=active;for(const id of forgeFieldIds)$<HTMLButtonElement|HTMLSelectElement|HTMLInputElement>('#'+id).disabled=active;paintPixelBuild();
  for(const id of ['pixelCreate','pixelJoin'])$<HTMLButtonElement>('#'+id).disabled=pixelBusy||Boolean(pixel);
  $<HTMLButtonElement>('#pixelLeave').disabled=!pixel&&!pixelBusy;
@@ -1527,7 +1534,7 @@ function receiveMatch(bytes:Uint8Array,sender:string){
  paint();frameDraw();pixelControls();
 }
 function closePixel(){
- pixelEpoch++;const rt=pixel;pixel=null;pixelBusy=false;peerReady=false;peerPick=null;remoteVisual=null;remoteFrom=null;remoteContact=[-1,-1];
+ pixelEpoch++;pixelAttempt?.abort();pixelAttempt=null;pixelAction=null;const rt=pixel;pixel=null;pixelBusy=false;peerReady=false;peerPick=null;remoteVisual=null;remoteFrom=null;remoteContact=[-1,-1];
  netAxis=0;netDown=false;netActions=[];localNetActions=[];lastPeer=lastNet=0;netAccumulator=0;
  if(mode==='match'){active=false;resetMatchCombos();renderMatchCombo();root.dataset.gameplayActive='false';setHavocScreen(false);lifecycle.clearFrame();clearInterval(clock);$<HTMLSelectElement>('#mode').disabled=false;$<HTMLSelectElement>('#difficulty').disabled=false;pixelText('Match closed.');pixelControls();}
  if(rt)void rt.close().catch(()=>{});
@@ -1536,10 +1543,18 @@ async function enterPixel(action:'create'|'join'){
  if(mode!=='match'||pixelBusy||pixel||disposed)return;
  const code=$<HTMLInputElement>('#pixelCode').value.replace(/[\s-]/g,'').toUpperCase();
  if(action==='join'&&!/^[A-F0-9]{12}$/.test(code)){pixelText('Enter the 12-character invite code.');return;}
- pixelBusy=true;const own=++pixelEpoch;pixelControls();pixelText('Opening private arena…');
+ pixelBusy=true;pixelAction=action;const own=++pixelEpoch,attempt=new AbortController();pixelAttempt=attempt;pixelControls();pixelText('Opening private arena…');
+ let deadline:ReturnType<typeof setTimeout>|undefined;
  try{
-  const {openPixelTransport}=await import('./samurai-pixel-transport');
-  const rt=await openPixelTransport(action,code,(data,seat)=>{if(own===pixelEpoch)receiveMatch(data,seat);},ok=>{if(own===pixelEpoch)peerStatus(ok);});
+  const connect=(async()=>{
+   const {openPixelTransport}=await import('./samurai-pixel-transport');
+   if(attempt.signal.aborted)throw Error('Invite cancelled.');
+   const rt=await openPixelTransport(action,code,(data,seat)=>{if(own===pixelEpoch&&!attempt.signal.aborted)receiveMatch(data,seat);},ok=>{if(own===pixelEpoch&&!attempt.signal.aborted)peerStatus(ok);},attempt.signal,message=>{if(own===pixelEpoch&&!attempt.signal.aborted)pixelText(message);});
+   if(attempt.signal.aborted){void rt.close();throw Error('Invite cancelled.');}
+   return rt;
+  })();
+  const timeout=new Promise<never>((_,reject)=>{deadline=setTimeout(()=>{attempt.abort();reject(Error('Connection timed out. Try again or open the game in Safari or Chrome.'));},20000);});
+  const rt=await Promise.race([connect,timeout]);
   if(disposed||own!==pixelEpoch||mode!=='match'){void rt.close();return;}
   pixel=rt;pixelSequence=0;remoteSequence=-1;lastPeer=0;netWriting=false;peerPick=null;remoteVisual=null;remoteFrom=null;remoteContact=[-1,-1];
   if(!pixelPickChosen&&rt.seat==='guest')pixelPick='rival';paintPixelPick();
@@ -1548,7 +1563,7 @@ async function enterPixel(action:'create'|'join'){
   peerStatus(peerReady);
   lifecycle.frame(frame);
  }catch(error){if(own===pixelEpoch)pixelText(error instanceof Error?error.message:'Private match could not open.');}
- finally{if(own===pixelEpoch){pixelBusy=false;pixelControls();}}
+ finally{clearTimeout(deadline);if(own===pixelEpoch){pixelAttempt=null;pixelAction=null;pixelBusy=false;pixelControls();}}
 }
 let matchFinished=false;
 let matchCombos:[{hits:number;until:number},{hits:number;until:number}]=[{hits:0,until:0},{hits:0,until:0}];
@@ -1591,7 +1606,8 @@ function options(select:HTMLSelectElement,entries:readonly FighterProfile[],sele
  select.value=selected;
  if(select.selectedIndex===-1)select.selectedIndex=0;
 }
-const finder=(id:string)=>[starter,challenger,...stylePresets,...elementalPresets,...roster].find(f=>f.id===id);
+let privatePracticeFighter:FighterProfile|null=null;
+const finder=(id:string)=>[...(privatePracticeFighter?[privatePracticeFighter]:[]),starter,challenger,...stylePresets,...elementalPresets,...roster].find(f=>f.id===id);
 function paintFighterNames(a:FighterProfile,b:FighterProfile){
  $('#playerName').textContent=a.name;$('#enemyName').textContent=b.id==='rival'&&mode==='local'?'Player Two':b.name;
 }
@@ -1606,7 +1622,7 @@ function updateNames(){
 }
 function updateRoster(){
  const a=$<HTMLSelectElement>('#fighterA'),b=$<HTMLSelectElement>('#fighterB'),edit=$<HTMLSelectElement>('#editFighter');
- options(a,[starter,challenger,...stylePresets,...elementalPresets,...roster],a.value||starter.id);
+ options(a,[starter,challenger,...stylePresets,...elementalPresets,...roster,...(privatePracticeFighter?[privatePracticeFighter]:[])],a.value||starter.id);
  options(b,[challenger,starter,...stylePresets,...elementalPresets,...roster],b.value||challenger.id);
  options(edit,roster,edit.value,'New fighter');
  updateNames();refreshPixelSaved();
@@ -2911,6 +2927,18 @@ $('#pixelForgeSave').onclick=()=>{
  roster=next;updateRoster();refreshPixelSaved();$<HTMLSelectElement>('#pixelSavedFighter').value=id;equipPrivateForge(f,f.name);$('#pixelForgeStatus').textContent='Saved a copy on this device and equipped for the next duel.';
 };
 loadPrivateForge(pixelProfile(pixelPick));paintPixelPick();paintPixelBuild();
+$('#pixelSpar').onclick=()=>{
+ if(mode!=='match'||active||pixel||pixelBusy)return;
+ const chosen=pixelProfile(pixelPick),build={...pixelBuild};
+ rememberPrivateLoadout();
+ const select=$<HTMLSelectElement>('#mode');select.value='training';select.dispatchEvent(new Event('change',{bubbles:true}));
+ privatePracticeFighter={...chosen,id:'private-practice',name:pixelForgeAlias||chosen.name,appearance:chosen.appearance??(appearances.includes(chosen.id as Appearance)?chosen.id as Appearance:'original')};
+ updateRoster();$<HTMLSelectElement>('#fighterA').value=privatePracticeFighter.id;
+ const school=$<HTMLSelectElement>('#discipline');school.value=build.school;school.dispatchEvent(new Event('change',{bubbles:true}));
+ if(build.school!=='none'){affinity.skills=build.skills;equippedSkill=build.slot;selectedSkill=Math.max(0,build.slot);}
+ $<HTMLInputElement>('#sparring').checked=true;$<HTMLSelectElement>('#bossDrill').value='none';
+ updateDiscipline();updateNames();start();
+};
 $('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
 $('#pixelCopy').onclick=async()=>{
  if(!pixel)return;
@@ -2924,7 +2952,7 @@ for(const b of root.querySelectorAll<HTMLButtonElement>('[data-dojo-mode]'))b.on
  if(choice.value==='match')guideGo($('#pixelFighter'));
 };
 function paintDojoModes(){
- root.dataset.dojoMode=mode;
+ root.dataset.dojoMode=mode;$('#samuraiScores').hidden=mode==='match';
  for(const b of root.querySelectorAll<HTMLButtonElement>('[data-dojo-mode]'))b.setAttribute('aria-pressed',String(b.dataset.dojoMode===mode));
  $('#difficultyFields').hidden=mode==='match'||mode==='online'||mode==='local';
  if(mode==='match')$('#pixelStartSlot').append($('#start'));else $('#dojoActions').prepend($('#start'));
@@ -2986,6 +3014,7 @@ joystick.addEventListener('pointerup',e=>{
 for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
  if(active)return;rememberSoloLoadout();if(mode==='match')rememberPrivateLoadout();
+ if(mode==='training'&&(e.target as HTMLSelectElement).value!=='training'){privatePracticeFighter=null;$<HTMLSelectElement>('#fighterA').querySelector('option[value=private-practice]')?.remove();}
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel();
  if(mode==='training'||(e.target as HTMLSelectElement).value==='training'){equippedSkill=-1;selectedSkill=0;affinity=freshAffinity();}else if(havocSolo())affinity=freshAffinity();
  mode=(e.target as HTMLSelectElement).value as Mode;paintDojoModes();

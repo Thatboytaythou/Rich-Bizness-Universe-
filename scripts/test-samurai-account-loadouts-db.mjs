@@ -6,7 +6,7 @@ const db=new pg.Client({host:'127.0.0.1',port:5432,user:'postgres',password:proc
 await db.connect();
 assert.equal((await db.query('select current_database() as name')).rows[0].name,'rb_samurai_fixture');
 const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002';
-await db.query(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${a}'),('${b}'); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon; grant execute on function auth.uid() to authenticated,anon;`);
+await db.query(`do $$ begin if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if; if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if; end $$; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${a}'),('${b}'); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated,anon; grant execute on function auth.uid() to authenticated,anon;`);
 await db.query(await readFile(new URL('../supabase/migrations/20261223231417_v1_samurai_account_loadouts.sql',import.meta.url),'utf8'));
 const checks=(await db.query("select conname,pg_get_constraintdef(oid) as def from pg_constraint where conrelid='public.rb_samurai_account_loadouts'::regclass and contype='c'")).rows;
 const expr=checks.map(x=>x.def.replace(/^CHECK\s*\(/,'').replace(/\)$/,'')).join(' and ');

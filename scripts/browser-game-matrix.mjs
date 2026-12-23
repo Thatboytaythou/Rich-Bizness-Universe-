@@ -1,3 +1,4 @@
+import {testSamuraiInviteControls} from "./browser-samurai-invite-controls.mjs";
 import {testSamuraiPowerChains} from "./browser-samurai-power-chains.mjs";
 import {testSamuraiChainExpansion} from "./browser-samurai-chain-expansion.mjs";
 import {testSamuraiAccountLoadouts} from "./browser-samurai-account-loadouts.mjs";
@@ -1225,6 +1226,7 @@ try{
  await testChessRoom(browser,origin);
  await testRunnerRoom(browser,origin);
  await testRushRooms(browser,origin);
+ await testSamuraiInviteControls(browser,origin);
  await testSamuraiAccountLoadouts(browser,origin);
  await testPixelMatch(browser,origin);
  for(const style of ['flash','comet','flash-guest','comet-guest'])await testPixelMatch(browser,origin,style);
