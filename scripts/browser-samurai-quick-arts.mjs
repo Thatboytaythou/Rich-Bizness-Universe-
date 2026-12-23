@@ -13,7 +13,7 @@ export async function testSamuraiQuickArts(ctx,origin){
    assert.ok(await p.locator('#quickArts').isVisible());assert.ok(await p.locator('#quickArtCast').isDisabled());assert.ok(await p.locator('#quickFusionCast').isDisabled());
    await click('#havocPause');await click('#battleSetup');await click('#masterHavocSkills');await click('#fillAura');await click('#battleSetupBack');await click('#havocResume');await step(48);
    // Both thumb decks and all four new in-arena actions are usable, the arena isn't hidden.
-   const boxes=await p.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden]),#quickArts button')].map(e=>{const b=e.getBoundingClientRect();return {id:e.id||e.dataset.action,x:b.x,y:b.y,w:b.width,h:b.height,hit:e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};}));
+   const boxes=await p.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden]),#quickArts button:not([hidden])')].map(e=>{const b=e.getBoundingClientRect();return {id:e.id||e.dataset.action,x:b.x,y:b.y,w:b.width,h:b.height,hit:e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};}));
    for(const b of boxes)assert.ok(b.w>=44&&b.h>=44&&b.x>=0&&b.y>=0&&b.x+b.w<=width+1&&b.y+b.h<=height+1&&b.hit,JSON.stringify(b));
    assert.ok((await p.locator('.rs-stage').boundingBox()).height>=125);
    await p.keyboard.down('d');for(let t=0;t<1500;t+=16){if(await board.evaluate(e=>Math.abs(+e.dataset.p1X-+e.dataset.p2X))<=24)break;await step(16);}await p.keyboard.up('d');

@@ -1,3 +1,4 @@
+import {testSamuraiProgression} from "./browser-samurai-progression.mjs";
 import {testSamuraiQuickArts} from "./browser-samurai-quick-arts.mjs";
 import {testSamuraiForge} from "./browser-samurai-forge.mjs";
 import {testSamuraiDirectional} from "./browser-samurai-directional.mjs";
@@ -638,6 +639,7 @@ try{
      await testFusionMotion(ctx,origin);
      await testSamuraiUnified(ctx,origin);
      await testSamuraiQuickArts(ctx,origin);
+     await testSamuraiProgression(ctx,origin);
      await testSamuraiCommandUI(ctx,origin);
      await testSamuraiForge(ctx,origin);
      await testSamuraiDirectional(ctx,origin);
