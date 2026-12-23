@@ -182,6 +182,20 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     await close(page,side);
     const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='power-chain'){
+     const waitLabel=(kind,label)=>page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});
+     await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');await waitLabel('heavy','Launch');
+     const art=activeSkill(school,1023,elementTest.slots[i]),before=await aura(host,side);
+     await page.waitForFunction(()=>document.querySelector('[data-action=technique]').hasAttribute('data-power-link'));
+     await press(page,'technique');
+     await waitLabel('heavy','Rift Lift');
+     assert.equal(await aura(host,side),before-art.cost,'Authoritative art spend');
+     const actual=art.pulses[0].damage;
+     await press(page,'low-kick');
+     await both(({side,other,beforeHp,actual})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return h===beforeHp-15-actual-14&&d['p'+other+'Pose']==='knockdown';},{side,other,beforeHp,actual});
+     assert.equal(await page.locator('#combo').textContent(),'4');
+     console.log('MATCH_POWER_CHAIN_PASS',school,art.name,'seat',side,'four real hits and spend');continue;
+    }
     if(action==='chain'){
      const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('CHAIN_WAIT_FAILURE',side,kind,label,await page.locator('[data-action='+kind+'] span').textContent(),await page.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
      await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');await waitLabel('heavy','Launch');

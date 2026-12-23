@@ -715,15 +715,21 @@ function powerFx(kind:Discipline,x:number,y:number,face:number,impact=false,ulti
  if(disciplineFx.length>6)disciplineFx.shift();
  if(mode==='match'&&pixel?.seat==='host'&&active){matchFx.push({stamp:++matchFxSerial,kind,x:Math.round(clamp(x,0,ARENA_W)),y:Math.round(clamp(y,0,ARENA_H)),face:face<0?-1:1,impact,ultimate,at:tick});if(matchFx.length>3)matchFx.shift();}
 }
-function arcaneWindow(f:Body){
- return arcaneMode()&&discipline!=='none'&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link')&&tick<=f.chainUntil&&f.stun<=tick&&f.y<=8;
-}
+// Clean grounded melee confirms can cancel recovery into a chosen elemental art.
+ // A power-origin link, stun, whiff, pending strike or expired window cannot
+ // create another free cancel. The same rule is used by the authoritative host.
+ const meleePowerLinks=new Set<ChainLink>(['quick','low-strike','moon-link','elbow-link','palm-open','palm-double','palm-low','flash-link','dash-link','fang-link','rush-low','rush-finish']);
+ function meleePowerWindow(f:Body){
+  return active&&!f.pending&&f.stun<=tick&&f.y<=8&&tick<=f.chainUntil&&f.chainFrom!==null&&meleePowerLinks.has(f.chainFrom);
+ }
+ function arcaneWindow(f:Body){
+  return advancedPowers()&&discipline!=='none'&&meleePowerWindow(f);
+ }
 function arcaneReady(f:Body){return arcaneWindow(f)&&powerCost>0&&energy1>=powerCost&&tick>=nextSpell;}
 const arcaneButton=$('#powerCastLabel').parentElement!;
 let lastArcaneReady=false;
 function techniqueWindow(f:Body){
- return advancedPowers()&&discipline!=='none'&&f.stun<=tick&&f.y<=8&&tick<=f.chainUntil&&
-  (f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low');
+ return advancedPowers()&&discipline!=='none'&&meleePowerWindow(f);
 }
 function techniqueReady(f:Body){
  return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=skillReadyAt(soloSkillClock,equippedSkill)&&energy1>=selectedTechnique(discipline).cost;
@@ -731,7 +737,10 @@ function techniqueReady(f:Body){
 function paintArcaneReady(){
  if(mode==='match')return;
  const ready=active&&arcaneReady(fighters[0]);
- const technique=techniqueReady(fighters[0]);
+ const technique=techniqueReady(fighters[0]),linked=active&&discipline!=='none'&&meleePowerWindow(fighters[0]);
+ arcaneButton.toggleAttribute('data-power-link',ready);techniqueButton.toggleAttribute('data-power-link',technique);
+ ultimateButton.toggleAttribute('data-power-link',linked&&tick>=nextUltimate&&energy1>=HAVOC_ULTIMATE_COST);
+ awakeButton.toggleAttribute('data-power-link',linked&&tick>=nextAwake&&tick>=awakeUntil&&energy1>=HAVOC_AWAKEN_COST&&fighters[0].y<2);
  if(techniqueButton.hasAttribute('data-arcane-ready')!==technique)techniqueButton.toggleAttribute('data-arcane-ready',technique);
  updateBattleHint();
  if(lastArcaneReady===ready)return;
@@ -787,7 +796,7 @@ function castAwakening(kind:Discipline){
  if(tick<awakeUntil){cue(form.name+' already active');return;}
  if(tick<nextAwake){cue(form.name+' recovering');return;}
  if(energy1<HAVOC_AWAKEN_COST){cue('Build 60 Aura for '+form.name);return;}
- if(f.pending||f.busy>tick||f.y>=2){cue('Awaken while grounded and ready');return;}
+ if(f.pending||f.busy>tick&&!meleePowerWindow(f)||f.y>=2){cue('Awaken while grounded and ready');return;}
  energy1-=HAVOC_AWAKEN_COST;awakeUntil=tick+HAVOC_AWAKEN_DURATION;nextAwake=tick+HAVOC_AWAKEN_COOLDOWN;nextSpirit=0;
  f.guard=0;f.chainFrom=null;f.chainUntil=0;f.queue=null;dashStrikeUntil=0;
  f.busy=tick+220;f.pose='special';powerFx(kind,f.x,FLOOR_FOR_FX-f.y,f.face,false,true);
@@ -978,10 +987,10 @@ function castMatchPower(side:0|1,action:MatchCast,slotOverride?:number){
  const m=matchPowers[side],f=fighters[side],g=fighters[side===0?1:0];
  if(!active||m.school==='none'||f.stun>tick||f.pending)return;
  const school=m.school,slot=slotOverride??m.slot;if(action==='technique'&&slot!==-1&&!unlockedActiveSkill(school,m.skills,slot)){cue('Learn this skill first');return;}
- const linked=tick<=f.chainUntil&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low')&&f.y<=8;
+ const linked=meleePowerWindow(f);
  const plan=spellPlan(school,{skills:m.skills,points:0,milestones:0}),tech=activeSkill(school,m.skills,slot),ult=havocUltimates[school],form=havocAwakenings[school];
  if(action==='awaken'){
-  if(tick<m.nextAwake||f.busy>tick||f.y>=2||fighterAura(f)<HAVOC_AWAKEN_COST){cue(form.name+' · needs 60 Aura and grounded readiness');return;}
+  if(tick<m.nextAwake||f.busy>tick&&!linked||f.y>=2||fighterAura(f)<HAVOC_AWAKEN_COST){cue(form.name+' · needs 60 Aura and grounded readiness');return;}
   spendFighterAura(f,HAVOC_AWAKEN_COST);m.awakeUntil=tick+HAVOC_AWAKEN_DURATION;m.nextAwake=tick+HAVOC_AWAKEN_COOLDOWN;m.nextSpirit=0;
   f.guard=0;f.chainFrom=null;f.chainUntil=0;f.queue=null;f.busy=tick+220;f.pose='special';
   powerFx(school,f.x,FLOOR_FOR_FX-f.y,f.face,false,true);cue(form.name+' · Awakened');paint();return;
@@ -1015,7 +1024,7 @@ function castFusion(side:0|1,catalyst:Discipline){
  const plan=fusionPlan(school,catalyst);if(!plan)return;
  const f=fighters[side],g=fighters[side===0?1:0],clock=state?.skillClock??soloSkillClock;
  if(f.stun>tick||f.pending)return;
- const linked=f.chainUntil>=tick&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low')&&f.y<=8;
+ const linked=meleePowerWindow(f);
  if(tick<(state?.nextFusion??soloFusionAt)||tick<clock.global){cue(plan.name+' recovering');return;}
  if(fighterAura(f)<plan.cost){cue('Build '+plan.cost+' Aura for '+plan.name);return;}
  if(f.busy>tick&&!linked){cue('Finish the current move first');return;}
@@ -1157,19 +1166,20 @@ function paintQuickArts(available:boolean,school:Discipline|'none',mask:number,s
  const fusion=fusionPlan(key,catalyst)!,master=fusionUnlocked(mask);
  const learnIndex=mode!=='match'&&active&&!master?treeNeeds.findIndex((_,i)=>canLearnSkill(i)):-1;
  const learnAvailable=learnIndex>=0;
- const stamp=[key,mask,slot,next,wait,Math.floor(aura),catalyst,fusionWait,learnIndex,mode,mode==='match'?0:affinity.points].join(':');if(stamp===lastQuickArtStamp)return;lastQuickArtStamp=stamp;
+ const link=localPowerLink();
+ const stamp=[key,mask,slot,next,wait,Math.floor(aura),catalyst,fusionWait,learnIndex,mode,mode==='match'?0:affinity.points,link].join(':');if(stamp===lastQuickArtStamp)return;lastQuickArtStamp=stamp;
  const cycle=$<HTMLButtonElement>('#quickArtCycle'),cast=$<HTMLButtonElement>('#quickArtCast'),mix=$<HTMLButtonElement>('#quickFusionCycle'),fuse=$<HTMLButtonElement>('#quickFusionCast');
  cycle.disabled=!known;cast.disabled=!known||wait>0||aura<nextArt.cost;cast.dataset.cast=SKILL_CAST_ACTIONS[next+1]!;cast.title=nextArt.tip;
  $('#quickArtName').textContent=known?nextArt.name:'Extra art';
- $('#quickArtMeter').textContent=!known?'Learn a skill':wait?(wait/10).toFixed(1)+'s':aura>=nextArt.cost?nextArt.cost+' Aura':Math.floor(aura)+'/'+nextArt.cost;
+ $('#quickArtMeter').textContent=!known?'Learn a skill':wait?(wait/10).toFixed(1)+'s':aura>=nextArt.cost?(link?'LINK · ':'')+nextArt.cost+' Aura':Math.floor(aura)+'/'+nextArt.cost;
  cast.setAttribute('aria-label',known?'Cast '+nextArt.name+', '+$('#quickArtMeter').textContent:'No other art learned');
- cast.toggleAttribute('data-ready',!cast.disabled);
+ cast.toggleAttribute('data-ready',!cast.disabled);cast.toggleAttribute('data-power-link',link&&!cast.disabled);
  mix.disabled=!master;mix.setAttribute('aria-label','Cycle fusion partner, currently '+disciplines[catalyst].label);
  fuse.disabled=!master||fusionWait>0||aura<fusion.cost;fuse.title=fusion.tip;
  $('#quickFusionName').textContent=master?fusion.name:'Elemental fusion';
- $('#quickFusionMeter').textContent=!master?'Learn 10/10':fusionWait?(fusionWait/10).toFixed(1)+'s':aura>=fusion.cost?fusion.cost+' Aura':Math.floor(aura)+'/'+fusion.cost;
+ $('#quickFusionMeter').textContent=!master?'Learn 10/10':fusionWait?(fusionWait/10).toFixed(1)+'s':aura>=fusion.cost?(link?'LINK · ':'')+fusion.cost+' Aura':Math.floor(aura)+'/'+fusion.cost;
  fuse.setAttribute('aria-label',master?'Cast '+fusion.name+', '+$('#quickFusionMeter').textContent:'Master all ten skills to unlock fusion');
- fuse.toggleAttribute('data-ready',!fuse.disabled);
+ fuse.toggleAttribute('data-ready',!fuse.disabled);fuse.toggleAttribute('data-power-link',link&&!fuse.disabled);
  // Fusion's otherwise locked slot becomes a live advancement action. No extra
  // HUD row and no new point source; in-match locked builds cannot use it.
  const learn=$<HTMLButtonElement>('#quickLearnEquip');learn.hidden=!learnAvailable;learn.disabled=!learnAvailable;
@@ -1249,7 +1259,7 @@ root.querySelectorAll<HTMLButtonElement>('[data-live-skill]').forEach(button=>bu
   if(mode!=='match')return;
   const side=pixel?.seat==='guest'?1:0,a=side===1?remoteVisual?.[1]:null,m=matchPowers[side],b=side===1?(a??pixelBuild):m,school=b.school,cd=a?.cd??matchCooldowns(m),aura=side===1?energy2:energy1;
   const show=active&&school!=='none';throwButton.hidden=!active;techniqueButton.hidden=ultimateButton.hidden=awakeButton.hidden=!show;
-  if(!show){powerMeter.hidden=true;if($('#powerCastLabel').textContent!=='Aura')$('#powerCastLabel').textContent='Aura';arcaneButton.removeAttribute('data-arcane-ready');return;}
+  if(!show){[arcaneButton,techniqueButton,ultimateButton,awakeButton].forEach(b=>b.removeAttribute('data-power-link'));powerMeter.hidden=true;if($('#powerCastLabel').textContent!=='Aura')$('#powerCastLabel').textContent='Aura';arcaneButton.removeAttribute('data-arcane-ready');return;}
   const plan=matchPlan(b)!,key=school as Discipline,tech=activeSkill(key,b.skills,b.slot),ult=havocUltimates[key],form=havocAwakenings[key];
   const put=(id:string,label:string)=>{const el=$('#'+id);if(el.textContent!==label)el.textContent=label;};
   put('powerCastLabel',abilityName(key,{skills:b.skills,points:0,milestones:0}));put('techniqueName',tech.name);put('ultimateName',ult.name);put('awakeName',form.name);
@@ -1257,6 +1267,11 @@ root.querySelectorAll<HTMLButtonElement>('[data-live-skill]').forEach(button=>bu
   const label=(wait:number,cost:number)=>wait?(wait/10).toFixed(1)+'s':aura>=cost?'Ready · '+cost+' Aura':Math.round(aura)+'/'+cost+' Aura';
   put('powerMeter',label(cd[0],plan.cost));put('techniqueMeter',label(cd[1],tech.cost));put('ultimateMeter',label(cd[2],HAVOC_ULTIMATE_COST));put('awakeMeter',cd[4]?'Active · '+(cd[4]/10).toFixed(1)+'s':label(cd[3],HAVOC_AWAKEN_COST));
   arcaneButton.toggleAttribute('data-arcane-ready',!cd[0]&&aura>=plan.cost);techniqueButton.toggleAttribute('data-arcane-ready',!cd[1]&&aura>=tech.cost);ultimateButton.toggleAttribute('data-ready',!cd[2]&&aura>=HAVOC_ULTIMATE_COST);awakeButton.toggleAttribute('data-ready',!cd[3]&&aura>=HAVOC_AWAKEN_COST);awakeButton.toggleAttribute('data-awake',!!cd[4]);
+  const linked=localPowerLink();
+  arcaneButton.toggleAttribute('data-power-link',linked&&!cd[0]&&aura>=plan.cost);
+  techniqueButton.toggleAttribute('data-power-link',linked&&!cd[1]&&aura>=tech.cost);
+  ultimateButton.toggleAttribute('data-power-link',linked&&!cd[2]&&aura>=HAVOC_ULTIMATE_COST);
+  awakeButton.toggleAttribute('data-power-link',linked&&!cd[3]&&!cd[4]&&aura>=HAVOC_AWAKEN_COST&&(a?.y??fighters[side].y)<2);
  }
 
 let remoteVisual:NetFrame['actors']|null=null,remoteContact=[-1,-1];
@@ -1340,6 +1355,13 @@ function matchHint(f:Body):PixelHint{
  return 'none';
 }
 function localMatchHint():PixelHint{return pixel?.seat==='guest'?remoteVisual?.[1].hint??'none':matchHint(fighters[0]);}
+ const powerMatchHints=new Set<PixelHint>(['low','rise','elbow','sweep','slip','palm','heel','spring']);
+ function localPowerLink(){
+  if(!active||havocPaused||roundBreak||nextWaveAt)return false;
+  if(mode!=='match')return discipline!=='none'&&techniqueWindow(fighters[0]);
+  if(pixel?.seat!=='guest')return matchPowers[0].school!=='none'&&meleePowerWindow(fighters[0]);
+  const a=remoteVisual?.[1];return !!a&&a.school!=='none'&&a.y<=8&&a.wind===''&&powerMatchHints.has(a.hint);
+ }
 const matchHintLabels:Record<PixelHint,string>={none:'',fusion:'Fusion confirmed · High Kick: Sky Break / Low Kick: Ground Break',escape:'Hold away + Dash · Impact Escape (32 Aura)',chase:'High Strike · Air Strike / Toward + Dash · Sky Chase (14 Aura)',sweep:'Forward + Low Kick · Phantom Sweep',slip:'Low Kick · Slip Cut',return:'High Strike · Flash Return',orbit:'Low Kick · Orbit Slam',rise:'High Strike · Rift Elbow / High Kick · Comet Rise / Low Kick · sweep',crash:'High Strike · Rift Volley / High Kick · Comet Crash / Low Kick · Crosswind',elbow:'High Kick · Launch / Low Kick · Rift Sweep','end-air':'High Kick · Skyfall / Low Kick · Crosswind','end-crash':'High Kick · Comet Crash / Low Kick · Crosswind',launch:'High Strike · air follow-up',air:'High Strike · Rift Volley / High Kick · Skyfall / Low Kick · Crosswind',low:'High Strike · Rift Elbow / High Kick · launch / Low Kick · sweep',iron:'Forward + High Kick · Iron Break (30 Aura)',rift:'High Kick · Rift Lift / Low Kick · Rift Sweep',palm:'High Strike · Twin Palm / Low Strike · mix-up',heel:'High Kick · Comet Heel',spring:'High Kick · Spring Kick'};
 function matchActor(f:Body):NetFrame['actors'][number]{
  const p=f.pending,c=f.visualContact,side=f===fighters[0]?0:1,b=active?matchPowers[side]:side===0?pixelBuild:peerBuild;
@@ -1690,7 +1712,7 @@ function paintComboRoute(){
  const volley=air&&f.chainFrom==='skyfall'&&depthCombat();
  const elbowOpen=linked&&grounded&&depthCombat()&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link');
  const elbowFinish=linked&&grounded&&f.chainFrom==='elbow-link';
- const power=moon&&arcaneReady(f);
+ const power=arcaneReady(f);
  const slip=linked&&f.chainFrom==='flash-link'&&flashGrounded(f,g),iron=ironBreakReady(f,g);
  const flashReturn=linked&&grounded&&f.chainFrom==='flash-return-link',orbit=linked&&grounded&&f.chainFrom==='orbit-link';
  const cometRise=linked&&grounded&&cometStyle(f)&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link');
@@ -1709,7 +1731,7 @@ function paintComboRoute(){
  if(rushDash.hasAttribute('data-player-rush')!==rush)rushDash.toggleAttribute('data-player-rush',rush);
  const rushText=rushCharge===3?(rush?'RUSH READY':'RUSH CHARGED'):'RUSH '+rushCharge+'/3';
  rushMeter.hidden=!playerRushMode();if(rushMeter.textContent!==rushText)rushMeter.textContent=rushText;
- const route=fusion?'Fusion confirmed · High Kick: Sky Break / Low Kick: Ground Break':pursuit?'High Strike · Sky Chase Strike':phantom?'Forward + Low Kick · Phantom Sweep':flashReturn?'High Strike · Flash Return':orbit?'Low Kick · Orbit Slam':elbowOpen?'High Strike · Rift Elbow / High Kick · '+(cometRise?'Comet Rise':'launch')+' / Low Kick · '+(moon?'Moon Breaker':'sweep')+(power?' / Power · Arcane Link':''):elbowFinish?'High Kick · launch / Low Kick · Rift Sweep':volley?'High Strike · Rift Volley / High Kick · '+(cometCrash?'Comet Crash':'Skyfall')+' / Low Kick · Crosswind':cometRise?'High Kick · Comet Rise':cometCrash?'High Kick · Comet Crash / Low Kick · Crosswind':palmGuard?'High Strike · Mirror Palm / Low Strike · Anchor Palm':palm?'High Strike · Twin Palm / Low Strike · mix up':heel?'High Kick · Comet Heel / Low Strike · mix up':spring?'High Kick · Spring Kick':crescent?'High Strike · Crescent Reversal':rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
+ const route=fusion?'Fusion confirmed · High Kick: Sky Break / Low Kick: Ground Break':pursuit?'High Strike · Sky Chase Strike':phantom?'Forward + Low Kick · Phantom Sweep':flashReturn?'High Strike · Flash Return':orbit?'Low Kick · Orbit Slam':elbowOpen?'High Strike · Rift Elbow / High Kick · '+(cometRise?'Comet Rise':'launch')+' / Low Kick · '+(moon?'Moon Breaker':'sweep')+(power?' / Power · Arcane Link':''):elbowFinish?'High Kick · launch / Low Kick · Rift Sweep'+(power?' / Power · Arcane Link':''):volley?'High Strike · Rift Volley / High Kick · '+(cometCrash?'Comet Crash':'Skyfall')+' / Low Kick · Crosswind':cometRise?'High Kick · Comet Rise':cometCrash?'High Kick · Comet Crash / Low Kick · Crosswind':palmGuard?'High Strike · Mirror Palm / Low Strike · Anchor Palm':palm?'High Strike · Twin Palm / Low Strike · mix up':heel?'High Kick · Comet Heel / Low Strike · mix up':spring?'High Kick · Spring Kick':crescent?'High Strike · Crescent Reversal':rift?'High Kick · Rift Lift / Low Kick · Rift Sweep':vault?'High Strike · Vault Strike':slip?'Low Kick · Slip Cut':iron?'High Kick · Iron Break':chaseHit?'High Strike · chase hit':chase?'Forward + Dash · chase':lowRush?'Low Strike · keep the rush going':finishRush?'High Kick · finish the rush':reversal?'High Kick · Rising Reversal':bridge?(f.chainFrom==='fang-link'?'Low Strike · follow up':'Low Strike · step in'):moon?(power?'Low Kick · High Kick · Power':'Low Kick · High Kick'):
   launch?(skyChaseReady(f,g)?'High Strike · air follow-up / Forward + Dash · Sky Chase':'High Strike · air follow-up'):air?'High Kick · slam / Low Kick · send away':dive?'Low Kick · Falling Fang':art.hint;
  const next=f.pending?.buffered?predictionFor(f.pending):null;
  paintAttackLabels(
@@ -2533,13 +2555,14 @@ function setHavocScreen(enabled:boolean){
 }
 function updateBattleHint(){
  if(!cockpitMode()||!root.hasAttribute('data-havoc-screen'))return;
- const text=(mode==='match'?localMatchHint()==='fusion':fusionFinisherReady(0))?'FUSION CONFIRM · High Kick: Sky Break / Low Kick: Ground Break':impactEscapeWindow(fighters[0],fighters[1])?'COMBO ESCAPE · Hold back + Dash':skyChaseReady(fighters[0],fighters[1])?'SKY CHASE · Hold forward + Dash':techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
+ const link=localPowerLink(),linkLabel=mode==='match'&&link?'LINK WINDOW · choose a lit elemental control':'';
+ const text=(mode==='match'?localMatchHint()==='fusion':fusionFinisherReady(0))?'FUSION CONFIRM · High Kick: Sky Break / Low Kick: Ground Break':impactEscapeWindow(fighters[0],fighters[1])?'COMBO ESCAPE · Hold back + Dash':skyChaseReady(fighters[0],fighters[1])?'SKY CHASE · Hold forward + Dash':linkLabel|| (techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
   arcaneReady(fighters[0])?'LINK NOW · '+$('#powerCastLabel').textContent:
   !$('#quickLearnEquip').hidden&&!$('#quickArts').hidden?'Learn & equip here · then use Technique':
   !$('#quickArts').hidden?'↻ Art cycles · tap art to cast · ↻ Mix changes fusion':
   mode==='training'?'Practice movement, strikes and guard':
   discipline!=='none'&&advancedPowers()?'Jump → Dash · Low Strike → lit Technique':
-  'Move with joystick · Low Strike → High Kick';
+  'Move with joystick · Low Strike → High Kick');
  if($('#battleHint').textContent!==text)$('#battleHint').textContent=text;
 }
 function showBattleMenu(result?:'win'|'loss',intermission=false){

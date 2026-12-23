@@ -497,3 +497,5 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-quick-arts .rs-art-advance{background:linear-gradient(145deg,#4a602d,#263b32);border-color:#efdc8c}
 .rs-quick-arts .rs-art-advance small{color:#ffeca1}
 #soloLoadoutSave .rs-btn,#savePrivateLoadout{min-height:44px;width:100%;margin-top:5px}
+/* Only a clean, affordable, currently confirmed move gets this distinct state. */
+[data-havoc-screen] [data-power-link]{outline:2px solid #eaba61;outline-offset:-2px;box-shadow:inset 0 0 10px #dca75155,0 0 8px #f5d48c66}

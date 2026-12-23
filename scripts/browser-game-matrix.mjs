@@ -1,3 +1,4 @@
+import {testSamuraiPowerChains} from "./browser-samurai-power-chains.mjs";
 import {testSamuraiChainExpansion} from "./browser-samurai-chain-expansion.mjs";
 import {testSamuraiProgression} from "./browser-samurai-progression.mjs";
 import {testSamuraiQuickArts} from "./browser-samurai-quick-arts.mjs";
@@ -642,6 +643,7 @@ try{
      await testSamuraiQuickArts(ctx,origin);
      await testSamuraiProgression(ctx,origin);
      await testSamuraiChainExpansion(ctx,origin);
+     await testSamuraiPowerChains(ctx,origin);
      await testSamuraiCommandUI(ctx,origin);
      await testSamuraiForge(ctx,origin);
      await testSamuraiDirectional(ctx,origin);
@@ -1241,5 +1243,6 @@ try{
  await testPixelMatch(browser,origin,{schools:['earth','fire'],action:'fusion',catalysts:['water','dark'],finishers:['sky','ground'],phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[6,5],secondSlots:[1,0],direct:true,rail:true,phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['fire','water'],action:'chain',phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:['fire','water'],action:'power-chain',slots:[0,1],phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'fusion',catalysts:['dark','water'],finishers:['sky','ground'],rail:true,phoneWidth:320});
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
