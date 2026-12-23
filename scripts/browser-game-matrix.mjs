@@ -1,3 +1,4 @@
+import {testSamuraiCommandUI} from "./browser-samurai-command-ui.mjs";
 import './test-samurai-contact-animation.mjs';
 import {testSamuraiCharacterArt,testFusionMotion} from './browser-samurai-character-art.mjs';
 import {testSamuraiFusionFinishers,testAllFusionFinishers} from './browser-samurai-fusion-finishers.mjs';
@@ -633,6 +634,7 @@ try{
      await testSamuraiCharacterArt(ctx,origin);
      await testFusionMotion(ctx,origin);
      await testSamuraiUnified(ctx,origin);
+     await testSamuraiCommandUI(ctx,origin);
      await testSamuraiDepth(ctx,origin);
      const rush=await ctx.newPage();
      try{
