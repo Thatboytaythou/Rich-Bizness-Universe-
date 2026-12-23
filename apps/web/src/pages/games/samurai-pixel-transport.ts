@@ -2,7 +2,7 @@ import { Room,RoomEvent } from 'livekit-client';
 import {supabase} from '../../core/supabase/client';
 import {fetchJsonWithTimeout} from '../../core/lifecycle/browser-capabilities';
 import type {Seat} from './samurai-pixel-net';
-const TOPIC='rb-samurai-pixel-v3';
+const TOPIC='rb-samurai-pixel-v4';
 export type PixelTransport={seat:Seat;id:string;code:string;send(data:Uint8Array,reliable?:boolean):Promise<void>;close():Promise<void>};
 export async function openPixelTransport(action:'create'|'join',code:string,receive:(data:Uint8Array,sender:string)=>void,status:(ready:boolean)=>void):Promise<PixelTransport>{
  const {data:{session}}=await supabase.auth.getSession();

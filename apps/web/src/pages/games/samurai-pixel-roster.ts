@@ -21,6 +21,16 @@ export const stylePresets:readonly FighterProfile[]=[
  {id:'style:iron',name:'Iron Orbit',style:'sentinel',palette:'gold',form:'orbit staff'},
  {id:'style:comet',name:'Comet Step',style:'comet',palette:'violet',form:'aura edge'},
 ];
+export const elementalPresets:readonly FighterProfile[]=[
+ {id:'element:earth',name:'Terra Vanguard',style:'sentinel',palette:'gold',form:'orbit staff'},
+ {id:'element:water',name:'Tide Ronin',style:'balanced',palette:'ice',form:'aura edge'},
+ {id:'element:air',name:'Storm Strider',style:'comet',palette:'mint',form:'pulse gloves'},
+ {id:'element:fire',name:'Inferno Blade',style:'flash',palette:'ember',form:'aura edge'},
+ {id:'element:light',name:'Dawn Sentinel',style:'balanced',palette:'gold',form:'aura edge'},
+ {id:'element:dark',name:'Void Specter',style:'flash',palette:'shadow',form:'pulse gloves'},
+ {id:'element:necromancer',name:'Grave Warden',style:'sentinel',palette:'lime',form:'orbit staff'},
+ {id:'element:summoner',name:'Astral Weaver',style:'comet',palette:'rose',form:'orbit staff'},
+];
 const KEY='rb-samurai-pixel-roster-v1',MAX=96;
 export function safeFighter(value:unknown):FighterProfile|null{
  if(!value||typeof value!=='object')return null;

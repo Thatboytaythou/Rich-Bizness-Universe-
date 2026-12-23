@@ -341,3 +341,12 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 
 .rs-btn[data-sky-chase]{border-color:#a5f3ff!important;background:linear-gradient(135deg,#254b66,#25304a)!important;color:#dafbff;box-shadow:inset 0 0 0 1px #9df0ff!important}
 .rs-btn[data-impact-escape]{border-color:#ffe19f!important;background:linear-gradient(135deg,#6c492d,#3e2a39)!important;color:#fff1c2;box-shadow:inset 0 0 0 1px #ffe0a7!important}
+
+.rs-school-label{display:inline-block;margin-left:4px;font:750 .55rem system-ui;color:#b4eade;white-space:nowrap}.rs-school-label[hidden]{display:none}
+
+.rs-run:has(#quickPrivate:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+.rs-run #quickHavoc,.rs-run #quickPrivate{grid-column:1/-1;display:grid;gap:3px;justify-items:start;text-align:left;min-height:53px;padding:8px 12px}
+.rs-run #quickHavoc{grid-row:1;border-color:#f1ce87;background:linear-gradient(125deg,#3d684e,#3b3557);box-shadow:inset 0 0 0 1px #f1ce8755}
+.rs-run #quickPrivate{grid-row:2;border-color:#80d9e2;background:linear-gradient(125deg,#1f4053,#293043)}
+.rs-run #quickHavoc[hidden],.rs-run #quickPrivate[hidden]{display:none!important}
+.rs-run #quickHavoc small,.rs-run #quickPrivate small{font:700 .68rem system-ui;color:#e6eed8}

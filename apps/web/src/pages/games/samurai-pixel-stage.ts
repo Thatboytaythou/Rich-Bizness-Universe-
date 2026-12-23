@@ -170,7 +170,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
     if((fighter.pose==='dash'||fighter.pose==='flight'&&fighter.movingAttack)&&(!recent||t-recent.t>=32))stamp(side,fighter,t);
    }
   }
-  if(awakening&&fighters[0]){const f=fighters[0];drawAwakenedAura(c,awakening,f.x,FLOOR-f.y,f.face,t,reduced);}
+  for(const [i,f] of fighters.entries()){const school=f.awakened??(i===0?awakening:null);if(school)drawAwakenedAura(c,school,f.x,FLOOR-f.y,f.face,t,reduced);}
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
   for(const fx of disciplines)drawDisciplineFx(c,fx,t,reduced);
   for(const fx of effects)paintStageImpact(c,fx,t,reduced);

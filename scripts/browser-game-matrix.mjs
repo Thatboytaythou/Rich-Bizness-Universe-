@@ -1199,4 +1199,6 @@ try{
  await testRushRooms(browser,origin);
  await testPixelMatch(browser,origin);
  for(const style of ['flash','comet','flash-guest','comet-guest'])await testPixelMatch(browser,origin,style);
+ for(const action of ['special','technique','ultimate','awaken'])for(const schools of [['earth','water'],['air','fire'],['light','dark'],['necromancer','summoner']]){await testPixelMatch(browser,origin,{schools,action,phoneWidth:schools[0]==='necromancer'?320:390});await testPixelMatch(browser,origin,{schools:[...schools].reverse(),action,phoneWidth:390});}
+ await testPixelMatch(browser,origin,{schools:['fire','water'],action:'throw',phoneWidth:320});
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

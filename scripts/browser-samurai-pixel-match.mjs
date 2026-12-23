@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 export async function testPixelMatch(browser,origin,styleTest=false){
  const sockets=new Map(),count={input:0,snapshot:0};
  const fixtureCode='A12B34C56DEF';
+ const elementTest=typeof styleTest==='object'&&styleTest!==null?styleTest:null;
  const swapped=typeof styleTest==='string'&&styleTest.endsWith('-guest');
  const comet=typeof styleTest==='string'&&styleTest.startsWith('comet');
  const styleId=comet?'style:comet':'style:flash';
@@ -12,10 +13,11 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/__samurai_fixture?seat='+seat);
     ws.onmessage=e=>{const x=JSON.parse(e.data);if('ready' in x)status(x.ready);else receive(new Uint8Array(x.bytes),x.sender);};
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    return {seat,id:'private-pixel-test',code:'${fixtureCode}',send:async bytes=>ws.send(JSON.stringify(Array.from(bytes))),close:async()=>ws.close()};
+    return {seat,id:'private-pixel-test',code:'${fixtureCode}',send:async (bytes,reliable)=>ws.send(JSON.stringify({bytes:Array.from(bytes),reliable})),close:async()=>ws.close()};
   }`;
  const [hostBrowser,guestBrowser]=await Promise.all([browser.browserType().launch(),browser.browserType().launch()]);
- const ctxA=await hostBrowser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const width=elementTest?.phoneWidth===320?320:390,height=width===320?568:844;
+ const ctxA=await hostBrowser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const ctxB=await guestBrowser.newContext({viewport:{width:1366,height:768},reducedMotion:'reduce'});
  try{
   for(const ctx of [ctxA,ctxB]){
@@ -30,7 +32,8 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     const peer=seat==='host'?'guest':'host';sockets.set(seat,ws);
     for(const socket of sockets.values())socket.send(JSON.stringify({ready:sockets.size===2}));
     ws.onMessage(bytes=>{
-     const body=JSON.parse(bytes);
+     const sent=JSON.parse(bytes),body=sent.bytes;
+     assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
      sockets.get(peer)?.send(JSON.stringify({sender:seat,bytes:body}));
     });
@@ -41,9 +44,22 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   for(const page of [host,guest]){
    await page.addInitScript(()=>{Math.random=()=>.5;});
    await page.goto(origin+'/rich-samurais-son-ninja.html');
-   await page.locator('#mode').selectOption('match');
+   if(elementTest){await page.locator('#quickPrivate').click();assert.equal(await page.locator('#mode').inputValue(),'match');assert.equal(await page.locator('#pixelSchool').inputValue(),'fire');assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);}else await page.locator('#mode').selectOption('match');
   }
-  if(styleTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
+  if(!elementTest){for(const page of [host,guest])await page.locator('#pixelSchool').selectOption('none');}
+  if(elementTest){
+   for(const [i,page] of [host,guest].entries()){
+    const school=elementTest.schools[i];
+    await page.locator('#pixelFighter').selectOption('element:'+school);
+    assert.equal(await page.locator('#pixelSchool').inputValue(),school);
+    await page.locator('#pixelSkillCount').click();
+    await page.locator('[data-pixel-node="0"]').click();
+    assert.match(await page.locator('#pixelSkillCount').textContent(),/1\/10/);
+    await page.locator('#pixelAllSkills').click();
+    assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);
+   }
+  }
+  if(styleTest&&!elementTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
   await host.locator('#pixelCreate').click();
   await host.waitForFunction(code=>document.querySelector('#pixelCode').value===code,fixtureCode);
   await guest.locator('#pixelCode').fill(fixtureCode);await guest.locator('#pixelJoin').click();
@@ -51,12 +67,76 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   assert.equal(await guest.locator('#start').isDisabled(),true,'Guest cannot start a round');
   await host.locator('#start').click();
   await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true');
-  if(styleTest){
+  if(styleTest&&!elementTest){
    for(const page of [host,guest]){
     assert.equal(await page.locator('#fightCanvas').getAttribute('data-p1-fighter'),swapped?'style:iron':styleId);
     assert.equal(await page.locator('#fightCanvas').getAttribute('data-p2-fighter'),swapped?styleId:'style:iron');
     assert.equal(await page.locator('#pixelFighter').isDisabled(),true,'Roster locked during the fight');
    }
+  }
+  if(elementTest){
+   const hp=async(page,side)=>Number(await page.locator('#p'+side+'Life').evaluate(e=>e.parentElement.getAttribute('aria-valuenow')));
+   const aura=async(page,side)=>Number(await page.locator('#aura'+side).evaluate(e=>parseFloat(e.style.width)));
+   const both=async(fn,arg)=>{for(const p of [host,guest])await p.waitForFunction(fn,arg,{timeout:3500});};
+   const close=async(page,side)=>{await host.waitForFunction(()=>{const d=document.querySelector('#fightCanvas').dataset;return Number(d.p1Y)===0&&Number(d.p2Y)===0;},undefined,{timeout:4500});const pos=await host.locator('#fightCanvas').evaluate(e=>[Number(e.dataset.p1X),Number(e.dataset.p2X)]);if(Math.abs(pos[0]-pos[1])<=22)return;const key=pos[side-1]<pos[side===1?1:0]?'d':'a';await page.keyboard.down(key);await host.waitForFunction(()=>Math.abs(Number(document.querySelector('#fightCanvas').dataset.p2X)-Number(document.querySelector('#fightCanvas').dataset.p1X))<=22,undefined,{timeout:4000});await page.keyboard.up(key);};
+   const touch=await ctxA.newCDPSession(host);
+   async function press(page,kind){
+    if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',throw:'t',guard:'l'}[kind]);
+   }
+   const costs={earth:54,water:52,air:53,fire:53,light:55,dark:54,necromancer:53,summoner:53};
+   const techCosts={earth:25,water:25,air:25,fire:30,light:25,dark:25,necromancer:25,summoner:30};
+   for(const [i,page] of [host,guest].entries()){
+    const side=i+1,other=i===0?2:1,school=elementTest.schools[i],action=elementTest.action;
+    for(const p of [host,guest]){
+     assert.equal(await p.locator('#fightCanvas').getAttribute('data-p'+side+'-fighter'),'element:'+school);
+     assert.equal(await p.locator('#pixelSchool').isDisabled(),true);
+     for(const k of ['special','technique','ultimate','awaken','throw'])assert.ok(await p.locator('[data-action='+k+']').isVisible(),'Actual '+k+' action visible on one screen');
+    }
+    await page.evaluate(()=>document.activeElement.blur());
+    await host.waitForTimeout(elementTest.action==='awaken'?450:1500);
+    if(action==='ultimate'){
+     for(let j=0;j<2;j++){
+      await close(page,side);const before=await hp(host,other);
+      await press(page,'quick');await both(({other,before})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<before,{other,before});
+      await host.waitForTimeout(500);
+     }
+    }
+    await close(page,side);
+    const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='throw'){
+     await press(page===host?guest:host,'guard');await press(page,'throw');
+     await both(({other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset;return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeHp-16&&d['p'+other+'Pose']==='knockdown';},{other,beforeHp});
+     console.log('MATCH_THROW_PASS guard-breaking throw seat',side);continue;
+    }
+    const cost=action==='special'?costs[school]:action==='technique'?techCosts[school]:action==='ultimate'?80:60;
+    assert.ok(beforeAura>=cost,'Aura earned for '+action);await press(page,action);
+    await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
+    await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
+    if(action==='awaken')await both(({side,school})=>document.querySelector('#fightCanvas').dataset['p'+side+'Awake']===school,{side,school});
+    else if(action==='special'||action==='ultimate'||action==='technique'&&['earth','fire','necromancer','summoner'].includes(school)){
+     try{await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});}catch(e){console.log('ELEMENT DEBUG',school,action,await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(x=>({...x.dataset})));throw e;}
+    }
+    if(action==='technique'&&school==='water'&&beforeSelf<100)assert.ok(await hp(host,side)>beforeSelf,'Slipstream heals actual health');
+    if(action==='technique'&&school==='light'){
+     const rival=page===host?guest:host,me=await hp(host,side),them=await hp(host,other);
+     await press(rival,'quick');
+     await both(({other,them})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===them-12,{other,them});
+     assert.equal(await hp(host,side),me,'Halo Counter absorbs the strike and deals actual return damage');
+    }
+    if(action==='technique'){
+     const left=await aura(host,side);await press(page,action);await host.waitForTimeout(150);
+     assert.equal(await aura(host,side),left,'Cooldown prevents double Aura spending');
+    }
+    if(action==='awaken'&&(school==='fire'||school==='summoner'||school==='water'&&i===1&&elementTest.schools[0]==='earth')){
+     await host.waitForTimeout(300);await close(page,side);const hp0=await hp(host,other);
+     const hit=school==='fire'?10:school==='summoner'?11:5;
+     await press(page,'quick');await both(({other,hp0,hit})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===hp0-hit,{other,hp0,hit});
+    }
+    console.log('MATCH_ELEMENT_PASS',school,action,'seat',side,'paid',cost,'synchronized FX');
+   }
+   assert.equal(await host.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
+   return;
   }
   const initialX=Number(await host.locator('#fightCanvas').getAttribute('data-p2-x'));
   await guest.evaluate(()=>document.activeElement.blur());await guest.keyboard.down('a');
