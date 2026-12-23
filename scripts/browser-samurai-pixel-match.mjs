@@ -145,6 +145,23 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
     else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-kick':'o',throw:'t',guard:'l'}[kind]);
    }
+   const railTap=(page,id)=>page===host?page.locator(id).tap():page.locator(id).click();
+   async function railArt(page,slot){
+    const desired=slot<0?'skill-standard':'skill-'+slot,cast=page.locator('#quickArtCast');
+    for(let tries=0;tries<11&&await cast.getAttribute('data-cast')!==desired;tries++){
+     const before=await cast.getAttribute('data-cast');await railTap(page,'#quickArtCycle');
+     await page.waitForFunction(before=>document.querySelector('#quickArtCast').dataset.cast!==before,before);
+    }
+    assert.equal(await cast.getAttribute('data-cast'),desired);await railTap(page,'#quickArtCast');assert.ok(await page.locator('#skillDeck').isHidden());
+   }
+   async function railFusion(page,plan){
+    const name=page.locator('#quickFusionName');
+    for(let tries=0;tries<7&&await name.textContent()!==plan.name;tries++){
+     const before=await name.textContent();await railTap(page,'#quickFusionCycle');
+     await page.waitForFunction(before=>document.querySelector('#quickFusionName').textContent!==before,before);
+    }
+    assert.equal(await name.textContent(),plan.name);await railTap(page,'#quickFusionCast');assert.ok(await page.locator('#skillDeck').isHidden());
+   }
    const costs={earth:54,water:52,air:53,fire:53,light:55,dark:54,necromancer:53,summoner:53};
    const techCosts={earth:25,water:25,air:25,fire:30,light:25,dark:25,necromancer:25,summoner:30};
    for(const [i,page] of [host,guest].entries()){
@@ -196,11 +213,13 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     assert.ok(beforeAura>=cost,'Aura earned for '+action);
     if(fusion){
       const catalyst=elementTest.catalysts[i];
-      if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('#skillDeckFusion').tap();await page.locator('[data-fusion-school="'+catalyst+'"]').tap();}
+      if(elementTest.rail)await railFusion(page,fusion);
+      else if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('#skillDeckFusion').tap();await page.locator('[data-fusion-school="'+catalyst+'"]').tap();}
       else {await page.keyboard.press('f');await page.keyboard.press(String(FUSION_SCHOOLS.filter(x=>x!==school).indexOf(catalyst)+1));}
     }else if(elementTest.direct){
       const slot=elementTest.slots[i];
-      if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('[data-live-skill="'+slot+'"]').tap();}
+      if(elementTest.rail)await railArt(page,slot);
+      else if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('[data-live-skill="'+slot+'"]').tap();}
       else await page.keyboard.press(String((slot+1)%10));
     }else await press(page,action);
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
@@ -219,7 +238,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
       await both(({other,beforeFinish,amount})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeFinish-amount,{other,beforeFinish,amount});
       assert.equal(await page.locator('#fightCanvas').getAttribute('data-fusion-ready'),'false');
       assert.ok(Number(await page.locator('#combo').textContent())>=3,'Actual fusion and finisher contacts contribute to unranked combo count');
-      console.log('MATCH_FUSION_FINISH_PASS',school,branch,'seat',side,'actual damage',amount);continue;
+      console.log(elementTest.rail?'MATCH_QUICK_FUSION_RAIL_PASS':'MATCH_FUSION_FINISH_PASS',school,branch,'seat',side,'actual damage',amount);continue;
      }
      await page.keyboard.press('f');
      assert.ok(await page.locator('[data-fusion-school="'+elementTest.catalysts[i]+'"]').isDisabled(),'Host-authoritative fusion cooldown');
@@ -241,6 +260,12 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     if(elementTest.direct){
      const initialSlot=elementTest.slots[i],nextSlot=elementTest.secondSlots[i],second=activeSkill(school,1023,nextSlot);
+     if(elementTest.rail){
+      await host.waitForTimeout(690);const beforeSecond=await aura(host,side);await railArt(page,nextSlot);
+      await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeSecond-second.cost});
+      await page.waitForFunction(name=>document.querySelector('#techniqueName').textContent===name,second.name);
+      console.log('MATCH_QUICK_ART_RAIL_PASS',school,'seat',side,'two direct casts without menus');continue;
+     }
      await page.locator('#skillDeckOpen').click();assert.ok(await page.locator('[data-live-skill="'+initialSlot+'"]').isDisabled(),'Used skill is cooling');
      await page.locator('#skillDeckClose').click();
      await host.waitForTimeout(690);

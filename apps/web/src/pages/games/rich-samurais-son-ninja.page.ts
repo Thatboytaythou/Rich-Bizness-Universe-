@@ -98,7 +98,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
  <button class="rs-btn" id="guideDiveDrill" data-guide-drill="dive">Practice against Master Dive</button></section>
 </dialog>
 <section class="rs-layout"><section class="rs-arena" id="arena"><div class="rs-dojo-banner"><div><span>RICH BIZNESS FIGHT CLUB</span><strong>Enter the Rift</strong><small>Choose your combat. Master your element.</small></div><span class="rs-dojo-badge">08 CLASSES<br>80 ARTS</span></div>
-<div class="rs-battle-head" id="havocBattleHead" hidden><div><small id="battleSub">RICH BIZNESS · UNRANKED</small><strong id="battleName">HAVOC ARENA</strong></div><div class="rs-battle-tools" id="battleTools"><button class="rs-btn" id="skillDeckOpen" aria-controls="skillDeck" aria-expanded="false" aria-label="Skills and elemental fusions" hidden>Skills</button><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div></div>
+<div class="rs-battle-head" id="havocBattleHead" hidden><div><small id="battleSub">RICH BIZNESS · UNRANKED</small><strong id="battleName">HAVOC ARENA</strong></div><div class="rs-battle-tools" id="battleTools"><button class="rs-btn" id="skillDeckOpen" aria-controls="skillDeck" aria-expanded="false" aria-label="All skills and elemental fusions" hidden>All arts</button><button class="rs-btn" id="havocPause" aria-label="Pause fight">Ⅱ Pause</button></div></div>
 <div class="rs-hud">
  <div><b id="playerName">Rich Ninja</b><small id="p1School" class="rs-school-label" hidden></small><div class="rs-life" role="meter" aria-label="Rich Ninja health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="p1Life"></span></div><div class="rs-energy"><span id="aura1"></span></div></div>
  <strong id="timer" class="rs-timer">90</strong>
@@ -120,7 +120,13 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 </div>
 <div class="rs-controls rs-utility" aria-label="Defense and abilities"><button class="rs-btn" data-action="dash" hidden><span id="dashLabel">Dash</span> <kbd>Shift · L2</kbd></button><button class="rs-btn" data-action="guard">Guard <kbd>L · L1</kbd></button><button class="rs-btn special" data-action="special"><span id="powerCastLabel">Aura</span> <small id="powerMeter" hidden></small><kbd>I · R1</kbd></button><button class="rs-btn rs-technique" data-action="technique" hidden><span id="techniqueName">Technique</span><small id="techniqueMeter"></small><kbd>P · L3</kbd></button><button class="rs-btn flight" data-action="flight">Flight <kbd>G · R2</kbd></button><button class="rs-btn rs-throw" data-action="throw" hidden>Throw <kbd>T · R3</kbd></button></div>
-<div class="rs-havoc-super"><button class="rs-btn rs-ultimate" data-action="ultimate" hidden><span id="ultimateName">Ultimate</span><small id="ultimateMeter"></small><kbd>Y · View</kbd></button><button class="rs-btn rs-ultimate rs-awaken" data-action="awaken" hidden><span id="awakeName">Awaken</span><small id="awakeMeter"></small><kbd>B · Menu</kbd></button></div></div>
+<div class="rs-havoc-super"><button class="rs-btn rs-ultimate" data-action="ultimate" hidden><span id="ultimateName">Ultimate</span><small id="ultimateMeter"></small><kbd>Y · View</kbd></button><button class="rs-btn rs-ultimate rs-awaken" data-action="awaken" hidden><span id="awakeName">Awaken</span><small id="awakeMeter"></small><kbd>B · Menu</kbd></button></div>
+<div class="rs-quick-arts" id="quickArts" aria-label="Direct battle arts and fusion controls" hidden>
+ <button class="rs-btn rs-art-cycle" id="quickArtCycle" type="button" aria-label="Cycle equipped active art"><strong>↻</strong><small>Art</small></button>
+ <button class="rs-btn rs-art-cast" id="quickArtCast" type="button"><strong id="quickArtName">Next art</strong><small id="quickArtMeter">Learn a skill</small></button>
+ <button class="rs-btn rs-fusion-cycle" id="quickFusionCycle" type="button" aria-label="Cycle fusion element"><strong>↻</strong><small>Mix</small></button>
+ <button class="rs-btn rs-fusion-cast" id="quickFusionCast" type="button"><strong id="quickFusionName">Fusion</strong><small id="quickFusionMeter">Master all 10</small></button>
+</div></div>
 <section class="rs-live-skills" id="skillDeck" aria-label="Active elemental skills" hidden><div class="rs-live-skill-head"><div><strong id="skillDeckTitle">Elemental Arsenal</strong><small id="skillDeckSubtitle">Tap to cast now · 650 ms shared recovery</small></div><button class="rs-btn" id="skillDeckClose" aria-label="Close skill arsenal">✕</button></div><div class="rs-fusion-switch"><button class="rs-btn" id="skillDeckArts" aria-pressed="true">Active Arts</button><button class="rs-btn" id="skillDeckFusion" aria-pressed="false">Elemental Fusion</button></div><div class="rs-live-skill-grid" id="skillDeckGrid">${SKILL_CAST_ACTIONS.map((action,i)=>`<button class="rs-btn" data-live-skill="${i-1}" data-cast="${action}" type="button"><strong></strong><small></small><span></span></button>`).join('')}</div><div class="rs-live-skill-grid rs-fusion-grid" id="fusionGrid" hidden>${FUSION_SCHOOLS.map((school,i)=>`<button class="rs-btn" data-fusion-school="${school}" data-cast="${FUSION_ACTIONS[i]}" type="button"><strong></strong><small></small><span></span></button>`).join('')}</div></section>
 <div class="rs-battle-menu" id="havocBattleMenu" role="dialog" aria-modal="true" aria-labelledby="havocBattleTitle" hidden>
  <div class="rs-battle-menu-card"><small id="battleMenuLabel">HAVOC ARENA · RIFT DOJO</small><h2 id="havocBattleTitle">Paused</h2><p id="havocBattleNote">Your fight is frozen.</p>
@@ -132,7 +138,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
 <section class="rs-card rs-mode-card"><h2>Battle selection</h2><div class="rs-mode-tiles" aria-label="Choose battle mode"><button type="button" class="rs-btn" data-dojo-mode="solo"><strong>Solo</strong><small>Pixel arena</small></button><button type="button" class="rs-btn" data-dojo-mode="match"><strong>Duel</strong><small>Invite a friend</small></button><button type="button" class="rs-btn" data-dojo-mode="chaos"><strong>Chaos</strong><small>Endless waves</small></button><button type="button" class="rs-btn" data-dojo-mode="training"><strong>Training</strong><small>Try every art</small></button></div><label for="mode">All battle modes</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><div id="difficultyFields"><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option><option value="5">Havoc Arena · Unranked</option></select></div>
-<details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. In elemental battles, hold L1 and tap L3 to cycle learned techniques; L3 casts. Hold L1 + R1 to cycle fusion partners, L1 + R2 to cast. PC: C opens arsenal, F opens fusion, number keys cast, [ / ] cycles. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
+<details class="rs-control-help"><summary>PC and controller layout</summary><p class="rs-log">PC: A/D move, W jump, S crouch, Shift dash. J/K high strike and kick; U/O low strike and kick. L guard, I Aura, G Flight.</p><p class="rs-log">Standard-mapped controller: left stick or D-pad to move, L1 guard, L2 dash, R1 Aura, R2 Flight. Face buttons follow the deck. In elemental battles, hold L1 and tap L3 to cycle learned techniques; L3 casts. Hold L1 + R1 to cycle fusion partners, L1 + R2 to cast. On the battle deck, ↻ Art cycles your equipped technique; the next art button casts the following learned move immediately. ↻ Mix chooses a fusion partner; tap the named fusion to cast it directly. PC: C opens the full arsenal, F opens fusion, number keys cast, [ / ] cycles. Press a controller button once to wake it.</p><p class="rs-log" id="padStatus">Controller not detected.</p></details><p id="modeHint" class="rs-log">Fight a rival who can move, close distance, and defend.</p><p id="chaosRecord" class="rs-log" hidden></p></section>
 <section class="rs-card" id="rosterCard"><h2>Fighter Forge</h2>
 <label for="fighterA">Player one</label><select id="fighterA"></select>
 <label for="fighterB">Player two / CPU</label><select id="fighterB"></select>
@@ -1105,14 +1111,14 @@ function resolveMatchPowers(){
 }
 function matchCooldowns(m:MatchPower):NetFrame['actors'][number]['cd']{return [m.nextSpell,skillReadyAt(m.skillClock,m.slot),m.nextUltimate,m.nextAwake,m.awakeUntil].map(n=>Math.ceil(Math.max(0,n-tick)/100)) as NetFrame['actors'][number]['cd'];}
 function closeSkillDeck(){const deck=$('#skillDeck');deck.hidden=true;$('#skillDeckOpen').setAttribute('aria-expanded','false');}
-let lastLiveSkillStamp='',skillDeckKind:'arts'|'fusion'='arts',fusionCursor:Discipline|null=null;
+let lastQuickArtStamp='',lastLiveSkillStamp='',skillDeckKind:'arts'|'fusion'='arts',fusionCursor:Discipline|null=null;
 function localFusionSchool(){
  return mode==='match'?(pixel?.seat==='guest'?remoteVisual?.[1]?.school:matchPowers[0].school)??'none':discipline;
 }
 function fusionChoices(school:Discipline){return FUSION_SCHOOLS.filter(x=>x!==school);}
 function cycleFusionChoice(){
  const school=localFusionSchool();if(school==='none')return;
- const choices=fusionChoices(school),i=fusionCursor?choices.indexOf(fusionCursor):-1;fusionCursor=choices[(i+1)%choices.length]!;
+ const choices=fusionChoices(school),current=fusionCursor&&fusionCursor!==school?fusionCursor:choices[0]!,i=choices.indexOf(current);fusionCursor=choices[(i+1)%choices.length]!;
  cue('Fusion selected · '+fusionPlan(school,fusionCursor)!.name);lastLiveSkillStamp='';
 }
 function castSelectedFusion(){
@@ -1120,16 +1126,50 @@ function castSelectedFusion(){
  const catalyst=fusionCursor&&fusionCursor!==school?fusionCursor:fusionChoices(school)[0]!;
  command(0,FUSION_ACTIONS[FUSION_SCHOOLS.indexOf(catalyst)]!);
 }
+function paintQuickArts(available:boolean,school:Discipline|'none',mask:number,slot:number,cd:readonly number[],aura:number,fusionWait:number){
+ const rail=$('#quickArts');rail.hidden=!available||school==='none';
+ if(rail.hidden){lastQuickArtStamp='';return;}
+ const key=school as Discipline,choices=fusionChoices(key);
+ const catalyst=fusionCursor&&fusionCursor!==key?fusionCursor:choices[0]!;
+ const next=nextLearnedSkill(mask,slot,1),nextArt=activeSkill(key,mask,next),known=next!==slot,wait=cd[next+1]??0;
+ const fusion=fusionPlan(key,catalyst)!,master=fusionUnlocked(mask);
+ const stamp=[key,mask,slot,next,wait,Math.floor(aura),catalyst,fusionWait].join(':');if(stamp===lastQuickArtStamp)return;lastQuickArtStamp=stamp;
+ const cycle=$<HTMLButtonElement>('#quickArtCycle'),cast=$<HTMLButtonElement>('#quickArtCast'),mix=$<HTMLButtonElement>('#quickFusionCycle'),fuse=$<HTMLButtonElement>('#quickFusionCast');
+ cycle.disabled=!known;cast.disabled=!known||wait>0||aura<nextArt.cost;cast.dataset.cast=SKILL_CAST_ACTIONS[next+1]!;cast.title=nextArt.tip;
+ $('#quickArtName').textContent=known?nextArt.name:'Extra art';
+ $('#quickArtMeter').textContent=!known?'Learn a skill':wait?(wait/10).toFixed(1)+'s':aura>=nextArt.cost?nextArt.cost+' Aura':Math.floor(aura)+'/'+nextArt.cost;
+ cast.setAttribute('aria-label',known?'Cast '+nextArt.name+', '+$('#quickArtMeter').textContent:'No other art learned');
+ cast.toggleAttribute('data-ready',!cast.disabled);
+ mix.disabled=!master;mix.setAttribute('aria-label','Cycle fusion partner, currently '+disciplines[catalyst].label);
+ fuse.disabled=!master||fusionWait>0||aura<fusion.cost;fuse.title=fusion.tip;
+ $('#quickFusionName').textContent=master?fusion.name:'Elemental fusion';
+ $('#quickFusionMeter').textContent=!master?'Learn 10/10':fusionWait?(fusionWait/10).toFixed(1)+'s':aura>=fusion.cost?fusion.cost+' Aura':Math.floor(aura)+'/'+fusion.cost;
+ fuse.setAttribute('aria-label',master?'Cast '+fusion.name+', '+$('#quickFusionMeter').textContent:'Master all ten skills to unlock fusion');
+ fuse.toggleAttribute('data-ready',!fuse.disabled);
+}
+// Same command and cooldown path as the existing keyboard, controller and
+// full arsenal. Touch activation is on pointer contact, including two thumbs.
+function bindQuickArt(id:string,run:()=>void){
+ const button=$<HTMLButtonElement>('#'+id);let lastTouch=-Infinity;
+ const fire=()=>{if(active&&!havocPaused&&!roundBreak&&!nextWaveAt&&!button.disabled&&!$('#quickArts').hidden){closeSkillDeck();run();}};
+ button.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!active)return;e.preventDefault();lastTouch=performance.now();fire();},{signal});
+ button.onclick=e=>{if(e.detail===0||performance.now()-lastTouch>650)fire();};
+}
+bindQuickArt('quickArtCycle',()=>command(0,'skill-next'));
+bindQuickArt('quickArtCast',()=>{const action=$('#quickArtCast').dataset.cast;if(action)command(0,action);});
+bindQuickArt('quickFusionCycle',cycleFusionChoice);
+bindQuickArt('quickFusionCast',castSelectedFusion);
 function paintSkillDeck(){
  const side=pixel?.seat==='guest'?1:0,remote=mode==='match'&&side===1?remoteVisual?.[1]:null;
  const state=mode==='match'?(remote??matchPowers[side]):null;
  const school=state?.school??discipline,mask=state?.skills??affinity.skills,slot=state?.slot??equippedSkill;
  const available=active&&root.hasAttribute('data-havoc-screen')&&school!=='none'&&(mode==='match'||advancedPowers())&&!havocPaused&&!roundBreak&&!nextWaveAt;
  const toggle=$<HTMLButtonElement>('#skillDeckOpen'),deck=$('#skillDeck');toggle.hidden=!available;
- if(!available){if(!deck.hidden)closeSkillDeck();return;}
- if(deck.hidden)return;
+ if(!available){paintQuickArts(false,'none',0,-1,[],0,0);if(!deck.hidden)closeSkillDeck();return;}
  const cd=remote?.sc??skillCooldowns(mode==='match'?matchPowers[side].skillClock:soloSkillClock,tick),aura=side===1?energy2:energy1;
  const fusionWait=remote?.fc??Math.ceil(Math.max(0,Math.max(mode==='match'?matchPowers[side].nextFusion:soloFusionAt,mode==='match'?matchPowers[side].skillClock.global:soloSkillClock.global)-tick)/100);
+ paintQuickArts(available,school,mask,slot,cd,aura,fusionWait);
+ if(deck.hidden)return;
  const stamp=school+':'+mask+':'+slot+':'+Math.floor(aura)+':'+cd.join(',')+':'+fusionWait+':'+skillDeckKind+':'+fusionCursor;
  if(stamp===lastLiveSkillStamp)return;lastLiveSkillStamp=stamp;
  $('#skillDeckTitle').textContent=disciplines[school].label+(skillDeckKind==='fusion'?' Fusion Arts':' Arsenal')+' · '+treeCount(mask)+'/10 learned';
@@ -2431,7 +2471,8 @@ function updateBattleHint(){
  if(!cockpitMode()||!root.hasAttribute('data-havoc-screen'))return;
  const text=(mode==='match'?localMatchHint()==='fusion':fusionFinisherReady(0))?'FUSION CONFIRM · High Kick: Sky Break / Low Kick: Ground Break':impactEscapeWindow(fighters[0],fighters[1])?'COMBO ESCAPE · Hold back + Dash':skyChaseReady(fighters[0],fighters[1])?'SKY CHASE · Hold forward + Dash':techniqueReady(fighters[0])?'LINK NOW · '+$('#techniqueName').textContent:
   arcaneReady(fighters[0])?'LINK NOW · '+$('#powerCastLabel').textContent:
-  mode==='training'?'Pause → powers, skill tree, practice settings':
+  !$('#quickArts').hidden?'↻ Art cycles · tap art to cast · ↻ Mix changes fusion':
+  mode==='training'?'Practice movement, strikes and guard':
   discipline!=='none'&&advancedPowers()?'Jump → Dash · Low Strike → lit Technique':
   'Move with joystick · Low Strike → High Kick';
  if($('#battleHint').textContent!==text)$('#battleHint').textContent=text;
