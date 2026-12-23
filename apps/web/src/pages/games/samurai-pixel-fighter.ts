@@ -123,7 +123,7 @@ const awakenedArmor:Record<Discipline,readonly [string,string]>={
  earth:['#e5bf78','#73513e'],water:['#8cf6ff','#266c9a'],air:['#bdfaf0','#286d70'],fire:['#ffb05e','#a12f37'],
  light:['#fff2b2','#b0792c'],dark:['#be8bff','#44346f'],necromancer:['#dbf4a9','#436945'],summoner:['#f7a9f8','#764a99'],
 };
-export type FighterView={x:number;y:number;face:number;pose:string;profile?:FighterProfile;awakened?:Discipline|null;
+export type FighterView={x:number;y:number;face:number;pose:string;seat?:'P1'|'P2'|undefined;profile?:FighterProfile;awakened?:Discipline|null;
  windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean;contact?:ContactCue|null;}
 type Track={pose:string;at:number;last:number;joints:number[]};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){

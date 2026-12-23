@@ -52,3 +52,6 @@ for(const pose of Object.keys(directionalArts)){
  assert.ok(!sample({pose},0,true).some(([kind])=>kind==='quadraticCurveTo'),'Reduced motion respected for '+pose);
 }
 console.log('SAMURAI_DIRECTIONAL_ANIMATION_PASS real anticipation, extension and recovery for each art');
+const {forgeWireId,forgeWireProfile}=await import('../apps/web/src/pages/games/samurai-forge-wire.ts');
+const wireCustom=forgeWireProfile(forgeWireId(custom));
+assert.deepEqual(sample({pose:'idle',profile:custom}),sample({pose:'idle',profile:wireCustom}),'Private wire fighter renders precisely the saved custom silhouette');

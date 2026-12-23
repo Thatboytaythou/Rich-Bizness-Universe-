@@ -1,3 +1,4 @@
+import {testSamuraiForge} from "./browser-samurai-forge.mjs";
 import {testSamuraiDirectional} from "./browser-samurai-directional.mjs";
 import {testSamuraiCommandUI} from "./browser-samurai-command-ui.mjs";
 import './test-samurai-contact-animation.mjs';
@@ -636,6 +637,7 @@ try{
      await testFusionMotion(ctx,origin);
      await testSamuraiUnified(ctx,origin);
      await testSamuraiCommandUI(ctx,origin);
+     await testSamuraiForge(ctx,origin);
      await testSamuraiDirectional(ctx,origin);
      await testSamuraiDepth(ctx,origin);
      const rush=await ctx.newPage();
@@ -1220,6 +1222,9 @@ try{
  await testPixelMatch(browser,origin,{schools:['fire','water'],action:'throw',phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:["water","light"],action:"directional",arts:["dragon-upper","cyclone-heel"],phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:["light","water"],action:"directional",arts:["fade-palm","fade-palm"],phoneWidth:390});
+ await testPixelMatch(browser,origin,{schools:['water','light'],action:'forge',profiles:[{appearance:'element:fire',style:'flash',palette:'ice',form:'bare hands',skinTone:'deep'},{appearance:'element:necromancer',style:'sentinel',palette:'rose',form:'bare hands',skinTone:'porcelain'}],phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:['light','water'],action:'forge',profiles:[{appearance:'style:comet',style:'comet',palette:'lime',form:'orbit staff',skinTone:'amber'},{appearance:'element:air',style:'balanced',palette:'gold',form:'pulse gloves',skinTone:'umber'}],phoneWidth:390});
+ await testPixelMatch(browser,origin,{schools:['light','water'],action:'forge',profiles:Array.from({length:2},()=>({appearance:'element:air',style:'balanced',palette:'gold',form:'pulse gloves',skinTone:'umber'})),phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[1,1],phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['earth','fire'],action:'technique',slots:[1,1],phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[6,5],secondSlots:[1,0],direct:true,phoneWidth:320});

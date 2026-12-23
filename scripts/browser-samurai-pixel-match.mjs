@@ -1,3 +1,4 @@
+import {forgeWireId} from '../apps/web/src/pages/games/samurai-forge-wire.ts';
 import {FUSION_SCHOOLS,fusionPlan} from '../apps/web/src/pages/games/samurai-fusions.ts';
 import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import assert from 'node:assert/strict';
@@ -35,6 +36,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     for(const socket of sockets.values())socket.send(JSON.stringify({ready:sockets.size===2}));
     ws.onMessage(bytes=>{
      const sent=JSON.parse(bytes),body=sent.bytes;
+     if(elementTest?.action==='forge'){const json=Buffer.from(body).toString('utf8');assert.ok(!json.includes('DEVICE ONLY HOST')&&!json.includes('DEVICE ONLY GUEST'),'Private fighter names never travel in transport');}
      assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
      sockets.get(peer)?.send(JSON.stringify({sender:seat,bytes:body}));
@@ -60,6 +62,21 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     await page.locator('#pixelAllSkills').click();
     assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);
     if(elementTest.slots&&!elementTest.direct)await page.locator('#pixelSkillSlot').selectOption(String(elementTest.slots[i]));
+    if(elementTest.action==='forge'){
+     const profile=elementTest.profiles[i],name=i===0?'DEVICE ONLY HOST':'DEVICE ONLY GUEST';
+     await page.locator('#pixelForgePanel summary').click();
+     for(const [id,key] of [['pixelForgeAppearance','appearance'],['pixelForgeStyle','style'],['pixelForgePalette','palette'],['pixelForgeForm','form'],['pixelForgeSkin','skinTone']])await page.locator('#'+id).selectOption(profile[key]??'');
+     await page.locator('#pixelForgeName').fill(name);
+     const portrait=await page.locator('#pixelForgePortrait').evaluate(c=>c.toDataURL());
+     await page.locator('#pixelForgeSave').click();
+     assert.equal(await page.locator('#pixelFighter').inputValue(),forgeWireId(profile));
+     assert.equal(await page.locator('#pixelPortrait').evaluate(c=>c.toDataURL()),portrait,'Draft and equipped fighter have same art');
+     assert.match(await page.locator('#pixelForgeStatus').textContent(),/Saved a copy/);
+     const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('rb-samurai-pixel-roster-v1')));
+     assert.equal(stored.length,1);assert.equal(stored[0].name,name);
+     await page.locator('#pixelFighter').selectOption('original');await page.locator('#pixelSavedFighter').selectOption(stored[0].id);
+     assert.equal(await page.locator('#pixelFighter').inputValue(),forgeWireId(profile));
+    }
    }
   }
   if(styleTest&&!elementTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
@@ -76,6 +93,47 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     assert.equal(await page.locator('#fightCanvas').getAttribute('data-p2-fighter'),swapped?styleId:'style:iron');
     assert.equal(await page.locator('#pixelFighter').isDisabled(),true,'Roster locked during the fight');
    }
+  }
+  if(elementTest?.action==='forge'){
+   const board=page=>page.locator('#fightCanvas'),hp=async(page,side)=>Number(await page.locator('#p'+side+'Life').evaluate(e=>e.parentElement.getAttribute('aria-valuenow')));
+   for(const [i,profile] of elementTest.profiles.entries()){
+    const side=i+1,wire=forgeWireId(profile);
+    for(const page of [host,guest]){
+     await page.waitForFunction(({side,wire})=>document.querySelector('#fightCanvas').dataset['p'+side+'Fighter']===wire,{side,wire});
+     for(const [key,field] of [['Style','style'],['Gear','form'],['Appearance','appearance'],['Palette','palette'],['Skin','skinTone']])assert.equal(await board(page).getAttribute('data-p'+side+'-'+key.toLowerCase()),profile[field]??'');
+     assert.ok(await page.locator('#pixelForgeUse').isDisabled());assert.ok(await page.locator('#pixelForgeStyle').isDisabled());
+    }
+   }
+   // Attempt to change the equipped fighter from a disabled dropdown. The existing
+   // host-authoritative round retains its original canonical fighter recipe.
+   await guest.locator('#pixelFighter').evaluate(e=>{e.value='original';e.dispatchEvent(new Event('change',{bubbles:true}));});
+   assert.equal(await guest.locator('#pixelFighter').inputValue(),forgeWireId(elementTest.profiles[1]));
+   const touch=await ctxA.newCDPSession(host);
+   const press=async(page,kind)=>{
+    if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    else await page.keyboard.press({quick:'j',heavy:'k','low-strike':'u'}[kind]);
+   };
+   for(const [i,page] of [host,guest].entries()){
+    const side=i+1,target=i===0?2:1;await page.evaluate(()=>document.activeElement.blur());await host.waitForTimeout(1200);
+    await page.keyboard.down(i===0?'d':'a');
+    await host.waitForFunction(()=>Math.abs(+document.querySelector('#fightCanvas').dataset.p1X-+document.querySelector('#fightCanvas').dataset.p2X)<=21);
+    await page.keyboard.up(i===0?'d':'a');const before=await hp(host,target);
+    await press(page,'quick');
+    await host.waitForFunction(({side,target,before})=>+document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow')<before&&document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='quick',{side,target,before});
+    if(elementTest.profiles[i].form==='bare hands'){
+     await page.waitForFunction(()=>document.querySelector('[data-action=quick] span').textContent==='Twin Palm');
+     await press(page,'quick');
+     await page.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='twin-palm',side);
+     await page.waitForFunction(()=>document.querySelector('[data-action=heavy] span').textContent==='Comet Heel');
+     await press(page,'heavy');
+     await host.waitForFunction(({side,target})=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='comet-heel'&&document.querySelector('#fightCanvas').dataset['p'+target+'Pose']==='knockdown',{side,target});
+     await guest.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='comet-heel',side);
+     assert.ok(await hp(host,target)<=before-25);
+     assert.ok(Number(await page.locator("#combo").textContent())>=3,"Bare hands combo count reflects actual three clean contacts");
+    }
+    console.log('MATCH_FORGE_PASS',elementTest.profiles[i].style,elementTest.profiles[i].form,'seat',side,'synced outfit and actual damage');
+   }
+   assert.equal(await host.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);return;
   }
   if(elementTest){
    const hp=async(page,side)=>Number(await page.locator('#p'+side+'Life').evaluate(e=>e.parentElement.getAttribute('aria-valuenow')));

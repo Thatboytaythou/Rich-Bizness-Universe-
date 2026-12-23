@@ -172,6 +172,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   }
   for(const [i,f] of fighters.entries()){const school=f.awakened??(i===0?awakening:null);if(school)drawAwakenedAura(c,school,f.x,FLOOR-f.y,f.face,t,reduced);}
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced));
+  for(const fighter of fighters){if(!fighter.seat)continue;const x=Math.round(fighter.x),y=Math.round(FLOOR-fighter.y-57);c.fillStyle='#0b1728d9';c.fillRect(x-10,y-6,20,10);c.fillStyle=fighter.seat==='P1'?'#a5f7dc':'#ffc5a8';c.font='bold 7px monospace';c.textAlign='center';c.fillText(fighter.seat,x,y+1);}
   for(const fx of disciplines)drawDisciplineFx(c,fx,t,reduced);
   for(const fx of effects)paintStageImpact(c,fx,t,reduced);
   c.restore();

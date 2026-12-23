@@ -28,7 +28,7 @@ const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
 assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
-const legacy=new TextEncoder().encode(JSON.stringify({v:9,match:id,seq:7,...input}));
+const legacy=new TextEncoder().encode(JSON.stringify({v:10,match:id,seq:7,...input}));
 assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');
@@ -71,3 +71,23 @@ for(const pose of ['dragon-upper','cyclone-heel','fade-palm'])assert.ok(receiveP
 
 assert.ok(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,combo:12},actor]}}),'host','guest',id,8));
 assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,combo:100},actor]}}),'host','guest',id,8),null);
+const {forgeWireId,forgeWireProfile,isForgeWireId,FORGE_VARIATIONS}=await import('../apps/web/src/pages/games/samurai-forge-wire.ts');
+const {starter,appearances,styles,palettes,forms,skinTones,stylePresets,elementalPresets}=await import('../apps/web/src/pages/games/samurai-pixel-roster.ts');
+const ids=new Set();
+for(const appearance of appearances)for(const style of Object.keys(styles))for(const palette of Object.keys(palettes))for(const form of forms)for(const skinTone of ['',...Object.keys(skinTones)]){
+ const local={id:'private-device-profile',name:'My secret local name',appearance,style,palette,form,...(skinTone?{skinTone}:{})};
+ const wire=forgeWireId(local);assert.ok(isForgeWireId(wire));assert.ok(!ids.has(wire),'Collision-free appearance encoding');ids.add(wire);
+ const result=forgeWireProfile(wire);for(const key of ['appearance','style','palette','form','skinTone'])assert.equal(result[key],local[key]);
+ assert.equal(result.id,wire);assert.notEqual(result.name,local.name);
+}
+assert.equal(ids.size,FORGE_VARIATIONS);
+for(const preset of [starter,...stylePresets,...elementalPresets])assert.equal(forgeWireProfile(forgeWireId(preset)).appearance,preset.id);
+for(const bad of ['forge:', 'forge:00','forge:001','forge:ZZ','forge:zzzz','forge:-1','forge:'+FORGE_VARIATIONS.toString(36),'forge:custom-name','local-private-id',{id:'forge:1',speed:10000}]){
+ assert.equal(isForgeWireId(bad),false);assert.equal(receivePixel(encodePixel(id,7,{...input,fighter:bad}),'guest','host',id,6),null);
+}
+const custom=[...ids].at(-1);
+assert.equal(receivePixel(encodePixel(id,7,{...input,fighter:custom}),'guest','host',id,6).fighter,custom);
+const customFrame={...busyFrame,actors:busyFrame.actors.map((a,i)=>({...a,fighter:custom,pose:i?'twin-palm':'comet-heel',hint:i?'palm':'heel'}))};
+const forgePacket=encodePixel(id,9999999,{type:'frame',frame:customFrame});
+assert.ok(forgePacket.length<=1200);assert.ok(receivePixel(forgePacket,'host','guest',id,8));
+console.log('SAMURAI_FORGE_WIRE_PASS',ids.size,'unique exact appearances, no local identity leakage, both seats and packet size',forgePacket.length);
