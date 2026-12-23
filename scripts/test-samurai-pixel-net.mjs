@@ -28,7 +28,7 @@ const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
 assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
-const legacy=new TextEncoder().encode(JSON.stringify({v:5,match:id,seq:7,...input}));
+const legacy=new TextEncoder().encode(JSON.stringify({v:6,match:id,seq:7,...input}));
 assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');
@@ -36,7 +36,7 @@ assert.equal(receivePixel(wire,'guest','host','different',6),null,'wrong match i
 assert.equal(receivePixel(wire,'guest','guest',id,6),null,'guest only accepts host frames');
 for(const invalid of [{...input,build:{school:'fire',skills:1,slot:9}},{...input,build:{school:'fire',skills:1023,slot:10}},{...input,build:{school:'none',skills:0,slot:0}},{...input,build:{school:'arbitrary',skills:0}},{...input,build:{school:'earth',skills:512}},{...input,build:{school:'none',skills:1}},{...input,fighter:'untrusted'},{...input,axis:2},{...input,actions:['unknown']},{...input,actions:[{action:'quick',axis:2,crouch:false}]},{...input,actions:[{action:'quick',axis:0,crouch:'false'}]},{...input,actions:[input.actions[0],input.actions[0]]},{...input,crouch:'true'}])
  assert.equal(receivePixel(encodePixel(id,7,invalid),'guest','host',id,6),null);
-const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',school:'earth',skills:1023,slot:9,sc:Array(11).fill(0),cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
+const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',school:'earth',skills:1023,slot:9,fp:-1,fc:0,sc:Array(11).fill(0),cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
 const frame={actors:[actor,{...actor,x:264,face:-1}],p1:100,p2:93,a1:14,a2:0,remaining:83,phase:'live',fx:[]};
 assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame}),'host','guest',id,7).frame.p2,93);
 const sweep={...frame,actors:[{...actor,pose:'phantom-sweep'},{...actor,pose:'knockdown'}]};
@@ -51,9 +51,15 @@ console.log('SAMURAI_PIXEL_NET_PASS: scoped data grant, seat direction, match ID
 const direct={...input,actions:[{action:'skill-7',axis:0,crouch:false},{action:'skill-next',axis:0,crouch:false}]};
 assert.equal(receivePixel(encodePixel(id,9,direct),'guest','host',id,8).actions[0].action,'skill-7');
 assert.equal(receivePixel(encodePixel(id,9,{...direct,actions:[{action:'skill-10',axis:0,crouch:false}]}),'guest','host',id,8),null);
-const detailed={...actor,x:383.9,y:175.9,pose:'sky-chase-strike',fighter:'element:necromancer',hint:'escape',school:'necromancer',slot:9,cd:[120,50,65,120,60],sc:Array(11).fill(46),wind:'sky-chase-strike',progress:.99,contact:{stamp:149999,kind:'guard-low',power:.99}};
+const detailed={...actor,x:383.9,y:175.9,pose:'sky-chase-strike',fighter:'element:necromancer',hint:'escape',school:'necromancer',slot:9,fp:7,fc:65,cd:[120,50,65,120,60],sc:Array(11).fill(46),wind:'sky-chase-strike',progress:.99,contact:{stamp:149999,kind:'guard-low',power:.99}};
 const busyFrame={...frame,actors:[detailed,detailed],fx:Array.from({length:3},(_,i)=>({stamp:99998+i,kind:'necromancer',x:384,y:176,face:-1,impact:true,ultimate:true}))};
 const busyWire=encodePixel(id,9999999,{type:'frame',frame:busyFrame});assert.ok(busyWire.length<=1200,'Maximum realistic full cooldown frame fits data channel: '+busyWire.length);
 assert.ok(receivePixel(busyWire,'host','guest',id,8),'Bounded cooldown frame accepted');
 assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,sc:[99]},actor]}}),'host','guest',id,8),null);
 console.log('SKILL_NET_PASS authorized action list and 11 bounded cooldown fields; full frame bytes',busyWire.length);
+const fusionInput={...input,actions:[{action:'fusion-water',axis:0,crouch:false}]};
+assert.equal(receivePixel(encodePixel(id,9,fusionInput),'guest','host',id,8).actions[0].action,'fusion-water');
+assert.equal(receivePixel(encodePixel(id,9,{...fusionInput,actions:[{action:'fusion-infinite',axis:0,crouch:false}]}),'guest','host',id,8),null);
+assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,fc:71},actor]}}),'host','guest',id,8),null);
+assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,fp:0},actor]}}),'host','guest',id,8),null);
+console.log('FUSION_NET_PASS bounded action names and shared fusion cooldown');

@@ -91,3 +91,19 @@ chargeSkillClock(clock,1,750,2200);assert.equal(skillReadyAt(clock,0),2000);asse
 assert.equal(skillActionSlot('skill-9'),9);assert.equal(skillActionSlot('skill-standard'),-1);assert.equal(skillActionSlot('skill-12'),null);
 assert.equal(SKILL_CAST_ACTIONS.length,11);assert.equal(nextLearnedSkill(1,0,1),-1);assert.equal(nextLearnedSkill(1,-1,-1),0);
 console.log('SKILL_COOLDOWN_PASS separate recovery per move, global anti-spam, unlocked cycling');
+const {FUSION_SCHOOLS,FUSIONS,fusionPlan,fusionUnlocked,FUSION_ACTIONS,fusionAction}=await import('../apps/web/src/pages/games/samurai-fusions.ts');
+assert.equal(FUSIONS.length,28);assert.equal(new Set(FUSIONS.map(p=>p.name)).size,28);
+assert.equal(fusionUnlocked(1023),true);assert.equal(fusionUnlocked(1022),false);assert.equal(fusionUnlocked(0),false);
+for(const a of FUSION_SCHOOLS){
+ assert.equal(fusionPlan(a,a),undefined);
+ for(const b of FUSION_SCHOOLS.filter(x=>x!==a)){
+  const p=fusionPlan(a,b);assert.ok(p);assert.equal(p,fusionPlan(b,a));
+  assert.ok(p.cost>=50&&p.cost<=60&&p.cooldown<=7000&&p.cooldown>p.recovery);
+  assert.deepEqual(new Set(p.pulses.map(x=>x.kind)),new Set([a,b]),p.name+' has real pulses from both schools');
+  assert.ok(p.pulses.every(x=>x.delay>0&&x.delay<p.cooldown&&x.damage>0&&x.reach>0));
+  assert.ok(p.pulses.reduce((sum,x)=>sum+x.damage,0)<=45);
+ }
+}
+for(const [i,school] of FUSION_SCHOOLS.entries())assert.equal(fusionAction(FUSION_ACTIONS[i]),school);
+assert.equal(fusionAction('fusion-hacked'),null);
+console.log('FUSION_RECIPES_PASS all 28 distinct combinations, 56 orientations, dual-element real contacts, bounded cost and damage');

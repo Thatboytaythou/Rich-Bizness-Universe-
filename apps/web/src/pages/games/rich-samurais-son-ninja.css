@@ -367,3 +367,7 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-live-skill-grid [data-equipped=true]{border-color:#a8f5d8;box-shadow:inset 0 0 0 1px #a8f5d8}.rs-live-skill-grid [data-learned=false]{opacity:.5;border-style:dashed}
 @media(min-width:760px) and (orientation:landscape){.rs-live-skills:not([hidden]){left:auto;right:12px;width:min(44%,480px);max-height:75dvh}}
 @media(max-width:350px){.rs-battle-tools #skillDeckOpen{font-size:.61rem;padding:4px}.rs-battle-head button{min-width:54px}.rs-live-skills:not([hidden]){max-height:58dvh}}
+
+.rs-fusion-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:5px}.rs-fusion-switch .rs-btn{min-height:44px;font-size:.7rem}.rs-fusion-switch [aria-pressed="true"]{background:#315b55;border-color:#a8f5d8;color:#f5e3ba}
+.rs-live-skill-grid[hidden],.rs-fusion-grid [hidden]{display:none!important}
+.rs-fusion-grid .rs-btn{min-height:66px;border-color:#a083b5;background:linear-gradient(140deg,#2f3459,#214343)}.rs-fusion-grid .rs-btn small{font-size:.6rem;line-height:1.2}.rs-fusion-grid .rs-btn[data-learned=false]{opacity:.5}

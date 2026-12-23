@@ -1,3 +1,4 @@
+import {FUSION_SCHOOLS,fusionPlan} from '../apps/web/src/pages/games/samurai-fusions.ts';
 import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import assert from 'node:assert/strict';
 export async function testPixelMatch(browser,origin,styleTest=false){
@@ -113,15 +114,30 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     const equipped=elementTest.slots?activeSkill(school,1023,elementTest.slots[i]):null;
     if(equipped){if(!elementTest.direct)assert.equal(await page.locator('#techniqueName').textContent(),equipped.name);assert.ok(await page.locator('#pixelSkillSlot').isDisabled());}
-    const cost=action==='special'?costs[school]:action==='technique'?(equipped?.cost??techCosts[school]):action==='ultimate'?80:60;
+    const fusion=action==='fusion'?fusionPlan(school,elementTest.catalysts[i]):null;
+    const cost=fusion?fusion.cost:action==='special'?costs[school]:action==='technique'?(equipped?.cost??techCosts[school]):action==='ultimate'?80:60;
     assert.ok(beforeAura>=cost,'Aura earned for '+action);
-    if(elementTest.direct){
+    if(fusion){
+      const catalyst=elementTest.catalysts[i];
+      if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('#skillDeckFusion').tap();await page.locator('[data-fusion-school="'+catalyst+'"]').tap();}
+      else {await page.keyboard.press('f');await page.keyboard.press(String(FUSION_SCHOOLS.filter(x=>x!==school).indexOf(catalyst)+1));}
+    }else if(elementTest.direct){
       const slot=elementTest.slots[i];
       if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('[data-live-skill="'+slot+'"]').tap();}
       else await page.keyboard.press(String((slot+1)%10));
     }else await press(page,action);
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
     await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
+    if(fusion){
+     await guest.waitForFunction(name=>(document.querySelector('#fightCue').textContent??'').includes(name),fusion.name,{timeout:3500});
+     await both(catalyst=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(catalyst),elementTest.catalysts[i]);
+     await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});
+     await page.keyboard.press('f');
+     assert.ok(await page.locator('[data-fusion-school="'+elementTest.catalysts[i]+'"]').isDisabled(),'Host-authoritative fusion cooldown');
+     await page.keyboard.press(String(FUSION_SCHOOLS.filter(x=>x!==school).indexOf(elementTest.catalysts[i])+1));
+     await host.waitForTimeout(140);assert.equal(await aura(host,side),beforeAura-cost,'Repeated direct fusion cannot spend twice');
+     console.log('MATCH_FUSION_PASS',school,'+',elementTest.catalysts[i],'seat',side,'damage and dual synchronized FX');continue;
+    }
     if(elementTest.direct)await page.waitForFunction(name=>document.querySelector('#techniqueName').textContent===name,equipped.name);
     if(action==='awaken')await both(({side,school})=>document.querySelector('#fightCanvas').dataset['p'+side+'Awake']===school,{side,school});
     else if(action==='special'||action==='ultimate'||action==='technique'&&(equipped?equipped.pulses.length>0:['earth','fire','necromancer','summoner'].includes(school))){

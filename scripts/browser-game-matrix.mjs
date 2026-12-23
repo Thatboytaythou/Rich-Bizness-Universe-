@@ -1,3 +1,4 @@
+import {testSamuraiFusions,testSamuraiFusionDefense} from './browser-samurai-fusion.mjs';
 import {testSamuraiActiveSkills,testSamuraiLiveArsenal} from './browser-samurai-skills.mjs';
 import {testSamuraiDepth} from './browser-samurai-depth.mjs';
 import {testSamuraiUnified} from './browser-samurai-unified.mjs';
@@ -622,6 +623,8 @@ try{
      await testSamuraiHavoc(ctx,origin);
      await testSamuraiActiveSkills(ctx,origin);
      await testSamuraiLiveArsenal(ctx,origin);
+     await testSamuraiFusions(ctx,origin);
+     await testSamuraiFusionDefense(ctx,origin);
      await testSamuraiUnified(ctx,origin);
      await testSamuraiDepth(ctx,origin);
      const rush=await ctx.newPage();
@@ -1208,4 +1211,6 @@ try{
  await testPixelMatch(browser,origin,{schools:['earth','fire'],action:'technique',slots:[1,1],phoneWidth:390});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[6,5],secondSlots:[1,0],direct:true,phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['earth','fire'],action:'technique',slots:[5,6],secondSlots:[0,1],direct:true,phoneWidth:390});
+ await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'fusion',catalysts:['dark','water'],phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:['water','light'],action:'fusion',catalysts:['air','summoner'],phoneWidth:390});
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
