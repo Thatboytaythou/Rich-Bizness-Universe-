@@ -24,19 +24,19 @@ assert.equal(checked.video?.canSubscribe,false);
 
 assert.equal(pixelGrant({...rpc,seat:'spectator'},epoch),null);
 assert.equal(pixelGrant({...rpc,expires_at:'2026-12-20T00:00:00Z'},epoch),null);
-const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023},axis:-.5,crouch:true,actions:[{action:'guard',axis:0,crouch:true},{action:'low-kick',axis:-1,crouch:false}]};
+const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023,slot:9},axis:-.5,crouch:true,actions:[{action:'guard',axis:0,crouch:true},{action:'low-kick',axis:-1,crouch:false}]};
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
 assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
-const legacy=new TextEncoder().encode(JSON.stringify({v:3,match:id,seq:7,...input}));
+const legacy=new TextEncoder().encode(JSON.stringify({v:4,match:id,seq:7,...input}));
 assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');
 assert.equal(receivePixel(wire,'guest','host','different',6),null,'wrong match ignored');
 assert.equal(receivePixel(wire,'guest','guest',id,6),null,'guest only accepts host frames');
-for(const invalid of [{...input,build:{school:'arbitrary',skills:0}},{...input,build:{school:'earth',skills:512}},{...input,build:{school:'none',skills:1}},{...input,fighter:'untrusted'},{...input,axis:2},{...input,actions:['unknown']},{...input,actions:[{action:'quick',axis:2,crouch:false}]},{...input,actions:[{action:'quick',axis:0,crouch:'false'}]},{...input,actions:[input.actions[0],input.actions[0]]},{...input,crouch:'true'}])
+for(const invalid of [{...input,build:{school:'fire',skills:1,slot:9}},{...input,build:{school:'fire',skills:1023,slot:10}},{...input,build:{school:'none',skills:0,slot:0}},{...input,build:{school:'arbitrary',skills:0}},{...input,build:{school:'earth',skills:512}},{...input,build:{school:'none',skills:1}},{...input,fighter:'untrusted'},{...input,axis:2},{...input,actions:['unknown']},{...input,actions:[{action:'quick',axis:2,crouch:false}]},{...input,actions:[{action:'quick',axis:0,crouch:'false'}]},{...input,actions:[input.actions[0],input.actions[0]]},{...input,crouch:'true'}])
  assert.equal(receivePixel(encodePixel(id,7,invalid),'guest','host',id,6),null);
-const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',school:'earth',skills:1023,cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
+const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',school:'earth',skills:1023,slot:9,cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
 const frame={actors:[actor,{...actor,x:264,face:-1}],p1:100,p2:93,a1:14,a2:0,remaining:83,phase:'live',fx:[]};
 assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame}),'host','guest',id,7).frame.p2,93);
 const sweep={...frame,actors:[{...actor,pose:'phantom-sweep'},{...actor,pose:'knockdown'}]};

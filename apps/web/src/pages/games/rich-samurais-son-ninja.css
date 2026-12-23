@@ -350,3 +350,8 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 .rs-run #quickPrivate{grid-row:2;border-color:#80d9e2;background:linear-gradient(125deg,#1f4053,#293043)}
 .rs-run #quickHavoc[hidden],.rs-run #quickPrivate[hidden]{display:none!important}
 .rs-run #quickHavoc small,.rs-run #quickPrivate small{font:700 .68rem system-ui;color:#e6eed8}
+
+/* Skill tree: full-width capstone and readable dual passive/active descriptions. */
+.rs-discipline-grid [data-pixel-node="9"]{grid-column:1/-1;border-color:#d6a564}
+.rs-discipline-grid [data-state="locked"] small{opacity:.86}
+#activeSkillInfo,#pixelSkillInfo{border-left:2px solid #8debd0;padding:6px 8px;background:#101c29;border-radius:3px;font-variant-numeric:tabular-nums}

@@ -1,3 +1,4 @@
+import {activeSkill,unlockedActiveSkill} from './samurai-active-skills';
 import {freshRivalMemory,rememberOpener,readRepeatedOpener,ADAPT_TELL,ADAPT_GUARD,type OpenerLane} from './samurai-havoc-rival';
 import {havocTechniques,havocUltimates,HAVOC_ULTIMATE_COST,HAVOC_ULTIMATE_COOLDOWN,havocAwakenings,HAVOC_AWAKEN_COST,HAVOC_AWAKEN_DURATION,HAVOC_AWAKEN_COOLDOWN} from './samurai-havoc-techniques';
 import {ASCENDANT_SKILL_POINTS,ASCENDANT_START_AURA,ASCENDANT_ROUND_SECONDS,ASCENDANT_MAX_ROUNDS,freshAscendantSeries,scoreAscendantRound,ECLIPSE_DAMAGE,ECLIPSE_RANGE,beginEclipse,eclipseContact,type EclipseSurge} from './samurai-ascendant';
@@ -118,7 +119,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 </div>
 <div class="rs-grid rs-run"><button id="start" class="rs-btn primary">Start fight</button><button id="reset" class="rs-btn">Reset</button><button id="quickAscendant" class="rs-btn rs-ascendant">Ascendant Duel</button><button id="quickHavoc" class="rs-btn rs-havoc"><strong>Play Havoc Arena</strong><small>Full action · powers &amp; 150s rounds</small></button><button id="quickPrivate" class="rs-btn rs-private"><strong>Private Elemental Duel</strong><small>Phone / PC · choose fighter &amp; school</small></button><button id="havocLoadout" class="rs-btn" aria-controls="disciplineLab">Set Havoc powers</button></div>
 <details id="disciplineBranch" class="rs-discipline-branch" hidden><summary id="disciplinePoints">Skill tree</summary><div class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button class="rs-btn" data-skill="${i}"><strong></strong><small></small></button>`).join('')}</div>
-<div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
+<div class="rs-grid"><button id="masterHavocSkills" class="rs-btn" hidden>Master all 10</button></div><label for="activeSkillSlot">Equip an unlocked active skill (Technique / P)</label><select id="activeSkillSlot"></select><p class="rs-log" id="activeSkillInfo"></p><div class="rs-skill-inspector" id="skillInspector" hidden><strong id="skillTitle"></strong><p id="skillRequirement"></p><ul id="skillDelta"></ul><button id="learnSkill" class="rs-btn primary">Learn skill</button></div></details>
 <p id="log" class="rs-log">A/D move · W jump · S crouch · Shift dash. Land hits to charge Aura.</p>
 </section><aside class="rs-side">
 <section class="rs-card"><h2>Fight mode</h2><label for="mode">Mode</label><select id="mode"><option value="solo">Solo · Pixel Arena</option><option value="local">Same-device Versus · Pixel Arena</option><option value="training">Training · Practice Lab</option><option value="chaos">Chaos Run · Endless rivals</option><option value="ascendant">Ascendant Duel · best of three</option><option value="rush">Boss Rush · Three-boss time trial</option><option value="match">Private Pixel Match · Unranked</option><option value="online">Classic online dojo · button duels</option></select><label for="difficulty">Solo difficulty</label><select id="difficulty"><option value="1">Rookie</option><option value="2" selected>Elite</option><option value="3">Boss</option><option value="4">Master · Rival Tactics</option><option value="5">Havoc Arena · Unranked</option></select>
@@ -145,7 +146,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <div id="accuracyControls" hidden><label for="accuracyPose">Dummy stance</label><select id="accuracyPose"><option value="stand">Standing</option><option value="duck">Crouching</option><option value="air">Airborne</option><option value="high">High guard</option><option value="low">Low guard</option></select></div>
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
-<section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelFighter">Choose your fighter</label><select id="pixelFighter"></select><p id="pixelFighterDetail" class="rs-log"></p><label for="pixelSchool">Elemental school</label><select id="pixelSchool"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([kind,d])=>`<option value="${kind}">${d.label} · ${d.spell}</option>`).join('')}</select><details id="pixelSkillTree" hidden><summary id="pixelSkillCount">Skills · 0/10</summary><p class="rs-log" id="pixelSchoolDetail"></p><div class="rs-grid"><button id="pixelAllSkills" class="rs-btn">Master all 10</button><button id="pixelClearSkills" class="rs-btn">Reset tree</button></div><div id="pixelNodes" class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button type="button" class="rs-btn" data-pixel-node="${i}"><strong></strong><small></small></button>`).join('')}</div></details><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Choose from 13 fighters, eight schools and ten skills per school. High Strike → forward + Low Kick: Phantom Sweep. Back + Dash during a ground combo: Impact Escape (32 Aura). Low Strike → High Kick → forward + Dash: Sky Chase (14 Aura). No ranked score, XP, or payouts.</p></section>
+<section class="rs-card" id="pixelMatch" hidden><h2>Private Pixel Match</h2><label for="pixelFighter">Choose your fighter</label><select id="pixelFighter"></select><p id="pixelFighterDetail" class="rs-log"></p><label for="pixelSchool">Elemental school</label><select id="pixelSchool"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([kind,d])=>`<option value="${kind}">${d.label} · ${d.spell}</option>`).join('')}</select><details id="pixelSkillTree" hidden><summary id="pixelSkillCount">Skills · 0/10</summary><p class="rs-log" id="pixelSchoolDetail"></p><div class="rs-grid"><button id="pixelAllSkills" class="rs-btn">Master all 10</button><button id="pixelClearSkills" class="rs-btn">Reset tree</button></div><label for="pixelSkillSlot">Equip active skill (Technique / P)</label><select id="pixelSkillSlot"></select><p class="rs-log" id="pixelSkillInfo"></p><div id="pixelNodes" class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button type="button" class="rs-btn" data-pixel-node="${i}"><strong></strong><small></small></button>`).join('')}</div></details><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelCreate" class="rs-btn primary">Create invite</button><button id="pixelJoin" class="rs-btn">Join invite</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><p class="rs-log" id="pixelStatus" role="status">Choose from 13 fighters, eight schools and ten skills per school. High Strike → forward + Low Kick: Phantom Sweep. Back + Dash during a ground combo: Impact Escape (32 Aura). Low Strike → High Kick → forward + Dash: Sky Chase (14 Aura). No ranked score, XP, or payouts.</p></section>
 <section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
 <section class="rs-card"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
 </aside></section></div></main>`;
@@ -500,6 +501,7 @@ function chooseRelic(kind:Relic){
  updateRelics();cue(relics[kind].name+' earned');paint();
  if(resume){last=0;lifecycle.frame(frame);}
 }
+let equippedSkill=-1;
 let discipline:Discipline|'none'='none', affinity=freshAffinity(), selectedSkill=0,powerCost=0,nextPowerRead=0, nextSpell=0, nextTechnique=0, nextUltimate=0, braceUntil=0, parryUntil=0, phaseUntil=0, parryPower=0, dodgeAura=0;
 type TimedPulse=SpellPulse&{at:number;x:number;face:number;kind:Discipline;burnCount:number;burnDamage:number;castName:string;linked?:boolean;techLink?:boolean;ultimate?:boolean};
 let phaseName='Night Slip',parryName='Dawn Guard',parryCounterName='Solar Reversal';
@@ -511,8 +513,8 @@ const awakeningFor=(f:Body)=>{if(mode==='match'){const side=f===fighters[0]?0:1,
 const canDiscipline=()=>havocSolo()||mode==='training'||ascendant()||waveMode();
 const buildPrep=()=>rushPrep()||(ascendant()||havocSolo())&&!active;
 const HAVOC_SKILL_POINTS=10;
-function resetHavocBuild(){affinity=freshAffinity();affinity.points=HAVOC_SKILL_POINTS;selectedSkill=0;}
-function resetAscendantBuild(){affinity=freshAffinity();affinity.points=ASCENDANT_SKILL_POINTS;selectedSkill=0;}
+function resetHavocBuild(){equippedSkill=-1;affinity=freshAffinity();affinity.points=HAVOC_SKILL_POINTS;selectedSkill=0;}
+function resetAscendantBuild(){equippedSkill=-1;affinity=freshAffinity();affinity.points=ASCENDANT_SKILL_POINTS;selectedSkill=0;}
 const powerMeter=$('#powerMeter'), techniqueMeter=$('#techniqueMeter');
 const techniqueButton=$<HTMLButtonElement>('[data-action=technique]');
 const throwButton=$<HTMLButtonElement>('[data-action=throw]');
@@ -534,7 +536,7 @@ function renderPowerReadiness(){
   awakeButton.toggleAttribute('data-awake',!!awake);
  }
  if(active&&advancedPowers()&&discipline!=='none'){
-  const cost=havocTechniques[discipline].cost,left=Math.ceil(Math.max(0,nextTechnique-tick)/100)/10;
+  const cost=selectedTechnique(discipline).cost,left=Math.ceil(Math.max(0,nextTechnique-tick)/100)/10;
   const status=left>0?left.toFixed(1)+'s':energy1>=cost?'Ready · '+cost+' Aura':energy1+'/'+cost+' Aura';
   if(techniqueMeter.textContent!==status)techniqueMeter.textContent=status;
  }
@@ -544,6 +546,20 @@ function renderPowerReadiness(){
  const remain=Math.max(0,Math.ceil((nextSpell-tick)/100)/10);
  const label=remain>0?remain.toFixed(1)+'s':energy1>=powerCost?'Ready':energy1+'/'+powerCost+' Aura';
  if(powerMeter.textContent!==label)powerMeter.textContent=label;
+}
+function selectedTechnique(kind:Discipline){return activeSkill(kind,affinity.skills,equippedSkill);}
+function fillSkillSlot(id:string,info:string,school:Discipline,mask:number,slot:number,locked:boolean){
+ const el=$<HTMLSelectElement>('#'+id),stamp=school+':'+mask;
+ if(el.dataset.options!==stamp){
+  el.replaceChildren(new Option('Standard · '+havocTechniques[school].name,'-1'));
+  skillTrees[school].forEach((node,i)=>{if(treeComplete(mask,i))el.add(new Option(node.name,String(i)));});
+  el.dataset.options=stamp;
+ }
+ el.value=String(unlockedActiveSkill(school,mask,slot)?slot:-1);el.disabled=locked;
+ const tech=activeSkill(school,mask,Number(el.value));
+ const damage=tech.pulses.reduce((sum,p)=>sum+p.damage,0),stats=damage?' · '+damage+' potential damage / '+tech.pulses.length+' hits':' · Defensive / movement';
+ const label=tech.name+' · '+tech.cost+' Aura · '+(tech.cooldown/1000).toFixed(1)+'s cooldown'+stats+'. '+tech.tip;
+ if($('#'+info).textContent!==label)$('#'+info).textContent=label;
 }
 function canLearnSkill(index:number){
  return (ascendant()||havocSolo()?!active:active||buildPrep())&&canDiscipline()&&discipline!=='none'&&treeCanBuy(affinity.skills,index)&&(mode==='training'||affinity.points>0);
@@ -566,6 +582,9 @@ function renderSkillInspector(){
   mode==='rush'?'Next points: clear the current boss':
   next?'Next point: clear wave '+next:'No skill points available';
  const list=$('#skillDelta');list.replaceChildren();
+ const move=activeSkill(discipline,1023,selectedSkill),activeLine=document.createElement('li');
+ activeLine.textContent='Active move: '+move.tip+' '+move.cost+' Aura; '+(move.cooldown/1000).toFixed(1)+'s cooldown.';
+ list.append(activeLine);
  if(skill.capstoneText){const li=document.createElement('li');li.textContent=skill.capstoneText;list.append(li);}
  for(const stat of forecast.stats){
   const li=document.createElement('li');
@@ -581,13 +600,19 @@ function updateDiscipline(){
  $('#disciplineLab').hidden=!allowed;
  $('#havocLoadout').hidden=mode!=='solo'||active;
  $('#disciplineBranch').hidden=!kit;
+ $('#masterHavocSkills').hidden=!kit||!(havocSolo()&&!active||mode==='training');
+ $<HTMLButtonElement>('#masterHavocSkills').disabled=affinity.skills===1023;
+ if(kit&&discipline!=='none'){
+  if(!unlockedActiveSkill(discipline,affinity.skills,equippedSkill))equippedSkill=-1;
+  fillSkillSlot('activeSkillSlot','activeSkillInfo',discipline,affinity.skills,equippedSkill,active&&mode!=='training');
+ }
  $<HTMLSelectElement>('#discipline').disabled=active;
  $<HTMLButtonElement>('#fillAura').hidden=mode!=='training'||!kit;
  $<HTMLButtonElement>('#fillAura').disabled=!active;
  $<HTMLButtonElement>('#resetSkills').hidden=(mode!=='training'&&!ascendant()&&!havocSolo())||!kit;
  $('#resetSkills').textContent=havocSolo()?'Reset Havoc tree':ascendant()?'Reset duel build':'Clear practice tree';
  updatePracticeReset();
- const technique=advancedPowers()&&discipline!=='none'?havocTechniques[discipline]:null;
+ const technique=advancedPowers()&&discipline!=='none'?selectedTechnique(discipline):null;
  techniqueButton.hidden=!technique||!active;
  throwButton.hidden=!advancedPowers()||!active;
  const ultimate=advancedPowers()&&discipline!=='none'?havocUltimates[discipline]:null;
@@ -606,7 +631,7 @@ function updateDiscipline(){
   const bought=treeComplete(affinity.skills,i),ready=treeCanBuy(affinity.skills,i),needs=treeNeeds[i]!.filter(n=>!treeComplete(affinity.skills,n)).map(n=>tree?.[n]?.name);
   const name=button.querySelector('strong')!,desc=button.querySelector('small')!;
   name.textContent=skill.name;
-  desc.textContent=(bought?'Learned · ':needs.length?'Needs '+needs.join(' + ')+' · ':'')+skillDescription(skill);
+  desc.textContent=(bought?'Learned · ':needs.length?'Needs '+needs.join(' + ')+' · ':'')+skillDescription(skill)+' · Active: '+activeSkill(discipline as Discipline,1023,i).tip;
   button.dataset.state=bought?'learned':ready?'available':'locked';
   button.disabled=!tree;
   button.setAttribute('aria-pressed',String(i===selectedSkill));
@@ -634,7 +659,7 @@ function techniqueWindow(f:Body){
   (f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low');
 }
 function techniqueReady(f:Body){
- return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=nextTechnique&&energy1>=havocTechniques[discipline].cost;
+ return active&&discipline!=='none'&&techniqueWindow(f)&&tick>=nextTechnique&&energy1>=selectedTechnique(discipline).cost;
 }
 function paintArcaneReady(){
  if(mode==='match')return;
@@ -664,7 +689,7 @@ function castDiscipline(kind:Discipline,linked=false){
  fightAudio.play(linked?'counter':'cast');cue(linked?'Arcane Link · '+castName:castName);paintArcaneReady();updatePracticeReset();renderPowerReadiness();paint();
 }
 function castHavocTechnique(kind:Discipline){
- const f=fighters[0],g=fighters[1],tech=havocTechniques[kind];
+ const f=fighters[0],g=fighters[1],tech=selectedTechnique(kind);
  if(nextTechnique>tick){cue(tech.name+' recovering');return;}
  if(energy1<tech.cost){cue('Build '+tech.cost+' Aura for '+tech.name);return;}
  const linked=techniqueWindow(f);
@@ -841,7 +866,7 @@ function pollPads(){
 let pixel:PixelTransport|null=null,pixelBusy=false,pixelEpoch=0,peerReady=false,pixelSequence=0,remoteSequence=-1,lastPeer=0,lastNet=0,netAccumulator=0;
 let netAxis=0,netDown=false,netActions:PixelInput[]=[],localNetActions:PixelInput[]=[],netWriting=false;
 let pixelPick:PixelFighterId='original',peerPick:PixelFighterId|null=null,pixelPickChosen=false;
- let pixelBuild:PixelBuild={school:'fire',skills:1023},peerBuild:PixelBuild={school:'none',skills:0};
+ let pixelBuild:PixelBuild={school:'fire',skills:1023,slot:-1},peerBuild:PixelBuild={school:'none',skills:0,slot:-1};
  type MatchPower=PixelBuild&{nextSpell:number;nextTechnique:number;nextUltimate:number;nextAwake:number;awakeUntil:number;braceUntil:number;parryUntil:number;phaseUntil:number;parryPower:number;dodgeAura:number;nextSpirit:number;pulses:TimedPulse[]};
  const freshMatchPower=(b:PixelBuild):MatchPower=>({...b,nextSpell:0,nextTechnique:0,nextUltimate:0,nextAwake:0,awakeUntil:0,braceUntil:0,parryUntil:0,phaseUntil:0,parryPower:0,dodgeAura:0,nextSpirit:0,pulses:[]});
  let matchPowers:[MatchPower,MatchPower]=[freshMatchPower(pixelBuild),freshMatchPower(peerBuild)];
@@ -850,15 +875,18 @@ let pixelPick:PixelFighterId='original',peerPick:PixelFighterId|null=null,pixelP
  function matchPlan(b:PixelBuild){return b.school==='none'?null:spellPlan(b.school,{skills:b.skills,points:0,milestones:0});}
  let lastPixelBuildPaint='';
  function paintPixelBuild(){
-  const stamp=pixelBuild.school+':'+pixelBuild.skills+':'+active;if(stamp===lastPixelBuildPaint)return;lastPixelBuildPaint=stamp;
+  const stamp=pixelBuild.school+':'+pixelBuild.skills+':'+pixelBuild.slot+':'+active;if(stamp===lastPixelBuildPaint)return;lastPixelBuildPaint=stamp;
   const select=$<HTMLSelectElement>('#pixelSchool');select.value=pixelBuild.school;select.disabled=active;
   $('#pixelSkillTree').hidden=pixelBuild.school==='none';if(pixelBuild.school==='none')return;
   const school=pixelBuild.school,kit=disciplines[school],plan=matchPlan(pixelBuild)!;
+  fillSkillSlot('pixelSkillSlot','pixelSkillInfo',school,pixelBuild.skills,pixelBuild.slot,active);
   $('#pixelSkillCount').textContent=kit.label+' · '+treeCount(pixelBuild.skills)+'/10 skills';
   $('#pixelSchoolDetail').textContent=abilityName(school,{skills:pixelBuild.skills,points:0,milestones:0})+' · '+plan.cost+' Aura. '+kit.summary;
   for(const b of root.querySelectorAll<HTMLButtonElement>('[data-pixel-node]')){
    const i=Number(b.dataset.pixelNode),learned=treeComplete(pixelBuild.skills,i),ready=treeCanBuy(pixelBuild.skills,i),node=skillTrees[school][i]!;
-   b.querySelector('strong')!.textContent=node.name;b.querySelector('small')!.textContent=skillDescription(node);
+   b.querySelector('strong')!.textContent=(i===9?'CAPSTONE · ':'')+node.name;
+   const needs=treeNeeds[i]!.filter(n=>!treeComplete(pixelBuild.skills,n)).map(n=>skillTrees[school][n]!.name);
+   b.querySelector('small')!.textContent=(needs.length?'Needs '+needs.join(' + ')+' · ':'')+skillDescription(node)+' · Active: '+activeSkill(school,1023,i).tip;
    b.dataset.state=learned?'learned':ready?'available':'locked';b.disabled=active||!learned&&!ready;b.setAttribute('aria-pressed',String(learned));
   }
   $<HTMLButtonElement>('#pixelAllSkills').disabled=active||pixelBuild.skills===1023;$<HTMLButtonElement>('#pixelClearSkills').disabled=active||pixelBuild.skills===0;
@@ -874,7 +902,7 @@ function castMatchPower(side:0|1,action:MatchCast){
  const m=matchPowers[side],f=fighters[side],g=fighters[side===0?1:0];
  if(!active||m.school==='none'||f.stun>tick||f.pending)return;
  const school=m.school,linked=tick<=f.chainUntil&&(f.chainFrom==='low-strike'||f.chainFrom==='moon-link'||f.chainFrom==='palm-low')&&f.y<=8;
- const plan=spellPlan(school,{skills:m.skills,points:0,milestones:0}),tech=havocTechniques[school],ult=havocUltimates[school],form=havocAwakenings[school];
+ const plan=spellPlan(school,{skills:m.skills,points:0,milestones:0}),tech=activeSkill(school,m.skills,m.slot),ult=havocUltimates[school],form=havocAwakenings[school];
  if(action==='awaken'){
   if(tick<m.nextAwake||f.busy>tick||f.y>=2||fighterAura(f)<HAVOC_AWAKEN_COST){cue(form.name+' · needs 60 Aura and grounded readiness');return;}
   spendFighterAura(f,HAVOC_AWAKEN_COST);m.awakeUntil=tick+HAVOC_AWAKEN_DURATION;m.nextAwake=tick+HAVOC_AWAKEN_COOLDOWN;m.nextSpirit=0;
@@ -950,7 +978,7 @@ function matchCooldowns(m:MatchPower):NetFrame['actors'][number]['cd']{return [m
   const side=pixel?.seat==='guest'?1:0,a=side===1?remoteVisual?.[1]:null,m=matchPowers[side],b=side===1?(a??pixelBuild):m,school=b.school,cd=a?.cd??matchCooldowns(m),aura=side===1?energy2:energy1;
   const show=active&&school!=='none';throwButton.hidden=!active;techniqueButton.hidden=ultimateButton.hidden=awakeButton.hidden=!show;
   if(!show){powerMeter.hidden=true;if($('#powerCastLabel').textContent!=='Aura')$('#powerCastLabel').textContent='Aura';arcaneButton.removeAttribute('data-arcane-ready');return;}
-  const plan=matchPlan(b)!,key=school as Discipline,tech=havocTechniques[key],ult=havocUltimates[key],form=havocAwakenings[key];
+  const plan=matchPlan(b)!,key=school as Discipline,tech=activeSkill(key,b.skills,b.slot),ult=havocUltimates[key],form=havocAwakenings[key];
   const put=(id:string,label:string)=>{const el=$('#'+id);if(el.textContent!==label)el.textContent=label;};
   put('powerCastLabel',abilityName(key,{skills:b.skills,points:0,milestones:0}));put('techniqueName',tech.name);put('ultimateName',ult.name);put('awakeName',form.name);
   powerMeter.hidden=false;
@@ -1002,7 +1030,7 @@ function matchActor(f:Body):NetFrame['actors'][number]{
  const p=f.pending,c=f.visualContact,side=f===fighters[0]?0:1,b=active?matchPowers[side]:side===0?pixelBuild:peerBuild;
  const wind=p?(p.variant==='normal'?p.kind:p.variant):'';
  return {x:Math.round(f.x*10)/10,y:Math.round(f.y*10)/10,face:f.face as 1|-1,pose:f.pose,
-  fighter:f.profile.id as PixelFighterId,hint:matchHint(f),school:b.school,skills:b.skills,cd:active?matchCooldowns(matchPowers[side]):[0,0,0,0,0],wind,progress:p?Math.round(clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1)*100)/100:0,
+  fighter:f.profile.id as PixelFighterId,hint:matchHint(f),school:b.school,skills:b.skills,slot:b.slot,cd:active?matchCooldowns(matchPowers[side]):[0,0,0,0,0],wind,progress:p?Math.round(clamp((tick-p.since)/Math.max(1,p.after-p.since),0,1)*100)/100:0,
   reverse:f.pose==='dash'&&f.slide*f.face<0,contact:c&&tick-c.at<240?{stamp:Math.round(c.at),kind:c.kind,power:c.power}:null};
 }
 const fixedStep=1000/60;
@@ -2304,16 +2332,21 @@ $('#havocLoadout').onclick=()=>{
 $<HTMLSelectElement>('#pixelFighter').onchange=e=>{
  const next=(e.target as HTMLSelectElement).value;
  if(active||!isPixelFighter(next)){paintPixelPick();return;}
- pixelPick=next;pixelPickChosen=true;if(next.startsWith('element:')){const school=next.slice(8);if(validPixelBuild(school,0))pixelBuild={school,skills:0};}paintPixelPick();paintPixelBuild();if(pixel?.seat==='host')setMatchRoster(pixelPick,peerPick??'rival');
+ pixelPick=next;pixelPickChosen=true;if(next.startsWith('element:')){const school=next.slice(8);if(validPixelBuild(school,0))pixelBuild={school,skills:0,slot:-1};}paintPixelPick();paintPixelBuild();if(pixel?.seat==='host')setMatchRoster(pixelPick,peerPick??'rival');
 };
-$<HTMLSelectElement>('#pixelSchool').onchange=e=>{const school=(e.target as HTMLSelectElement).value;if(!active&&validPixelBuild(school,0)){pixelBuild={school,skills:0};paintPixelBuild();}};
+$<HTMLSelectElement>('#pixelSchool').onchange=e=>{const school=(e.target as HTMLSelectElement).value;if(!active&&validPixelBuild(school,0)){pixelBuild={school,skills:0,slot:-1};paintPixelBuild();}};
+$<HTMLSelectElement>('#pixelSkillSlot').onchange=e=>{
+ if(active||pixelBuild.school==='none')return;
+ const slot=Number((e.target as HTMLSelectElement).value);
+ if(slot===-1||unlockedActiveSkill(pixelBuild.school,pixelBuild.skills,slot)){pixelBuild={...pixelBuild,slot};paintPixelBuild();}
+};
 $('#pixelAllSkills').onclick=()=>{if(!active&&pixelBuild.school!=='none'){pixelBuild={...pixelBuild,skills:1023};paintPixelBuild();}};
-$('#pixelClearSkills').onclick=()=>{if(!active){pixelBuild={...pixelBuild,skills:0};paintPixelBuild();}};
+$('#pixelClearSkills').onclick=()=>{if(!active){pixelBuild={...pixelBuild,skills:0,slot:-1};paintPixelBuild();}};
 for(const b of root.querySelectorAll<HTMLButtonElement>('[data-pixel-node]'))b.onclick=()=>{
  if(active||pixelBuild.school==='none')return;const i=Number(b.dataset.pixelNode);let mask=pixelBuild.skills;
  if(treeComplete(mask,i)){mask&=~(1<<i);for(let n=0;n<10;n++)if(mask&(1<<n)&&treeNeeds[n]!.some(d=>!(mask&(1<<d))))mask&=~(1<<n);}
  else if(treeCanBuy(mask,i))mask|=1<<i;
- if(validPixelBuild(pixelBuild.school,mask))pixelBuild={...pixelBuild,skills:mask};paintPixelBuild();
+ if(validPixelBuild(pixelBuild.school,mask))pixelBuild={...pixelBuild,skills:mask,slot:pixelBuild.slot>=0&&treeComplete(mask,pixelBuild.slot)?pixelBuild.slot:-1};paintPixelBuild();
 };
 paintPixelPick();paintPixelBuild();
 $('#pixelCreate').onclick=()=>void enterPixel('create');$('#pixelJoin').onclick=()=>void enterPixel('join');$('#pixelLeave').onclick=closePixel;
@@ -2449,7 +2482,17 @@ for(const button of root.querySelectorAll<HTMLButtonElement>('[data-perk]'))butt
 $<HTMLSelectElement>('#discipline').onchange=e=>{
  if(active||!canDiscipline())return;
  const value=(e.target as HTMLSelectElement).value;
- discipline=Object.hasOwn(disciplines,value)?value as Discipline:'none';if(mode==='rush')resetRushBuild();else if(ascendant())resetAscendantBuild();else if(havocSolo())resetHavocBuild();else affinity=freshAffinity();selectedSkill=0;updateDiscipline();
+ equippedSkill=-1;discipline=Object.hasOwn(disciplines,value)?value as Discipline:'none';if(mode==='rush')resetRushBuild();else if(ascendant())resetAscendantBuild();else if(havocSolo())resetHavocBuild();else affinity=freshAffinity();selectedSkill=0;updateDiscipline();
+};
+$<HTMLSelectElement>('#activeSkillSlot').onchange=e=>{
+ if(discipline==='none'||active&&mode!=='training')return;
+ const slot=Number((e.target as HTMLSelectElement).value);
+ if(slot===-1||unlockedActiveSkill(discipline,affinity.skills,slot)){equippedSkill=slot;updateDiscipline();cue('Equipped '+selectedTechnique(discipline).name);}
+};
+$('#masterHavocSkills').onclick=()=>{
+ if(discipline==='none'||!(havocSolo()&&!active||mode==='training'))return;
+ for(let i=0;i<10;i++)spendAffinity(affinity,i,mode==='training');
+ updateDiscipline();cue('All available elemental skills learned');
 };
 $('#fillAura').onclick=()=>{if(active&&mode==='training'&&discipline!=='none'){energy1=100;paint();cue('Practice Aura ready');}};
 root.querySelectorAll<HTMLButtonElement>('[data-skill]').forEach(button=>button.onclick=()=>{

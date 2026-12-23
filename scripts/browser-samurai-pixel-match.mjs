@@ -1,3 +1,4 @@
+import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import assert from 'node:assert/strict';
 export async function testPixelMatch(browser,origin,styleTest=false){
  const sockets=new Map(),count={input:0,snapshot:0};
@@ -57,6 +58,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     assert.match(await page.locator('#pixelSkillCount').textContent(),/1\/10/);
     await page.locator('#pixelAllSkills').click();
     assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);
+    if(elementTest.slots)await page.locator('#pixelSkillSlot').selectOption(String(elementTest.slots[i]));
    }
   }
   if(styleTest&&!elementTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
@@ -109,16 +111,18 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await both(({other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset;return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeHp-16&&d['p'+other+'Pose']==='knockdown';},{other,beforeHp});
      console.log('MATCH_THROW_PASS guard-breaking throw seat',side);continue;
     }
-    const cost=action==='special'?costs[school]:action==='technique'?techCosts[school]:action==='ultimate'?80:60;
+    const equipped=elementTest.slots?activeSkill(school,1023,elementTest.slots[i]):null;
+    if(equipped){assert.equal(await page.locator('#techniqueName').textContent(),equipped.name);assert.ok(await page.locator('#pixelSkillSlot').isDisabled());}
+    const cost=action==='special'?costs[school]:action==='technique'?(equipped?.cost??techCosts[school]):action==='ultimate'?80:60;
     assert.ok(beforeAura>=cost,'Aura earned for '+action);await press(page,action);
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
     await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
     if(action==='awaken')await both(({side,school})=>document.querySelector('#fightCanvas').dataset['p'+side+'Awake']===school,{side,school});
-    else if(action==='special'||action==='ultimate'||action==='technique'&&['earth','fire','necromancer','summoner'].includes(school)){
+    else if(action==='special'||action==='ultimate'||action==='technique'&&(equipped?equipped.pulses.length>0:['earth','fire','necromancer','summoner'].includes(school))){
      try{await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});}catch(e){console.log('ELEMENT DEBUG',school,action,await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(x=>({...x.dataset})));throw e;}
     }
-    if(action==='technique'&&school==='water'&&beforeSelf<100)assert.ok(await hp(host,side)>beforeSelf,'Slipstream heals actual health');
-    if(action==='technique'&&school==='light'){
+    if(action==='technique'&&!equipped&&school==='water'&&beforeSelf<100)assert.ok(await hp(host,side)>beforeSelf,'Slipstream heals actual health');
+    if(action==='technique'&&!equipped&&school==='light'){
      const rival=page===host?guest:host,me=await hp(host,side),them=await hp(host,other);
      await press(rival,'quick');
      await both(({other,them})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===them-12,{other,them});

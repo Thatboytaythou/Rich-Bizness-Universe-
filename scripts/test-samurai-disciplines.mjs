@@ -66,3 +66,20 @@ const summoner=skillForecast('summoner',freshAffinity(),9);
 assert.ok(summoner.missing.includes('Familiar Grip')&&summoner.missing.includes('Spirit Bargain'));
 assert.deepEqual(summoner.stats.find(x=>x.label==='Hit waves or passes'),{label:'Hit waves or passes',from:3,to:4,unit:''});
 console.log('Samurai skill forecasts PASS: every node previews real combat changes without spending.');
+const {activeSkill,unlockedActiveSkill}=await import('../apps/web/src/pages/games/samurai-active-skills.ts');
+const {havocTechniques}=await import('../apps/web/src/pages/games/samurai-havoc-techniques.ts');
+const moveFingerprints=new Set();
+for(const school of keys)for(let i=0;i<10;i++){
+ const active=activeSkill(school,1023,i);
+ assert.equal(active.name,skillTrees[school][i].name);
+ assert.equal(unlockedActiveSkill(school,1023,i),true);
+ assert.equal(activeSkill(school,0,i),havocTechniques[school],'Locked nodes cannot be cast');
+ assert.ok(active.cost>=15&&active.cost<=48&&active.cooldown>=1500);
+ assert.ok(active.pulses.length||active.heal||active.parry||active.phase||active.brace||active.lift||active.step);
+ assert.ok(active.pulses.every(p=>p.delay>0&&p.delay<active.cooldown&&p.damage>0&&p.reach>0));
+ const {name,tip,...mechanics}=active;
+ const fingerprint=JSON.stringify(mechanics);
+ assert.ok(!moveFingerprints.has(fingerprint),school+' '+name+' must have distinct mechanics');moveFingerprints.add(fingerprint);
+}
+assert.equal(moveFingerprints.size,80);
+console.log('SAMURAI_ACTIVE_SKILL_PASS 80 distinct active moves, unlock enforcement, costs and cooldowns');
