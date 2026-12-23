@@ -469,3 +469,12 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
  #app:not([data-havoc-screen]) .rs-dojo-badge{padding:3px 5px;border-radius:5px}
  #app:not([data-havoc-screen]) .rs-stage canvas{max-height:116px;object-fit:contain}
 }
+
+/* Keep the two primary launch cards side-by-side on portrait phones. The
+   original Start/Reset/Duel controls then fit the opening 390×844 viewport. */
+@media(max-width:710px) and (orientation:portrait){
+ .rs-run:has(#quickPrivate:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rs-run #quickHavoc{grid-column:1;grid-row:1;padding:6px 8px}
+ .rs-run #quickPrivate{grid-column:2;grid-row:1;padding:6px 8px}
+ .rs-run #quickHavoc small,.rs-run #quickPrivate small{font-size:.63rem;line-height:1.15}
+}

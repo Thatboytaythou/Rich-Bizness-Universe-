@@ -7,6 +7,7 @@ export async function testSamuraiCommandUI(ctx,origin){
    await p.locator('#quickPrivate').waitFor();
    assert.ok(await p.locator('.rs-dojo-banner').isVisible());
    if(width===320)assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden])')].every(el=>{const r=el.getBoundingClientRect();return r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44;})),'Compact opening lobby keeps every combat target within the screen');
+   if(width===390)assert.ok(await p.evaluate(()=>['quickHavoc','quickPrivate','start','reset','quickAscendant','havocLoadout'].every(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44;})),'All six opening launch actions fit the standard phone');
    await p.locator('[data-dojo-mode=match]').click();
    assert.equal(await p.locator('#mode').inputValue(),'match');
    assert.equal(await p.locator('[data-fighter-pick]').count(),13);
