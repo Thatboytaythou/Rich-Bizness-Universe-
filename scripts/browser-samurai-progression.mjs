@@ -9,6 +9,25 @@ export async function testSamuraiProgression(ctx,origin){
   await p.setViewportSize({width:320,height:568});await p.goto(url);
   const clear=()=>p.evaluate(key=>localStorage.removeItem(key),LOADOUT_KEY);await clear();
   const select=(id,value)=>p.locator(id).selectOption(value),click=id=>p.locator(id).evaluate(e=>e.click());
+  // A deliberate copy must win over the lobby default, without replacing the saved private build.
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify({'private:water':{skills:1,slot:0}})),LOADOUT_KEY);
+  await click('#havocLoadout');await select('#discipline','water');await click('#masterHavocSkills');
+  await select('#activeSkillSlot','2');await click('#start');await click('#havocPause');await click('#battleSetup');
+  await select('#activeSkillSlot','4');await click('#saveSoloLoadout');await click('#battleSetupBack');await click('#havocResume');
+  assert.ok(await p.locator('#activeSkillSlot').isDisabled());
+  assert.equal(await p.locator('#activeSkillSlot').inputValue(),'4');
+  await click('#havocPause');await click('#havocExit');await click('#bringToPrivate');
+  assert.equal(await p.locator('#pixelSchool').inputValue(),'water');
+  assert.equal(await p.locator('#pixelSkillSlot').inputValue(),'4');
+  const builds=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)),LOADOUT_KEY);
+  assert.deepEqual(builds['private:water'],{skills:1,slot:0});
+  assert.deepEqual(builds['havoc:water'],{skills:1023,slot:4});
+  await select('#mode','training');await select('#discipline','fire');
+  await click('#learnSkill');await click('#equipInspectedSkill');await click('#start');
+  assert.equal(await p.locator('#activeSkillSlot').inputValue(),'0');
+  await click('#havocPause');await click('#havocExit');await select('#mode','chaos');
+  assert.match(await p.locator('#disciplinePoints').textContent(),/0\/10/);
+  await clear();await p.reload();
   const prepare=async(mode,school)=>{await select('#mode',mode);await select('#discipline',school);};
   const open=()=>p.locator('#disciplineBranch').evaluate(e=>e.open=true);
   const points=()=>p.locator('#disciplinePoints').textContent();
