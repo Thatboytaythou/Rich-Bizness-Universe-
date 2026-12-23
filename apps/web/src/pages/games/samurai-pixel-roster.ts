@@ -11,7 +11,11 @@ export const palettes={
  ice:['#b2e8ff','#32678d'],rose:['#ffb6df','#814169'],shadow:['#dedced','#34364c'],lime:['#c5f28c','#4b762d']
 } as const;
 export type Palette=keyof typeof palettes;
-export type FighterProfile={id:string;name:string;style:Style;palette:Palette;form:typeof forms[number]};
+export const appearances=['original','rival','style:flash','style:iron','style:comet','element:earth','element:water','element:air','element:fire','element:light','element:dark','element:necromancer','element:summoner'] as const;
+export type Appearance=typeof appearances[number];
+export const skinTones={porcelain:'#f3cbaa',warm:'#dfa47e',bronze:'#c08b65',amber:'#a96c49',umber:'#89563f',deep:'#654330'} as const;
+export type SkinTone=keyof typeof skinTones;
+export type FighterProfile={id:string;name:string;style:Style;palette:Palette;form:typeof forms[number];appearance?:Appearance;skinTone?:SkinTone};
 export type TrialPerk='none'|'burst'|'flight'|'focus';
 export const starter:FighterProfile={id:'original',name:'Rich Ninja',style:'balanced',palette:'mint',form:'aura edge'};
 export const challenger:FighterProfile={id:'rival',name:'Shadow Rival',style:'balanced',palette:'ember',form:'pulse gloves'};
@@ -38,7 +42,9 @@ export function safeFighter(value:unknown):FighterProfile|null{
  if(typeof v.id!=='string'||!/^[a-z0-9-]{1,70}$/i.test(v.id)||v.id===starter.id||v.id===challenger.id)return null;
  if(typeof v.name!=='string'||typeof v.style!=='string'||!Object.hasOwn(styles,v.style)||typeof v.palette!=='string'||!Object.hasOwn(palettes,v.palette)||!v.form||!forms.includes(v.form))return null;
  const name=v.name.replace(/[\u0000-\u001f\u007f-\u009f]/g,'').trim().slice(0,24);
- return name?{id:v.id,name,style:v.style,palette:v.palette,form:v.form}:null;
+ return name?{id:v.id,name,style:v.style,palette:v.palette,form:v.form,
+  ...(v.appearance&&appearances.includes(v.appearance)?{appearance:v.appearance}:{}),
+  ...(v.skinTone&&Object.hasOwn(skinTones,v.skinTone)?{skinTone:v.skinTone}:{})}:null;
 }
 export function readRoster():FighterProfile[]{
  try{

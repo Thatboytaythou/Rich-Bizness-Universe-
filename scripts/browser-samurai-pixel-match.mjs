@@ -129,6 +129,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
     await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
     if(fusion){
+     await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='fusion-cast',side);
      await guest.waitForFunction(name=>(document.querySelector('#fightCue').textContent??'').includes(name),fusion.name,{timeout:3500});
      await both(catalyst=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(catalyst),elementTest.catalysts[i]);
      await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});
@@ -137,6 +138,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
       await page.waitForFunction(()=>document.querySelector('#fightCanvas').dataset.fusionReady==='true',undefined,{timeout:3500});
       assert.equal(await page.locator('[data-action='+kind+'] span').textContent(),branch==='sky'?'Sky Break':'Ground Break');
       const beforeFinish=await hp(host,other);await press(page,kind);
+      await both(({side,branch})=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='fusion-'+branch,{side,branch});
       await both(({other,beforeFinish,amount})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeFinish-amount,{other,beforeFinish,amount});
       assert.equal(await page.locator('#fightCanvas').getAttribute('data-fusion-ready'),'false');
       console.log('MATCH_FUSION_FINISH_PASS',school,branch,'seat',side,'actual damage',amount);continue;

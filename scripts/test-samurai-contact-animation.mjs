@@ -21,3 +21,22 @@ assert.ok(!sample({pose:'quick'},120).some(([name])=>name==='quadraticCurveTo'),
 assert.ok(!sample({pose:'quick'},0,true).some(([name])=>name==='quadraticCurveTo'),'No flash trail in reduced motion');
 assert.deepEqual(sample({pose:'hit',contact:{kind:'high',power:1,at:200}},0,true),sample({pose:'hit'},0,true));
 console.log('Samurai animation PASS: immediate extension, high/low/air and guard recoil, short stroke accents, reduced-motion behavior.');
+const {starter,challenger,stylePresets,elementalPresets,appearances,safeFighter}=await import('../apps/web/src/pages/games/samurai-pixel-roster.ts');
+const {fighterArt}=await import('../apps/web/src/pages/games/samurai-fighter-art.ts');
+const profiles=[starter,challenger,...stylePresets,...elementalPresets];assert.equal(profiles.length,13);
+const identities=new Set(profiles.map(p=>fighterArt(p).head));assert.equal(identities.size,13,'Each canonical fighter has a different head silhouette');
+assert.equal(new Set(profiles.map(p=>fighterArt(p).armor)).size,13);
+for(const profile of profiles)assert.ok(fighterArt(profile).title.length>10);
+const custom=safeFighter({id:'test-custom',name:'Custom',style:'sentinel',palette:'ice',form:'bare hands',appearance:'element:fire',skinTone:'deep'});
+assert.equal(custom.appearance,'element:fire');assert.equal(custom.skinTone,'deep');assert.equal(fighterArt(custom).head,'flame');assert.equal(custom.style,'sentinel');
+const legacy=safeFighter({id:'legacy',name:'Legacy',style:'flash',palette:'mint',form:'aura edge'});assert.equal(legacy.name,'Legacy');assert.equal(legacy.appearance,undefined);
+const invalid=safeFighter({...custom,appearance:'fake',skinTone:'fake'});assert.equal(invalid.appearance,undefined);assert.equal(invalid.skinTone,undefined);
+assert.equal(appearances.length,13);
+for(const pose of ['fusion-cast','fusion-sky','fusion-ground']){
+ assert.notDeepEqual(sample({pose},32),sample({pose},190),pose+' has a visible anticipation-to-contact transition');
+ assert.notDeepEqual(sample({pose},190),sample({pose},420),pose+' has visible recovery');
+ assert.ok(!sample({pose},190,true).some(([name])=>name==='quadraticCurveTo'),'No extra motion trail in reduced motion');
+}
+assert.notDeepEqual(sample({pose:'fusion-sky'},190),sample({pose:'fusion-ground'},190));
+assert.notDeepEqual(sample({pose:'idle',profile:stylePresets[0]},90),sample({pose:'idle',profile:stylePresets[1]},90),'Distinct stances even independent of color');
+console.log('SAMURAI_CHARACTER_ART_PASS 13 distinct head/armor silhouettes, legacy customization, independent style, fusion anticipation/contact/recovery');

@@ -374,3 +374,5 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 
 /* Confirmed fusion gets a distinct, non-flashing dual-element kick affordance. */
 [data-havoc-screen] .rs-combat-deck [data-fusion-finisher]{border-color:#ffe5a1;background:linear-gradient(140deg,#624682,#326857 65%,#594528);color:#fff4da;box-shadow:inset 0 0 0 2px #fae0a9,0 0 10px #c898f05c}
+
+.rs-fighter-portraits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:7px 0}.rs-fighter-portraits figure,.rs-forge-portrait{margin:0;padding:4px;border:1px solid #56706c;border-radius:8px;background:#10202d;text-align:center}.rs-fighter-portraits canvas,.rs-forge-portrait canvas{display:block;width:100%;height:auto;max-height:160px;object-fit:contain;image-rendering:pixelated;border-radius:4px}.rs-fighter-portraits figcaption,.rs-forge-portrait figcaption{padding:4px 2px;font-size:.68rem;color:#e5dbbd;overflow-wrap:anywhere}.rs-forge-portrait{margin:8px 0}.rs-forge-portrait canvas{width:min(100%,216px);margin:auto}

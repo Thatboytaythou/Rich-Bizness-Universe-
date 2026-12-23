@@ -28,7 +28,7 @@ const input={type:'input',fighter:'style:flash',build:{school:'fire',skills:1023
 const wire=encodePixel(id,7,input);
 assert.equal(receivePixel(wire,'guest','host',id,6).axis,-.5);
 assert.equal(receivePixel(wire,'guest','host',id,6).actions[1].axis,-1,'Directional input retained separately from live axis');
-const legacy=new TextEncoder().encode(JSON.stringify({v:7,match:id,seq:7,...input}));
+const legacy=new TextEncoder().encode(JSON.stringify({v:8,match:id,seq:7,...input}));
 assert.equal(receivePixel(legacy,'guest','host',id,6),null,'Older incompatible protocol cannot enter advanced combat');
 assert.equal(receivePixel(wire,'guest','host',id,7),null,'duplicate ignored');
 assert.equal(receivePixel(wire,'host','host',id,6),null,'self or wrong sender ignored');
@@ -63,3 +63,6 @@ assert.equal(receivePixel(encodePixel(id,9,{...fusionInput,actions:[{action:'fus
 assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,fc:71},actor]}}),'host','guest',id,8),null);
 assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,fp:0},actor]}}),'host','guest',id,8),null);
 console.log('FUSION_NET_PASS bounded action names and shared fusion cooldown');
+
+for(const pose of ['fusion-cast','fusion-sky','fusion-ground'])assert.ok(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,pose},actor]}}),'host','guest',id,8),'Synchronized new combat pose '+pose);
+console.log('SAMURAI_FUSION_POSE_PACKET_PASS all three new animated poses');
