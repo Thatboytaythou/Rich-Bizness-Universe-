@@ -112,6 +112,8 @@ const clips:readonly Mark[]=[
  [[4,-17],[11,-28],[-4,-9],[-11,0],[10,-8],[14,0],[17,-25],[29,-24],[15,-21],[27,-19]],410],
 ];
 const byMove=new Map(clips.map(clip=>[clip[0] as string,clip]));
+// Both private seats share the original distinct rush/chase animations.
+for(const [pose,clip] of [['rush-entry','blade'],['chase-strike','blade'],['rush-low','low-strike'],['rush-finish','moon-breaker']] as const)byMove.set(pose,byMove.get(clip)!);
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const ease=(x:number)=>{const p=clamp(x);return p*p*(3-2*p);};
 const sample=(out:number[],a:Rig,b:Rig,blend:number)=>{
@@ -198,7 +200,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   };
   const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
   const armor=identity.width>=2||v.profile?.style==='sentinel'||v.awakened==='earth',scarfLong=identity.cloth;
-  const bladeOn=v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
+  const bladeOn=v.pose==='rush-entry'||v.pose==='chase-strike'||v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&['blade','rush-entry','chase-strike'].includes(v.windKind??'');
   const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow'||v.pose==='air-volley'||v.pose==='sky-chase-strike');
   // Show carried gear behind the rig; it never changes reach.
   if(!bladeOn&&!attackTool&&(form==='aura edge'||form==='orbit staff')){

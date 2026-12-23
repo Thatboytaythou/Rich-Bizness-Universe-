@@ -36,7 +36,7 @@ assert.equal(receivePixel(wire,'guest','host','different',6),null,'wrong match i
 assert.equal(receivePixel(wire,'guest','guest',id,6),null,'guest only accepts host frames');
 for(const invalid of [{...input,build:{school:'fire',skills:1,slot:9}},{...input,build:{school:'fire',skills:1023,slot:10}},{...input,build:{school:'none',skills:0,slot:0}},{...input,build:{school:'arbitrary',skills:0}},{...input,build:{school:'earth',skills:512}},{...input,build:{school:'none',skills:1}},{...input,fighter:'untrusted'},{...input,axis:2},{...input,actions:['unknown']},{...input,actions:[{action:'quick',axis:2,crouch:false}]},{...input,actions:[{action:'quick',axis:0,crouch:'false'}]},{...input,actions:[input.actions[0],input.actions[0]]},{...input,crouch:'true'}])
  assert.equal(receivePixel(encodePixel(id,7,invalid),'guest','host',id,6),null);
-const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',combo:0,school:'earth',skills:1023,slot:9,fp:-1,fc:0,sc:Array(11).fill(0),cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
+const actor={x:120,y:0,face:1,pose:'idle',fighter:'original',hint:'none',combo:0,rush:0,school:'earth',skills:1023,slot:9,fp:-1,fc:0,sc:Array(11).fill(0),cd:[0,0,0,0,0],wind:'',progress:0,reverse:false,contact:null};
 const frame={actors:[actor,{...actor,x:264,face:-1}],p1:100,p2:93,a1:14,a2:0,remaining:83,phase:'live',fx:[]};
 assert.equal(receivePixel(encodePixel(id,8,{type:'frame',frame}),'host','guest',id,7).frame.p2,93);
 const sweep={...frame,actors:[{...actor,pose:'phantom-sweep'},{...actor,pose:'knockdown'}]};
@@ -97,3 +97,17 @@ for(const [pose,hint] of [['rift-elbow','elbow'],['air-volley','end-air'],['air-
 }
 assert.equal(receivePixel(new TextEncoder().encode(JSON.stringify({v:11,match:id,seq:7,...input})),'guest','host',id,6),null);
 console.log('SAMURAI_CHAIN_WIRE_PASS new animations and confirmed branches; prior protocol rejected');
+
+for(const [pose,hint] of [['chase-strike','chase-strike'],['rush-entry','rush-low'],['rush-low','rush-finish'],['rush-finish','none']]){
+ const verified=receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,pose,wind:pose,hint,rush:3},actor]}}),'host','guest',id,8);
+ assert.equal(verified.frame.actors[0].rush,3);assert.equal(verified.frame.actors[0].pose,pose);
+}
+assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:{...frame,actors:[{...actor,rush:4},actor]}}),'host','guest',id,8),null);
+assert.equal(receivePixel(new TextEncoder().encode(JSON.stringify({v:12,match:id,seq:7,...input})),'guest','host',id,6),null);
+console.log('SAMURAI_MOBILITY_WIRE_PASS both-seat rush charge, chase and all three rush poses; invalid charges rejected');
+
+const crowded={...busyFrame,actors:busyFrame.actors.map(a=>({...a,rush:3,hint:'crosswind-chase'}))};const crowdedWire=encodePixel(id,9999999,{type:'frame',frame:crowded});
+assert.ok(crowdedWire.length<=1200);
+const crowdedRead=receivePixel(crowdedWire,'host','guest',id,8).frame;
+assert.equal(crowdedRead.actors[0].rush,3);assert.equal(crowdedRead.actors[1].hint,'crosswind-chase');assert.equal(crowdedRead.p1,crowded.p1);
+console.log('SAMURAI_MOBILITY_SIZE_PASS full combat state fits even with crowded FX',crowdedWire.length);

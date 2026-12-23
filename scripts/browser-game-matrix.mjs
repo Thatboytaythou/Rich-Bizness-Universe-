@@ -1244,5 +1244,6 @@ try{
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'technique',slots:[6,5],secondSlots:[1,0],direct:true,rail:true,phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['fire','water'],action:'chain',phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['fire','water'],action:'power-chain',slots:[0,1],phoneWidth:320});
+ await testPixelMatch(browser,origin,{schools:['fire','water'],action:'mobility',phoneWidth:320});
  await testPixelMatch(browser,origin,{schools:['fire','earth'],action:'fusion',catalysts:['dark','water'],finishers:['sky','ground'],rail:true,phoneWidth:320});
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

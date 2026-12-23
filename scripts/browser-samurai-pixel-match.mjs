@@ -57,6 +57,8 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     await page.locator('#pixelFighter').selectOption('element:'+school);
     assert.equal(await page.locator('#pixelSchool').inputValue(),school);
     await page.locator('#pixelSkillCount').click();
+    if(school==='fire'){assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/,'Default prepared school survives fighter selection');await page.locator('#pixelClearSkills').click();}
+    else assert.match(await page.locator('#pixelSkillCount').textContent(),/0\/10/,'New school starts empty');
     await page.locator('[data-pixel-node="0"]').click();
     assert.match(await page.locator('#pixelSkillCount').textContent(),/1\/10/);
     await page.locator('#pixelAllSkills').click();
@@ -138,12 +140,12 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   if(elementTest){
    const hp=async(page,side)=>Number(await page.locator('#p'+side+'Life').evaluate(e=>e.parentElement.getAttribute('aria-valuenow')));
    const aura=async(page,side)=>Number(await page.locator('#aura'+side).evaluate(e=>parseFloat(e.style.width)));
-   const both=async(fn,arg)=>{for(const p of [host,guest])await p.waitForFunction(fn,arg,{timeout:3500});};
+   const both=async(fn,arg)=>{await Promise.all([host,guest].map(p=>p.waitForFunction(fn,arg,{timeout:3500})));};
    const close=async(page,side)=>{await host.waitForFunction(()=>{const d=document.querySelector('#fightCanvas').dataset;return Number(d.p1Y)===0&&Number(d.p2Y)===0;},undefined,{timeout:4500});const pos=await host.locator('#fightCanvas').evaluate(e=>[Number(e.dataset.p1X),Number(e.dataset.p2X)]);if(Math.abs(pos[0]-pos[1])<=22)return;const key=pos[side-1]<pos[side===1?1:0]?'d':'a';await page.keyboard.down(key);await host.waitForFunction(()=>Math.abs(Number(document.querySelector('#fightCanvas').dataset.p2X)-Number(document.querySelector('#fightCanvas').dataset.p1X))<=22,undefined,{timeout:4000});await page.keyboard.up(key);};
    const touch=await ctxA.newCDPSession(host);
    async function press(page,kind){
     if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-strike':'u','low-kick':'o',throw:'t',guard:'l'}[kind]);
+    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-strike':'u','low-kick':'o',dash:'Shift',throw:'t',guard:'l'}[kind]);
    }
    const railTap=(page,id)=>page===host?page.locator(id).tap():page.locator(id).click();
    async function railArt(page,slot){
@@ -182,6 +184,31 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     await close(page,side);
     const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='mobility'){
+     const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('MOBILITY_WAIT_FAILURE',side,kind,label,'actual',await page.locator('[data-action='+kind+'] span').textContent(),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
+     const dashToward=async()=>{
+      const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);const forward=pos[side-1]<pos[other-1],key=forward?'d':'a';
+      if(page===host){
+       const a=await page.locator('#stick').boundingBox(),b=await page.locator('[data-action=dash]').boundingBox();
+       const thumb={x:a.x+a.width*(forward?.88:.12),y:a.y+a.height*.5,id:1},button={x:b.x+b.width*.5,y:b.y+b.height*.5,id:2};
+       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
+       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,button]});
+       await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }else{await page.keyboard.down(key);await page.keyboard.press('Shift');await page.keyboard.up(key);}
+     };
+     await press(page,'low-strike');if(page===host)await page.locator('[data-action=low-strike]').evaluate(el=>el.click());await waitLabel('quick','Rift Elbow');await press(page,'heavy');await waitLabel('quick','Air Strike');await press(page,'quick');
+     await waitLabel('low-kick','Crosswind');await press(page,'low-kick');await waitLabel('dash','Crosswind Chase');
+     await dashToward();await waitLabel('quick','Chase Strike');await press(page,'quick');
+     try{await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='chase-strike'&&h===beforeHp-46;},{side,other,beforeHp});}catch(e){console.log('CHASE_HIT_FAILURE',side,beforeHp,await hp(host,other),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})));throw e;}
+     assert.equal(await page.locator('#combo').textContent(),'5');
+     assert.match(await page.locator('#playerRushMeter').textContent(),/RUSH (CHARGED|READY)/);
+     await host.waitForTimeout(1250);await close(page,side);await waitLabel('dash','Phantom Rush');const prior=await hp(host,other);
+     await dashToward();await waitLabel('low-strike','Phantom Low');await press(page,'low-strike');await waitLabel('heavy','Phantom Kick');await press(page,'heavy');
+     await both(({side,other,prior})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rush-finish'&&d['p'+other+'Pose']==='knockdown'&&h===prior-38;},{side,other,prior});
+     assert.equal(await page.locator('#playerRushMeter').textContent(),'RUSH 0/3');
+     assert.equal(await page.locator('#combo').textContent(),'3');
+     console.log('MATCH_MOBILITY_PARITY_PASS',school,'seat',side,'46-damage chase and 38-damage charged rush, synchronized poses and charge');continue;
+    }
     if(action==='power-chain'){
      const waitLabel=(kind,label)=>page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});
      await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');await waitLabel('heavy','Launch');
