@@ -46,14 +46,15 @@ export async function testSamuraiComboFlow(ctx,origin){
    const advance=(await x(1))-start;
    assert.ok(advance>=5&&advance<=9.2,'The follow-up travels a short, bounded distance: '+advance);
    assert.equal(await hp(),'84');
-   assert.equal(await read.textContent(),power?'Low Kick · High Kick · Power':'Low Kick · High Kick');
+   assert.equal(await read.textContent(),'High Strike · Rift Elbow / High Kick · launch / Low Kick · Moon Breaker'+(power?' / Power · Arcane Link':''));
+   assert.equal(await p.locator('[data-action=quick] span').textContent(),'Rift Elbow');
   }
   await prep('stand');await link(false);await tap('low-kick');await until('Moon Breaker · knockdown');
   assert.equal(await hp(),'69');assert.equal(await board.getAttribute('data-p2-pose'),'knockdown');
   await prep('stand');await link(false);await tap('heavy');await until('Launch · follow with High Strike');
   assert.match(await read.textContent(),/air follow-up/);
   await tap('quick');await until('Air strike · High Kick: Skyfall / Low Kick: Crosswind');
-  assert.match(await read.textContent(),/slam/);
+  assert.equal(await read.textContent(),'High Strike · Rift Volley / High Kick · Skyfall / Low Kick · Crosswind');
   await tap('heavy');await until('Skyfall · 5 hits');assert.equal(await hp(),'50');
   await step(160);assert.equal(Number(await board.getAttribute('data-p2-y')),0);
   await prep('stand',true);await link(true);await tap('special');await until('Arcane Link · Cinder Rush');
