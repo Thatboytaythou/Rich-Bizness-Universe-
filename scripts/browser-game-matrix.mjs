@@ -1,5 +1,6 @@
 import {testSamuraiPowerChains} from "./browser-samurai-power-chains.mjs";
 import {testSamuraiChainExpansion} from "./browser-samurai-chain-expansion.mjs";
+import {testSamuraiAccountLoadouts} from "./browser-samurai-account-loadouts.mjs";
 import {testSamuraiProgression} from "./browser-samurai-progression.mjs";
 import {testSamuraiQuickArts} from "./browser-samurai-quick-arts.mjs";
 import {testSamuraiForge} from "./browser-samurai-forge.mjs";
@@ -1224,6 +1225,7 @@ try{
  await testChessRoom(browser,origin);
  await testRunnerRoom(browser,origin);
  await testRushRooms(browser,origin);
+ await testSamuraiAccountLoadouts(browser,origin);
  await testPixelMatch(browser,origin);
  for(const style of ['flash','comet','flash-guest','comet-guest'])await testPixelMatch(browser,origin,style);
  for(const action of ['special','technique','ultimate','awaken'])for(const schools of [['earth','water'],['air','fire'],['light','dark'],['necromancer','summoner']]){await testPixelMatch(browser,origin,{schools,action,phoneWidth:schools[0]==='necromancer'?320:390});await testPixelMatch(browser,origin,{schools:[...schools].reverse(),action,phoneWidth:390});}

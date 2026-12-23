@@ -69,6 +69,12 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_chess_fixture'
           node scripts/test-rich-chess-online-db.mjs
+      - name: Verify Samurai account loadout privacy and exact skill validation in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_samurai_fixture'
+          node --experimental-strip-types scripts/test-samurai-account-loadouts-db.mjs
   integrated-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
