@@ -91,3 +91,9 @@ const customFrame={...busyFrame,actors:busyFrame.actors.map((a,i)=>({...a,fighte
 const forgePacket=encodePixel(id,9999999,{type:'frame',frame:customFrame});
 assert.ok(forgePacket.length<=1200);assert.ok(receivePixel(forgePacket,'host','guest',id,8));
 console.log('SAMURAI_FORGE_WIRE_PASS',ids.size,'unique exact appearances, no local identity leakage, both seats and packet size',forgePacket.length);
+for(const [pose,hint] of [['rift-elbow','elbow'],['air-volley','end-air'],['air-volley','end-crash']]){
+ const f={...frame,actors:[{...actor,pose,wind:pose,hint},actor]};
+ assert.equal(receivePixel(encodePixel(id,9,{type:'frame',frame:f}),'host','guest',id,8).frame.actors[0].hint,hint);
+}
+assert.equal(receivePixel(new TextEncoder().encode(JSON.stringify({v:11,match:id,seq:7,...input})),'guest','host',id,6),null);
+console.log('SAMURAI_CHAIN_WIRE_PASS new animations and confirmed branches; prior protocol rejected');

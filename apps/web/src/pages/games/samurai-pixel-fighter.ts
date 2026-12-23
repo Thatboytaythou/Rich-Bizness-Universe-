@@ -7,7 +7,7 @@ import {fighterArt} from './samurai-fighter-art.ts';
 type Point=readonly [x:number,y:number];
 type Rig=readonly [hip:Point,chest:Point,kneeA:Point,footA:Point,kneeB:Point,footB:Point,
  elbowA:Point,handA:Point,elbowB:Point,handB:Point];
-type Mark=['dragon-upper'|'cyclone-heel'|'fade-palm'|'fusion-cast'|'fusion-sky'|'fusion-ground'|'sky-chase-strike'|'phantom-sweep'|'flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'special',Rig,Rig,Rig,number];
+type Mark=['dragon-upper'|'cyclone-heel'|'fade-palm'|'fusion-cast'|'fusion-sky'|'fusion-ground'|'sky-chase-strike'|'phantom-sweep'|'flash-return'|'orbit-slam'|'comet-rise'|'comet-crash'|'rift-throw'|'mirror-palm'|'anchor-palm'|'twin-palm'|'comet-heel'|'spring-kick'|'vault-cut'|'flash-cut'|'iron-break'|'guard-launch'|'falling-fang'|'moon-breaker'|'crosswind'|'skyfall'|'blade'|'quick'|'low-strike'|'heavy'|'low-kick'|'launcher'|'air-follow'|'air-volley'|'rift-elbow'|'special',Rig,Rig,Rig,number];
 const idle:Rig=[[0,-15],[1,-28],[-7,-7],[-9,0],[6,-8],[10,0],[-7,-23],[-3,-19],[8,-23],[11,-27]];
 const crouch:Rig=[[-4,-10],[-1,-19],[-8,-5],[-10,0],[8,-5],[12,0],[-8,-15],[-3,-11],[7,-16],[12,-17]];
 const guard:Rig=[[-3,-14],[-2,-27],[-7,-6],[-10,0],[5,-8],[9,0],[4,-22],[9,-30],[7,-21],[13,-29]];
@@ -104,6 +104,10 @@ const clips:readonly Mark[]=[
  [[3,-16],[-2,-30],[-5,-8],[-9,-4],[11,-25],[17,-42],[-9,-24],[-17,-26],[5,-28],[12,-29]],285],
  ['air-follow',air,[[0,-13],[-3,-26],[-7,-8],[-10,-4],[7,-10],[11,-6],[-8,-21],[-13,-22],[5,-20],[8,-23]],
  [[4,-14],[10,-28],[-7,-9],[-12,-5],[9,-11],[12,-6],[16,-26],[30,-27],[8,-19],[13,-18]],195],
+ ['rift-elbow',idle,[[-7,-15],[-8,-28],[-12,-8],[-16,0],[5,-8],[9,0],[-15,-22],[-8,-24],[2,-22],[8,-24]],
+ [[6,-14],[11,-26],[-7,-8],[-11,0],[12,-8],[17,0],[20,-23],[13,-26],[9,-18],[6,-24]],230],
+ ['air-volley',air,[[-3,-13],[-7,-26],[-12,-10],[-16,-4],[7,-15],[12,-8],[-11,-23],[-21,-24],[4,-22],[12,-20]],
+ [[5,-16],[8,-29],[-9,-9],[-17,-5],[11,-14],[19,-10],[11,-23],[19,-22],[20,-29],[32,-29]],215],
  ['special',idle,[[-6,-16],[-6,-27],[-10,-8],[-13,0],[5,-7],[10,0],[-12,-21],[-18,-24],[5,-19],[-4,-24]],
  [[4,-17],[11,-28],[-4,-9],[-11,0],[10,-8],[14,0],[17,-25],[29,-24],[15,-21],[27,-19]],410],
 ];
@@ -195,7 +199,7 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   const form=v.profile?.form??(index===0?'aura edge':'pulse gloves');
   const armor=identity.width>=2||v.profile?.style==='sentinel'||v.awakened==='earth',scarfLong=identity.cloth;
   const bladeOn=v.pose==='vault-dive'||v.pose==='vault-cut'||v.pose==='blade'||v.pose==='blade-bind'||v.pose==='wind'&&v.windKind==='blade';
-  const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow'||v.pose==='sky-chase-strike');
+  const attackTool=clip&&v.pose!=='wind'&&age<128&&(v.pose==='quick'||v.pose==='low-strike'||v.pose==='air-follow'||v.pose==='air-volley'||v.pose==='sky-chase-strike');
   // Show carried gear behind the rig; it never changes reach.
   if(!bladeOn&&!attackTool&&(form==='aura edge'||form==='orbit staff')){
    const hip=x(0),chest=x(1),ay=y(0),by=y(1),long=form==='orbit staff';

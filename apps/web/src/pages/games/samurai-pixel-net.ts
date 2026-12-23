@@ -9,10 +9,10 @@ export const isPixelFighter=(v:unknown):v is PixelFighterId=>typeof v==='string'
 export type Seat='host'|'guest';
 export const PIXEL_ACTIONS=['quick','heavy','low-strike','low-kick','guard','special','jump','dash','flight','technique','ultimate','awaken','throw',...SKILL_CAST_ACTIONS,'skill-next','skill-prev',...FUSION_ACTIONS] as const;
 export type PixelAction=typeof PIXEL_ACTIONS[number];
-export const PIXEL_POSES=new Set(['idle','walk','jump','crouch','guard','guard-low','dash','flight','wind','quick','heavy','low-strike','low-kick','special','fusion-cast','fusion-sky','fusion-ground','dragon-upper','cyclone-heel','fade-palm','twin-palm','comet-heel','spring-kick','hit','knockdown','phantom-sweep','launcher','air-follow','sky-chase-strike','skyfall','crosswind','flash-cut','flash-return','iron-break','orbit-slam','comet-rise','comet-crash','rift-throw','rift-lift','rift-sweep','moon-breaker']);
+export const PIXEL_POSES=new Set(['idle','walk','jump','crouch','guard','guard-low','dash','flight','wind','quick','heavy','low-strike','low-kick','special','fusion-cast','fusion-sky','fusion-ground','dragon-upper','cyclone-heel','fade-palm','twin-palm','comet-heel','spring-kick','hit','knockdown','phantom-sweep','launcher','air-follow','air-volley','rift-elbow','sky-chase-strike','skyfall','crosswind','flash-cut','flash-return','iron-break','orbit-slam','comet-rise','comet-crash','rift-throw','rift-lift','rift-sweep','moon-breaker']);
 const contactKinds=['guard','guard-low','air','low','high'] as const;
 export type PixelContact={stamp:number;kind:typeof contactKinds[number];power:number};
-export const PIXEL_HINTS=['none','fusion','escape','chase','sweep','slip','return','orbit','rise','crash','launch','air','low','iron','rift','palm','heel','spring'] as const;
+export const PIXEL_HINTS=['none','fusion','escape','chase','sweep','slip','return','orbit','rise','crash','launch','air','low','iron','rift','palm','heel','spring','elbow','end-air','end-crash'] as const;
 export type PixelHint=typeof PIXEL_HINTS[number];
 export const PIXEL_SCHOOLS=['none','earth','water','air','fire','light','dark','necromancer','summoner'] as const;
 export type PixelSchool=typeof PIXEL_SCHOOLS[number];
@@ -27,7 +27,7 @@ export type PixelFx={stamp:number;kind:Exclude<PixelSchool,'none'>;x:number;y:nu
 export type NetFighter={x:number;y:number;face:1|-1;pose:string;fighter:PixelFighterId;hint:PixelHint;combo:number;school:PixelSchool;skills:number;slot:number;fp:number;fc:number;sc:number[];cd:[number,number,number,number,number];wind:string;progress:number;contact:PixelContact|null;reverse:boolean};
 export type NetFrame={actors:[NetFighter,NetFighter];p1:number;p2:number;a1:number;a2:number;remaining:number;phase:'ready'|'live'|'done';fx:PixelFx[]};
 export type PixelInput={action:PixelAction;axis:number;crouch:boolean};
-type Packet={v:11;match:string;seq:number}&({type:'input';axis:number;crouch:boolean;actions:PixelInput[];fighter:PixelFighterId;build:PixelBuild}|{type:'frame';frame:NetFrame});
+type Packet={v:12;match:string;seq:number}&({type:'input';axis:number;crouch:boolean;actions:PixelInput[];fighter:PixelFighterId;build:PixelBuild}|{type:'frame';frame:NetFrame});
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 function inside(value:unknown,min:number,max:number):value is number{return typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max}
 function isFighter(value:unknown):value is NetFighter{
@@ -48,16 +48,16 @@ export function receivePixel(bytes:Uint8Array,sender:unknown,seat:Seat,match:str
  if(bytes.length===0||bytes.length>1200||sender!==(seat==='host'?'guest':'host'))return null;
  try{
   const p=JSON.parse(decoder.decode(bytes));
-  if(!p||p.v!==11||p.match!==match||!Number.isSafeInteger(p.seq)||p.seq<=last||p.seq>1e7)return null;
+  if(!p||p.v!==12||p.match!==match||!Number.isSafeInteger(p.seq)||p.seq<=last||p.seq>1e7)return null;
   if(seat==='host'){
    if(p.type!=='input'||!isPixelFighter(p.fighter)||!p.build||!validSkillSlot(p.build.school,p.build.skills,p.build.slot)||!inside(p.axis,-1,1)||typeof p.crouch!=='boolean'||!Array.isArray(p.actions)||p.actions.length>2||new Set(p.actions.map((x:PixelInput)=>x?.action)).size!==p.actions.length||!p.actions.every((x:PixelInput)=>x&&PIXEL_ACTIONS.includes(x.action)&&inside(x.axis,-1,1)&&typeof x.crouch==='boolean'))return null;
-   return {v:11,match,seq:p.seq,type:'input',fighter:p.fighter,build:{school:p.build.school,skills:p.build.skills,slot:p.build.slot},axis:p.axis,crouch:p.crouch,actions:p.actions.map((x:PixelInput)=>({action:x.action,axis:x.axis,crouch:x.crouch}))};
+   return {v:12,match,seq:p.seq,type:'input',fighter:p.fighter,build:{school:p.build.school,skills:p.build.skills,slot:p.build.slot},axis:p.axis,crouch:p.crouch,actions:p.actions.map((x:PixelInput)=>({action:x.action,axis:x.axis,crouch:x.crouch}))};
   }
   if(p.type!=='frame'||!isFrame(p.frame))return null;
   const f:NetFrame=p.frame;
-  return {v:11,match,seq:p.seq,type:'frame',frame:{actors:f.actors.map(a=>({x:a.x,y:a.y,face:a.face,pose:a.pose,fighter:a.fighter,hint:a.hint,combo:a.combo,school:a.school,skills:a.skills,slot:a.slot,fp:a.fp,fc:a.fc,sc:a.sc,cd:a.cd,wind:a.wind,progress:a.progress,reverse:a.reverse,contact:a.contact?{stamp:a.contact.stamp,kind:a.contact.kind,power:a.contact.power}:null})) as NetFrame['actors'],p1:f.p1,p2:f.p2,a1:f.a1,a2:f.a2,remaining:f.remaining,phase:f.phase,fx:f.fx.map(a=>({stamp:a.stamp,kind:a.kind,x:a.x,y:a.y,face:a.face,impact:a.impact,ultimate:a.ultimate}))}};
+  return {v:12,match,seq:p.seq,type:'frame',frame:{actors:f.actors.map(a=>({x:a.x,y:a.y,face:a.face,pose:a.pose,fighter:a.fighter,hint:a.hint,combo:a.combo,school:a.school,skills:a.skills,slot:a.slot,fp:a.fp,fc:a.fc,sc:a.sc,cd:a.cd,wind:a.wind,progress:a.progress,reverse:a.reverse,contact:a.contact?{stamp:a.contact.stamp,kind:a.contact.kind,power:a.contact.power}:null})) as NetFrame['actors'],p1:f.p1,p2:f.p2,a1:f.a1,a2:f.a2,remaining:f.remaining,phase:f.phase,fx:f.fx.map(a=>({stamp:a.stamp,kind:a.kind,x:a.x,y:a.y,face:a.face,impact:a.impact,ultimate:a.ultimate}))}};
  }catch{return null}
 }
 export function encodePixel(match:string,seq:number,value:{type:'input';axis:number;crouch:boolean;actions:PixelInput[];fighter:PixelFighterId;build:PixelBuild}|{type:'frame';frame:NetFrame}){
- return encoder.encode(JSON.stringify({v:11,match,seq,...value}));
+ return encoder.encode(JSON.stringify({v:12,match,seq,...value}));
 }

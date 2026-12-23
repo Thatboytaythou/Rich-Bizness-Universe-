@@ -143,7 +143,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const touch=await ctxA.newCDPSession(host);
    async function press(page,kind){
     if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-kick':'o',throw:'t',guard:'l'}[kind]);
+    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-strike':'u','low-kick':'o',throw:'t',guard:'l'}[kind]);
    }
    const railTap=(page,id)=>page===host?page.locator(id).tap():page.locator(id).click();
    async function railArt(page,slot){
@@ -182,6 +182,19 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     await close(page,side);
     const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='chain'){
+     const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('CHAIN_WAIT_FAILURE',side,kind,label,await page.locator('[data-action='+kind+'] span').textContent(),await page.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
+     await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');await waitLabel('heavy','Launch');
+     await press(page,'heavy');await waitLabel('quick','Air Strike');await press(page,'quick');await waitLabel('quick','Rift Volley');
+     await press(page,'quick');await waitLabel('quick','High strike');
+     const end=i===0?'skyfall':'crosswind';await press(page,i===0?'heavy':'low-kick');
+     await both(({side,other,beforeHp,end})=>{
+      const d=document.querySelector('#fightCanvas').dataset,hp=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));
+      return d['p'+side+'Pose']===end&&hp===beforeHp-(end==='skyfall'?57:52);
+     },{side,other,beforeHp,end});
+     assert.equal(await page.locator('#combo').textContent(),'6');
+     console.log('MATCH_CHAIN_EXPANSION_PASS',school,'seat',side,end,'six actual hits on both screens');continue;
+    }
     if(action==='directional'){
      const art=elementTest.arts[i],kind=art==='dragon-upper'?'quick':art==='cyclone-heel'?'heavy':'low-strike',amount=art==='dragon-upper'?10:art==='cyclone-heel'?16:9;
      if(page===host){
