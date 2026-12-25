@@ -54,8 +54,10 @@ export async function testSamuraiWallRebound(ctx,origin){
    const b=document.querySelector('#fightCanvas').dataset;
    return {x:+b.p1X,y:+b.p1Y,ry:+b.p2Y,left:+b.leftGate,pose:b.p1Pose,wind:b.p2Wind,
     cue:document.querySelector('#fightCue').textContent,aura:parseFloat(document.querySelector('#aura1').style.width),
-    hp:Number(document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow'))+100*Number(document.querySelector('#p1Reserve').dataset.stocks)};
+    hp:Number(document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow'))+100*Number(document.querySelector('#p1Reserve').dataset.stocks),
+    rivalHp:Number(document.querySelector('#p2Life').parentElement.getAttribute('aria-valuenow'))+100*Number(document.querySelector('#p2Reserve').dataset.stocks),read:document.querySelector('#roundRead').textContent};
   });
+  async function baitRivalBounce(){
   await p.keyboard.down('a');await step(590);await p.keyboard.up('a');
   let rivalBounce=null;
   for(let i=0;i<600;i++){
@@ -68,12 +70,38 @@ export async function testSamuraiWallRebound(ctx,origin){
    await step(16);
   }
   assert.ok(rivalBounce&&rivalBounce.left===1&&rivalBounce.y>0&&rivalBounce.hp<300,'CPU can rebound the player using actual contact');
+  assert.ok(rivalBounce.aura>=24,'Earn the Aura through ordinary combat');
+  return rivalBounce;
+  }
+  // Early Guard enters Sky Reversal, the enhanced paid escape. Assert not
+  // just the label but same HP, exactly one cost, and actual followup hits.
+  const rivalBounce=await baitRivalBounce();
   await action('guard').tap({force:true});await step(16);
   const escaped=await own();
-  assert.equal(escaped.cue,'Aura Break · 24 Aura spent');
+  assert.equal(escaped.cue,'Sky Reversal · High Strike → High Kick');
+  assert.equal(escaped.read,'Sky Reversal · 24 Aura spent');
   assert.equal(escaped.aura,rivalBounce.aura-24);
   assert.equal(escaped.hp,rivalBounce.hp,'Guard escape spends Aura, not health');
-  console.log('HAVOC_WALL_ESCAPE_PASS',JSON.stringify({before:rivalBounce,after:escaped}));
+  assert.equal(escaped.rivalHp,rivalBounce.rivalHp,'Counter opening alone does not award damage');
+  await step(96);await action('quick').tap({force:true});
+  let reversalFollow=await read();
+  for(let i=0;i<15&&reversalFollow.hp>=escaped.rivalHp;i++){await step(16);reversalFollow=await read();}
+  assert.ok(reversalFollow.hp<escaped.rivalHp&&reversalFollow.pose==='air-follow','Reversal must connect into a real airborne High Strike '+JSON.stringify(reversalFollow));
+  await action('heavy').tap({force:true});let reversalFinish=await read();
+  for(let i=0;i<22&&reversalFinish.hp>=reversalFollow.hp;i++){await step(16);reversalFinish=await read();}
+  assert.ok(reversalFinish.hp<reversalFollow.hp,'Reversal High Kick must confirm real finisher damage '+JSON.stringify(reversalFinish));
+  assert.match(reversalFinish.cue,/Skyfall/);
+  console.log('HAVOC_SKY_REVERSAL_PASS',JSON.stringify({before:rivalBounce,after:escaped,follow:reversalFollow,finish:reversalFinish}));
+  // The ordinary paid escape must still work outside the 110ms reversal
+  // window, but within the original 220ms combo-break window.
+  await p.locator('#reset').evaluate(el=>el.click());await step(48);
+  await baitRivalBounce();await step(128);const lateBefore=await own();
+  await action('guard').tap({force:true});await step(16);const late=await own();
+  assert.equal(late.cue,'Aura Break · 24 Aura spent');
+  assert.equal(late.aura,lateBefore.aura-24);assert.equal(late.hp,lateBefore.hp);
+  await step(330);assert.equal((await own()).hp,late.hp,'Ordinary escape cancels rival follow-up');
+  assert.equal((await own()).y,0,'Ordinary escape returns to floor');
+  console.log('HAVOC_WALL_ESCAPE_PASS',JSON.stringify({before:lateBefore,after:late}));
 
  }finally{await p.close();}
 }

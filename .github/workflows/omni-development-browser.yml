@@ -78,7 +78,9 @@ jobs:
         run: node scripts/browser-original-assets.mjs
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # The complete combat matrix now includes 80 skills, all fusion paths,
+    # and two-seat ranked coverage; never cut those scenarios off at 40 min.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

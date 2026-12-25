@@ -2969,7 +2969,7 @@ function attemptAuraBreak(){
   p.chainFrom='launch';p.chainAt=tick+40;p.chainUntil=tick+255;r.stun=tick+320;
   keepInsideHavoc(r);
   effect(p.x,FLOOR-p.y-18,1.35,'perfect',p.face,'break',undefined,undefined,'reversal');
-  roundRead('Sky Reversal · High Strike','counter');cue('Sky Reversal · High Strike → High Kick');paint();return;
+  roundRead('Sky Reversal · 24 Aura spent','counter');cue('Sky Reversal · High Strike → High Kick');paint();return;
  }
  effect(p.x,FLOOR-p.y-18,1.4,'aura',-r.face,'break');
  roundRead('Aura Break · combo escaped','counter');cue('Aura Break · 24 Aura spent');paint();
