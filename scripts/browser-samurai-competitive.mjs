@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {validCompetitiveBody} from '../api/games/samurai-competitive.js';
+import {validCompetitiveBody} from '../api/games/samurai-competitive-v2.js';
 import {normalizeReplay,validReplayBody} from '../api/games/samurai-cloud-replays.js';
 export async function testSamuraiCompetitive(browser,origin){
  const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
@@ -10,7 +10,7 @@ export async function testSamuraiCompetitive(browser,origin){
  const ids=['98fa0222-1111-4111-8111-111111111111','98fa0333-1111-4111-8111-111111111111'],fixture='https://rb-browser-fixture.invalid';
  const sessions=ids.map(id=>{const user={id,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600;return{user,exp,token:[{alg:'HS256',typ:'JWT'},{sub:id,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.fixture'};});
  await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',false)$$;`);
- for(const sql of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225004500_samurai_cloud_replays.sql'])await db.exec(readFileSync('supabase/recovery/'+sql,'utf8'));
+ for(const sql of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225004500_samurai_cloud_replays.sql'])await db.exec(readFileSync('supabase/recovery/'+sql,'utf8'));
  await db.query("insert into rb_samurai_net.matches(id,code,host_id,guest_id,queue_kind) values($1,$2,$3,$4,'public')",[matchId,code,...ids]);
  const transport=`export async function openPixelTransport(action,code,receive,status){
   const seat=sessionStorage.getItem('rb-trial-fixture-seat');
@@ -26,10 +26,10 @@ export async function testSamuraiCompetitive(browser,origin){
    const {user,token,exp}=sessions[i];
    await context.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
-    if(u.origin===origin&&u.pathname==='/api/games/samurai-competitive'){
+    if(u.origin===origin&&u.pathname==='/api/games/samurai-competitive-v2'){
      const b=req.postDataJSON();assert.ok(validCompetitiveBody(b));assert.equal(req.headers().authorization,'Bearer '+token);
      const r=await db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[user.id]);
-      return (await tx.query('select public.rb_samurai_competitive($1,$2,$3,$4,$5,$6,$7,$8) as r',[b.action,b.matchId??null,b.seq??null,b.axis??null,b.guard??null,b.move??null,b.fighter??null,b.school??null])).rows[0].r;
+      return (await tx.query('select public.rb_samurai_competitive_v2($1,$2,$3,$4,$5,$6,$7,$8) as r',[b.action,b.matchId??null,b.seq??null,b.axis??null,b.guard??null,b.move??null,b.fighter??null,b.school??null])).rows[0].r;
      });responses.push({i,b,r});return route.fulfill({json:{ok:!r.error,...r},status:r.error?403:200});
     }
     if(u.origin===origin&&u.pathname==='/api/games/samurai-cloud-replays'){
@@ -54,7 +54,7 @@ export async function testSamuraiCompetitive(browser,origin){
   const [a,b]=await Promise.all([phone.newPage(),pc.newPage()]);
   for(const [i,page] of [a,b].entries()){
    page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(({user,token,exp,side})=>{localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'fixture',expires_at:exp,expires_in:3600}));sessionStorage.setItem('rb-trial-fixture-seat',side);},{...sessions[i],side:i===0?'host':'guest'});
-   await page.goto(origin+'/rich-samurais-son-ninja.html');await page.locator('#quickPrivate').click();await page.locator('#pixelFighter').selectOption(i===0?'element:fire':'element:water');
+   await page.goto(origin+'/rich-samurais-son-ninja.html');await page.locator('#quickPrivate').click();await page.locator('#pixelFighter').selectOption(i===0?'element:fire':'element:water');await page.locator('#pixelSchool').selectOption(i===0?'fire':'water');
   }
   await Promise.all([a.locator('#pixelFind').click(),b.locator('#pixelFind').click()]);
   await Promise.all([a,b].map(page=>page.waitForFunction(()=>document.querySelector('#pixelCode').value==='A12B34C56DEF')));
@@ -63,6 +63,9 @@ export async function testSamuraiCompetitive(browser,origin){
   await b.locator('[data-trial-open]').click();
   for(const page of [a,b])await page.waitForFunction(()=>document.querySelector('[data-trial-stage]').dataset.phase==='live'&&!document.querySelector('[data-trial-move="quick"]').disabled);
   for(const page of [a,b])assert.equal(await page.locator('#app').getAttribute('data-gameplay-active'),'true');
+  for(const page of [a,b])assert.equal(await page.locator('[data-trial-skill] option').count(),17);
+  assert.match(await a.locator('[data-trial-skill] option').nth(9).textContent(),/Inferno Chain/);
+  assert.match(await b.locator('[data-trial-skill] option').nth(9).textContent(),/Tidal Eclipse/);
   const layout=await a.locator('dialog.rs-competitive').evaluate(d=>({width:d.scrollWidth,client:d.clientWidth,height:d.scrollHeight,hClient:d.clientHeight,buttons:[...d.querySelectorAll('.rs-trial-buttons button')].map(b=>b.getBoundingClientRect().height)}));
   assert.ok(layout.width<=layout.client+1);assert.ok(layout.buttons.every(h=>h>=44));assert.ok(layout.height<=layout.hClient+2,'portrait controls fit: '+JSON.stringify(layout));
   // Genuine touch input on host using the browser's CDP touch device.
@@ -73,6 +76,52 @@ export async function testSamuraiCompetitive(browser,origin){
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await b.keyboard.up('ArrowLeft');await a.waitForTimeout(400);
   const hp=async(page,who)=>page.locator('[data-trial-stage]').evaluate((c,side)=>+(c.dataset[side+'Hp']),who);
   await b.keyboard.press('u');await a.waitForFunction(()=>+document.querySelector('[data-trial-stage]').dataset.hostHp<100);
+  // The new in-arena skill selector sends an authentic slot intent, then the server resolves individual contact.
+  await a.locator('[data-trial-skill]').selectOption('1');
+  await a.locator('[data-trial-cast-skill]').waitFor({state:'visible'});
+  await a.waitForFunction(()=>!document.querySelector('[data-trial-cast-skill]').disabled);
+  let beforeSkill=await hp(a,'guest');
+  await a.locator('[data-trial-cast-skill]').tap();
+  await a.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.guestHp<before,beforeSkill,{timeout:5000});
+  assert.ok(responses.some(x=>x.b.move==='skill-1'&&x.r.events?.some(e=>e.move==='skill-1'&&e.kind==='cast')),'server authorized chosen art');
+  // Let the server resolve the second fire pulse before measuring a heal.
+  await b.waitForTimeout(900);
+  await b.locator('[data-trial-skill]').selectOption('0');
+  await b.waitForFunction(()=>!document.querySelector('[data-trial-cast-skill]').disabled);
+  const beforeHeal=await hp(b,'guest');await b.locator('[data-trial-cast-skill]').click();
+  await b.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.guestHp>before,beforeHeal,{timeout:5000});
+  assert.ok(responses.some(x=>x.i===1&&x.b.move==='skill-0'&&x.r.events?.some(e=>e.kind==='cast'&&e.school==='water'&&e.side===1)),'server authorized chosen water skill');
+  // Earn the fusion cost with real touch-controlled strikes rather than setting test-only Aura.
+  const aura=async page=>page.locator('[data-trial-aura="0"]').evaluate(e=>e.value);
+  assert.equal(await a.locator('[data-trial-skill] option[value="fusion-water"]').textContent(),'Steam Nova · water');
+  for(let i=0;i<12&&await aura(a)<57&&await hp(a,'guest')>0;i++){
+   await a.waitForTimeout(850);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(stick.x+stick.width*.80),y:Math.round(stick.y+stick.height*.5)}]});
+   await a.waitForFunction(()=>{const d=document.querySelector('[data-trial-stage]').dataset;return +d.guestX-+d.hostX<=30;});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await a.waitForTimeout(200);
+   const before=await hp(a,'guest');await a.locator('[data-trial-move="quick"]').tap();
+   await a.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.guestHp<before,before,{timeout:4000});
+  }
+  assert.ok(await aura(a)>=57,'real attacks charged Steam Nova');
+  await a.waitForTimeout(700);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(stick.x+stick.width*.80),y:Math.round(stick.y+stick.height*.5)}]});
+  await a.waitForFunction(()=>{const d=document.querySelector('[data-trial-stage]').dataset;return +d.guestX-+d.hostX<=25;});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await a.waitForTimeout(200);
+  await a.locator('[data-trial-skill]').selectOption('fusion-water');await a.waitForFunction(()=>!document.querySelector('[data-trial-cast-skill]').disabled);
+  const fusionBefore=await hp(a,'guest');await a.locator('[data-trial-cast-skill]').tap();
+  await a.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.guestHp<before,fusionBefore,{timeout:5000});
+  assert.ok(responses.some(x=>x.b.move==='fusion-water'&&x.r.events?.some(e=>e.kind==='cast'&&e.primary==='fire'&&e.catalyst==='water')));
+  // Observe all three authoritative pulse receipts; either a confirmed combo
+  // or the rival's KO must result from the actual server simulation.
+  await a.waitForFunction(()=>document.querySelector('[data-trial-stage]').dataset.phase==='done'||document.querySelector('[data-trial-move="heavy"]').textContent==='Sky Break',null,{timeout:5000});
+  if(await hp(a,'guest')>0){
+   await a.locator('[data-trial-move="heavy"]').tap();
+   await a.waitForFunction(()=>document.querySelector('[data-trial-contact]').textContent.includes('Sky Break'),null,{timeout:4000});
+   await a.waitForTimeout(700);
+   assert.ok(responses.some(x=>x.r.events?.some(e=>e.move==='fusion-sky'&&e.kind==='cast')),'one-use confirmed Sky Break');
+  }
+  const elementHits=responses.flatMap(x=>x.r.events??[]).filter(e=>e.move==='fusion-water'&&e.kind==='hit');
+  assert.ok(elementHits.some(e=>e.school==='water')&&elementHits.some(e=>e.school==='fire'),'both schools delivered real damage');
   // Tap actual attack controls on moving mobile arena. Both players must land.
   for(let i=0;i<10&&await hp(a,'guest')>0;i++){
    await a.waitForTimeout(850);
@@ -105,6 +154,6 @@ export async function testSamuraiCompetitive(browser,origin){
   for(const {capture} of cloudCaptures){assert.ok(capture.duration>1000);assert.deepEqual(capture.canonical.frames.at(-1).hp,[receipt.host_hp,receipt.guest_hp]);}
   assert.equal((await db.query('select count(*) as n from rb_samurai_net.cloud_replays')).rows[0].n,2,'actual recorded trials persisted privately for both owners');
   assert.deepEqual(errors,[]);
-  console.log('HAVOC_COMPETITIVE_BROWSER_PASS: isolated real SQL + two signed-in portrait/desktop browsers, touch joystick, keyboard, genuine hit/KO, server result, visual replay, cloud save and distinct standings; controls fit '+JSON.stringify(layout));
- }finally{await Promise.allSettled([phone.close(),pc.close()]);await db.close();}
+  console.log('HAVOC_COMPETITIVE_BROWSER_PASS: isolated real SQL + two signed-in portrait/desktop browsers, touch joystick, keyboard, actual fire skill, water healing, earned Steam Nova dual-school contact and confirm, genuine hit/KO, server result, visual replay, cloud save and distinct standings; controls fit '+JSON.stringify(layout));
+ }catch(e){console.error('Trial last events',JSON.stringify(responses.slice(-12).map(x=>({i:x.i,move:x.b.move,tick:x.r.tick,phase:x.r.phase,ready:x.r.finisherReady,hp:x.r.fighters?.map(f=>f.hp),events:x.r.events?.slice(-4).map(v=>[v.move,v.kind,v.tick])}))));throw e;}finally{await Promise.allSettled([phone.close(),pc.close()]);await db.close();}
 }
