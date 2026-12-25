@@ -51,6 +51,7 @@ export async function testSmokeRpsTechniques(page){
  ['razor-flash','paper',1,3],['eclipse-split','paper',2,0],['phantom-guard','paper',1,1]
  ];
  assert.equal(await page.locator('.rps-choices button[data-technique]').count(),9);
+ assert.equal(await page.locator('[data-sign=rock] [data-rock-anatomy=closed-fist] [data-knuckle]').count(),4);
  for(const [move,losing,seals,expectedEnergy] of moves){
   await click('[data-mode=local]');await click('#rpsStart');
   const b=page.locator('.rps-choices button[data-technique="'+move+'"]');
@@ -61,6 +62,7 @@ export async function testSmokeRpsTechniques(page){
   assert.deepEqual(await score(),[String(seals),'0']);
   assert.match(await energy(),new RegExp('ENERGY '+expectedEnergy+'/4'));
   assert.equal(await page.locator('#rpsTechniqueFx').getAttribute('data-effect'),move);
+  if(move==='granite-fist'||move==='meteor-crush'||move==='obsidian-fort')assert.equal(await page.locator('#pSeal [data-rock-anatomy=closed-fist] [data-knuckle]').count(),4);
   assert.ok(await page.locator('#rpsTechniqueFx svg[data-technique="'+move+'"] path').count()>5);
   if(seals===2){await click('#rpsNext');assert.ok(await b.isDisabled(),'insufficient energy disables surge');}
   await click('#rpsExit');
