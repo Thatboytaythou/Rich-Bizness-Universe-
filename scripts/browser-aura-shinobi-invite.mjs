@@ -18,14 +18,14 @@ export async function testAuraShinobiInvite(browser,origin){
    if(req.headers().authorization!=='Bearer '+token)return reply({},403);
    if(fn==='rb_game_action'){errors.push('Invite must not write ranked or XP sessions');return reply({},400);}
    if(fn==='rb_game_room_action'){const a=req.postDataJSON();calls.push([uid,a.p_action]);assert.equal(a.p_game_slug,slug);
-    if(a.p_action==='create'&&uid===host){assert.equal(a.p_payload.max_players,2);room={id:rid,room_code:'AURA12',game_key:slug,host_user_id:host,max_players:2,status:'waiting'};members.add(uid);return reply({ok:true,room});}
+    if(a.p_action==='create'&&uid===host){assert.equal(a.p_payload.max_players,2);room={id:rid,room_code:'AURA12',game_key:slug,host_user_id:host,max_players:2,status:'waiting',game_state:a.p_payload.game_state};members.add(uid);return reply({ok:true,room});}
     if(a.p_action==='join'&&room&&a.p_payload.room_code==='AURA12'){members.add(uid);room.status='active';return reply({ok:true,room});}
     if(a.p_action==='leave'&&room){members.delete(uid);return reply({ok:true,room});}return reply({message:'Room unavailable'},400);
    }
    if(fn==='game_room_members'){const member=u.searchParams.get('user_id')?.slice(3);return reply(members.has(member)?{user_id:member,role:member===host?'host':'player',status:'active'}:null);}
    if(fn==='game_moves'&&method==='POST'){
     assert.ok(members.has(uid),'only room members write');const incoming=req.postDataJSON();const row=Array.isArray(incoming)?incoming[0]:incoming;assert.equal(row.room_id,rid);assert.equal(row.user_id,uid);assert.equal(row.game_key,slug);assert.ok(Number.isInteger(row.move_number)&&row.move_number<=2147483647);assert.ok(!rows.some(r=>r.user_id===uid&&r.move_number===row.move_number));
-    assert.equal(row.move_data.v,3);if(uid===guest)assert.ok(['hello','axis','command','forfeit','clash-taps'].includes(row.move_data.kind));else assert.equal(row.move_data.kind,'state');rows.push({...row,created_at:new Date().toISOString()});return reply({},201);
+    assert.equal(row.move_data.v,4);if(uid===guest)assert.ok(['hello','forfeit','clash-taps'].includes(row.move_data.kind));else assert.equal(row.move_data.kind,'state');rows.push({...row,created_at:new Date().toISOString()});return reply({},201);
    }
    if(fn==='game_moves'){let result=rows.filter(r=>r.room_id===rid);for(const key of ['user_id','move_number','created_at']){const filter=u.searchParams.get(key);if(!filter)continue;const [op,...rest]=filter.split('.'),v=rest.join('.');result=result.filter(r=>op==='eq'?r[key]===v:op==='neq'?r[key]!==v:op==='gt'?r[key]>Number(v):op==='gte'?r[key]>=v:true);}result.sort((a,b)=>(u.searchParams.get('order')?.includes('desc')?-1:1)*(a.move_number-b.move_number));return reply(result.slice(0,Number(u.searchParams.get('limit')||100)));}
    return reply([],400);
@@ -37,34 +37,24 @@ export async function testAuraShinobiInvite(browser,origin){
   await a.locator('#createRoom').click();await a.waitForFunction(()=>document.querySelector('#roomCode')?.value==='AURA12');assert.ok(await a.locator('#fight').isHidden(),'host cannot fight a nonexistent rival');
   await b.locator('#roomCode').fill('AURA12');await b.locator('#joinRoom').click();
   await Promise.all([a.locator('#fight').waitFor({state:'visible'}),b.locator('#fight').waitFor({state:'visible'})]);
-  // Record actual rendered guard transitions before sending the input. A
-  // polling response may contain both the guard and expiry frames in one batch.
-  await Promise.all([[a,'data-enemy-pose'],[b,'data-player-pose']].map(([page,attribute])=>page.evaluate(attribute=>{const node=document.querySelector('#arena');window.auraGuardSeen=false;new MutationObserver(records=>{if(node.getAttribute(attribute)==='guard'||records.some(r=>r.oldValue==='guard'))window.auraGuardSeen=true;}).observe(node,{attributes:true,attributeFilter:[attribute],attributeOldValue:true});},attribute)));
-  await b.locator('[data-action=guard]').tap();await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.auraGuardSeen,undefined,{timeout:5000})));
-  const before=await b.locator('#arena').getAttribute('data-enemy-hp').then(Number);await b.locator('[data-action=technique]').tap();
-  await b.waitForFunction(h=>Number(document.querySelector('#arena')?.dataset.enemyHp)<h,before,{timeout:6000});
-  const after=await b.locator('#arena').getAttribute('data-enemy-hp');await a.waitForFunction(h=>document.querySelector('#arena')?.dataset.playerHp===h,after,{timeout:6000});
-  // Two actual independent players approach, collide, and compete on their own screens.
-  await Promise.all([a,b].map(p=>p.evaluate(()=>document.activeElement?.blur())));
-  await Promise.all([a.keyboard.down('ArrowRight'),b.keyboard.down('ArrowLeft')]);
+  // Two independent real browser clients automatically rush into a power lock.
+  for(const p of [a,b])assert.equal(await p.locator('[data-action],[data-p2],#pHp,#eHp,#stick').count(),0);
   await Promise.all([a,b].map(p=>p.locator('#clashPanel').waitFor({state:'visible',timeout:8000})));
-  await Promise.all([a.keyboard.up('ArrowRight'),b.keyboard.up('ArrowLeft')]);
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#clashPanel')?.dataset.phase==='tapping',undefined,{timeout:5000})));
-  const preClash=await a.locator('#arena').getAttribute('data-player-hp').then(Number);
-  // Use real touchscreen events at the already-visible pad, without a fresh
-  // locator actionability wait on every rapid tap. This models an actual tapping duel.
+  const preClash=await a.locator('#arena').getAttribute('data-rival-seals').then(Number);
+  // Actual pointer taps, not fabricated score or command requests.
   const [aPad,bPad]=await Promise.all([a.locator('#clashTap').boundingBox(),b.locator('#clashTap').boundingBox()]);assert.ok(aPad&&bPad);
   const taps=async(page,box,count)=>{for(let i=0;i<count;i++){await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);await page.waitForTimeout(95);}};
   await Promise.all([taps(a,aPad,2),taps(b,bPad,10)]);
   assert.ok(Number(await b.locator('#clashPanel').getAttribute('data-own'))>=6,'guest must get immediate tap feedback: '+await b.locator('#clashPanel').getAttribute('data-own'));
   await Promise.all([a,b].map(p=>p.locator('#clashPanel').waitFor({state:'hidden',timeout:8000})));
-  const final=await a.locator('#arena').getAttribute('data-player-hp');assert.ok(Number(final)<preClash,'guest tapping win applies host-authoritative damage');
-  await b.waitForFunction(h=>document.querySelector('#arena')?.dataset.enemyHp===h,final,{timeout:5000});
+  const final=await a.locator('#arena').getAttribute('data-rival-seals');assert.equal(Number(final),preClash+1,'guest tap victory awards one host-adjudicated seal');
+  await b.waitForFunction(h=>document.querySelector('#arena')?.dataset.ownSeals===h,final,{timeout:5000});
   assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.kind==='clash-taps'&&r.move_data.total>=6));assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.clash?.taps[1]>r.move_data.state?.clash?.taps[0]));
-  console.log('AURA_SHINOBI_ONLINE_CLASH_FIXTURE_PASS: both screens collide, rapid guest taps batch, one authoritative winner and damage, no ranked writes');
+  console.log('AURA_SHINOBI_ONLINE_CLASH_FIXTURE_PASS: both screens auto-collide, rapid guest taps batch, host-adjudicated seal synced, no ranked writes');
   await b.locator('#resign').click();await a.locator('#roundScreen').waitFor({state:'visible',timeout:5000});assert.match(await a.locator('#roundTitle').textContent(),/VICTORY/);
-  assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.command==='guard'));assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.command==='technique'));assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.end));
+  assert.ok(rows.every(r=>!['axis','command'].includes(r.move_data.kind)),'no legacy movement or attack transport');assert.ok(rows.every(r=>!r.move_data.state?.actors?.some(a=>'hp' in a||'attack' in a)),'no hidden damage state');assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.end));
   assert.deepEqual(calls.slice(0,2),[[host,'create'],[guest,'join']]);assert.deepEqual(errors,[]);
-  console.log('AURA_SHINOBI_INVITE_FIXTURE_PASS: independent verified identities, no bot, invite join, synchronized guard, technique impact, forfeit; REST recovery with websocket disconnected; no ranked/XP writes');
+  console.log('AURA_SHINOBI_INVITE_FIXTURE_PASS: independent verified identities, no bot, invite join, synchronized pure tap-clash seal and forfeit; REST recovery with websocket disconnected; no ranked/XP writes');
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
