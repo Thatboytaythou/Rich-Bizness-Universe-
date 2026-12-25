@@ -1,3 +1,4 @@
+import {artFor} from './hero-evolution-arts';
 export type Element='fire'|'water'|'earth'|'air'|'light'|'dark'|'volt'|'spirit';
 export type Role='striker'|'guardian'|'mystic'|'swift';
 export type Shape='knight'|'mage'|'rogue'|'mech'|'winged'|'warden'|'dragon'|'wolf'|'golem'|'serpent'|'insect'|'leviathan';
@@ -52,7 +53,7 @@ export const CARDS=[
  {id:'ward',name:'Star Ward',cost:3,kind:'guard',value:44,desc:'A stronger barrier, then guard.'},
  {id:'nova',name:'Celestial Nova',cost:4,kind:'attack',value:48,desc:'A mighty elemental strike.'}
 ] as const;
-export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend'],deck:['arc','aegis','mend']});
+export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture']});
 const bounded=(value:unknown,max:number)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
 export function readProgress(raw:unknown):Progress{
  const empty=starterProgress();if(!raw||typeof raw!=='object'||(raw as Progress).version!==1)return empty;
@@ -60,46 +61,51 @@ export function readProgress(raw:unknown):Progress{
  if(src.xp&&typeof src.xp==='object')for(const s of ROSTER){if(Object.prototype.hasOwnProperty.call(src.xp,s.id))xp[s.id]=bounded(src.xp[s.id],100000);}
  const party=Array.isArray(src.party)?[...new Set(src.party.filter(id=>typeof id==='string'&&Object.hasOwn(xp,id)))].slice(0,3):[];
  for(const id of STARTERS)if(party.length<3&&!party.includes(id))party.push(id);
- const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,3+Math.floor(wins/2))).map(c=>c.id);
- const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,3):[];
- for(const c of cards)if(deck.length<3&&!deck.includes(c))deck.push(c);
+ const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,4+Math.floor(wins/2))).map(c=>c.id);
+ const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,5):[];
+ for(const c of cards)if(deck.length<4&&!deck.includes(c))deck.push(c);
  return {version:1,xp,party,wins,zone,cards,deck};
 }
-export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean};
+export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean};
 export function makeUnit(id:string,stage:number):Unit{
  const s=species(id)??ROSTER[0]!,growth=Math.min(3,Math.max(0,Math.floor(stage)));
  const maxHp=s.hp+growth*32;
- return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false};
+ return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false};
 }
-export type Command='strike'|'guard'|'signature'|'bind'|`card:${string}`|`swap:${number}`;
+export type Command='strike'|'guard'|'signature'|'bind'|'art:1'|'art:2'|'art:3'|`card:${string}`|`swap:${number}`;
 export type Outcome='playing'|'won'|'lost';
-export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];messages:string[];effect:string;target:'ally'|'rival'|'none'};
+export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];hand:string[];pile:string[];discard:string[];messages:string[];effect:string;target:'ally'|'rival'|'none'};
 export function createBattle(p:Progress,zone:number):Battle{
  const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
  // Every species appears across the 20 missions; bosses evolve as the world opens.
  const tier=Math.min(3,Math.floor(n/6));
- return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,.78+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],messages:['Choose your move.'],effect:'none',target:'none'};
+ return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,.78+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],messages:[]});
+const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[]});
 export function canAct(b:Battle,c:Command):boolean{
  if(b.outcome!=='playing')return false;
  const a=b.ally[b.active],r=b.rival[b.enemy];if(!a||!r||a.hp<=0||r.hp<=0)return false;
  if(c==='strike'||c==='guard')return true;
  if(c==='signature')return b.focus>=3;
+ if(c.startsWith('art:')){const tier=Number(c.slice(4));return tier>=1&&tier<=3&&Number.isInteger(tier)&&a.stage>=tier&&b.focus>=3+tier&&(tier!==3||!a.megaUsed);}
  if(c==='bind')return b.focus>=2&&r.hp<=r.maxHp*.35&&!b.captured.includes(r.id);
  if(c.startsWith('swap:')){const i=Number(c.slice(5));return Number.isInteger(i)&&i>=0&&i<b.ally.length&&i!==b.active&&b.ally[i]!.hp>0;}
- const card=CARDS.find(x=>'card:'+x.id===c);return !!card&&b.deck.includes(card.id)&&b.focus>=card.cost;
+ const card=CARDS.find(x=>'card:'+x.id===c);return !!card&&b.hand.includes(card.id)&&b.focus>=card.cost;
 }
 function hit(attacker:Unit,defender:Unit,power:number,pierce:boolean){
  const mult=advantage(species(attacker.id)!.element,species(defender.id)!.element);
  let damage=Math.max(5,Math.round((power+attacker.attack*.65-defender.defense*.42)*mult));
- if(defender.guard)damage=Math.max(2,Math.ceil(damage*.45));
+ if(defender.mark>0){damage=Math.round(damage*1.2);defender.mark--;}if(defender.evade>0){damage=Math.max(2,Math.ceil(damage*.45));defender.evade=0;}if(defender.guard)damage=Math.max(2,Math.ceil(damage*.45));
  if(!pierce){const absorbed=Math.min(defender.shield,damage);defender.shield-=absorbed;damage-=absorbed;}
  defender.hp=clamp(defender.hp-damage,0,defender.maxHp);return damage;
 }
 function chooseRival(b:Battle):Command{
  const a=b.rival[b.enemy]!,p=b.ally[b.active]!,s=species(a.id)!;
+ // Higher evolutions use the same costs and tier gates as the player.
+ if(a.stage>=3&&!a.megaUsed&&b.enemyFocus>=6&&b.turn%5===0)return 'art:3';
+ if(a.stage>=2&&b.enemyFocus>=5&&b.turn%4===0)return 'art:2';
+ if(a.stage>=1&&b.enemyFocus>=4&&b.turn%4===0)return 'art:1';
  if(a.hp<a.maxHp*.42&&s.technique==='renew'&&b.enemyFocus>=3)return 'signature';
  if(a.hp<a.maxHp*.31&&b.turn%3===0)return 'guard';
  if(b.enemyFocus>=3&&(b.turn%3===0||p.hp<p.maxHp*.32||s.technique==='barrier'&&a.shield===0))return 'signature';
@@ -113,40 +119,61 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
  if(cmd==='guard'){a.guard=true;b[focus]=Math.min(6,b[focus]+2);b.messages.push(s.name+' guards and restores focus.');return;}
  if(cmd.startsWith('swap:')&&!enemy){const next=Number(cmd.slice(5));b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');return;}
  if(cmd==='bind'&&!enemy){b.focus-=2;d.hp=0;b.captured.push(d.id);b.messages.push(n+' joined your pact!');b.effect='bind';b.target='rival';return;}
- let power=15,pierce=false,heal=0,kind='strike',cost=0,drain=false,stagger=false;
+ let power=15,pierce=false,heal=0,kind='strike',cost=0,drain=false,stagger=false,burn=false,mark=false;
  if(cmd==='signature'){
   power=31+a.stage*3;kind=s.technique;cost=3;
-  if(kind==='barrier'){a.shield=Math.min(80,a.shield+24+a.stage*8);power=17;}
+  if(kind==='barrier'){a.shield=Math.min(100,a.shield+24+a.stage*8);power=17;}
   if(kind==='renew'){heal=24+a.stage*8;power=16;}
   if(kind==='pierce')pierce=true;if(kind==='drain')drain=true;if(kind==='stagger')stagger=true;
   b.messages.push(s.name+' casts '+s.signature+'!');
+ }else if(cmd.startsWith('art:')){
+  const tier=Number(cmd.slice(4)) as 1|2|3;if(a.stage<tier||b[focus]<3+tier||tier===3&&a.megaUsed)return;
+  const art=artFor(s,tier);power=art.power;cost=art.cost;pierce=art.pierce;kind=s.element;
+  if(tier===3)a.megaUsed=true;
+  for(const effect of art.effects){
+   if(effect==='burn')burn=true;if(effect==='mark')mark=true;if(effect==='drain')drain=true;if(effect==='stagger')stagger=true;
+   if(effect==='heal')heal=20+tier*9;if(effect==='shield')a.shield=Math.min(100,a.shield+18+tier*9);
+   if(effect==='evade')a.evade=1;if(effect==='cleanse'){a.burn=0;a.mark=0;a.stagger=false;}
+   if(effect==='echo')a.echo=Math.max(a.echo,tier===3?3:2);
+  }
+  b.messages.push(s.name+' unleashes '+art.name+'!');
  }else if(cmd.startsWith('card:')){
   const card=CARDS.find(x=>'card:'+x.id===cmd);if(!card)return;
   kind=card.kind;cost=card.cost;power=card.value;
-  if(kind==='guard'){a.shield=Math.min(80,a.shield+power);a.guard=true;power=0;}
+  if(kind==='guard'){a.shield=Math.min(100,a.shield+power);a.guard=true;power=0;}
   if(kind==='heal'){heal=power;power=0;}
   if(kind==='pierce')pierce=true;if(kind==='drain')drain=true;
   b.messages.push(s.name+' plays '+card.name+'.');
+  if(!enemy){b.hand=b.hand.filter(id=>id!==card.id);b.discard.push(card.id);if(!b.pile.length){b.pile=[...b.discard];b.discard=[];}const drawn=b.pile.shift();if(drawn)b.hand.push(drawn);}
  }else b[focus]=Math.min(6,b[focus]+1);
  b[focus]=Math.max(0,b[focus]-cost);
  if(heal){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+heal);b.messages.push('Restored '+(a.hp-old)+' HP.');}
  if(power>0){
-  const damage=hit(a,d,power,pierce);b.messages.push(n+' takes '+damage+' damage'+(advantage(s.element,species(d.id)!.element)>1?' · advantage':'')+'.');
+  const hadEvade=d.evade>0;const damage=hit(a,d,power,pierce);if(hadEvade)b.messages.push(n+' evades part of the hit.');b.messages.push(n+' takes '+damage+' damage'+(advantage(s.element,species(d.id)!.element)>1?' · advantage':'')+'.');
   if(drain)a.hp=Math.min(a.maxHp,a.hp+Math.ceil(damage*.55));
   if(stagger&&damage>0&&!d.guard)d.stagger=true;
+  if(burn&&damage>0&&!d.guard){d.burn=Math.max(d.burn,2);b.messages.push(n+' is burning.');}
+  if(mark&&damage>0&&!d.guard){d.mark=Math.max(d.mark,2);b.messages.push(n+' is marked.');}
  }
- if(!enemy){b.effect=cmd==='strike'?'strike':s.element;b.target=power>0?'rival':'ally';}
+ if(!enemy){b.effect=cmd==='strike'?'strike':cmd==='art:3'?'mega':s.element;b.target=power>0?'rival':'ally';}
 }
-function priority(cmd:Command){if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
+function priority(cmd:Command,unit:Unit){if(cmd.startsWith('art:'))return artFor(species(unit.id)!,Number(cmd.slice(4)) as 1|2|3).priority;if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
 export function resolveTurn(current:Battle,command:Command):Battle{
  if(!canAct(current,command))return current;
  const b=copy(current),rival=chooseRival(b);const a=b.ally[b.active]!,e=b.rival[b.enemy]!;
  a.guard=false;e.guard=false;b.effect='none';b.target='none';
- const first=priority(command)>priority(rival)||priority(command)===priority(rival)&&a.speed>=e.speed;
+ const first=priority(command,a)>priority(rival,e)||priority(command,a)===priority(rival,e)&&a.speed>=e.speed;
  if(first){execute(b,command,false);execute(b,rival,true);}else{execute(b,rival,true);execute(b,command,false);}
+ // Resolve bounded status effects only for living active combatants.
+ const activeAlly=b.ally[b.active]!,activeRival=b.rival[b.enemy]!;
+ for(const [actor,target] of [[activeAlly,activeRival],[activeRival,activeAlly]] as const){
+  if(actor.hp<=0)continue;
+  if(actor.burn>0){const loss=Math.min(actor.hp,8);actor.hp-=loss;actor.burn--;b.messages.push(species(actor.id)!.name+' burns for '+loss+' HP.');}
+  if(actor.hp>0&&actor.echo>0){if(target.hp>0){const loss=Math.min(target.hp,10+actor.stage*2);target.hp-=loss;b.messages.push('Astral echo strikes for '+loss+'.');}actor.echo--;}
+ }
  if(b.rival[b.enemy]!.hp===0){const next=b.rival.findIndex(u=>u.hp>0);if(next<0)b.outcome='won';else{b.enemy=next;b.messages.push(species(b.rival[next]!.id)!.name+' enters.');}}
  if(b.ally[b.active]!.hp===0){const next=b.ally.findIndex(u=>u.hp>0);if(next<0)b.outcome='lost';else{b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');}}
- b.turn++;if(b.turn>76&&b.outcome==='playing')b.outcome='lost';
+ b.turn++;if(b.turn>100&&b.outcome==='playing')b.outcome='lost';
  if(b.outcome!=='playing')b.messages.push(b.outcome==='won'?'Victory!':'Defeat. Return stronger.');
  return b;
 }
@@ -158,7 +185,7 @@ export function settle(p:Progress,b:Battle):{progress:Progress;evolved:string[];
  for(const id of b.captured){if(!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
  const newRecruit=b.rival.find(u=>!Object.hasOwn(next.xp,u.id));
  if(newRecruit){next.xp[newRecruit.id]=0;recruited.push(newRecruit.id);}
- const unlocked=CARDS[Math.min(CARDS.length,3+Math.floor(next.wins/2))-1];
- let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;}
+ const unlocked=CARDS[Math.min(CARDS.length,4+Math.floor(next.wins/2))-1];
+ let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;if(next.wins>=4&&next.deck.length<5)next.deck.push(unlocked.id);}
  return {progress:next,evolved,recruited,card};
 }

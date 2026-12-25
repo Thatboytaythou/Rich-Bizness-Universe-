@@ -10,7 +10,7 @@ for(const s of ROSTER){let preceding=makeUnit(s.id,0);for(let st=1;st<4;st++){co
  const b=createBattle(progress,0);b.enemyFocus=0;const n=resolveTurn(b,'signature');assert.notEqual(n,b);assert.ok(n.messages.join(' ').includes(s.signature));assert.ok(n.focus<3);assert.equal(b.turn,1,'turn resolution is immutable');}
 for(const a of ELEMENTS)for(const b of ELEMENTS){const n=advantage(a,b);assert.ok([.78,1,1.35].includes(n));}
 const all=new Set();for(let i=0;i<20;i++)for(const u of createBattle(starterProgress(),i).rival)all.add(u.id);assert.equal(all.size,60);
-const bad=readProgress({version:1,party:['fake','gold-sentinel','gold-sentinel'],xp:{fake:99999,'gold-sentinel':Infinity},zone:999,cards:['fake'],deck:['fake'],wins:-100});assert.equal(bad.party.length,3);assert.equal(bad.xp['gold-sentinel'],0);assert.ok(!Object.hasOwn(bad.xp,'fake'));assert.deepEqual(bad.deck,['arc','aegis','mend']);assert.equal(bad.zone,19);
+const bad=readProgress({version:1,party:['fake','gold-sentinel','gold-sentinel'],xp:{fake:99999,'gold-sentinel':Infinity},zone:999,cards:['fake'],deck:['fake'],wins:-100});assert.equal(bad.party.length,3);assert.equal(bad.xp['gold-sentinel'],0);assert.ok(!Object.hasOwn(bad.xp,'fake'));assert.deepEqual(bad.deck,['arc','aegis','mend','rupture']);assert.equal(bad.zone,19);
 let b=createBattle(starterProgress(),0);assert.ok(!canAct(b,'bind'));b.focus=0;assert.equal(resolveTurn(b,'signature'),b);assert.equal(resolveTurn(b,'card:nova'),b);
 b.focus=3;const guards=resolveTurn(b,'guard');assert.ok(guards.focus>=5);assert.ok(guards.ally[0].hp<=b.ally[0].hp);
 const swap=resolveTurn(guards,'swap:1');assert.equal(swap.active,1);
@@ -21,12 +21,39 @@ for(let wins=0;wins<8;wins++){
  while(match.outcome==='playing'&&max-->0){let a=match.ally[match.active],cmd=canAct(match,'bind')?'bind':a.hp<a.maxHp*.58&&canAct(match,'card:mend')?'card:mend':canAct(match,'signature')?'signature':'strike';match=resolveTurn(match,cmd);}
  assert.equal(match.outcome,'won','initial realm remains beatable');const result=settle(p,match);p=result.progress;assert.equal(p.wins,wins+1);
 }
-assert.equal(stageFor(p.xp['gold-sentinel']),3);assert.equal(p.cards.length,7);assert.ok(Object.keys(p.xp).length>3);assert.equal(settle(p,{...b,outcome:'lost'}).progress,p);
+assert.equal(stageFor(p.xp['gold-sentinel']),3);assert.equal(p.cards.length,8);assert.ok(Object.keys(p.xp).length>3);assert.equal(settle(p,{...b,outcome:'lost'}).progress,p);
 console.log('HERO_EVOLUTION_ENGINE_PASS 60 unique recruits, 240 stage stats, all signatures, elemental matchups, 20 realms, bounded save, focus, cards, swaps, capture, victory and Mega progression');
-const trained=starterProgress();trained.zone=19;trained.wins=24;trained.cards=CARDS.map(c=>c.id);trained.deck=['mend','nova','drain'];for(const s of ROSTER)trained.xp[s.id]=15;
+const trained=starterProgress();trained.zone=19;trained.wins=24;trained.cards=CARDS.map(c=>c.id);trained.deck=['mend','nova','drain','ward','arc'];for(const s of ROSTER)trained.xp[s.id]=15;
 for(const [zone,party] of [[18,['umbra-coil','verdant-keeper','coral-seer']],[19,['solar-seraph','jade-beetle','tide-guardian']]]){
- trained.party=party;let m=createBattle(trained,zone);while(m.outcome==='playing'){const a=m.ally[m.active],c=canAct(m,'bind')?'bind':a.hp<a.maxHp*.58&&canAct(m,'card:mend')?'card:mend':canAct(m,'signature')?'signature':'strike';m=resolveTurn(m,c);}assert.equal(m.outcome,'won','trained tactical party can conquer final realms');
+ trained.party=party;let m=createBattle(trained,zone);while(m.outcome==='playing'){const a=m.ally[m.active],c=canAct(m,'bind')?'bind':a.hp<a.maxHp*.46&&canAct(m,'card:mend')?'card:mend':canAct(m,'art:3')?'art:3':a.megaUsed&&canAct(m,'art:2')?'art:2':a.megaUsed&&canAct(m,'card:nova')?'card:nova':m.focus<6?'guard':'strike';m=resolveTurn(m,c);}assert.equal(m.outcome,'won','trained tactical party can conquer final realms');
 }
 const artBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-art.ts'],bundle:true,write:false,format:'esm'});const {evolutionArt}=await import('data:text/javascript;base64,'+Buffer.from(artBundle.outputFiles[0].text).toString('base64'));
 const arts=new Set();for(const s of ROSTER)for(let stage=0;stage<4;stage++){const art=evolutionArt(s,stage,'test');assert.match(art,/<svg/);assert.ok((art.match(/<path/g)||[]).length>6);arts.add(art.replace(/aria-label="[^"]+"|data-art-id="[^"]+"|data-evolution="[^"]+"/g,""));}
 assert.equal(arts.size,240);console.log('HERO_EVOLUTION_ART_PASS 240 scalable form renders; final realms beatable by trained parties');
+const artRulesBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-arts.ts'],bundle:true,write:false,format:'esm'});const {artFor}=await import('data:text/javascript;base64,'+Buffer.from(artRulesBundle.outputFiles[0].text).toString('base64'));
+const activeArts=new Set(ROSTER.map(s=>s.signature));
+for(const s of ROSTER)for(const tier of [1,2,3]){
+ const progress=starterProgress();progress.xp[s.id]=THRESHOLDS[tier];progress.party=[s.id,...progress.party.filter(id=>id!==s.id)].slice(0,3);
+ let battle=createBattle(progress,0),a=battle.ally[0],r=battle.rival[0];
+ battle.focus=6;battle.enemyFocus=0;r.hp=r.maxHp=1000;r.attack=0;r.speed=100;a.hp-=45;a.burn=1;a.mark=1;
+ const art=artFor(s,tier);activeArts.add(art.name);assert.equal(canAct(battle,'art:'+tier),true);
+ const next=resolveTurn(battle,'art:'+tier);assert.match(next.messages.join(' '),new RegExp(art.name.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&')));
+ assert.equal(next.focus,6-art.cost);assert.ok(next.rival[0].hp<r.hp,'advanced art actually attacks');
+ if(art.effects.includes('burn'))assert.equal(next.rival[0].burn,1);
+ if(art.effects.includes('mark'))assert.ok(next.rival[0].mark>=1);
+ if(art.effects.includes('shield'))assert.ok(next.ally[0].shield>0);
+ if(art.effects.includes('evade'))assert.ok(next.ally[0].evade===1||next.messages.join(' ').includes('evades part of the hit'));
+ if(art.effects.includes('echo'))assert.ok(next.ally[0].echo>=1);
+ if(art.effects.includes('stagger'))assert.ok(next.rival[0].stagger||next.messages.join(' ').includes('was staggered'));
+ if(art.effects.includes('cleanse'))assert.equal(next.ally[0].burn,0);
+ if(art.effects.includes('heal')||art.effects.includes('drain'))assert.ok(next.ally[0].hp>a.hp-10,'recovery effects actually restore health');
+ if(tier===3){assert.ok(next.ally[0].megaUsed);next.focus=6;assert.equal(canAct(next,'art:3'),false,'Mega art is single-use per creature each battle');}
+}
+assert.equal(activeArts.size,240);
+let cardsBattle=createBattle(starterProgress(),0);assert.deepEqual(cardsBattle.hand,['arc','aegis','mend']);assert.deepEqual(cardsBattle.pile,['rupture']);assert.equal(canAct(cardsBattle,'card:rupture'),false);
+cardsBattle=resolveTurn(cardsBattle,'card:aegis');assert.ok(cardsBattle.hand.includes('rupture'));assert.ok(cardsBattle.discard.includes('aegis'));assert.ok(!cardsBattle.hand.includes('aegis'));
+cardsBattle.focus=6;cardsBattle=resolveTurn(cardsBattle,'card:rupture');assert.ok(cardsBattle.hand.includes('aegis'));assert.equal(new Set([...cardsBattle.hand,...cardsBattle.pile,...cardsBattle.discard]).size,cardsBattle.deck.length);
+const locked=createBattle(starterProgress(),0);locked.focus=6;assert.equal(canAct(locked,'art:1'),false);assert.equal(resolveTurn(locked,'art:3'),locked);
+const fireProgress=starterProgress();fireProgress.party=['pyre-drake','gold-sentinel','storm-heir'];fireProgress.xp['pyre-drake']=3;
+let fb=createBattle(fireProgress,0);fb.focus=6;fb.rival[0].hp=fb.rival[0].maxHp=1000;fb.rival[0].attack=0;fb=resolveTurn(fb,'art:1');assert.equal(fb.rival[0].burn,1);const beforeBurn=fb.rival[0].hp;fb=resolveTurn(fb,'guard');assert.equal(fb.rival[0].burn,0);assert.equal(beforeBurn-fb.rival[0].hp,8);
+console.log('HERO_EVOLUTION_ARTS_PASS 240 named active arts, tier and focus gating, single-use Mega, eight elemental effects, duration, real four-card draw and recycle');

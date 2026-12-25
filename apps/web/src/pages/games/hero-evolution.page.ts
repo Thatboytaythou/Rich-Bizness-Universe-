@@ -1,5 +1,6 @@
 import {getAuthSnapshot} from '../../core/auth/auth-store';
 import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,starterProgress,readProgress,species,stageFor,makeUnit,createBattle,resolveTurn,canAct,settle,advantage,type Progress,type Battle,type Unit,type Command} from './hero-evolution-engine';
+import {artFor} from './hero-evolution-arts';
 import {evolutionArt,evolutionWorld,palette} from './hero-evolution-art';
 import './hero-evolution.css';
 const root=document.querySelector<HTMLElement>('#app');if(!root)throw Error('Missing app');
@@ -21,10 +22,10 @@ app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.
 <div class="evo-combatant rival" id="evoRival"><div class="evo-name"><b id="evoRivalName"></b><small id="evoRivalStage"></small></div><div class="evo-health"><i id="evoRivalHP"></i></div><small id="evoRivalValues" class="evo-values"></small><div id="evoRivalArt" class="evo-art"></div></div></div><div id="evoFx" aria-hidden="true"></div><div id="evoArenaBanner" class="evo-banner">YOUR LEGEND BEGINS</div>
 <div id="evoFocus" class="evo-focus" aria-label="Focus energy"></div></section>
 <p id="evoNotice" class="evo-notice" role="status">Build your party. Enter the realm to fight.</p>
-<div id="evoBattleControls" hidden><div id="evoReserve" class="evo-reserve" aria-label="Battle party"></div><div class="evo-actions"><button data-command="strike">STRIKE<small>+1 Focus</small></button><button data-command="guard">GUARD<small>+2 Focus</small></button><button data-command="signature" id="evoSignature">SIGNATURE<small>3 Focus</small></button><button data-command="bind" class="evo-bind">RECRUIT<small>≤35% HP</small></button></div><div class="evo-card-deck" id="evoHand"></div><div class="evo-transport"><button id="rpgPause">PAUSE</button><button id="rpgExit">EXIT BATTLE</button></div></div>
+<div id="evoBattleControls" hidden><div id="evoReserve" class="evo-reserve" aria-label="Battle party"></div><div class="evo-actions"><button data-command="strike">STRIKE<small>+1 Focus</small></button><button data-command="guard">GUARD<small>+2 Focus</small></button><button data-command="signature" id="evoSignature">SIGNATURE<small>3 Focus</small></button><button data-command="bind" class="evo-bind">RECRUIT<small>≤35% HP</small></button></div><div class="evo-tier-arts" id="evoTierArts"></div><div class="evo-hand-label"><span>POWER HAND</span><small id="evoDraw"></small></div><div class="evo-card-deck" id="evoHand"></div><div class="evo-transport"><button id="rpgPause">PAUSE</button><button id="rpgExit">EXIT BATTLE</button></div></div>
 <section class="evo-result" id="evoResult" hidden><h3 id="evoResultTitle"></h3><div id="evoRewards"></div><button id="evoContinue">RETURN TO PARTY</button></section>
 <section id="evoLobby"><div class="evo-entry"><label>CAMPAIGN REALM<select id="evoZone"></select></label><button id="start">ENTER BATTLE</button></div>
-<div class="evo-section-title"><h3>YOUR PARTY</h3><small>Pick a slot, then choose an owned recruit</small></div><div id="evoParty" class="evo-party"></div><div class="evo-section-title"><h3>POWER DECK</h3><small>Pick an equipped card, then a replacement</small></div><div id="evoDeck" class="evo-deck"></div>
+<div class="evo-section-title"><h3>YOUR PARTY</h3><small>Pick a slot, then choose an owned recruit</small></div><div id="evoParty" class="evo-party"></div><div class="evo-section-title"><h3>POWER DECK</h3><small>Equip 4–5 cards · three drawn into hand</small></div><div id="evoDeck" class="evo-deck"></div>
 <div class="evo-section-title"><h3>THE CODEX</h3><small id="evoCodexCount">60 ORIGINAL RECRUITS • 240 FORMS</small></div><div class="evo-filters"><select id="evoFilter" aria-label="Filter recruits"><option value="all">All 60</option><option value="owned">Recruited</option><option value="Hero">Heroes</option><option value="Monster">Monsters</option></select><input id="evoSearch" placeholder="Search name or element" aria-label="Search recruits"><select id="evoPreviewStage" aria-label="Preview evolution stage">${STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select></div><div id="evoCodex" class="evo-codex"></div><div class="evo-pages"><button id="evoPrev">‹ PREV</button><span id="evoPage"></span><button id="evoNext">NEXT ›</button></div><div id="evoDetail" class="evo-detail"></div></section>
 <footer>EVOLUTION CHRONICLES • Original heroes and monsters • Local account-scoped progression • No cash or ranked rewards</footer></main>`;
 function paintUnit(u:Unit,side:'Ally'|'Rival'){
@@ -33,8 +34,8 @@ function paintUnit(u:Unit,side:'Ally'|'Rival'){
  $('#evo'+side+'Name').textContent=s.name;
  $('#evo'+side+'Stage').textContent=STAGES[u.stage]+' · '+s.element.toUpperCase();
  const bar=$('#evo'+side+'HP');bar.style.width=(100*u.hp/u.maxHp)+'%';bar.style.background='linear-gradient(90deg,'+palette[s.element][1]+','+palette[s.element][0]+')';
- bar.dataset.hp=String(u.hp);
- $('#evo'+side+'Values').textContent=u.hp+'/'+u.maxHp+' HP'+(u.shield?' · SHIELD '+u.shield:'')+(u.stagger?' · STAGGER':'');
+ bar.dataset.hp=String(u.hp);art.dataset.echo=String(u.echo>0);art.dataset.burn=String(u.burn>0);
+ $('#evo'+side+'Values').textContent=u.hp+'/'+u.maxHp+' HP'+(u.shield?' · SHIELD '+u.shield:'')+(u.stagger?' · STAGGER':'')+(u.burn?' · BURN '+u.burn:'')+(u.mark?' · MARK '+u.mark:'')+(u.evade?' · EVADE':'')+(u.echo?' · ECHO '+u.echo:'');
 }
 function world(z:number){const el=$('#evoWorld');if(el.dataset.zone!==String(z)){el.dataset.zone=String(z);el.innerHTML=evolutionWorld(z);}$('#evoZoneName').textContent=realm(z).toUpperCase()+' • '+String(z+1).padStart(2,'0');}
 function focusMeter(value:number){$('#evoFocus').innerHTML='<small>FOCUS</small>'+Array.from({length:6},(_,i)=>`<i class="${i<value?'lit':''}"></i>`).join('')+'<b>'+value+'/6</b>';}
@@ -44,7 +45,9 @@ function renderBattle(visual?:{ally:Unit;rival:Unit}){
  world(b.zone);paintUnit(a,'Ally');paintUnit(r,'Rival');$('#evoTurn').textContent='TURN '+String(b.turn).padStart(2,'0');focusMeter(b.focus);
  $('#evoSignature').innerHTML=safe(species(a.id)!.signature)+'<small>3 Focus</small>';
  $('#evoReserve').innerHTML=b.ally.map((u,i)=>`<button data-command="swap:${i}" class="${i===b.active?'active':''}" ${i===b.active||u.hp<=0?'disabled':''}><b>${safe(species(u.id)!.name)}</b><small>${u.hp}/${u.maxHp} HP</small></button>`).join('');
- $('#evoHand').innerHTML=b.deck.map(id=>{const c=CARDS.find(x=>x.id===id)!;return `<button data-command="card:${id}" title="${safe(c.desc)}"><small>CARD · ${c.cost}</small><b>${safe(c.name)}</b><span>${safe(c.desc)}</span></button>`;}).join('');
+ $('#evoTierArts').innerHTML=([1,2,3] as const).map(tier=>{const art=artFor(species(a.id)!,tier),unlocked=a.stage>=tier;return `<button data-command="art:${tier}" class="evo-tier-${tier}" title="${safe(art.description)}"><small>${STAGES[tier]} · ${art.cost} FOCUS</small><b>${safe(art.name.split(' · ')[1]!)}</b><span>${!unlocked?'LOCKED · '+THRESHOLDS[tier]+' XP':tier===3&&a.megaUsed?'SPENT THIS BATTLE':safe(art.description)}</span></button>`;}).join('');
+ $('#evoDraw').textContent='DRAW '+b.pile.length+' · DISCARD '+b.discard.length;
+ $('#evoHand').innerHTML=b.hand.map(id=>{const c=CARDS.find(x=>x.id===id)!;return `<button data-command="card:${id}" title="${safe(c.desc)}"><small>CARD · ${c.cost}</small><b>${safe(c.name)}</b><span>${safe(c.desc)}</span></button>`;}).join('');
  app.querySelectorAll<HTMLButtonElement>('[data-command]').forEach(el=>el.disabled=busy||phase!=='battle'||!canAct(b,el.dataset.command as Command));
  const mult=advantage(species(a.id)!.element,species(r.id)!.element);
  $('#evoAlly').dataset.affinity=mult>1?'advantage':mult<1?'weak':'neutral';
@@ -65,7 +68,7 @@ function renderCodex(){
 }
 function renderDetail(){
  const s=species(focusId)??ROSTER[0]!,owned=Object.hasOwn(progress.xp,s.id),xp=progress.xp[s.id]??0,st=stageFor(xp),u=makeUnit(s.id,preview);
- $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail')}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(s.name)}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>${THRESHOLDS[i]} XP</small></span>`).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
+ $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail')}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(s.name)}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>${THRESHOLDS[i]} XP</small></span>`).join('')}</div><div class="evo-arts-guide"><p><b>Rookie:</b> ${safe(s.signature)} · 3 Focus</p>${([1,2,3] as const).map(t=>{const a=artFor(s,t);return `<p><b>${STAGES[t]}:</b> ${safe(a.name.split(' · ')[1]!)} · ${a.cost} Focus <small>${safe(a.description)}</small></p>`;}).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
 }
 function lobby(){
  setPhase('lobby');delete $('#evoArena').dataset.effect;delete $('#evoArena').dataset.action;battle=null;busy=false;settled=false;$('#evoArenaBanner').textContent='CHOOSE YOUR DESTINY';world(zone);
@@ -97,7 +100,7 @@ function command(c:Command){
   if(damage<0){const num=document.createElement('b');num.className='evo-damage heal';num.dataset.target=side;num.textContent='+'+(-damage);fx.append(num);}
  }
  if(next.effect!=='none'){
- const flare=document.createElement('i');flare.className='evo-flare';flare.dataset.effect=next.effect;flare.dataset.target=next.target;flare.style.setProperty('--fx',next.effect in palette?palette[next.effect as keyof typeof palette][0]:'#ecdd9d');fx.append(flare);}
+ const flare=document.createElement('i');flare.className='evo-flare';flare.dataset.effect=next.effect;flare.dataset.target=next.target;flare.style.setProperty('--fx',next.effect==='mega'?palette[species(old.ally[old.active]!.id)!.element][0]:next.effect in palette?palette[next.effect as keyof typeof palette][0]:'#ecdd9d');fx.append(flare);}
  say(next.messages.join(' '));const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  setTimeout(()=>{if(current!==epoch)return;busy=false;fx.replaceChildren();delete arena.dataset.action;if(next.outcome!=='playing')end();else renderBattle();},reduced?100:390);
 }

@@ -19,7 +19,7 @@ export async function testHeroEvolution(p){
  const hp=()=>p.locator('#evoRivalHP').getAttribute('data-hp');
  const first=await hp();await tap('[data-command=signature]');await advance();assert.ok(Number(await hp())<Number(first));
  await tap('[data-command=guard]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/guards/);
- await tap('[data-command="card:aegis"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Aegis/);
+ await tap('[data-command="card:aegis"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Aegis/);assert.equal(await p.locator('[data-command="card:aegis"]').count(),0);assert.ok(await p.locator('[data-command="card:rupture"]').count(),'played card is discarded and next card drawn');
  await tap('[data-command="swap:1"]');await advance();assert.match(await p.locator('#evoAllyName').textContent(),/Storm Heir/);
  await tap('#rpgPause');await mini.waitFor({state:'visible'});assert.equal(await phase(),'paused');assert.ok(await p.locator('[data-command=strike]').isDisabled());
  await tap('#rpgPause');await mini.waitFor({state:'hidden'});await tap('#rpgExit');await mini.waitFor({state:'visible'});assert.equal(await save(),before,'abandoning a battle does not write rewards');await p.clock.resume();
@@ -27,7 +27,7 @@ export async function testHeroEvolution(p){
   await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
   for(let t=0;t<76&&await phase()==='battle';t++){
    const current=await p.locator('#evoAllyValues').textContent(),[health,max]=current.match(/^(\d+)\/(\d+)/).slice(1).map(Number);
-   const can=sel=>p.locator(sel).isEnabled();
+   const can=async sel=>await p.locator(sel).count()===1&&await p.locator(sel).isEnabled();
    let action='[data-command=strike]';
    if(await can('[data-command=bind]'))action='[data-command=bind]';
    else if(health<max*.58&&await can('[data-command="card:mend"]'))action='[data-command="card:mend"]';
@@ -41,9 +41,33 @@ export async function testHeroEvolution(p){
  }
  const final=JSON.parse(await save());await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  assert.equal(JSON.parse(await save()).wins,2);assert.match(await p.locator('[data-party-slot="0"]').textContent(),/Champion/);
+ await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
+ assert.ok(await p.locator('[data-command="art:1"]').isDisabled(),'Champion art needs four focus');
+ assert.ok(await p.locator('[data-command="art:2"]').isDisabled(),'Ultimate remains locked');
+ await tap('[data-command=guard]');await advance();assert.ok(await p.locator('[data-command="art:1"]').isEnabled());
+ const beforeArt=Number(await p.locator('#evoRivalHP').getAttribute('data-hp'));await tap('[data-command="art:1"]');await advance();
+ assert.match(await p.locator('#evoNotice').textContent(),/Radiance/);assert.ok(Number(await p.locator('#evoRivalHP').getAttribute('data-hp'))<beforeArt);
+ await tap('#rpgExit');await mini.waitFor({state:'visible'});await p.clock.resume();assert.equal(JSON.parse(await save()).wins,2);
+
  await p.locator('#evoFilter').selectOption('owned');const recruit=Object.keys(final.xp).find(id=>!final.party.includes(id));assert.ok(recruit);
  await tap('[data-species="'+recruit+'"]');await tap('#evoAssign');assert.ok(JSON.parse(await save()).party.includes(recruit));
- await tap('[data-card-id="arc"]');await tap('[data-card-id="rupture"]');assert.ok(JSON.parse(await save()).deck.includes('rupture'));assert.equal(JSON.parse(await save()).deck.length,3);
+ await tap('[data-card-id="arc"]');await tap('[data-card-id="drain"]');assert.ok(JSON.parse(await save()).deck.includes('drain'));assert.equal(JSON.parse(await save()).deck.length,4);
+ // Isolated earned-state fixture exercises the later UI without asking the
+ // browser to grind eight additional campaign victories in every release run.
+ const actual=await save();
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['moon-veil']=15;state.party[0]='moon-veil';localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
+ assert.match(await p.locator('#evoAllyStage').textContent(),/Mega/);
+ await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();
+ assert.ok(await p.locator('[data-command="art:3"]').isEnabled());await tap('[data-command="art:3"]');
+ assert.equal(await p.locator('#evoFx [data-effect=mega]').count(),1,'real Mega cast renders arena effect');await advance();
+ assert.match(await p.locator('#evoNotice').textContent(),/Cosmic Legion/);
+ assert.equal(await p.locator('#evoAllyArt').getAttribute('data-echo'),'true','spirit art summons an active echo');
+ for(let i=0;i<3;i++){await click('[data-command=guard]');await advance();}
+ assert.ok(await p.locator('[data-command="art:3"]').isDisabled(),'Mega cannot repeat even with restored focus');
+ assert.match(await p.locator('[data-command="art:3"]').textContent(),/SPENT THIS BATTLE/);
+ assert.ok(await p.locator('[data-command="art:2"]').isEnabled());await click('[data-command="art:2"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Astral Host/);
+ await click('#rpgExit');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait no horizontal overflow');
- console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, actual Mega preview, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck');
+ console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, actual Mega preview, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck, actual hand draw, unlocked Champion art, Mega/Ultimate and real spirit echo fixture');
 }

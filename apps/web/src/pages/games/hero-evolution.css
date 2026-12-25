@@ -32,3 +32,14 @@
 @keyframes evoSwap{from{translate:-16px 0;opacity:.4}to{translate:0;opacity:1}}
 @keyframes evoDamage{from{translate:0 7px;opacity:1}to{translate:0 -20px;opacity:.12}}
 @media(prefers-reduced-motion:reduce){.evo-arena[data-action] .evo-art,.evo-damage{animation:none!important;opacity:1!important}}
+.evo-tier-arts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}
+.evo-tier-arts button{display:grid;gap:2px;text-align:left;padding:5px 6px;background:linear-gradient(145deg,#35466a,#161f38);font-size:10px;min-height:64px;line-height:1.15}
+.evo-tier-arts button small{color:#b5dbf7;font-size:8px;letter-spacing:.025em}.evo-tier-arts button span{color:#cfd7e8;font-size:8px;line-height:1.2}.evo-tier-arts button.evo-tier-2{background:linear-gradient(145deg,#5b458d,#242139);border-color:#a488de88}.evo-tier-arts button.evo-tier-3{background:linear-gradient(145deg,#927139,#42302a);border-color:#efd38f}.evo-tier-arts button.evo-tier-3 small{color:#ffe7a7}.evo-tier-arts button:disabled{opacity:.53}
+.evo-hand-label{display:flex;justify-content:space-between;align-items:center;margin:6px 1px 1px;color:#d5c4ff;font-size:9px;letter-spacing:.07em}.evo-hand-label small{font-size:8px;color:#c1cfe7}.evo-card-deck{margin-top:3px}
+.evo-arts-guide{background:#0f192b;border:1px solid #58688f66;border-radius:6px;margin:6px 0;padding:4px 6px}.evo-arts-guide p{font-size:10px;line-height:1.25;margin:4px 0;color:#f0e6bd}.evo-arts-guide small{display:block;color:#bccbea;margin:2px 0}
+.evo-art[data-echo=true]:after{content:'✧';display:grid;place-content:center;position:absolute;bottom:24%;right:4%;width:29px;height:29px;border:2px double #f1a8ff;border-radius:50%;color:#fff0fb;background:radial-gradient(#e4baff,#783f9d77,transparent);box-shadow:0 0 10px #ed94ff;font-size:21px;animation:evoEcho 1.25s ease-in-out infinite alternate;pointer-events:none}
+.evo-art[data-burn=true]:before{content:'';position:absolute;inset:29% 5% 8%;border:2px solid #ff9c58;border-radius:40%;background:linear-gradient(0deg,#ff57171c,transparent 52%);pointer-events:none}
+.evo-flare[data-effect=mega]{left:50%;top:50%;width:98%;border:8px double var(--fx);background:radial-gradient(circle,transparent 12%,#faf5bd70 26%,var(--fx) 40%,transparent 68%);box-shadow:0 0 22px var(--fx);animation:evoMega .39s ease-out both}
+@keyframes evoMega{from{scale:.12;opacity:1}to{scale:1.2;opacity:0}}@keyframes evoEcho{from{translate:0 -1px}to{translate:0 -7px}}
+@media(max-width:560px){.evo-tier-arts button{min-height:54px;padding:4px 5px}.evo-tier-arts button b{font-size:9px}.evo-tier-arts button span{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.evo-art[data-echo=true]:after,.evo-flare[data-effect=mega]{animation:none}}
