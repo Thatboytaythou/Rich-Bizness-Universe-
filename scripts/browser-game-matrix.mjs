@@ -56,6 +56,7 @@ import {testSamuraiEndurance} from './browser-samurai-endurance.mjs';
 import './test-samurai-career.mjs';
 import {testSamuraiCareer} from './browser-samurai-career.mjs';
 import {testSamuraiCareerControls} from './browser-samurai-career-controls.mjs';
+import {testSamuraiLegacySurge} from './browser-samurai-legacy-surge.mjs';
 import {testSamuraiController} from './browser-samurai-controller.mjs';
 import {testSamuraiButtonWiring} from './browser-samurai-button-wiring.mjs';
 import {testSamuraiElementalFx} from './browser-samurai-elemental-fx.mjs';
@@ -707,6 +708,7 @@ try{
        ["testSamuraiFamilyMoves",()=>testSamuraiFamilyMoves(ctx,origin)],
        ["testSamuraiCareer",()=>testSamuraiCareer(ctx,origin)],
        ["testSamuraiCareerControls",()=>testSamuraiCareerControls(ctx,origin)],
+       ["testSamuraiLegacySurge",()=>testSamuraiLegacySurge(ctx,origin)],
        ["testSamuraiController",()=>testSamuraiController(ctx,origin)],
        ["testSamuraiButtonWiring",()=>testSamuraiButtonWiring(ctx,origin)],
        ["testSamuraiElementalFx",()=>testSamuraiElementalFx(ctx,origin)],

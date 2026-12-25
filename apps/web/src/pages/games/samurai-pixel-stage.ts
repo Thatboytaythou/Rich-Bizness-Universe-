@@ -11,6 +11,7 @@ import type {RenderTier} from './samurai-render-budget';
 import type {HavocGates} from './samurai-havoc-gates';
 import {paintArenaDestruction} from './samurai-arena-destruction';
 import {paintRiftAtmosphere,paintRiftFloor} from './samurai-rift-light';
+import {paintSurgeCrests,paintSurgeContacts} from './samurai-surge-art';
 import {paintArenaBackdrop,SCENE_PAD} from './samurai-arena-art';
 import {impactCamera, paintStageImpact, type StageImpact} from './samurai-fight-fx';
 import {drawAwakenedAura,type Discipline,type DisciplineFx} from './samurai-disciplines';
@@ -172,6 +173,9 @@ export function pixelStage(canvas:HTMLCanvasElement){
    c.drawImage(base,-SCENE_PAD,-SCENE_PAD,logicalWidth,logicalHeight);
   }else{const layer=portraitScene(map,camera.h,camera.top);c.drawImage(layer,-SCENE_PAD,-SCENE_PAD-camera.top,layer.width/SCENE_RASTER,layer.height/SCENE_RASTER);}
   if(motion&&articulated){paintRiftAtmosphere(c,map,t,camera.left,camera.w,Math.max(0,camera.top),FLOOR,quality===2);paintRiftFloor(c,fighters,effects,disciplines,t,FLOOR,quality===2);}
+  const surge=motion&&articulated&&quality>=3&&raster>=2;
+  const surgeCrests=surge?paintSurgeCrests(c,disciplines,t,quality===4):0;
+  setData('surgeCrests',String(surgeCrests));
   if(gates)paintArenaDestruction(c,gates,ARENA_W,FLOOR,t,reduced,camera.left-8,camera.left+camera.w+8,propsOnly);
   if(motion){
    for(let i=0;i<2;i++){
@@ -199,6 +203,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   for(const fighter of fighters){if(!fighter.seat)continue;const x=Math.round(fighter.x),y=Math.round(FLOOR-fighter.y-57);c.fillStyle='#0b1728d9';c.fillRect(x-10,y-6,20,10);c.fillStyle=fighter.seat==='P1'?'#a5f7dc':'#ffc5a8';c.font='bold 7px monospace';c.textAlign='center';c.fillText(fighter.seat,x,y+1);}
   for(const fx of disciplines)drawElementalMotion(c,fx,t,reduced,fighters,quality===2);
   for(const fx of effects)paintStageImpact(c,fx,t,reduced,quality===2);
+  setData('surgeContacts',String(surge?paintSurgeContacts(c,effects,t,quality===4):0));
   if(tides.length)paintTides(c,tides,fighters,t,FLOOR,reduced,quality===2,tideElapsed);
   paintFighterUltimates(c,fighters,finishers,FLOOR,t,reduced,quality===2,tideElapsed);
   if(finishers.length)paintCinematicFinishers(c,finishers,FLOOR,reduced,quality===2,tideElapsed,camera,fighters);
