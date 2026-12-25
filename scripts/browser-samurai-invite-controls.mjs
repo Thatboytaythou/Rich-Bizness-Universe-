@@ -14,7 +14,7 @@ export async function testSamuraiInviteControls(browser,origin){
     return {seat:'host',id:'fixture',code:'A12B34C56DEF',ownerId:'98fa0222-1111-4111-8111-111111111111',source:'private',send:async()=>{},close:async()=>{}};
    }`;
    await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();if(/samurai-pixel-transport-.*\.js$/.test(u.pathname))return r.fulfill({contentType:'text/javascript',body:stub});return r.continue();});
-   await p.goto(origin+'/rich-samurais-son-ninja.html');await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
+   await p.goto(origin+'/rich-samurais-son-ninja.html');await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
    const step=p.clock.runFor.bind(p.clock),click=id=>p.locator(id).evaluate(e=>e.click());
    await click('#quickPrivate');await p.locator('#pixelSchool').selectOption('fire');assert.ok(await p.locator('#samuraiScores').isHidden());
    const create=p.locator('#pixelCreate');await create.tap();await p.waitForFunction(()=>window.__inviteCalls===1);assert.equal(await create.textContent(),'Creating invite…');assert.ok(await create.isDisabled());assert.match(await p.locator('#pixelStatus').textContent(),/Requesting/);

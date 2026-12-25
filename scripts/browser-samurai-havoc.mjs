@@ -160,7 +160,8 @@ export async function testSamuraiHavoc(ctx,origin){
    ['earth','Stone Bastion',25],['water','Slipstream',25],['air','Gale Step',25],['fire','Flashpoint',30],
    ['light','Halo Counter',25],['dark','Phantom Step',25],['necromancer','Grave Snare',25],['summoner','Wisp Screen',30],
   ]){
-   await p.reload();
+   await p.reload();await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+   assert.equal(await button('technique').count(),1,'Technique exists in mounted game');
    assert.ok(await button('technique').isHidden(),'No extra button in classic Solo');
    await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});
    await select.selectOption(school);
@@ -194,7 +195,8 @@ export async function testSamuraiHavoc(ctx,origin){
    ['earth','Titan Rupture',35],['water','Leviathan Tide',27],['air','Tempest Crown',31],['fire','Solar Cataclysm',37],
    ['light','Celestial Verdict',32],['dark','Event Horizon',33],['necromancer','Grave Sovereign',39],['summoner','Astral Legion',36],
   ]){
-   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
+   await p.reload();await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+   assert.equal(await button('ultimate').count(),1,'Ultimate exists in mounted game');
    assert.ok(await button('ultimate').isHidden(),'Ultimate hidden before Havoc starts');
    await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select.selectOption(school);await start(true);
    const rect=await button('ultimate').boundingBox();assert.ok(rect&&rect.height>=44&&rect.width>=44&&rect.x>=0&&rect.x+rect.width<=p.viewportSize().width);
@@ -220,7 +222,8 @@ export async function testSamuraiHavoc(ctx,origin){
   console.log('Havoc ultimate PASS: eight distinct casts, charged by melee, real delayed damage, cooldown and separate rendered effects.');
   const awakenedFrames=new Set();
   async function awakenSchool(school,name){
-   await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
+   await p.reload();await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+   assert.equal(await button('awaken').count(),1,'Awaken exists in mounted game');
    assert.ok(await button('awaken').isHidden());
    await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select.selectOption(school);await start(true);
    const rect=await button('awaken').boundingBox();assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x+rect.width<=p.viewportSize().width);

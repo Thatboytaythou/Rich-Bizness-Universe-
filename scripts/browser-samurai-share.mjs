@@ -51,12 +51,12 @@ export async function testSamuraiShare(browser,origin){
   await host.evaluate(()=>window.shareFixture.mode='manual');await host.locator('#pixelShareInvite').click();await host.locator('#pixelShareManual').waitFor();
   const invite=await host.locator('#pixelShareManual').inputValue();assert.equal(invite,origin+path+'#invite='+code,'Preview invites stay in the actual matching environment');
   const fresh=await desktop.newPage();await fresh.goto(invite);await fresh.locator('#pixelJoin').waitFor();assert.equal(await fresh.locator('#pixelCode').inputValue(),code);assert.equal(new URL(fresh.url()).hash,'');await fresh.close();
-  await guest.goto(origin+path+'#invite=invalid');await guest.waitForFunction(()=>location.hash==='');assert.notEqual(await guest.locator('#mode').inputValue(),'match');assert.equal(opens.length,1);
+  await guest.goto(origin+path+'#invite=invalid');await guest.waitForFunction(()=>location.hash===''&&document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});assert.notEqual(await guest.locator('#mode').inputValue(),'match');assert.equal(opens.length,1);
   await guest.goto(invite);await guest.locator('#pixelJoin').waitFor();assert.equal(await guest.locator('#mode').inputValue(),'match');assert.equal(await guest.locator('#pixelCode').inputValue(),code);assert.equal(new URL(guest.url()).hash,'');assert.match(await guest.locator('#pixelStatus').textContent(),/Invite received/);assert.equal(opens.length,1,'Invite link never opens an online seat automatically');
   // Simulate the login return route without using a live user account or exposing the invite in Tap In's URL.
   await guest.locator('#pixelTapIn').click();await guest.waitForURL('**/tap-in.html?next=*');assert.ok(!guest.url().includes(code));await guest.goto(origin+path);await guest.locator('#pixelJoin').waitFor();assert.equal(await guest.locator('#pixelCode').inputValue(),code);
   await guest.locator('#pixelJoin').click();await host.getByText('Both players connected.').waitFor();assert.ok(await guest.locator('#pixelShareInvite').isHidden());
-  await host.locator('#start').click();await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true');
+  await host.locator('#start').click();await Promise.all([host,guest].map(p=>p.waitForFunction(()=>document.querySelector('#app')?.hasAttribute('data-havoc-screen')&&document.querySelector('#app')?.dataset.gameplayActive==='true',null,{timeout:5000})));
   for(const p of [host,guest]){assert.ok(await p.locator('#pixelShareInvite').isHidden());assert.ok(await p.locator('#pixelShareManual').isHidden());assert.ok(await p.locator('#shareGame').isHidden());}
   assert.equal(await host.locator('#pixelShareManual').inputValue(),'');
   // Public host seat must not reveal a new invite sharing action.
@@ -125,7 +125,7 @@ export async function testSamuraiReplayAuthRecovery(browser,origin){
   await p.goto(origin+path);await p.locator('#havocReplay[open]').waitFor();
   await p.waitForFunction(()=>/unavailable|revoked/i.test(document.querySelector('[data-replay-shared-status]')?.textContent??''));
   assert.equal(requests,1);assert.equal(await p.evaluate(()=>sessionStorage.getItem('rb-samurai-replay-sign-in-v1')),null);
-  await p.reload();await p.locator('#replayOpen').waitFor();assert.equal(await p.locator('#havocReplay[open]').count(),0);assert.equal(requests,1);
+  await p.reload();await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});await p.locator('#replayOpen').waitFor();assert.equal(await p.locator('#havocReplay').count(),1);assert.equal(await p.locator('#havocReplay[open]').count(),0);assert.equal(requests,1);
   console.log('SAMURAI_REPLAY_AUTH_RECOVERY_PASS one-time capability recovery; no token in Tap In query, no account sent to shared viewer, no replay after reload');
  }finally{await ctx.close();}
 }

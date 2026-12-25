@@ -4191,6 +4191,6 @@ const stopCareerAuth=subscribeAuth(snapshot=>{
  if(savedRecovery&&next!==savedRecovery.owner)clearSavedRecovery();
  if(mode==='match'){if(pixel&&next!==pixel.ownerId){closePixel();pixelText('Rich ID changed · sign in to recover your own seat.');}lastPixelBuildPaint='';paintPixelBuild();}
 });
-const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();legacyGraph.dispose();closePixel(true);competitive.dispose();replayPanel.dispose();disposed=true;matchEpoch++;active=false;setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();legacyGraph.dispose();closePixel(true);competitive.dispose();replayPanel.dispose();disposed=true;matchEpoch++;active=false;root.dataset.gameplayActive='false';setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

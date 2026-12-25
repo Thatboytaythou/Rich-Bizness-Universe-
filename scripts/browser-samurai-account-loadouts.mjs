@@ -11,7 +11,8 @@ export async function testSamuraiAccountLoadouts(browser,origin){
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
   const user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600;
   const token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.Zml4dHVyZQ';
-  await page.addInitScript(({user,token,exp})=>localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600})),{user,token,exp});
+  // Seed the initial signed-in document only; an identity reload must not restore this fixture session.
+   await page.addInitScript(({user,token,exp})=>{if(sessionStorage.getItem('rb-loadout-fixture-seeded'))return;sessionStorage.setItem('rb-loadout-fixture-seeded','yes');localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600}));},{user,token,exp});
   await ctx.routeWebSocket('**/*',ws=>ws.close());
   await ctx.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url()),method=req.method();
@@ -63,12 +64,27 @@ export async function testSamuraiAccountLoadouts(browser,origin){
   },{accountKey,guestKey});
   await click(phone,'#havocLoadout');await phone.locator('#discipline').selectOption('fire');await phone.waitForFunction(()=>document.querySelector('#disciplinePoints').textContent.includes('1 available'));await click(phone,'#quickHavoc');
   assert.ok(await phone.locator('#quickLearnEquip').isVisible());
-  await phone.evaluate(()=>{const c=new BroadcastChannel('rich-bizness-auth');c.postMessage({event:'SIGNED_OUT',session:null});c.close();});
-  await phone.waitForFunction(()=>document.querySelector('#app')?.dataset.gameplayActive==='false',{},{timeout:8000});
+  assert.ok(await phone.locator('#quickLearnEquip').isEnabled());
+  assert.equal(await phone.locator('#app').getAttribute('data-gameplay-active'),'true');
+  await phone.evaluate(()=>{
+   const stale=document.querySelector('#quickLearnEquip');
+   // The standalone auth boundary hides the old root and disposes it before reloading.
+   // Attempt the old action in that document AFTER its registered cleanup.
+   window.addEventListener('pagehide',()=>{
+    const root=document.querySelector('#app');
+    stale.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    sessionStorage.setItem('rb-loadout-stale-click',JSON.stringify({inert:root.inert,hidden:root.hidden,active:root.dataset.gameplayActive}));
+   },{once:true});
+   localStorage.removeItem('rich-bizness-auth');
+   const c=new BroadcastChannel('rich-bizness-auth');c.postMessage({event:'SIGNED_OUT',session:null});c.close();
+  });
+  await phone.waitForFunction(()=>{const app=document.querySelector('#app'),mode=document.querySelector('#mode');return app?.dataset.rbGameEntry==='mounted'&&app.dataset.rbGameAuth==='guest'&&app.dataset.gameplayActive==='false'&&!app.hidden&&!app.inert&&!app.hasAttribute('data-havoc-screen')&&mode&&!mode.disabled&&mode.getBoundingClientRect().width>0;},null,{timeout:15000});
   assert.ok(await phone.locator('#mode').isVisible());
-  await phone.locator('#quickLearnEquip').evaluate(e=>e.click());
+  assert.deepEqual(await phone.evaluate(()=>JSON.parse(sessionStorage.getItem('rb-loadout-stale-click'))),{inert:true,hidden:true,active:'false'});
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('rich-bizness-auth')),null);
   const career=await phone.evaluate(({accountKey,guestKey})=>({account:JSON.parse(localStorage.getItem(accountKey)),guest:localStorage.getItem(guestKey)}),{accountKey,guestKey});
   assert.deepEqual(career.account.base.schools.fire,{battles:10,skills:0,slot:-1});assert.equal(career.guest,null);
+  await click(phone,'#havocLoadout');await phone.locator('#discipline').selectOption('fire');
   assert.match(await phone.locator('#disciplinePoints').textContent(),/0\/10 · 0 available/);
   console.log('SAMURAI_CAREER_SCOPE_PASS auth change stops active fight and prevents stale skill writes');
   assert.equal(errors.length,0,errors.join(';'));assert.ok(calls.some(c=>c[0]===b&&c[1]==='load'));console.log('SAMURAI_ACCOUNT_BROWSER_PASS phone→PC same account, actual equipped art at fight start, private loadout, owner isolation, empty reset, lost request and stale school response');

@@ -31,7 +31,7 @@ export async function testSamuraiMatchReplay(browser,origin){
   assert.ok(Number(await seek.getAttribute('max'))>1000);
   if(process.env.RB_HAVOC_REPLAY_ART)await p.screenshot({path:process.env.RB_HAVOC_REPLAY_ART});
   await seek.evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input',{bubbles:true}));});
-  await p.locator('[data-replay-play]').click();await p.waitForTimeout(300);assert.ok(Number(await seek.inputValue())>0);await p.locator('[data-replay-play]').click();
+  await p.locator('[data-replay-play]').click();await p.waitForFunction(()=>Number(document.querySelector('[data-replay-seek]')?.value)>0,null,{timeout:3000});assert.ok(Number(await seek.inputValue())>0);await p.locator('[data-replay-play]').click();
   await p.locator('[data-replay-close]').click();await p.reload();await p.locator('#replayOpen').click();await entry.waitFor({timeout:10000});
   await entry.click();await p.locator('[data-replay-delete]').click();await p.waitForFunction(()=>document.querySelector('[data-replay-status]').textContent.includes('No finished'));
   console.log('HAVOC_MATCH_REPLAY_PASS real combat, recorded visual changes and health, seek/play/pause, persists after reload, delete');
