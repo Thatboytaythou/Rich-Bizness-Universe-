@@ -76,10 +76,48 @@ jobs:
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-component
         run: node scripts/browser-original-assets.mjs
-  browser:
+  browser-build:
     runs-on: ubuntu-24.04
-    # The complete combat matrix now includes 80 skills, all fusion paths,
-    # and two-seat ranked coverage; never cut those scenarios off at 40 min.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install application
+        run: npm ci --no-audit --no-fund
+      - name: Build exact checked-out commit using nonfunctional public fixture configuration
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://rb-browser-fixture.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_fixture_not_a_real_key
+          LIVEKIT_URL: wss://rb-browser-fixture.invalid
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: npm run build
+      - name: Verify fail-closed browser shard coverage policy
+        run: node scripts/test-browser-matrix-shards.mjs
+      - name: Package exact compiled browser fixture
+        env:
+          RB_EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-browser-matrix-artifact.mjs
+          mkdir -p "$RUNNER_TEMP/rb-compiled"
+          tar -C apps/web -czf "$RUNNER_TEMP/rb-compiled/dist.tar.gz" dist
+          cd "$RUNNER_TEMP/rb-compiled"
+          sha256sum dist.tar.gz > dist.sha256
+      - name: Save exact compiled fixture once
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rb-compiled-${{ github.sha }}
+          path: ${{ runner.temp }}/rb-compiled
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  browser-core:
+    needs: browser-build
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -93,14 +131,20 @@ jobs:
           npm ci --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1 @electric-sql/pglite@0.6.3
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Build exact checked-out commit using nonfunctional public fixture configuration
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rb-compiled-${{ github.sha }}
+          path: ${{ runner.temp }}/rb-compiled
+      - name: Restore and verify the exact compiled commit
         id: compiled
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://rb-browser-fixture.invalid
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_fixture_not_a_real_key
-          LIVEKIT_URL: wss://rb-browser-fixture.invalid
-          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-        run: npm run build
+          RB_EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/rb-compiled" && sha256sum --check dist.sha256)
+          rm -rf apps/web/dist
+          tar -C apps/web -xzf "$RUNNER_TEMP/rb-compiled/dist.tar.gz"
+          node scripts/verify-browser-matrix-artifact.mjs
       - name: Execute actual compiled mobile Chromium smoke without paid protection
         env:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
@@ -153,11 +197,6 @@ jobs:
           RB_TRIAL_RULES=5 node scripts/test-samurai-competitive-fusions.mjs
           RB_TRIAL_RULES=5 node scripts/test-samurai-competitive-stage-three.mjs
           node scripts/test-samurai-cloud-replays.mjs
-      - name: Render all 28 actual compiled game entries in offline Chromium
-        if: steps.compiled.outcome == 'success' && !cancelled()
-        env:
-          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
-        run: node scripts/browser-game-matrix.mjs
       - name: Render actual exported male and female fitted character rigs
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:
@@ -194,3 +233,87 @@ jobs:
             sleep 1
           done
           node scripts/browser-livekit-transport.mjs
+
+  game-matrix:
+    name: Game browser checks (${{ matrix.shard }})
+    needs: browser-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        shard: [surfaces, combat-0, combat-1, combat-2, network-0, network-1, network-2]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install application and isolated browser runner
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1 @electric-sql/pglite@0.6.3
+          "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rb-compiled-${{ github.sha }}
+          path: ${{ runner.temp }}/rb-compiled
+      - name: Restore and verify the exact compiled commit
+        id: compiled
+        env:
+          RB_EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/rb-compiled" && sha256sum --check dist.sha256)
+          rm -rf apps/web/dist
+          tar -C apps/web -xzf "$RUNNER_TEMP/rb-compiled/dist.tar.gz"
+          node scripts/verify-browser-matrix-artifact.mjs
+      - name: Run assigned browser cases with no omissions
+        env:
+          RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
+          RB_GAME_MATRIX_SHARD: ${{ matrix.shard }}
+          RB_EXPECTED_COMMIT: ${{ github.sha }}
+          RB_MATRIX_RECEIPT: ${{ runner.temp }}/rb-game-receipt.json
+        run: node scripts/browser-game-matrix.mjs
+      - name: Save passing case receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rb-game-receipt-${{ matrix.shard }}
+          path: ${{ runner.temp }}/rb-game-receipt.json
+          retention-days: 7
+          if-no-files-found: error
+  # Preserve the original 'browser' required check. It cannot pass if one
+  # shard, the build, or any of the existing non-game smoke gates fails.
+  browser:
+    needs: [browser-build, browser-core, game-matrix]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require every dependency to pass
+        env:
+          BUILD: ${{ needs.browser-build.result }}
+          CORE: ${{ needs.browser-core.result }}
+          GAMES: ${{ needs.game-matrix.result }}
+        run: |
+          set -euo pipefail
+          test "$BUILD" = success
+          test "$CORE" = success
+          test "$GAMES" = success
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: rb-game-receipt-*
+          path: ${{ runner.temp }}/rb-game-receipts
+      - name: Prove exact all-game coverage across independent shards
+        env:
+          RB_EXPECTED_COMMIT: ${{ github.sha }}
+          RB_MATRIX_RECEIPTS: ${{ runner.temp }}/rb-game-receipts
+        run: node scripts/verify-browser-matrix-receipts.mjs

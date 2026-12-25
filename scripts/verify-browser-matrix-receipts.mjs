@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {GAMES} from '../packages/config/src/games.ts';
+import {verifyReceipts} from './browser-matrix-shards.mjs';
+const root=process.env.RB_MATRIX_RECEIPTS,sha=process.env.RB_EXPECTED_COMMIT;
+assert.ok(root&&sha&&/^[a-f0-9]{40}$/.test(sha),'Exact commit and receipt directory required');
+assert.equal(GAMES.length,28);
+const receipts=readdirSync(root,{withFileTypes:true}).filter(d=>d.isDirectory()).map(d=>JSON.parse(readFileSync(join(root,d.name,'rb-game-receipt.json'),'utf8')));
+verifyReceipts(receipts,sha,GAMES.map(g=>g.slug));

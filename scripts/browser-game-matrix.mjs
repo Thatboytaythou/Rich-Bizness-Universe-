@@ -122,10 +122,112 @@ import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
 import {createServer} from 'node:http';
-import {createReadStream,statSync} from 'node:fs';
+import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
+import {matrixShard,shardOwns} from './browser-matrix-shards.mjs';
 import {resolve,extname,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import {GAMES} from '../packages/config/src/games.ts';
+const shard=matrixShard(process.env.RB_GAME_MATRIX_SHARD);
+const receipt={shard:shard.value,sha:'',publicSections:false,games:[],combatTotal:0,combat:[],networkTotal:0,network:[]};
+if(process.env.RB_MATRIX_RECEIPT){
+ const release=JSON.parse(readFileSync('apps/web/dist/rb-section-release.json','utf8'));
+ const sha=process.env.RB_EXPECTED_COMMIT;
+ assert.ok(sha&&/^[a-f0-9]{40}$/.test(sha),'Exact commit required for shard receipts');
+ assert.equal(release.release,sha,'The actual compiled manifest must identify the requested commit');
+ receipt.sha=sha;
+}
+// Every combat function already owns its page/fixture. In CI its shard
+// runs independently, so a base arena failure cannot hide the other cases.
+const samuraiCombatCases=(ctx,browser,origin)=>[
+       ["testSamuraiBosses",()=>testSamuraiBosses(ctx,origin)],
+       ["testSamuraiTouchStick",()=>testSamuraiTouchStick(ctx,origin)],
+       ["testSamuraiGuide",()=>testSamuraiGuide(ctx,origin)],
+       ["testSamuraiPerfectGuard",()=>testSamuraiPerfectGuard(ctx,origin)],
+       ["testSamuraiImpactFx",()=>testSamuraiImpactFx(ctx,origin)],
+       ["testSamuraiRivalTactics",()=>testSamuraiRivalTactics(ctx,origin)],
+       ["testAdaptiveRival",()=>testAdaptiveRival(ctx,origin)],
+       ["testAdaptiveStyles",()=>testAdaptiveStyles(ctx,origin)],
+       ["testSamuraiAuraBreak",()=>testSamuraiAuraBreak(ctx,origin)],
+       ["testSamuraiAscendant",()=>testSamuraiAscendant(ctx,origin)],
+       ["testSamuraiSeries",()=>testSamuraiSeries(ctx,origin)],
+       ["testSamuraiBladeClash",()=>testSamuraiBladeClash(ctx,origin)],
+       ["testSamuraiSkyfall",()=>testSamuraiSkyfall(ctx,origin)],
+       ["testSamuraiHitAccuracy",()=>testSamuraiHitAccuracy(ctx,origin)],
+       ["testSamuraiArcaneLink",()=>testSamuraiArcaneLink(ctx,origin)],
+       ["testSamuraiDashStrike",()=>testSamuraiDashStrike(ctx,origin)],
+       ["testSamuraiStrikeSpacing",()=>testSamuraiStrikeSpacing(ctx,origin)],
+       ["testSamuraiMoonBreaker",()=>testSamuraiMoonBreaker(ctx,origin)],
+       ["testSamuraiComboFlow",()=>testSamuraiComboFlow(ctx,origin)],
+       ["testSamuraiEdgeDash",()=>testSamuraiEdgeDash(ctx,origin)],
+       ["testSamuraiFallingFang",()=>testSamuraiFallingFang(ctx,origin)],
+       ["testSamuraiMasterDive",()=>testSamuraiMasterDive(ctx,origin)],
+       ["testSamuraiRisingReversal",()=>testSamuraiRisingReversal(ctx,origin)],
+       ["testSamuraiRoundTwoCounter",()=>testSamuraiRoundTwoCounter(ctx,origin)],
+       ["testSamuraiPlayerRush",()=>testSamuraiPlayerRush(ctx,origin)],
+       ["testSamuraiEarlyInput",()=>testSamuraiEarlyInput(ctx,origin)],
+       ["testSamuraiFinisherWeight",()=>testSamuraiFinisherWeight(ctx,origin)],
+       ["testSamuraiCrosswindChase",()=>testSamuraiCrosswindChase(ctx,origin)],
+       ["testSamuraiFighterStyles",()=>testSamuraiFighterStyles(ctx,origin)],
+       ["testSamuraiHavoc",()=>testSamuraiHavoc(ctx,origin)],
+       ["testSamuraiEndurance",()=>testSamuraiEndurance(ctx,origin)],
+       ["testSamuraiMatchReplay",()=>testSamuraiMatchReplay(browser,origin)],
+       ["testSamuraiWallRebound",()=>testSamuraiWallRebound(ctx,origin)],
+       ["testSamuraiArenaDestruction",()=>testSamuraiArenaDestruction(ctx,origin)],
+       ["testSamuraiFamilyMoves",()=>testSamuraiFamilyMoves(ctx,origin)],
+       ["testSamuraiCareer",()=>testSamuraiCareer(ctx,origin)],
+       ["testSamuraiCareerControls",()=>testSamuraiCareerControls(ctx,origin)],
+       ["testSamuraiLegacySurge",()=>testSamuraiLegacySurge(ctx,origin)],
+       ["testSamuraiController",()=>testSamuraiController(ctx,origin)],
+       ["testSamuraiButtonWiring",()=>testSamuraiButtonWiring(ctx,origin)],
+       ["testSamuraiElementalFx",()=>testSamuraiElementalFx(ctx,origin)],
+       ["testSamuraiActiveSkills",()=>testSamuraiActiveSkills(ctx,origin)],
+       ["testSamuraiStrikes",()=>testSamuraiStrikes(ctx,origin)],
+       ["testSamuraiAuthoredGuards",()=>testSamuraiAuthoredGuards(ctx,origin)],
+       ["testSamuraiPuppets",()=>testSamuraiPuppets(ctx,origin)],
+       ["testSamuraiTide",()=>testSamuraiTide(ctx,origin)],
+       ["testSamuraiTideLink",()=>testSamuraiTideLink(ctx,origin)],
+       ["testSamuraiFootworkCounter",()=>testSamuraiFootworkCounter(ctx,origin)],
+       ["testSamuraiEvolutions",()=>testSamuraiEvolutions(ctx,origin)],
+       ["testSamuraiCinematicFinishers",()=>testSamuraiCinematicFinishers(ctx,origin)],
+       ["testStageThree",()=>testStageThree(ctx,origin)],
+       ["testElementalClashes",()=>testElementalClashes(ctx,origin)],
+       ["testFighterUltimate",()=>testFighterUltimate(ctx,origin)],
+       ["testSamuraiReactiveTerrain",()=>testSamuraiReactiveTerrain(ctx,origin)],
+       ["testSamuraiSkillMotion",()=>testSamuraiSkillMotion(ctx,origin)],
+       ["testSamuraiLiveArsenal",()=>testSamuraiLiveArsenal(ctx,origin)],
+       ["testSamuraiFusions",()=>testSamuraiFusions(ctx,origin)],
+       ["testSamuraiFusionDefense",()=>testSamuraiFusionDefense(ctx,origin)],
+       ["testSamuraiFusionFinishers",()=>testSamuraiFusionFinishers(ctx,origin)],
+       ["testAllFusionFinishers",()=>testAllFusionFinishers(ctx,origin)],
+       ["testSamuraiCharacterArt",()=>testSamuraiCharacterArt(ctx,origin)],
+       ["testSamuraiRosterMotion",()=>testSamuraiRosterMotion(ctx,origin)],
+       ["testSamuraiCombatFramework",()=>testSamuraiCombatFramework(ctx,origin)],
+       ["testSamuraiLocomotion",()=>testSamuraiLocomotion(ctx,origin)],
+       ["testSamuraiDirectionalHits",()=>testSamuraiDirectionalHits(ctx,origin)],
+       ["testFusionMotion",()=>testFusionMotion(ctx,origin)],
+       ["testSamuraiUnified",()=>testSamuraiUnified(ctx,origin)],
+       ["testSamuraiArenaPresentation",()=>testSamuraiArenaPresentation(ctx,origin)],
+       ["testSamuraiQuickArts",()=>testSamuraiQuickArts(ctx,origin)],
+       ["testSamuraiProgression",()=>testSamuraiProgression(ctx,origin)],
+       ["testSamuraiChainExpansion",()=>testSamuraiChainExpansion(ctx,origin)],
+       ["testSamuraiSkyRift",()=>testSamuraiSkyRift(ctx,origin)],
+       ["testSamuraiPowerChains",()=>testSamuraiPowerChains(ctx,origin)],
+       ["testSamuraiBufferedPowers",()=>testSamuraiBufferedPowers(ctx,origin)],
+       ["testSamuraiCommandUI",()=>testSamuraiCommandUI(ctx,origin)],
+       ["testSamuraiForge",()=>testSamuraiForge(ctx,origin)],
+       ["testSamuraiDirectional",()=>testSamuraiDirectional(ctx,origin)],
+       ["testSamuraiDepth",()=>testSamuraiDepth(ctx,origin)],
+     ];
+async function runSamuraiCombatCases(ctx,browser,origin){
+ const failures=[],cases=samuraiCombatCases(ctx,browser,origin);receipt.combatTotal=cases.length;
+ for(const [index,[name,run]] of cases.entries()){
+  if(!shardOwns(shard,'combat',index))continue;
+  try{await run();receipt.combat.push(index);}
+  catch(error){failures.push(name);console.error('SAMURAI_CASE_FAILED',name,error?.stack??String(error));}
+ }
+ return failures;
+}
+const selectedGames=shard.surfaces?GAMES:[];
 const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
 const server=createServer((req,res)=>{try{const path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
@@ -134,8 +236,8 @@ let browser;const results=[];
 try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  assert.equal(GAMES.length,28);
- await testPublicSections(browser,origin);
- for(let start=0;start<GAMES.length;start+=3)await Promise.all(GAMES.slice(start,start+3).map(async game=>{
+ if(shard.surfaces){await testPublicSections(browser,origin);receipt.publicSections=true;}
+ for(let start=0;start<selectedGames.length;start+=3)await Promise.all(selectedGames.slice(start,start+3).map(async game=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -671,91 +773,8 @@ try{
      // These are independent gameplay scenarios. Finish all of them even if
      // one fails, so a new regression cannot conceal the later mechanics.
      // The same assertions and final strict game gate still fail the build.
-     const combatFailures=[];
-     const combatCases=[
-       ["testSamuraiBosses",()=>testSamuraiBosses(ctx,origin)],
-       ["testSamuraiTouchStick",()=>testSamuraiTouchStick(ctx,origin)],
-       ["testSamuraiGuide",()=>testSamuraiGuide(ctx,origin)],
-       ["testSamuraiPerfectGuard",()=>testSamuraiPerfectGuard(ctx,origin)],
-       ["testSamuraiImpactFx",()=>testSamuraiImpactFx(ctx,origin)],
-       ["testSamuraiRivalTactics",()=>testSamuraiRivalTactics(ctx,origin)],
-       ["testAdaptiveRival",()=>testAdaptiveRival(ctx,origin)],
-       ["testAdaptiveStyles",()=>testAdaptiveStyles(ctx,origin)],
-       ["testSamuraiAuraBreak",()=>testSamuraiAuraBreak(ctx,origin)],
-       ["testSamuraiAscendant",()=>testSamuraiAscendant(ctx,origin)],
-       ["testSamuraiSeries",()=>testSamuraiSeries(ctx,origin)],
-       ["testSamuraiBladeClash",()=>testSamuraiBladeClash(ctx,origin)],
-       ["testSamuraiSkyfall",()=>testSamuraiSkyfall(ctx,origin)],
-       ["testSamuraiHitAccuracy",()=>testSamuraiHitAccuracy(ctx,origin)],
-       ["testSamuraiArcaneLink",()=>testSamuraiArcaneLink(ctx,origin)],
-       ["testSamuraiDashStrike",()=>testSamuraiDashStrike(ctx,origin)],
-       ["testSamuraiStrikeSpacing",()=>testSamuraiStrikeSpacing(ctx,origin)],
-       ["testSamuraiMoonBreaker",()=>testSamuraiMoonBreaker(ctx,origin)],
-       ["testSamuraiComboFlow",()=>testSamuraiComboFlow(ctx,origin)],
-       ["testSamuraiEdgeDash",()=>testSamuraiEdgeDash(ctx,origin)],
-       ["testSamuraiFallingFang",()=>testSamuraiFallingFang(ctx,origin)],
-       ["testSamuraiMasterDive",()=>testSamuraiMasterDive(ctx,origin)],
-       ["testSamuraiRisingReversal",()=>testSamuraiRisingReversal(ctx,origin)],
-       ["testSamuraiRoundTwoCounter",()=>testSamuraiRoundTwoCounter(ctx,origin)],
-       ["testSamuraiPlayerRush",()=>testSamuraiPlayerRush(ctx,origin)],
-       ["testSamuraiEarlyInput",()=>testSamuraiEarlyInput(ctx,origin)],
-       ["testSamuraiFinisherWeight",()=>testSamuraiFinisherWeight(ctx,origin)],
-       ["testSamuraiCrosswindChase",()=>testSamuraiCrosswindChase(ctx,origin)],
-       ["testSamuraiFighterStyles",()=>testSamuraiFighterStyles(ctx,origin)],
-       ["testSamuraiHavoc",()=>testSamuraiHavoc(ctx,origin)],
-       ["testSamuraiEndurance",()=>testSamuraiEndurance(ctx,origin)],
-       ["testSamuraiMatchReplay",()=>testSamuraiMatchReplay(browser,origin)],
-       ["testSamuraiWallRebound",()=>testSamuraiWallRebound(ctx,origin)],
-       ["testSamuraiArenaDestruction",()=>testSamuraiArenaDestruction(ctx,origin)],
-       ["testSamuraiFamilyMoves",()=>testSamuraiFamilyMoves(ctx,origin)],
-       ["testSamuraiCareer",()=>testSamuraiCareer(ctx,origin)],
-       ["testSamuraiCareerControls",()=>testSamuraiCareerControls(ctx,origin)],
-       ["testSamuraiLegacySurge",()=>testSamuraiLegacySurge(ctx,origin)],
-       ["testSamuraiController",()=>testSamuraiController(ctx,origin)],
-       ["testSamuraiButtonWiring",()=>testSamuraiButtonWiring(ctx,origin)],
-       ["testSamuraiElementalFx",()=>testSamuraiElementalFx(ctx,origin)],
-       ["testSamuraiActiveSkills",()=>testSamuraiActiveSkills(ctx,origin)],
-       ["testSamuraiStrikes",()=>testSamuraiStrikes(ctx,origin)],
-       ["testSamuraiAuthoredGuards",()=>testSamuraiAuthoredGuards(ctx,origin)],
-       ["testSamuraiPuppets",()=>testSamuraiPuppets(ctx,origin)],
-       ["testSamuraiTide",()=>testSamuraiTide(ctx,origin)],
-       ["testSamuraiTideLink",()=>testSamuraiTideLink(ctx,origin)],
-       ["testSamuraiFootworkCounter",()=>testSamuraiFootworkCounter(ctx,origin)],
-       ["testSamuraiEvolutions",()=>testSamuraiEvolutions(ctx,origin)],
-       ["testSamuraiCinematicFinishers",()=>testSamuraiCinematicFinishers(ctx,origin)],
-       ["testStageThree",()=>testStageThree(ctx,origin)],
-       ["testElementalClashes",()=>testElementalClashes(ctx,origin)],
-       ["testFighterUltimate",()=>testFighterUltimate(ctx,origin)],
-       ["testSamuraiReactiveTerrain",()=>testSamuraiReactiveTerrain(ctx,origin)],
-       ["testSamuraiSkillMotion",()=>testSamuraiSkillMotion(ctx,origin)],
-       ["testSamuraiLiveArsenal",()=>testSamuraiLiveArsenal(ctx,origin)],
-       ["testSamuraiFusions",()=>testSamuraiFusions(ctx,origin)],
-       ["testSamuraiFusionDefense",()=>testSamuraiFusionDefense(ctx,origin)],
-       ["testSamuraiFusionFinishers",()=>testSamuraiFusionFinishers(ctx,origin)],
-       ["testAllFusionFinishers",()=>testAllFusionFinishers(ctx,origin)],
-       ["testSamuraiCharacterArt",()=>testSamuraiCharacterArt(ctx,origin)],
-       ["testSamuraiRosterMotion",()=>testSamuraiRosterMotion(ctx,origin)],
-       ["testSamuraiCombatFramework",()=>testSamuraiCombatFramework(ctx,origin)],
-       ["testSamuraiLocomotion",()=>testSamuraiLocomotion(ctx,origin)],
-       ["testSamuraiDirectionalHits",()=>testSamuraiDirectionalHits(ctx,origin)],
-       ["testFusionMotion",()=>testFusionMotion(ctx,origin)],
-       ["testSamuraiUnified",()=>testSamuraiUnified(ctx,origin)],
-       ["testSamuraiArenaPresentation",()=>testSamuraiArenaPresentation(ctx,origin)],
-       ["testSamuraiQuickArts",()=>testSamuraiQuickArts(ctx,origin)],
-       ["testSamuraiProgression",()=>testSamuraiProgression(ctx,origin)],
-       ["testSamuraiChainExpansion",()=>testSamuraiChainExpansion(ctx,origin)],
-       ["testSamuraiSkyRift",()=>testSamuraiSkyRift(ctx,origin)],
-       ["testSamuraiPowerChains",()=>testSamuraiPowerChains(ctx,origin)],
-       ["testSamuraiBufferedPowers",()=>testSamuraiBufferedPowers(ctx,origin)],
-       ["testSamuraiCommandUI",()=>testSamuraiCommandUI(ctx,origin)],
-       ["testSamuraiForge",()=>testSamuraiForge(ctx,origin)],
-       ["testSamuraiDirectional",()=>testSamuraiDirectional(ctx,origin)],
-       ["testSamuraiDepth",()=>testSamuraiDepth(ctx,origin)],
-     ];
-     for(const [name,run] of combatCases){
-       try{await run();}
-       catch(error){combatFailures.push(name);console.error('SAMURAI_CASE_FAILED',name,error?.stack??String(error));}
-     }
+     const combatFailures=shard.value==='all'?await runSamuraiCombatCases(ctx,browser,origin):[];
+     receipt.combatTotal=samuraiCombatCases(ctx,browser,origin).length;
      const rush=await ctx.newPage();
      try{
        await rush.goto(origin+'/rich-samurais-son-ninja.html');
@@ -1326,18 +1345,28 @@ try{
    }
    const evidence=await p.evaluate(()=>({page:document.body.dataset.page,heading:document.querySelector('#app h1')?.textContent,controls:[...document.querySelectorAll('#app button,#app select,#app [role=button]')].filter(x=>x.getBoundingClientRect().width>0).length,canvas:[...document.querySelectorAll('#app canvas')].filter(c=>c.width>0&&c.height>0).length,overflow:document.documentElement.scrollWidth-innerWidth}));
    assert.equal(evidence.page,game.slug,'wrong game owner');assert.ok(evidence.heading?.trim(),'heading missing');assert.ok(evidence.controls>0||evidence.canvas>0,'game surface has no controls or canvas');assert.ok(evidence.overflow<=2,'mobile overflow '+evidence.overflow);assert.deepEqual(errors,[],'uncaught JavaScript error');
-   results.push({slug:game.slug,passed:true,...evidence});
+   results.push({slug:game.slug,passed:true,...evidence});receipt.games.push(game.slug);
   }catch(e){console.error('GAME_CASE_FAILED',game.slug,e?.stack??String(e));results.push({slug:game.slug,passed:false,error:String(e.message).slice(0,250),errors});}finally{await ctx.close();}
  }));
- console.log('Real Chromium game matrix: '+results.filter(x=>x.passed).length+'/28 mounted game surfaces');for(const result of results.sort((a,b)=>a.slug.localeCompare(b.slug)))console.log(JSON.stringify(result));
+ console.log('Real Chromium game matrix: '+results.filter(x=>x.passed).length+'/'+selectedGames.length+' mounted game surfaces');for(const result of results.sort((a,b)=>a.slug.localeCompare(b.slug)))console.log(JSON.stringify(result));
+ if(shard.kind==='combat'){
+  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+   await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+   const failures=await runSamuraiCombatCases(ctx,browser,origin);
+   assert.deepEqual(failures,[],'Samurai independent combat failures: '+failures.join(', '));
+  }finally{await ctx.close();}
+ }
  // The multiplayer fixtures create their own isolated browser contexts. A
  // local combat failure must not prevent the independent online/recovery
  // scenarios from reporting their own results; both remain mandatory.
  const networkFailures=[];
  async function checkNetwork(name,run,...args){
-  try{await run(...args);}
+  const index=receipt.networkTotal++;if(!shardOwns(shard,'network',index))return;
+  try{await run(...args);receipt.network.push(index);}
   catch(error){const details=name+' '+JSON.stringify(args.slice(2));networkFailures.push(details);console.error('NETWORK_CASE_FAILED',details,error?.stack??String(error));}
  }
+ if(shard.network){
  await checkNetwork('testChessRoom',testChessRoom,browser,origin);
  await checkNetwork('testRunnerRoom',testRunnerRoom,browser,origin);
  await checkNetwork('testRushRooms',testRushRooms,browser,origin);
@@ -1349,11 +1378,13 @@ try{
  // Two independent browser processes emulate separate devices; avoid a
  // background tab starving the guest's authoritative heartbeat.
  for(const stageThree of [false,true,'clash','air']){
-  const launch={headless:true,args:['--disable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']};
-  const trialDevices=await Promise.all([chromium.launch(launch),chromium.launch(launch)]);
-  let deviceIndex=0;
-  try{await checkNetwork('testSamuraiCompetitive',testSamuraiCompetitive,{newContext:options=>trialDevices[deviceIndex++].newContext(options)},origin,stageThree);}
-  finally{await Promise.all(trialDevices.map(d=>d.close()));}
+  await checkNetwork('testSamuraiCompetitive',async(_browser,localOrigin,scenario)=>{
+   const launch={headless:true,args:['--disable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']};
+   const trialDevices=await Promise.all([chromium.launch(launch),chromium.launch(launch)]);
+   let deviceIndex=0;
+   try{await testSamuraiCompetitive({newContext:options=>trialDevices[deviceIndex++].newContext(options)},localOrigin,scenario);}
+   finally{await Promise.all(trialDevices.map(d=>d.close()));}
+  },browser,origin,stageThree);
  }
  await checkNetwork('testSamuraiAccountLoadouts',testSamuraiAccountLoadouts,browser,origin);
  await checkNetwork('testSamuraiCareerCloudBrowser',testSamuraiCareerCloudBrowser,browser,origin);
@@ -1398,6 +1429,8 @@ try{
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','dark'],action:'rankings',phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['necromancer','fire'],action:'puppet-reload',slots:[9,-1],phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','earth'],action:'fusion',catalysts:['dark','water'],finishers:['sky','ground'],rail:true,phoneWidth:320});
+ }
  assert.deepEqual(networkFailures,[],'Independent online/recovery failures: '+networkFailures.join('; '));
- assert.equal(results.filter(x=>x.passed).length,28,'game mount regression');
+ assert.equal(results.filter(x=>x.passed).length,selectedGames.length,'game mount regression');
+ if(process.env.RB_MATRIX_RECEIPT)writeFileSync(process.env.RB_MATRIX_RECEIPT,JSON.stringify(receipt));
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
