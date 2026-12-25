@@ -1,3 +1,5 @@
+import {testBossWalk} from './browser-boss-walk.mjs';
+import {testBossWalkInvite} from './browser-boss-walk-invite.mjs';
 import {testAuraShinobi} from './browser-aura-shinobi.mjs';
 import {testAuraShinobiInvite} from './browser-aura-shinobi-invite.mjs';
 import {testSamuraiArenaPresentation} from './browser-samurai-arena-presentation.mjs';
@@ -1348,6 +1350,7 @@ try{
      }
    }
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
+   if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
    if(['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);

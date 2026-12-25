@@ -1,3 +1,4 @@
+import './test-boss-walk-engine.mjs';
 import './test-aura-shinobi-engine.mjs';
 import assert from 'node:assert/strict';
 import {emptyBoard,parseBoard,dropDisc,winningLine,chooseColumn,validColumns} from '../apps/web/src/pages/games/connect-four.engine.ts';
