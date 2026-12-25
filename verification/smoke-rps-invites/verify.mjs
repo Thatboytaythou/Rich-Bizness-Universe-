@@ -109,6 +109,7 @@ try{
  await y.page.waitForFunction(()=>document.querySelector('#rScore').textContent==='2');
  assert.equal(await x.page.locator('#pTechnique').textContent(),'Meteor Crush');
  assert.equal(await y.page.locator('#rTechnique').textContent(),'Meteor Crush');
+ await x.page.locator('#rpsReplay').tap();assert.equal(await x.page.locator('#pScore').textContent(),'2');assert.equal(await x.page.locator('#rpsArena').getAttribute('data-cinema-replay'),'true');
  if(process.env.RB_RPS_SCREENSHOT){await x.page.locator('#rpsStage').screenshot({path:process.env.RB_RPS_SCREENSHOT});}
  assert.equal(requests.filter(a=>a.actor===mobileA&&a.op==='move').length,1);
  await x.page.reload({waitUntil:'domcontentloaded'});await x.page.locator('#rpsOnlineOpen').tap();await x.page.waitForFunction(()=>document.querySelector('#pScore').textContent==='2');

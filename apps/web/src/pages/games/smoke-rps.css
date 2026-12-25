@@ -88,3 +88,40 @@
 .rps-online-form{display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px}.rps-online-form button:first-child{grid-column:1/-1;background:linear-gradient(135deg,#f4d79b,#bda26b);color:#172331}.rps-online-panel label{display:grid;gap:3px;color:#add9dc;font-size:.6rem;letter-spacing:.06em;font-weight:800}.rps-online-panel button,.rps-online-panel input,.rps-online-panel a{min-height:44px;border:1px solid #91bed27a;border-radius:8px;padding:7px 9px;font:800 .68rem/1.15 system-ui,sans-serif;color:#d5eaff;background:#12273b;letter-spacing:.05em;min-width:0}
 .rps-online-panel input{width:100%;font-family:ui-monospace,monospace;font-size:.75rem;font-weight:800;letter-spacing:.07em}.rps-online-panel a{display:grid;place-items:center;text-decoration:none;margin:6px 0;color:#ffdf9d}.rps-online-share{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px}.rps-online-share input{color:#f4deb1}.rps-online-panel #rpsOnlineRetry{width:100%;margin-top:6px}
 @media(max-width:360px){.rps-online-share{grid-template-columns:1fr 1fr}.rps-online-share input{grid-column:1/-1}.rps-online-panel button{font-size:.64rem}}
+
+/* Celestial cinema. The vector stage has three individually drawn environments.
+   Animations run only on a revealed round; replay never mutates game state. */
+.rps-celestial-scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.88;filter:drop-shadow(0 2px 8px #060a1c)}
+.rps-celestial-scene>g.rps-scene-onyx,.rps-celestial-scene>g.rps-scene-veil,.rps-celestial-scene>g.rps-scene-crown{display:none}
+.rps-stage[data-realm="0"] .rps-scene-onyx,.rps-stage[data-realm="1"] .rps-scene-veil,.rps-stage[data-realm="2"] .rps-scene-crown{display:block}
+.rps-arena .rps-eclipse{opacity:.22;z-index:0;box-shadow:0 0 10px var(--rim)}.rps-arena .rps-arch{opacity:.20}.rps-arena .rps-gridfloor{opacity:.32}.rps-arena .rps-ring{z-index:1;opacity:.56}
+.rps-seal[data-move]{z-index:4}.rps-technique-fx{z-index:2}.rps-fx{z-index:3}.rps-versus{z-index:5}.rps-name{z-index:6}
+.rps-impact-wave{position:absolute;pointer-events:none;inset:11% 8% 10%;z-index:3;background:radial-gradient(ellipse at 50% 50%,transparent 0 22%,#e3f7ff85 23% 24%,transparent 25% 29%,var(--rim) 30% 30.6%,transparent 31% 42%,#c5e5ff5d 43% 44%,transparent 45%);opacity:0}
+.rps-arena[data-cinema] .rps-impact-wave{animation:rpsImpactWave .92s cubic-bezier(.14,.56,.23,1) both}
+.rps-arena[data-cinema=surge] .rps-impact-wave{animation:rpsSurgeWave 1.22s cubic-bezier(.12,.60,.2,1) both}
+.rps-impact-award{position:absolute;z-index:7;left:50%;top:9%;translate:-50% 0;display:grid;justify-items:center;gap:2px;white-space:nowrap;padding:5px 12px 6px;border:1px solid #d7f0ef9c;border-radius:8px;background:linear-gradient(130deg,#10233ee6,#223247cf);box-shadow:0 0 16px #86d3ed4d;color:#f9e7b3}
+.rps-impact-award b{font-size:clamp(.65rem,2.7vw,.99rem);letter-spacing:.12em;font-weight:900}.rps-impact-award small{font-size:clamp(.51rem,1.85vw,.7rem);font-weight:800;letter-spacing:.08em;color:#c9e1e8}
+.rps-arena[data-cinema] .rps-impact-award{animation:rpsAward .85s cubic-bezier(.18,.66,.21,1) both}
+.rps-arena[data-cinema=surge] .rps-impact-award{border-color:#ffdf9a;box-shadow:0 0 20px #ffe3a65c;background:linear-gradient(135deg,#593820ed,#1d2639df)}
+.rps-arena[data-cinema=ward] .rps-impact-award{border-color:#a7f8ee;box-shadow:0 0 18px #98ffef66}
+.rps-arena[data-cinema=charge][data-winner=player] .rps-seal.left{animation:rpsChargeLeft .93s cubic-bezier(.15,.75,.22,1) both}
+.rps-arena[data-cinema=charge][data-winner=rival] .rps-seal.right{animation:rpsChargeRight .93s cubic-bezier(.15,.75,.22,1) both}
+.rps-arena[data-cinema=surge][data-winner=player] .rps-seal.left{animation:rpsSurgeLeft 1.16s cubic-bezier(.12,.79,.16,1) both}
+.rps-arena[data-cinema=surge][data-winner=rival] .rps-seal.right{animation:rpsSurgeRight 1.16s cubic-bezier(.12,.79,.16,1) both}
+.rps-arena[data-cinema=ward] .rps-seal.left{animation:rpsWardLeft .92s ease-out both}.rps-arena[data-cinema=ward] .rps-seal.right{animation:rpsWardRight .92s ease-out both}
+.rps-arena[data-cinema=draw] .rps-seal.left{animation:rpsDrawLeft .9s ease-out both}.rps-arena[data-cinema=draw] .rps-seal.right{animation:rpsDrawRight .9s ease-out both}
+@keyframes rpsChargeLeft{0%{transform:translateX(-11%) scale(.88)}24%{transform:translateX(-15%) rotate(-8deg) scale(.96)}47%{transform:translateX(21%) rotate(6deg) scale(1.08)}73%{transform:translateX(3%) rotate(-2deg)}100%{transform:translateX(0)}}
+@keyframes rpsChargeRight{0%{transform:scaleX(-1) translateX(-11%) scale(.88)}24%{transform:scaleX(-1) translateX(-15%) rotate(-8deg) scale(.96)}47%{transform:scaleX(-1) translateX(21%) rotate(6deg) scale(1.08)}73%{transform:scaleX(-1) translateX(3%) rotate(-2deg)}100%{transform:scaleX(-1)}}
+@keyframes rpsSurgeLeft{0%{transform:translate(-16%,-9%) scale(.81);filter:drop-shadow(0 0 7px var(--rim))}27%{transform:translate(-23%,-6%) rotate(-18deg) scale(1.04);filter:drop-shadow(0 0 20px var(--rim))}48%{transform:translate(28%,3%) rotate(9deg) scale(1.21);filter:drop-shadow(0 0 24px var(--rim))}66%{transform:translate(13%,0) scale(1.09)}100%{transform:translate(0)}}
+@keyframes rpsSurgeRight{0%{transform:scaleX(-1) translate(-16%,-9%) scale(.81);filter:drop-shadow(0 0 7px var(--rim))}27%{transform:scaleX(-1) translate(-23%,-6%) rotate(-18deg) scale(1.04);filter:drop-shadow(0 0 20px var(--rim))}48%{transform:scaleX(-1) translate(28%,3%) rotate(9deg) scale(1.21);filter:drop-shadow(0 0 24px var(--rim))}66%{transform:scaleX(-1) translate(13%,0) scale(1.09)}100%{transform:scaleX(-1)}}
+@keyframes rpsWardLeft{0%{transform:scale(.89)}35%{transform:translateX(8%) scale(1.04);filter:drop-shadow(0 0 20px #b9ffea)}70%{transform:translateX(-4%) scale(.97)}100%{transform:translateX(0)}}
+@keyframes rpsWardRight{0%{transform:scaleX(-1) scale(.89)}35%{transform:scaleX(-1) translateX(8%) scale(1.04);filter:drop-shadow(0 0 20px #b9ffea)}70%{transform:scaleX(-1) translateX(-4%) scale(.97)}100%{transform:scaleX(-1)}}
+@keyframes rpsDrawLeft{30%{transform:translateX(15%) scale(1.08)}60%{transform:translateX(-5%) scale(.96)}}
+@keyframes rpsDrawRight{30%{transform:scaleX(-1) translateX(15%) scale(1.08)}60%{transform:scaleX(-1) translateX(-5%) scale(.96)}}
+@keyframes rpsImpactWave{0%{opacity:0;scale:.45}36%{opacity:.73;scale:.9}100%{opacity:0;scale:1.35}}
+@keyframes rpsSurgeWave{0%{opacity:0;scale:.16}35%{opacity:.9;scale:1}69%{opacity:.32;scale:1.25}100%{opacity:0;scale:1.55}}
+@keyframes rpsAward{0%{opacity:0;transform:translateY(8px) scale(.82)}42%{opacity:1;transform:translateY(-2px) scale(1.07)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.rps-actions #rpsReplay{grid-column:1/-1;background:linear-gradient(130deg,#223d52,#141d30);color:#d5f7f2;border-color:#a4dfdc77;min-height:44px}
+.rps-arena[data-cinema-replay=true] .rps-impact-award:after{content:"REPLAY";position:absolute;right:-7px;top:-7px;background:#e4d4a4;color:#162637;border-radius:5px;font-size:.48rem;font-weight:900;padding:2px 4px;letter-spacing:.06em}
+@media(max-width:390px){.rps-impact-award{top:5%;padding:3px 9px}.rps-impact-award small{font-size:.53rem}.rps-arena .rps-eclipse{opacity:.18}.rps-actions #rpsReplay{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.rps-arena[data-cinema] .rps-seal,.rps-arena[data-cinema] .rps-impact-award,.rps-arena[data-cinema] .rps-impact-wave{animation:none!important}.rps-impact-wave{opacity:0!important}}

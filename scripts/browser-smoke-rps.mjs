@@ -52,6 +52,8 @@ export async function testSmokeRpsTechniques(page){
  ];
  assert.equal(await page.locator('.rps-choices button[data-technique]').count(),9);
  assert.equal(await page.locator('[data-sign=rock] [data-rock-anatomy=closed-fist] [data-knuckle]').count(),4);
+ assert.equal(await page.locator('[data-sign=paper] [data-hand-anatomy=open-palm] [data-digit]').count(),5);
+ assert.equal(await page.locator('[data-sign=scissors] [data-hand-anatomy=two-finger-v] [data-digit$=extended]').count(),2);
  for(const [move,losing,seals,expectedEnergy] of moves){
   await click('[data-mode=local]');await click('#rpsStart');
   const b=page.locator('.rps-choices button[data-technique="'+move+'"]');
@@ -64,6 +66,7 @@ export async function testSmokeRpsTechniques(page){
   assert.equal(await page.locator('#rpsTechniqueFx').getAttribute('data-effect'),move);
   if(move==='granite-fist'||move==='meteor-crush'||move==='obsidian-fort')assert.equal(await page.locator('#pSeal [data-rock-anatomy=closed-fist] [data-knuckle]').count(),4);
   assert.ok(await page.locator('#rpsTechniqueFx svg[data-technique="'+move+'"] path').count()>5);
+  if(move==='meteor-crush'){const prior=await score(),energyBefore=await energy(),rows=await page.locator('#rpsHistory li').count();await click('#rpsReplay');assert.deepEqual(await score(),prior);assert.equal(await energy(),energyBefore);assert.equal(await page.locator('#rpsHistory li').count(),rows);assert.equal(await page.locator('#rpsArena').getAttribute('data-cinema-replay'),'true');}
   if(seals===2){await click('#rpsNext');assert.ok(await b.isDisabled(),'insufficient energy disables surge');}
   await click('#rpsExit');
  }
@@ -73,5 +76,5 @@ export async function testSmokeRpsTechniques(page){
  assert.match(await page.locator('#rpsResult').textContent(),/WARD BLOCKED SURGE/);
  await click('#rpsExit');await page.clock.resume();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait move grid does not overflow');
- console.log('SMOKE_RPS_TECHNIQUES_BROWSER_PASS: all nine real touch moves, per-technique FX, hidden decisions, energy, double seals, disabled unaffordable moves and ward counter');
+ console.log('SMOKE_RPS_TECHNIQUES_BROWSER_PASS: all nine real touch moves, per-technique FX, anatomically distinct hand art, replay without rewards, hidden decisions, energy, double seals, disabled unaffordable moves and ward counter');
 }
