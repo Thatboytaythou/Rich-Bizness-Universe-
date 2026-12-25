@@ -42,6 +42,8 @@ import {GUARD_HOLD_MS, GUARD_COUNTER_MS, GUARD_COUNTER_DAMAGE, GUARD_AURA, isPer
 import { neutralTouchStick, readTouchStick } from './samurai-touch-stick';
 import {createArcadePersistence} from './arcade-persistence';
 import {createRenderBudget} from './samurai-render-budget';
+import {castMark,castHeight,castPulseBeat} from './samurai-elemental-cast';
+import {arenaPowerFrame,arenaRemoteAge,createArenaCadence,type ArenaPowerFrame} from './samurai-arena-presentation';
 import {escapeGameText,createArcadeLifecycle} from './arcade-lifecycle';
 const cloudGame=createArcadePersistence('rich-samurais-son-ninja'),lifecycle=createArcadeLifecycle();let disposed=false,matchEpoch=0;
 const readNumber=(key:string)=>{try{const value=Number(localStorage.getItem(key));return Number.isFinite(value)?Math.max(0,value):0;}catch{return 0;}};
@@ -1002,16 +1004,16 @@ function renderPowerReadiness(){
   const label=!ultimateUnlocked?'Master 10 arts':remain?remain.toFixed(1)+'s':energy1>=HAVOC_ULTIMATE_COST?'Ready · 80 Aura':energy1+'/80 Aura';
   const meter=evolutionFor(fighters[0])&&familyForm(fighters[0].profile.id,discipline)?'III · '+label:label;
   if(ultimateMeter.textContent!==meter)ultimateMeter.textContent=meter;
-  ultimateButton.toggleAttribute('data-ready',ultimateUnlocked&&!remain&&energy1>=HAVOC_ULTIMATE_COST);ultimateButton.disabled=!ultimateUnlocked;
+  putToggle(ultimateButton,'data-ready',ultimateUnlocked&&!remain&&energy1>=HAVOC_ULTIMATE_COST);if(ultimateButton.disabled===ultimateUnlocked)ultimateButton.disabled=!ultimateUnlocked;
   const awake=awakenedSchool(),left=Math.max(0,Math.ceil((nextAwake-tick)/100)/10),time=Math.max(0,Math.ceil((awakeUntil-tick)/100)/10);
   const evolveReady=canEvolve(affinity.skills,tick,awakeStarted,awakeUntil,awakeStage);
   const awakening=!awakeUnlocked?'Learn 5 arts':awake?(awakeStage===2?'Stage II · '+time.toFixed(1)+'s':evolveReady?'Evolve · '+Math.floor(energy1)+'/30 Aura':'Active · '+time.toFixed(1)+'s'):left?left.toFixed(1)+'s':energy1>=HAVOC_AWAKEN_COST?'Ready · 60 Aura':energy1+'/60 Aura';
   const awakeTitle=awake&&(awakeStage===2||evolveReady)?havocEvolutions[discipline]:havocAwakenings[discipline];
   if($('#awakeName').textContent!==awakeTitle.name)$('#awakeName').textContent=awakeTitle.name;
-  awakeButton.title=awakeTitle.tip;
+  if(awakeButton.title!==awakeTitle.tip)awakeButton.title=awakeTitle.tip;
   if(awakeMeter.textContent!==awakening)awakeMeter.textContent=awakening;
-  awakeButton.toggleAttribute('data-ready',awakeUnlocked&&(evolveReady&&energy1>=HAVOC_EVOLVE_COST||!awake&&!left&&energy1>=HAVOC_AWAKEN_COST));awakeButton.disabled=!awakeUnlocked;
-  awakeButton.toggleAttribute('data-awake',!!awake);
+  putToggle(awakeButton,'data-ready',awakeUnlocked&&(evolveReady&&energy1>=HAVOC_EVOLVE_COST||!awake&&!left&&energy1>=HAVOC_AWAKEN_COST));if(awakeButton.disabled===awakeUnlocked)awakeButton.disabled=!awakeUnlocked;
+  putToggle(awakeButton,'data-awake',!!awake);
  }
  if(active&&advancedPowers()&&discipline!=='none'){
   const cost=selectedTechnique(discipline).cost,left=Math.max(Math.ceil(Math.max(0,skillReadyAt(soloSkillClock,equippedSkill)-tick)/100),summonWait(0,discipline,equippedSkill))/10;
@@ -1230,7 +1232,6 @@ function castVisual(slot:number,pulses:readonly SpellPulse[],f:Body,g:Body,linke
  }
 function arcaneReady(f:Body){return arcaneWindow(f)&&powerCost>0&&energy1>=powerCost&&tick>=nextSpell;}
 const arcaneButton=$('#powerCastLabel').parentElement!;
-let lastArcaneReady=false;
 function techniqueWindow(f:Body){
  return advancedPowers()&&discipline!=='none'&&meleePowerWindow(f);
 }
@@ -1246,8 +1247,7 @@ function paintArcaneReady(updateHint=true){
  putToggle(awakeButton,'data-power-link',linked&&tick>=nextAwake&&tick>=awakeUntil&&energy1>=HAVOC_AWAKEN_COST&&fighters[0].y<2);
  if(techniqueButton.hasAttribute('data-arcane-ready')!==technique)putToggle(techniqueButton,'data-arcane-ready',technique);
  if(updateHint)updateBattleHint();
- if(lastArcaneReady===ready)return;
- lastArcaneReady=ready;putToggle(arcaneButton,'data-arcane-ready',ready);
+ putToggle(arcaneButton,'data-arcane-ready',ready);
 }
 function animateCast(f:Body,school:Discipline,beats:readonly {delay:number;school?:Discipline}[],end=f.busy){
  f.visualCast={at:tick,end,beats:(beats.length?beats:[{delay:0}]).map(p=>({at:tick+Math.max(0,p.delay),school:p.school??school})).sort((a,b)=>a.at-b.at)};
@@ -1264,7 +1264,7 @@ function castDiscipline(kind:Discipline,linked=false){
  if(plan.brace)braceUntil=tick+plan.brace;
  if(plan.parry){parryUntil=tick+plan.parry;parryPower=plan.parryPower;parryName='Dawn Guard';parryCounterName='Solar Reversal';}
  if(plan.phase){phaseUntil=tick+plan.phase;dodgeAura=plan.dodgeAura;phaseName='Night Slip';}
- const target=clamp(g.x,f.x-122,f.x+122);
+ const target=castMark('special',f.x,g.x);
  plan.pulses.forEach((pulse,i)=>pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?target:f.x,face:f.face,kind,burnCount:plan.burnCount,burnDamage:plan.burnDamage,castName,linked:linked&&i===0}));
  pulses.sort((a,b)=>a.at-b.at);
  powerFx(kind,kind==='necromancer'?target:f.x,FLOOR_FOR_FX-f.y,f.face);
@@ -1281,19 +1281,19 @@ function castHavocTechnique(kind:Discipline,slot=equippedSkill){
  if(f.busy>tick&&!linked){cue('Finish the current move first');return false;}
  energy1-=tech.cost;chargeSkillClock(soloSkillClock,slot,tick,tech.cooldown);equippedSkill=slot;persistCareerEquip();$<HTMLSelectElement>('#activeSkillSlot').value=String(slot);$('#techniqueName').textContent=tech.name;techniqueButton.title=tech.tip;
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;
- f.busy=tick+230;f.pose='special';f.face=g.x>=f.x?1:-1;animateCast(f,kind,tech.pulses.map((p,i)=>({delay:linked&&i===0?Math.min(p.delay,195):p.delay})));
+ f.busy=tick+230;f.pose='special';f.face=g.x>=f.x?1:-1;animateCast(f,kind,tech.pulses.map((p,i)=>({delay:castPulseBeat('technique',kind,p,i,linked).delay})));
  if(tech.step&&!arsenalArt(kind,slot)){f.slide=(linked&&kind==='air'?-12:tech.step)*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
- if(tech.lift&&!arsenalArt(kind,slot)){f.airUntil=tick+tech.lift;f.y=Math.max(f.y,21);f.vy=0;}
+ if(tech.lift&&!arsenalArt(kind,slot)){f.airUntil=tick+tech.lift;f.y=castHeight('technique',f.y);f.vy=0;}
  if(tech.heal)p1=Math.min(100,p1+tech.heal);
  if(tech.brace)braceUntil=Math.max(braceUntil,tick+tech.brace);
  if(tech.phase){phaseUntil=tick+tech.phase;dodgeAura=0;phaseName=tech.name;}
  if(tech.parry){parryUntil=tick+tech.parry;parryPower=12;parryName=tech.name;parryCounterName=tech.name;}
- const mark=clamp(g.x,f.x-95,f.x+95);
+ const mark=castMark('technique',f.x,g.x);
  summonPuppets(0,kind,slot);
  const actualArt=startArsenal(0,kind,slot,f,g,tech,linked);
  if(!actualArt)tech.pulses.forEach((pulse,i)=>{
-  const techLink=linked&&i===0;
-  pulses.push({...pulse,reach:pulse.reach+(techLink&&kind==='air'?14:0),at:tick+(techLink?Math.min(pulse.delay,195):pulse.delay),
+  const beat=castPulseBeat('technique',kind,pulse,i,linked),techLink=beat.techniqueLink;
+  pulses.push({...pulse,reach:beat.reach,at:tick+beat.delay,
    x:pulse.target==='spot'?mark:f.x,face:f.face,kind,burnCount:0,burnDamage:0,castName:tech.name,artSlot:slot,linked:techLink,techLink,ultimate:slot===9});
  });
  pulses.sort((a,b)=>a.at-b.at);
@@ -1330,12 +1330,12 @@ function castHavocUltimate(kind:Discipline){
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;f.face=g.x>=f.x?1:-1;
  f.busy=tick+ult.recovery;f.pose='special';f.visualCast=ultimateCastMotion(f.profile,kind,tick,f.busy);
  if(ult.step){f.slide=ult.step*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
- if(ult.lift){f.airUntil=tick+ult.lift;f.y=Math.max(19,f.y);f.vy=0;}
+ if(ult.lift){f.airUntil=tick+ult.lift;f.y=castHeight('ultimate',f.y);f.vy=0;}
  if(ult.heal)p1=Math.min(100,p1+ult.heal);
  if(ult.brace)braceUntil=Math.max(braceUntil,tick+ult.brace);
  if(ult.parry){parryUntil=tick+ult.parry;parryPower=12;parryName=ult.name;parryCounterName=ult.name;}
  if(ult.phase){phaseUntil=tick+ult.phase;dodgeAura=0;phaseName=ult.name;}
- const mark=clamp(g.x,f.x-100,f.x+100);
+ const mark=castMark('ultimate',f.x,g.x);
  for(const pulse of ult.pulses)pulses.push({...pulse,at:tick+pulse.delay,x:pulse.target==='spot'?mark:f.x,
   face:f.face,kind,burnCount:0,burnDamage:0,castName:ult.name,linked,ultimate:true});
  pulses.sort((a,b)=>a.at-b.at);
@@ -1458,7 +1458,7 @@ const FLOOR_FOR_FX=129;
 
 const held=new Set<string>();
 const canvas=$<HTMLCanvasElement>('#fightCanvas');
-const draw=pixelStage(canvas),renderBudget=createRenderBudget();
+const draw=pixelStage(canvas),renderBudget=createRenderBudget(),arenaCadence=createArenaCadence();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const inputLife=new AbortController();
 const {signal}=inputLife;
@@ -1604,19 +1604,19 @@ function castMatchPower(side:0|1,action:MatchCast,slotOverride?:number){
  spendFighterAura(f,cost);
  if(signature)m.nextSpell=tick+plan.cooldown;else if(ultimate)m.nextUltimate=tick+HAVOC_ULTIMATE_COOLDOWN;else {chargeSkillClock(m.skillClock,slot,tick,tech.cooldown);m.slot=slot;}
  f.guard=0;f.queue=null;f.chainFrom=null;f.chainUntil=0;f.phantomUntil=0;f.face=g.x>=f.x?1:-1;
- f.busy=tick+(signature?plan.recovery:ultimate?ult.recovery:230);f.pose='special';if(ultimate)f.visualCast=ultimateCastMotion(f.profile,school,tick,f.busy);else animateCast(f,school,selected.pulses.map((p,i)=>({delay:!signature&&!ultimate&&linked&&i===0?Math.min(p.delay,195):p.delay})));
+ f.busy=tick+(signature?plan.recovery:ultimate?ult.recovery:230);f.pose='special';if(ultimate)f.visualCast=ultimateCastMotion(f.profile,school,tick,f.busy);else animateCast(f,school,selected.pulses.map((p,i)=>({delay:castPulseBeat(action,school,p,i,linked).delay})));
  if(selected.step&&(signature||ultimate||!arsenalArt(school,slot))){f.slide=(linked&&school==='air'&&!signature&&!ultimate?-12:selected.step)*f.face/.13;f.slideUntil=tick+130;f.dashCurve=false;}
- if(selected.lift&&(signature||ultimate||!arsenalArt(school,slot))){f.airUntil=tick+selected.lift;f.y=Math.max(f.y,19);f.vy=0;}
+ if(selected.lift&&(signature||ultimate||!arsenalArt(school,slot))){f.airUntil=tick+selected.lift;f.y=castHeight(action,f.y);f.vy=0;}
  if(selected.heal)matchHeal(side,selected.heal);
- if(selected.brace)m.braceUntil=tick+selected.brace;
+ if(selected.brace)m.braceUntil=Math.max(m.braceUntil,tick+selected.brace);
  if(selected.parry){m.parryUntil=tick+selected.parry;m.parryPower=signature?plan.parryPower:12;}
  if(selected.phase){m.phaseUntil=tick+selected.phase;m.dodgeAura=signature?plan.dodgeAura:0;}
- const mark=clamp(g.x,f.x-110,f.x+110);
+ const mark=castMark(action,f.x,g.x);
  if(!signature&&!ultimate)summonPuppets(side,school,slot);
  const actualArt=!signature&&!ultimate&&startArsenal(side,school,slot,f,g,tech,linked);
- if(!actualArt)selected.pulses.forEach((pulse,i)=>queueMatchPulse(side,{...pulse,reach:pulse.reach+(!signature&&!ultimate&&linked&&school==='air'&&i===0?14:0),
-  at:tick+(!signature&&!ultimate&&linked&&i===0?Math.min(pulse.delay,195):pulse.delay),x:pulse.target==='spot'?mark:f.x,face:f.face,kind:school,
-  burnCount:signature?plan.burnCount:0,burnDamage:signature?plan.burnDamage:0,castName:name,artSlot:!signature&&!ultimate?slot:undefined,linked:linked&&i===0,techLink:!signature&&!ultimate&&linked&&i===0,ultimate:showcase}));
+ if(!actualArt)selected.pulses.forEach((pulse,i)=>{const beat=castPulseBeat(action,school,pulse,i,linked);queueMatchPulse(side,{...pulse,reach:beat.reach,
+  at:tick+beat.delay,x:pulse.target==='spot'?mark:f.x,face:f.face,kind:school,
+  burnCount:signature?plan.burnCount:0,burnDamage:signature?plan.burnDamage:0,castName:name,artSlot:!signature&&!ultimate?slot:undefined,linked:linked&&i===0,techLink:beat.techniqueLink,ultimate:showcase});});
  if(!actualArt)powerFx(school,school==='necromancer'?mark:f.x,!signature&&!ultimate?FLOOR-(selected.pulses[0]?.target==='ground'||selected.pulses[0]?.target==='spot'?0:f.y):FLOOR_FOR_FX-f.y,f.face,false,showcase,!signature&&!ultimate?castVisual(slot,selected.pulses,f,g,linked):undefined);cue(name+(ultimate?' · Ultimate':linked?' · Link':''));paint();
 }
 function castFusion(side:0|1,catalyst:Discipline){
@@ -1825,15 +1825,17 @@ bindQuickArt('quickLearnEquip',()=>{
  cue('Learned & equipped · '+selectedTechnique(discipline).name);lastQuickArtStamp='';frameDraw();
 });
 const legacyGraph=attachLegacyGraph($('#careerTreeNodes'));
-function paintSkillDeck(){
- const side=pixel?.seat==='guest'?1:0,remote=mode==='match'&&side===1?remoteVisual?.[1]:null;
- const state=mode==='match'?(remote??matchPowers[side]):null;
- const school=state?.school??discipline,mask=state?.skills??affinity.skills,slot=state?.slot??equippedSkill;
- const available=active&&root.hasAttribute('data-havoc-screen')&&school!=='none'&&(mode==='match'||advancedPowers())&&!havocPaused&&!roundBreak&&!nextWaveAt;
+function readArenaPowers():ArenaPowerFrame{
+ return arenaPowerFrame({match:mode==='match',guest:pixel?.seat==='guest',active,now:tick,
+  solo:{school:discipline,skills:affinity.skills,slot:equippedSkill},host:matchPowers[0],
+  guestBuild:pixelBuild,remote:remoteVisual?.[1],soloClock:soloSkillClock,hostClock:matchPowers[0].skillClock,guestClock:matchPowers[1].skillClock,
+  soloFusion:soloFusionAt,hostFusion:matchPowers[0].nextFusion,guestFusion:matchPowers[1].nextFusion,aura:[energy1,energy2],summonWait});
+}
+function paintSkillDeck(frame=readArenaPowers()){
+ const {school,mask,slot,cd,aura,fusionWait}=frame;
+ const available=frame.active&&root.hasAttribute('data-havoc-screen')&&school!=='none'&&(mode==='match'||advancedPowers())&&!havocPaused&&!roundBreak&&!nextWaveAt;
  const toggle=$<HTMLButtonElement>('#skillDeckOpen'),deck=$('#skillDeck');showHidden(toggle,!available);const deckLabel=careerMode()?'Arts / Tree':'All arts';if(toggle.textContent!==deckLabel)toggle.textContent=deckLabel;
  if(!available){paintQuickArts(false,'none',0,-1,[],0,0);if(!deck.hidden)closeSkillDeck();return;}
- const cd=(remote?.sc??skillCooldowns(mode==='match'?matchPowers[side].skillClock:soloSkillClock,tick)).map((wait,i)=>Math.max(wait,summonWait(side,school as Discipline,i-1))),aura=side===1?energy2:energy1;
- const fusionWait=remote?.fc??Math.ceil(Math.max(0,Math.max(mode==='match'?matchPowers[side].nextFusion:soloFusionAt,mode==='match'?matchPowers[side].skillClock.global:soloSkillClock.global)-tick)/100);
  paintQuickArts(available,school,mask,slot,cd,aura,fusionWait);
  if(deck.hidden)return;
  const stamp=skillDeckKind==='tree'?school+':'+mask+':'+slot+':'+affinity.points+':'+careerCloudLabel()+':tree':school+':'+mask+':'+slot+':'+affinity.points+':'+Math.floor(aura)+':'+cd.join(',')+':'+fusionWait+':'+skillDeckKind+':'+fusionCursor;
@@ -1879,19 +1881,26 @@ $('#skillDeckTree').onclick=()=>{if($('#skillDeck').hidden||!careerMode()||!care
  $('#skillDeckFusion').onclick=()=>{skillDeckKind='fusion';lastLiveSkillStamp='';paintSkillDeck();};
 root.querySelectorAll<HTMLButtonElement>('[data-fusion-school]').forEach(button=>button.onclick=()=>{if(button.disabled)return;fusionCursor=button.dataset.fusionSchool as Discipline;closeSkillDeck();command(0,button.dataset.cast!);});
 root.querySelectorAll<HTMLButtonElement>('[data-live-skill]').forEach(button=>button.onclick=()=>{if(button.disabled)return;closeSkillDeck();command(0,button.dataset.cast!);});
- function paintMatchPowers(){
+// UI-only cache; the live combat engine still builds its cast plan normally.
+let arenaPlanKey='',arenaPlanCost=0;
+function arenaMatchPlan(school:Discipline,mask:number){
+ const key=school+':'+mask;
+ if(key!==arenaPlanKey){arenaPlanKey=key;arenaPlanCost=spellPlan(school,{skills:mask,points:0,milestones:0}).cost;}
+ return {cost:arenaPlanCost};
+}
+ function paintMatchPowers(frame=readArenaPowers()){
   for(const i of [0,1] as const){const el=$('#p'+(i+1)+'School'),state=pixel?.seat==='guest'?remoteVisual?.[i]:matchPowers[i],key=state?.school;const show=mode==='match'&&active&&key&&key!=='none';showHidden(el,!show);if(show){const name=disciplines[key as Discipline].label;if(el.textContent!==name)el.textContent=name;}}
   if(mode!=='match')return;
-  const side=pixel?.seat==='guest'?1:0,a=side===1?remoteVisual?.[1]:null,m=matchPowers[side],b=side===1?(a??pixelBuild):m,school=b.school,cd=a?.cd??matchCooldowns(m),aura=side===1?energy2:energy1;
-  const show=active&&school!=='none';ultimateButton.disabled=awakeButton.disabled=false;throwButton.hidden=!active;techniqueButton.hidden=ultimateButton.hidden=awakeButton.hidden=!show;
+  const {side,school,mask,slot,aura}=frame,a=side===1?remoteVisual?.[1]:null,m=matchPowers[side],b={school,skills:mask,slot},cd=a?.cd??matchCooldowns(m);
+  const show=active&&school!=='none';if(ultimateButton.disabled)ultimateButton.disabled=false;if(awakeButton.disabled)awakeButton.disabled=false;showHidden(throwButton,!active);for(const button of [techniqueButton,ultimateButton,awakeButton])showHidden(button,!show);
   if(!show){[arcaneButton,techniqueButton,ultimateButton,awakeButton].forEach(b=>b.removeAttribute('data-power-link'));powerMeter.hidden=true;if($('#powerCastLabel').textContent!=='Aura')$('#powerCastLabel').textContent='Aura';arcaneButton.removeAttribute('data-arcane-ready');return;}
-  const plan=matchPlan(b)!,key=school as Discipline,tech=activeSkill(key,b.skills,b.slot),ult=havocUltimates[key],form=havocAwakenings[key];
+  const key=school as Discipline,plan=arenaMatchPlan(key,b.skills),tech=activeSkill(key,b.skills,b.slot),ult=havocUltimates[key],form=havocAwakenings[key];
   const put=(id:string,label:string)=>{const el=$('#'+id);if(el.textContent!==label)el.textContent=label;};
   const evolved=side===1?a?.evolved===true:m.awakeStage===2&&tick<m.awakeUntil;
   const evolveReady=side===1?!!cd[4]&&!evolved&&cd[4]<=54&&b.skills===1023:canEvolve(b.skills,tick,m.awakeStarted,m.awakeUntil,m.awakeStage);
   put('powerCastLabel',abilityName(key,{skills:b.skills,points:0,milestones:0}));put('techniqueName',tech.name);put('ultimateName',evolved&&familyForm(fighters[side].profile.id,key)?'III · '+ult.name:ult.name);put('awakeName',evolved||evolveReady?havocEvolutions[key].name:form.name);
   powerMeter.hidden=false;
-  const techniqueWait=Math.max(cd[1],summonWait(side,key,b.slot));
+  const techniqueWait=Math.max(cd[1],frame.cd[b.slot+1]??0);
   const label=(wait:number,cost:number)=>wait?(wait/10).toFixed(1)+'s':aura>=cost?'Ready · '+cost+' Aura':Math.round(aura)+'/'+cost+' Aura';
   put('powerMeter',label(cd[0],plan.cost));put('techniqueMeter',label(techniqueWait,tech.cost));put('ultimateMeter',label(cd[2],HAVOC_ULTIMATE_COST));put('awakeMeter',evolved?'Stage II · '+(cd[4]/10).toFixed(1)+'s':evolveReady?'Evolve · '+Math.floor(aura)+'/30 Aura':cd[4]?'Active · '+(cd[4]/10).toFixed(1)+'s':label(cd[3],HAVOC_AWAKEN_COST));
   putToggle(arcaneButton,'data-arcane-ready',!cd[0]&&aura>=plan.cost);putToggle(techniqueButton,'data-arcane-ready',!techniqueWait&&aura>=tech.cost);putToggle(ultimateButton,'data-ready',!cd[2]&&aura>=HAVOC_ULTIMATE_COST);putToggle(awakeButton,'data-ready',evolveReady&&aura>=HAVOC_EVOLVE_COST||!cd[3]&&aura>=HAVOC_AWAKEN_COST);putToggle(awakeButton,'data-awake',!!cd[4]);
@@ -2009,6 +2018,7 @@ function matchHint(f:Body):PixelHint{
  if(ironBreakReady(f,g))return 'iron';
  return 'none';
 }
+const arenaMoveNames:Record<string,string>={...Object.fromEntries(Object.entries(familyMoves).map(([id,move])=>[id,move.name])),'twin-palm':'Twin Palm','comet-heel':'Comet Heel','spring-kick':'Spring Kick','dragon-upper':'Dragon Upper','cyclone-heel':'Cyclone Heel','fade-palm':'Fade Palm','phantom-sweep':'Phantom Sweep','sky-chase-strike':'Sky Chase Strike','chase-strike':'Chase Strike','rift-elbow':'Rift Elbow','air-volley':'Rift Volley','rush-entry':'Phantom Slash','rush-low':'Phantom Low','rush-finish':'Phantom Kick','flash-cut':'Slip Cut','flash-return':'Flash Return','iron-break':'Iron Break','orbit-slam':'Orbit Slam','comet-rise':'Comet Rise','comet-crash':'Comet Crash','skyfall':'Skyfall','crosswind':'Crosswind','launcher':'Rising Kick','quick':'High Strike','heavy':'High Kick','fusion-cast':'Elemental Fusion','fusion-sky':'Sky Break','fusion-ground':'Ground Break','low-strike':'Low Strike','low-kick':'Low Kick','special':'Aura'};
 function localMatchHint():PixelHint{return pixel?.seat==='guest'?remoteVisual?.[1].hint??'none':matchHint(fighters[0]);}
 function localAirExtend(){return mode==='match'&&pixel?.seat==='guest'?remoteVisual?.[1].airExtend===true:airRiftReady(fighters[0],fighters[1]);}
  const powerMatchHints=new Set<PixelHint>(['low','rise','elbow','sweep','slip','palm','heel','spring','family-fire','family-water','family-spirit','rush-low','rush-finish']);
@@ -2146,7 +2156,7 @@ function receiveMatch(bytes:Uint8Array,sender:string){
  if(v.phase==='live'&&!active){active=true;root.dataset.gameplayActive='true';setHavocScreen(true);cue('Fight!');}
  if(v.phase==='live'&&active&&previous){
   const me=v.actors[1],old=previous[1],rival=v.actors[0];
-  const names:Record<string,string>={...Object.fromEntries(Object.entries(familyMoves).map(([id,move])=>[id,move.name])),'twin-palm':'Twin Palm','comet-heel':'Comet Heel','spring-kick':'Spring Kick','dragon-upper':'Dragon Upper','cyclone-heel':'Cyclone Heel','fade-palm':'Fade Palm','phantom-sweep':'Phantom Sweep','sky-chase-strike':'Sky Chase Strike','chase-strike':'Chase Strike','rift-elbow':'Rift Elbow','air-volley':'Rift Volley','rush-entry':'Phantom Slash','rush-low':'Phantom Low','rush-finish':'Phantom Kick','flash-cut':'Slip Cut','flash-return':'Flash Return','iron-break':'Iron Break','orbit-slam':'Orbit Slam','comet-rise':'Comet Rise','comet-crash':'Comet Crash','skyfall':'Skyfall','crosswind':'Crosswind','launcher':'Rising Kick','quick':'High Strike','heavy':'High Kick','fusion-cast':'Elemental Fusion','fusion-sky':'Sky Break','fusion-ground':'Ground Break','low-strike':'Low Strike','low-kick':'Low Kick','special':'Aura'};
+
   const newFusion=me.school!=='none'&&me.fp>=0&&me.fc>=50&&me.fc>old.fc+5?fusionPlan(me.school,FUSION_SCHOOLS[me.fp]!):null;
   const rivalFusion=rival.school!=='none'&&rival.fp>=0&&rival.fc>=50&&rival.fc>previous[0].fc+5?fusionPlan(rival.school,FUSION_SCHOOLS[rival.fp]!):null;
   if(me.hint==='tide-ready'&&old.hint!=='tide-ready')cue('Perfect guard · Tide Riposte');
@@ -2155,8 +2165,8 @@ function receiveMatch(bytes:Uint8Array,sender:string){
   else if(newFusion)cue(newFusion.name+' · Fusion');
   else if(rivalFusion)cue('Rival · '+rivalFusion.name);
   else if(me.pose!==old.pose||me.wind!==old.wind){
-   if(me.pose==='wind'&&names[me.wind])cue(names[me.wind]+' · startup');
-   else if(names[me.pose])cue(names[me.pose]+(rival.contact?' · contact':''));
+   if(me.pose==='wind'&&arenaMoveNames[me.wind])cue(arenaMoveNames[me.wind]+' · startup');
+   else if(arenaMoveNames[me.pose])cue(arenaMoveNames[me.pose]+(rival.contact?' · contact':''));
    else if(me.pose==='knockdown')cue('Knocked down · recover');
    else if(me.pose==='hit')cue('Rival hit');
    else if(me.pose==='guard'||me.pose==='guard-low')cue(me.pose==='guard-low'?'Low guard':'High guard');
@@ -2172,7 +2182,7 @@ function receiveMatch(bytes:Uint8Array,sender:string){
   // The guest receives health and the matching combo opportunity in the
   // same authoritative frame. Publish both HUD values before the next RAF
   // so a fast follow-up cannot see an unrelated or stale attack label.
-  paint();paintComboRoute();
+  paint();paintComboRoute();const power=readArenaPowers();paintMatchPowers(power);paintSkillDeck(power);
  }
 }
 // Capture the actual host simulation after input fencing, not a rounded
@@ -2362,7 +2372,7 @@ function editing(){
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n));
 const cue=(message:string)=>{if($('#fightCue').textContent!==message)$('#fightCue').textContent=message;};
 const renderViews:[FighterView,FighterView]=[{x:0,y:0,face:1,pose:'idle'},{x:0,y:0,face:-1,pose:'idle'}];
-let dashStrikeUntil=0,lastDashStrikeReady=false;
+let dashStrikeUntil=0;
 let slipUntil=0,nextSlip=0,nextImpactEscape=0;
 const SKY_CHASE_COST=14,IMPACT_ESCAPE_COST=32,IMPACT_ESCAPE_COOLDOWN=3600;
 function airRiftReady(f:Body,g:Body){
@@ -2428,7 +2438,7 @@ function paintDashStrikeReady(){
  if(mode==='match'){
   const h=localMatchHint();
   const label=h==='escape'?'Back + Dash':(h==='chase'||h==='gale-chase')?'Sky Chase · 14':h==='crosswind-chase'?'Crosswind Chase':h==='rush-ready'?'Phantom Rush':'Dash';if($('#dashLabel').textContent!==label)$('#dashLabel').textContent=label;
-  putToggle(rushDash,'data-impact-escape',h==='escape');putToggle(rushDash,'data-sky-chase',h==='chase'||h==='gale-chase');rushDash.removeAttribute('data-guard-slip');putToggle(rushDash,'data-crosswind-chase',h==='crosswind-chase');putToggle(rushDash,'data-player-rush',h==='rush-ready');
+  putToggle(rushDash,'data-impact-escape',h==='escape');putToggle(rushDash,'data-sky-chase',h==='chase'||h==='gale-chase');putToggle(rushDash,'data-guard-slip',false);putToggle(dashStrikeButton,'data-dash-strike',false);putToggle(rushDash,'data-crosswind-chase',h==='crosswind-chase');putToggle(rushDash,'data-player-rush',h==='rush-ready');
   return;
  }
  const ready=active&&dashStrikeReady(fighters[0]);
@@ -2438,8 +2448,7 @@ function paintDashStrikeReady(){
  if(dash.textContent!==label)dash.textContent=label;
  putToggle(rushDash,'data-guard-slip',slip&&nextSlip<=tick&&energy1>=SLIP_COST);
  putToggle(rushDash,'data-sky-chase',sky);putToggle(rushDash,'data-impact-escape',escape&&nextImpactEscape<=tick&&energy1>=IMPACT_ESCAPE_COST);
- if(ready===lastDashStrikeReady)return;
- lastDashStrikeReady=ready;putToggle(dashStrikeButton,'data-dash-strike',ready);
+ putToggle(dashStrikeButton,'data-dash-strike',ready);
 }
 const moonButton=root.querySelector<HTMLButtonElement>('[data-action=low-kick]')!;
 const bridgeButton=root.querySelector<HTMLButtonElement>('[data-action=low-strike]')!;
@@ -2515,7 +2524,7 @@ function familyChoice(f:Body,g:Body,kind:Move,link:ChainLink|null,side:0|1=0){
 }
 function paintComboRoute(){
  if(mode==='match'){
-  if(pixel?.seat!=='guest')paintBufferedStrike(fighters[0]);
+  if(pixel?.seat!=='guest')paintBufferedStrike(fighters[0]);else{lastBuffered?.removeAttribute('data-buffered-strike');lastBuffered=null;}
   const hint=localMatchHint(),charge=active?(pixel?.seat==='guest'?remoteVisual?.[1]?.rush??0:matchRushCharge[0]):0;
   const chargeLabel=charge===3?(hint==='rush-ready'?'RUSH READY':'RUSH CHARGED'):'RUSH '+charge+'/3';rushMeter.hidden=!active;if(rushMeter.textContent!==chargeLabel)rushMeter.textContent=chargeLabel;
   const mine=fighters[pixel?.seat==='guest'?1:0],aviaLaunch=hint==='gale-ready'||hint==='gale-chase';
@@ -2577,8 +2586,8 @@ function paintComboRoute(){
   familyName(2)??(mode==='online'?'Heavy':fusion?'Sky Break':cometRise?'Comet Rise':cometCrash?'Comet Crash':heel?'Comet Heel':spring?'Spring Kick':rift?'Rift Lift':iron?'Iron Break':reversal?'Rising Reversal':finishRush||next==='rush-finish'?'Phantom Kick':air?'Skyfall':moon||elbowFinish?'Launch':art.upper?'Cyclone Heel':'High kick'),
   familyName(3)??(fusion?'Ground Break':phantom?'Phantom Sweep':orbit?'Orbit Slam':rift||elbowFinish?'Rift Sweep':air||linked&&(f.chainFrom==='family-air'||f.chainFrom==='family-air-extended')?'Crosswind':moon?'Moon Breaker':dive?'Falling Fang':slip?'Slip Cut':'Low kick'),
  );
- if(familyRouteLabel===lastComboRoute)return;
- lastComboRoute=familyRouteLabel;
+ // Flags are independent of text: identical labels can have different readiness.
+ const routeChanged=familyRouteLabel!==lastComboRoute;lastComboRoute=familyRouteLabel;
  putToggle(bridgeButton,'data-fusion-link',extend||bridge||lowRush||palmGuard||Boolean(familyOptions[1]));
  putToggle(dashStrikeButton,'data-fusion-link',returnOpen||pursuit||flashReturn||launch||chaseHit||vault||crescent||palm||palmGuard||volley||elbowOpen||Boolean(familyOptions[0]));
  putToggle(launchButton,'data-fusion-link',fusion||cometRise||rift||moon||air||reversal||finishRush||iron||heel||spring||elbowFinish||elbowOpen||Boolean(familyOptions[2]));
@@ -2586,11 +2595,12 @@ function paintComboRoute(){
  putToggle(moonButton,'data-moon-breaker',moon);
  putToggle(moonButton,'data-fusion-link',fusion||phantom||orbit||rift||air||slip||elbowFinish||elbowOpen);
  putToggle(moonButton,'data-falling-fang',dive);
- routeRead.textContent=familyRouteLabel;routeRead.hidden=!familyRouteLabel;
+ if(routeChanged)putText(routeRead,familyRouteLabel);showHidden(routeRead,!familyRouteLabel);
 }
-function frameDraw(){
+function frameDraw(raster=true){
+ const now=performance.now(),power=readArenaPowers();
  renderMatchCombo();
- paintArcaneReady(false);paintDashStrikeReady();paintComboRoute();paintMatchPowers();paintSkillDeck();updateBattleHint();
+ paintArcaneReady(false);paintDashStrikeReady();paintComboRoute();paintMatchPowers(power);paintSkillDeck(power);updateBattleHint();
  while(effects[0]&&tick-effects[0].start>420)effects.shift();
  while(combatContacts[0]&&tick-combatContacts[0].start>750)combatContacts.shift();
  if(disciplineFx.some(expireArt))disciplineFx=disciplineFx.filter(f=>!expireArt(f));
@@ -2623,17 +2633,18 @@ function frameDraw(){
   v.diveClosing=i===1&&p?.variant==='falling-fang'&&f.y>0&&f.y<=17;
   v.movingAttack=arcade&&f.slideUntil>tick&&f.pose!=='dash';
   v.reverseDash=arcade&&f.pose==='dash'&&f.slide*f.face<0;
-  if(mode==='match'&&pixel?.seat==='guest'&&remoteVisual){const a=remoteVisual[i],pos=smoothRemote(i,performance.now());v.x=pos.x;v.y=pos.y;v.windKind=a.wind;v.windProgress=a.progress;v.reverseDash=a.reverse;}
+  if(mode==='match'&&pixel?.seat==='guest'&&remoteVisual){const a=remoteVisual[i],pos=smoothRemote(i,now);v.x=pos.x;v.y=pos.y;v.windKind=a.wind;v.windProgress=a.progress;v.reverseDash=a.reverse;}
 
  }
  const awakening=awakenedSchool();
  if(awakening)putData(canvas,'awakening',awakening);else delete canvas.dataset.awakening;
- const tideGuest=mode==='match'&&pixel?.seat==='guest',tideElapsed=tideGuest?Math.max(0,performance.now()-remoteAt):0,tideView=tideGuest?(tideElapsed<700?remoteTides:[]):tideWire(tides,tick);
+ const tideGuest=mode==='match'&&pixel?.seat==='guest',tideElapsed=tideGuest?arenaRemoteAge(now,remoteAt):0,tideView=tideGuest?(tideElapsed<700?remoteTides:[]):tideWire(tides,tick);
  const finishView=tideGuest?(tideElapsed<1100?remoteFinishers:[]):finisherWire(cinematicFinishers,tick);
  const terrainView=reactiveTerrain()?(tideGuest&&remoteTerrain?terrainFromWire(remoteTerrain,tick-tideElapsed):havocGates):null;
- const renderArgs:ReplayArgs=[renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade,matchEpoch,terrainView,awakening,root.hasAttribute('data-havoc-screen')&&(active||replayForce)?battleAspect:0,havocSolo()?combatContacts:[],renderBudget.tier,puppetViews(mode==='match'&&pixel?.seat==='guest'?(performance.now()-remoteAt<700?remotePuppets:[]):puppetWire(puppetSquads,tick)),tideView,tideElapsed,finishView,!havocSolo(),active||replayForce?renderBudget.rasterLimit:1];
- draw(...renderArgs);
- if((active&&!roundBreak||replayForce)&&(mode==='match'||havocSolo())){
+ const puppetState=tideGuest?(tideElapsed<700?remotePuppets:[]):puppetWire(puppetSquads,tick);
+ const renderArgs:ReplayArgs=[renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade,matchEpoch,terrainView,awakening,root.hasAttribute('data-havoc-screen')&&(active||replayForce)?battleAspect:0,havocSolo()?combatContacts:[],renderBudget.tier,puppetViews(puppetState),tideView,tideElapsed,finishView,!havocSolo(),active||replayForce?renderBudget.rasterLimit:1];
+ if(raster||replayForce)draw(...renderArgs);
+ if((raster||replayForce)&&(active&&!roundBreak||replayForce)&&(mode==='match'||havocSolo())){
   const scope=careerOwner(),key=mode==='match'?pixel?.id+':'+matchEpoch:String(matchEpoch)+':'+duelSeries.round;
   if(!replayCapture||replayCapture.key!==key||replayCapture.scope!==scope){
    const names=fighters.map(f=>f.profile.name).join(' vs ');
@@ -2649,7 +2660,7 @@ function frameDraw(){
  if(terrainView)putData(canvas,'terrain',JSON.stringify(terrainStatus(terrainView)));else delete canvas.dataset.terrain;
  for(const i of [0,1] as const){putData(canvas,'p'+(i+1)+'Evolution',String(renderViews[i].evolved===true));putData(canvas,'p'+(i+1)+'Stage3',String(renderViews[i].stage3===true));}
  for(const i of [0,1] as const)putData(canvas,'p'+(i+1)+'Backstep',String(tideGuest?remoteVisual?.[i].backstep===true:returnStrikeReady(fighters[i],fighters[i===0?1:0])));
- putData(canvas,'puppets',JSON.stringify(mode==='match'&&pixel?.seat==='guest'?remotePuppets:puppetWire(puppetSquads,tick)));
+ putData(canvas,'puppets',JSON.stringify(tideGuest?remotePuppets:puppetState));
  if(havocSolo()){putData(canvas,'leftGate',String(havocGates.left.integrity));putData(canvas,'rightGate',String(havocGates.right.integrity));putData(canvas,'floorFractures',String(havocGates.floor.length));}
  else{delete canvas.dataset.leftGate;delete canvas.dataset.rightGate;}
  const values={p1PowerQueued:fighters[0].pending?.bufferedPower??fighters[0].confirmedPower?.action??'',p2PowerQueued:fighters[1].pending?.bufferedPower??fighters[1].confirmedPower?.action??'',p1Style:fighters[0].profile.style,p2Style:fighters[1].profile.style,p1Gear:fighters[0].profile.form,p2Gear:fighters[1].profile.form,p1Appearance:fighters[0].profile.appearance??fighters[0].profile.id,p2Appearance:fighters[1].profile.appearance??fighters[1].profile.id,p1Palette:fighters[0].profile.palette,p2Palette:fighters[1].profile.palette,p1Skin:fighters[0].profile.skinTone??'',p2Skin:fighters[1].profile.skinTone??'',fusionReady:String(mode==='match'?localMatchHint()==='fusion':fusionFinisherReady(0)),impactHeld:String(impactHold>0),p1Face:String(fighters[0].face),p2Face:String(fighters[1].face),p1Physical:JSON.stringify(fighters[0].visualContact?.physical??null),p2Physical:JSON.stringify(fighters[1].visualContact?.physical??null),p1X:String(Math.round(fighters[0].x)),p2X:String(Math.round(fighters[1].x)),p1Y:String(Math.round(fighters[0].y)),p2Y:String(Math.round(fighters[1].y)),p1Pose:fighters[0].pose,p2Pose:fighters[1].pose,p1Fighter:fighters[0].profile.id,p2Fighter:fighters[1].profile.id,p1Wind:renderViews[0].windKind??'',p2Wind:renderViews[1].windKind??'',p1Contact:renderViews[0].contact?.kind??'',p2Contact:renderViews[1].contact?.kind??'',p1RenderX:String(Math.round(renderViews[0].x)),p2RenderX:String(Math.round(renderViews[1].x)),p1Awake:renderViews[0].awakened??'',p2Awake:renderViews[1].awakened??'',elementFx:disciplineFx.map(f=>f.kind).join(','),p1Footwork:renderViews[0].footwork?JSON.stringify(renderViews[0].footwork):'',p2Footwork:renderViews[1].footwork?JSON.stringify(renderViews[1].footwork):'',p1AirExtend:String(mode==='match'&&pixel?.seat==='guest'?remoteVisual?.[0].airExtend===true:airRiftReady(fighters[0],fighters[1])),p2AirExtend:String(mode==='match'&&pixel?.seat==='guest'?remoteVisual?.[1].airExtend===true:airRiftReady(fighters[1],fighters[0])),p1CastSlot:String(renderViews[0].cast?.slot??-1),p2CastSlot:String(renderViews[1].cast?.slot??-1)};
@@ -3490,8 +3501,8 @@ function simulate(dt:number){
 }
 function frame(now:number){
  if(havocPaused||disposed||roundBreak||(!active&&(mode!=='match'||!pixel)))return;
- const interval=last?now-last:0,frameStarted=performance.now();
- const present=()=>{frameDraw();if(isArcadeCombat()&&!document.hidden)renderBudget.observe(interval,performance.now()-frameStarted);};
+ const frameStarted=performance.now();if(!last)arenaCadence.reset();
+ const present=()=>{const interval=arenaCadence.present(now);frameDraw(interval!==null);if(interval!==null&&isArcadeCombat()&&!document.hidden)renderBudget.observe(interval,performance.now()-frameStarted);};
  let dt=last?clamp(now-last,0,48):0;last=now;
  if(mode==='match'&&pixel){
   pollPads();

@@ -1,3 +1,5 @@
+import {testSamuraiArenaPresentation} from './browser-samurai-arena-presentation.mjs';
+import './test-samurai-arena-presentation.mjs';
 import './test-samurai-pixel-recovery.mjs';
 import {testFighterUltimate} from './browser-samurai-fighter-ultimate.mjs';
 import './test-samurai-fighter-ultimate.mjs';
@@ -738,6 +740,7 @@ try{
        ["testSamuraiDirectionalHits",()=>testSamuraiDirectionalHits(ctx,origin)],
        ["testFusionMotion",()=>testFusionMotion(ctx,origin)],
        ["testSamuraiUnified",()=>testSamuraiUnified(ctx,origin)],
+       ["testSamuraiArenaPresentation",()=>testSamuraiArenaPresentation(ctx,origin)],
        ["testSamuraiQuickArts",()=>testSamuraiQuickArts(ctx,origin)],
        ["testSamuraiProgression",()=>testSamuraiProgression(ctx,origin)],
        ["testSamuraiChainExpansion",()=>testSamuraiChainExpansion(ctx,origin)],
