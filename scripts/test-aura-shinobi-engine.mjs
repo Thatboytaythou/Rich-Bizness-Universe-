@@ -17,3 +17,6 @@ const aiCounts=[];for(const diff of [1,2,3]){d=fresh('campaign',diff);c=ready(d)
 d=new ShinobiDuel(SHINOBI[0],SHINOBI[1],'local',2,1,new Set(),1);run(d,1100);assert.ok(d.end);assert.equal(d.winner,null);
 console.log('AURA_SHINOBI_ENGINE_PASS pure automatic approach, equal tap limits, no attack or damage commands, three-seal progression, timeout and original save keys');
 console.log('AURA_SHINOBI_CLASH_ENGINE_PASS tap-only ready window, rate cap, two-sided competition, ties, first-to-three, guest host bounds and adaptive rival');
+import {REALMS,realmFor} from '../apps/web/src/pages/games/aura-shinobi-realms.ts';
+assert.equal(REALMS.length,4);const worlds=[1,2,3,4].map(lock=>realmFor(1,lock,'clash').realm.theme);assert.equal(new Set(worlds).size,4);assert.equal(realmFor(1,1,'approach').realm.theme,worlds[1]);assert.equal(realmFor(1,1,'recoil').realm.theme,worlds[0]);assert.equal(new Set(Array.from({length:12},(_,i)=>realmFor(i+1,1,'clash').key)).size,12);
+console.log('AURA_REALM_POLICY_PASS four distinct dimensional arenas, twelve stage variants, deterministic next-lock realms');
