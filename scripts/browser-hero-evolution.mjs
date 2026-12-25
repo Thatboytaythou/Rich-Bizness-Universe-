@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+export async function testHeroEvolution(p){
+ const tap=sel=>p.locator(sel).tap();
+ const click=sel=>p.locator(sel).dispatchEvent('click');
+ const mini=p.locator('#rb-omni-mini');
+ const phase=()=>p.locator('#evoArena').getAttribute('data-phase');
+ const save=()=>p.evaluate(()=>localStorage.getItem('rb-hero-evolution-v1:guest'));
+ const advance=()=>p.clock.runFor(450);
+ await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});assert.equal(await mini.count(),1);
+ assert.match(await p.locator('#evoCodexCount').textContent(),/60 ORIGINAL RECRUITS.*240 FORMS/);
+ const all=new Set();for(let i=0;i<7;i++){for(const id of await p.locator('#evoCodex [data-species]').evaluateAll(nodes=>nodes.map(n=>n.dataset.species)))all.add(id);if(i<6)await tap('#evoNext');}
+ assert.equal(all.size,60,'every character is reachable in the codex');
+ await p.locator('#evoSearch').fill('pyre');assert.equal(await p.locator('#evoCodex [data-species]').count(),1);await tap('[data-species=pyre-drake]');
+ const rookie=await p.locator('#evoDetail svg').innerHTML();
+ await p.locator('#evoPreviewStage').selectOption('3');assert.equal(await p.locator('#evoDetail svg').getAttribute('data-evolution'),'3');assert.notEqual(await p.locator('#evoDetail svg').innerHTML(),rookie);assert.match(await p.locator('#evoDetail').textContent(),/Mega PREVIEW/);
+ await p.locator('#evoSearch').fill('');
+ const before=await save();await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));
+ await tap('#start');await mini.waitFor({state:'hidden'});assert.equal(await phase(),'battle');
+ const hp=()=>p.locator('#evoRivalHP').getAttribute('data-hp');
+ const first=await hp();await tap('[data-command=signature]');await advance();assert.ok(Number(await hp())<Number(first));
+ await tap('[data-command=guard]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/guards/);
+ await tap('[data-command="card:aegis"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Aegis/);
+ await tap('[data-command="swap:1"]');await advance();assert.match(await p.locator('#evoAllyName').textContent(),/Storm Heir/);
+ await tap('#rpgPause');await mini.waitFor({state:'visible'});assert.equal(await phase(),'paused');assert.ok(await p.locator('[data-command=strike]').isDisabled());
+ await tap('#rpgPause');await mini.waitFor({state:'hidden'});await tap('#rpgExit');await mini.waitFor({state:'visible'});assert.equal(await save(),before,'abandoning a battle does not write rewards');await p.clock.resume();
+ for(let win=0;win<2;win++){
+  await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
+  for(let t=0;t<76&&await phase()==='battle';t++){
+   const current=await p.locator('#evoAllyValues').textContent(),[health,max]=current.match(/^(\d+)\/(\d+)/).slice(1).map(Number);
+   const can=sel=>p.locator(sel).isEnabled();
+   let action='[data-command=strike]';
+   if(await can('[data-command=bind]'))action='[data-command=bind]';
+   else if(health<max*.58&&await can('[data-command="card:mend"]'))action='[data-command="card:mend"]';
+   else if(await can('[data-command=signature]'))action='[data-command=signature]';
+   await click(action);await advance();
+  }
+  assert.equal(await phase(),'result');assert.match(await p.locator('#evoResultTitle').textContent(),/CONQUERED/);
+  const progress=JSON.parse(await save());assert.equal(progress.wins,win+1);assert.equal(progress.xp['gold-sentinel'],(win+1)*2);assert.ok(Object.keys(progress.xp).length>3);
+  if(win===1){assert.match(await p.locator('#evoRewards').textContent(),/Champion/);assert.match(await p.locator('#evoRewards').textContent(),/Card unlocked/);}
+  await click('#evoContinue');await p.clock.resume();
+ }
+ const final=JSON.parse(await save());await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
+ assert.equal(JSON.parse(await save()).wins,2);assert.match(await p.locator('[data-party-slot="0"]').textContent(),/Champion/);
+ await p.locator('#evoFilter').selectOption('owned');const recruit=Object.keys(final.xp).find(id=>!final.party.includes(id));assert.ok(recruit);
+ await tap('[data-species="'+recruit+'"]');await tap('#evoAssign');assert.ok(JSON.parse(await save()).party.includes(recruit));
+ await tap('[data-card-id="arc"]');await tap('[data-card-id="rupture"]');assert.ok(JSON.parse(await save()).deck.includes('rupture'));assert.equal(JSON.parse(await save()).deck.length,3);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait no horizontal overflow');
+ console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, actual Mega preview, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck');
+}

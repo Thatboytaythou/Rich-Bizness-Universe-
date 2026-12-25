@@ -1,0 +1,164 @@
+export type Element='fire'|'water'|'earth'|'air'|'light'|'dark'|'volt'|'spirit';
+export type Role='striker'|'guardian'|'mystic'|'swift';
+export type Shape='knight'|'mage'|'rogue'|'mech'|'winged'|'warden'|'dragon'|'wolf'|'golem'|'serpent'|'insect'|'leviathan';
+type Signature='blast'|'pierce'|'barrier'|'renew'|'drain'|'stagger';
+export type Species={id:string;name:string;kind:'Hero'|'Monster';shape:Shape;element:Element;role:Role;signature:string;technique:Signature;hp:number;attack:number;defense:number;speed:number;variant:number};
+const names:readonly (readonly [Shape,readonly (readonly [string,Element,Role,string,Signature])[]])[]=[
+ ['knight',[
+  ['Gold Sentinel','light','guardian','Solar Dominion','barrier'],['Iron Vesper','earth','guardian','Iron Bastion','barrier'],['Cinder Marshal','fire','striker','Crown of Embers','blast'],['Azure Oath','water','mystic','Tidal Covenant','renew'],['Dusk Paladin','dark','striker','Night Verdict','pierce']]],
+ ['mage',[
+  ['Storm Heir','volt','swift','Skybreaker Nova','stagger'],['Lumen Scribe','light','mystic','Astral Script','renew'],['Mire Oracle','earth','mystic','Root Covenant','drain'],['Coral Seer','water','guardian','Abyssal Mirror','barrier'],['Ash Prophet','fire','striker','Ember Constellation','blast']]],
+ ['rogue',[
+  ['Smoke Wraith','dark','swift','Phantom Ruin','drain'],['Wind Needle','air','swift','Gale Needle','pierce'],['Quartz Fox','earth','swift','Crystal Feint','stagger'],['Neon Shade','volt','striker','Pulse Sever','pierce'],['Moon Veil','spirit','mystic','Dream Thread','renew']]],
+ ['mech',[
+  ['Void Tyrant','dark','guardian','Black Crown Collapse','stagger'],['Helio Circuit','light','striker','Photon Rail','pierce'],['Rust Titan','earth','guardian','Magnetic Bulwark','barrier'],['Plasma Pilot','volt','swift','Ion Cascade','blast'],['Glacier Core','water','mystic','Cryo Repair','renew']]],
+ ['winged',[
+  ['Aether Valkyr','air','swift','Cloud Talon','stagger'],['Dawn Herald','light','mystic','Morning Chorus','renew'],['Inferno Harrier','fire','striker','Phoenix Wake','blast'],['Spectral Courier','spirit','swift','Ether Crossing','pierce'],['Tempest Regent','volt','guardian','Storm Shield','barrier']]],
+ ['warden',[
+  ['Verdant Keeper','earth','guardian','Living Citadel','barrier'],['Marrow Sage','spirit','mystic','Soul Harvest','drain'],['Tide Guardian','water','guardian','Ocean Rampart','barrier'],['Gloom Shepherd','dark','mystic','Hollow Pact','drain'],['Blaze Anchor','fire','striker','Molten Anchor','stagger']]],
+ ['dragon',[
+  ['Pyre Drake','fire','striker','Magma Breath','blast'],['Aqua Wyvern','water','swift','Rip Current','pierce'],['Zephyr Horn','air','swift','Cyclone Spire','stagger'],['Ivory Wyrm','light','guardian','Radiant Scale','barrier'],['Grave Drake','dark','mystic','Nether Breath','drain']]],
+ ['wolf',[
+  ['Dune Fang','earth','swift','Sand Rend','pierce'],['Frost Prowler','water','guardian','Frost Mantle','barrier'],['Spark Jackal','volt','swift','Flash Howl','stagger'],['Spirit Hound','spirit','mystic','Wisp Rescue','renew'],['Coal Stalker','fire','striker','Scorch Pounce','blast']]],
+ ['golem',[
+  ['Basalt Bastion','earth','guardian','Stone Sanctuary','barrier'],['Prism Colossus','light','striker','Prism Hammer','pierce'],['Cobalt Construct','volt','guardian','Static Fortress','barrier'],['Vapor Monolith','air','mystic','Mist Mend','renew'],['Obsidian Idol','dark','striker','Crater Break','stagger']]],
+ ['serpent',[
+  ['Riptide Coil','water','striker','Tsunami Lash','blast'],['Thorn Naga','earth','mystic','Briar Bind','drain'],['Solar Seraph','light','swift','Halo Whip','pierce'],['Umbra Coil','dark','swift','Shadow Snare','stagger'],['Spectral Asp','spirit','mystic','Anima Tether','drain']]],
+ ['insect',[
+  ['Amber Mantis','fire','swift','Cinder Blade','pierce'],['Jade Beetle','earth','guardian','Carapace Wall','barrier'],['Storm Wasp','volt','swift','Voltage Sting','stagger'],['Pearl Moth','light','mystic','Luminous Dust','renew'],['Gale Scarab','air','striker','Wind Shear','blast']]],
+ ['leviathan',[
+  ['Nacre Leviathan','water','guardian','Pearl Abyss','barrier'],['Nimbus Ray','air','swift','Stratosphere Dive','pierce'],['Ember Kraken','fire','striker','Lava Tendrils','blast'],['Void Nautilus','dark','mystic','Blackwater Sip','drain'],['Astral Whale','spirit','mystic','Cosmos Song','renew']]]
+];
+const roleStats:Record<Role,readonly [number,number,number,number]>={striker:[100,28,12,13],guardian:[138,20,22,8],mystic:[112,22,15,11],swift:[94,25,11,18]};
+export const ROSTER:readonly Species[]=Object.freeze(names.flatMap(([shape,list],family)=>list.map(([name,element,role,signature,technique],variant)=>{
+ const [hp,attack,defense,speed]=roleStats[role];return Object.freeze({id:name.toLowerCase().replace(/ /g,'-'),name,kind:family<6?'Hero':'Monster',shape,element,role,signature,technique,hp:hp+variant*3,attack:attack+(family+variant)%4,defense:defense+(variant*2+family)%5,speed:speed+(family+variant)%3,variant});
+})));
+export const STAGES=['Rookie','Champion','Ultimate','Mega'] as const;
+export const THRESHOLDS=[0,3,8,15] as const;
+export const ELEMENTS:readonly Element[]=['fire','water','earth','air','light','dark','volt','spirit'];
+const strong:Record<Element,Element>={fire:'earth',earth:'volt',volt:'water',water:'fire',air:'spirit',spirit:'dark',dark:'light',light:'air'};
+export function advantage(a:Element,b:Element){return strong[a]===b?1.35:strong[b]===a?.78:1;}
+export function stageFor(xp:number){return xp>=15?3:xp>=8?2:xp>=3?1:0;}
+export const species=(id:string)=>ROSTER.find(s=>s.id===id);
+export const STARTERS=['gold-sentinel','storm-heir','pyre-drake'] as const;
+export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[]};
+export const CARDS=[
+ {id:'arc',name:'Arc Burst',cost:2,kind:'attack',value:25,desc:'A second attack with elemental affinity.'},
+ {id:'aegis',name:'Aegis',cost:2,kind:'guard',value:22,desc:'Guard and grant a shield.'},
+ {id:'mend',name:'Renew',cost:2,kind:'heal',value:28,desc:'Restore health before the rival acts.'},
+ {id:'rupture',name:'Rupture',cost:3,kind:'pierce',value:34,desc:'Pierce shields with a focused strike.'},
+ {id:'drain',name:'Life Thread',cost:3,kind:'drain',value:28,desc:'Steal health from the rival.'},
+ {id:'rush',name:'Flash-Step',cost:2,kind:'swift',value:23,desc:'Priority attack before the rival.'},
+ {id:'ward',name:'Star Ward',cost:3,kind:'guard',value:44,desc:'A stronger barrier, then guard.'},
+ {id:'nova',name:'Celestial Nova',cost:4,kind:'attack',value:48,desc:'A mighty elemental strike.'}
+] as const;
+export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend'],deck:['arc','aegis','mend']});
+const bounded=(value:unknown,max:number)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
+export function readProgress(raw:unknown):Progress{
+ const empty=starterProgress();if(!raw||typeof raw!=='object'||(raw as Progress).version!==1)return empty;
+ const src=raw as Partial<Progress>,xp={...empty.xp};
+ if(src.xp&&typeof src.xp==='object')for(const s of ROSTER){if(Object.prototype.hasOwnProperty.call(src.xp,s.id))xp[s.id]=bounded(src.xp[s.id],100000);}
+ const party=Array.isArray(src.party)?[...new Set(src.party.filter(id=>typeof id==='string'&&Object.hasOwn(xp,id)))].slice(0,3):[];
+ for(const id of STARTERS)if(party.length<3&&!party.includes(id))party.push(id);
+ const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,3+Math.floor(wins/2))).map(c=>c.id);
+ const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,3):[];
+ for(const c of cards)if(deck.length<3&&!deck.includes(c))deck.push(c);
+ return {version:1,xp,party,wins,zone,cards,deck};
+}
+export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean};
+export function makeUnit(id:string,stage:number):Unit{
+ const s=species(id)??ROSTER[0]!,growth=Math.min(3,Math.max(0,Math.floor(stage)));
+ const maxHp=s.hp+growth*32;
+ return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false};
+}
+export type Command='strike'|'guard'|'signature'|'bind'|`card:${string}`|`swap:${number}`;
+export type Outcome='playing'|'won'|'lost';
+export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];messages:string[];effect:string;target:'ally'|'rival'|'none'};
+export function createBattle(p:Progress,zone:number):Battle{
+ const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
+ // Every species appears across the 20 missions; bosses evolve as the world opens.
+ const tier=Math.min(3,Math.floor(n/6));
+ return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,.78+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],messages:['Choose your move.'],effect:'none',target:'none'};
+}
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],messages:[]});
+export function canAct(b:Battle,c:Command):boolean{
+ if(b.outcome!=='playing')return false;
+ const a=b.ally[b.active],r=b.rival[b.enemy];if(!a||!r||a.hp<=0||r.hp<=0)return false;
+ if(c==='strike'||c==='guard')return true;
+ if(c==='signature')return b.focus>=3;
+ if(c==='bind')return b.focus>=2&&r.hp<=r.maxHp*.35&&!b.captured.includes(r.id);
+ if(c.startsWith('swap:')){const i=Number(c.slice(5));return Number.isInteger(i)&&i>=0&&i<b.ally.length&&i!==b.active&&b.ally[i]!.hp>0;}
+ const card=CARDS.find(x=>'card:'+x.id===c);return !!card&&b.deck.includes(card.id)&&b.focus>=card.cost;
+}
+function hit(attacker:Unit,defender:Unit,power:number,pierce:boolean){
+ const mult=advantage(species(attacker.id)!.element,species(defender.id)!.element);
+ let damage=Math.max(5,Math.round((power+attacker.attack*.65-defender.defense*.42)*mult));
+ if(defender.guard)damage=Math.max(2,Math.ceil(damage*.45));
+ if(!pierce){const absorbed=Math.min(defender.shield,damage);defender.shield-=absorbed;damage-=absorbed;}
+ defender.hp=clamp(defender.hp-damage,0,defender.maxHp);return damage;
+}
+function chooseRival(b:Battle):Command{
+ const a=b.rival[b.enemy]!,p=b.ally[b.active]!,s=species(a.id)!;
+ if(a.hp<a.maxHp*.42&&s.technique==='renew'&&b.enemyFocus>=3)return 'signature';
+ if(a.hp<a.maxHp*.31&&b.turn%3===0)return 'guard';
+ if(b.enemyFocus>=3&&(b.turn%3===0||p.hp<p.maxHp*.32||s.technique==='barrier'&&a.shield===0))return 'signature';
+ return 'strike';
+}
+function execute(b:Battle,cmd:Command,enemy:boolean){
+ const from=enemy?b.rival:b.ally,to=enemy?b.ally:b.rival,i=enemy?b.enemy:b.active,j=enemy?b.active:b.enemy;
+ const a=from[i]!,d=to[j]!;if(a.hp<=0||d.hp<=0)return;
+ const s=species(a.id)!,n=species(d.id)!.name,focus=enemy?'enemyFocus':'focus';
+ if(a.stagger&&cmd!=='guard'){a.stagger=false;b.messages.push(s.name+' was staggered.');return;}
+ if(cmd==='guard'){a.guard=true;b[focus]=Math.min(6,b[focus]+2);b.messages.push(s.name+' guards and restores focus.');return;}
+ if(cmd.startsWith('swap:')&&!enemy){const next=Number(cmd.slice(5));b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');return;}
+ if(cmd==='bind'&&!enemy){b.focus-=2;d.hp=0;b.captured.push(d.id);b.messages.push(n+' joined your pact!');b.effect='bind';b.target='rival';return;}
+ let power=15,pierce=false,heal=0,kind='strike',cost=0,drain=false,stagger=false;
+ if(cmd==='signature'){
+  power=31+a.stage*3;kind=s.technique;cost=3;
+  if(kind==='barrier'){a.shield=Math.min(80,a.shield+24+a.stage*8);power=17;}
+  if(kind==='renew'){heal=24+a.stage*8;power=16;}
+  if(kind==='pierce')pierce=true;if(kind==='drain')drain=true;if(kind==='stagger')stagger=true;
+  b.messages.push(s.name+' casts '+s.signature+'!');
+ }else if(cmd.startsWith('card:')){
+  const card=CARDS.find(x=>'card:'+x.id===cmd);if(!card)return;
+  kind=card.kind;cost=card.cost;power=card.value;
+  if(kind==='guard'){a.shield=Math.min(80,a.shield+power);a.guard=true;power=0;}
+  if(kind==='heal'){heal=power;power=0;}
+  if(kind==='pierce')pierce=true;if(kind==='drain')drain=true;
+  b.messages.push(s.name+' plays '+card.name+'.');
+ }else b[focus]=Math.min(6,b[focus]+1);
+ b[focus]=Math.max(0,b[focus]-cost);
+ if(heal){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+heal);b.messages.push('Restored '+(a.hp-old)+' HP.');}
+ if(power>0){
+  const damage=hit(a,d,power,pierce);b.messages.push(n+' takes '+damage+' damage'+(advantage(s.element,species(d.id)!.element)>1?' · advantage':'')+'.');
+  if(drain)a.hp=Math.min(a.maxHp,a.hp+Math.ceil(damage*.55));
+  if(stagger&&damage>0&&!d.guard)d.stagger=true;
+ }
+ if(!enemy){b.effect=cmd==='strike'?'strike':s.element;b.target=power>0?'rival':'ally';}
+}
+function priority(cmd:Command){if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
+export function resolveTurn(current:Battle,command:Command):Battle{
+ if(!canAct(current,command))return current;
+ const b=copy(current),rival=chooseRival(b);const a=b.ally[b.active]!,e=b.rival[b.enemy]!;
+ a.guard=false;e.guard=false;b.effect='none';b.target='none';
+ const first=priority(command)>priority(rival)||priority(command)===priority(rival)&&a.speed>=e.speed;
+ if(first){execute(b,command,false);execute(b,rival,true);}else{execute(b,rival,true);execute(b,command,false);}
+ if(b.rival[b.enemy]!.hp===0){const next=b.rival.findIndex(u=>u.hp>0);if(next<0)b.outcome='won';else{b.enemy=next;b.messages.push(species(b.rival[next]!.id)!.name+' enters.');}}
+ if(b.ally[b.active]!.hp===0){const next=b.ally.findIndex(u=>u.hp>0);if(next<0)b.outcome='lost';else{b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');}}
+ b.turn++;if(b.turn>76&&b.outcome==='playing')b.outcome='lost';
+ if(b.outcome!=='playing')b.messages.push(b.outcome==='won'?'Victory!':'Defeat. Return stronger.');
+ return b;
+}
+export function settle(p:Progress,b:Battle):{progress:Progress;evolved:string[];recruited:string[];card:string|null}{
+ if(b.outcome!=='won')return {progress:p,evolved:[],recruited:[],card:null};
+ const next:Progress={...p,xp:{...p.xp},party:[...p.party],wins:p.wins+1,zone:Math.max(p.zone,Math.min(19,b.zone+1)),cards:[...p.cards],deck:[...p.deck]};
+ const evolved:string[]=[],recruited:string[]=[];
+ for(const u of b.ally){const before=stageFor(next.xp[u.id]??0);next.xp[u.id]=(next.xp[u.id]??0)+2;if(stageFor(next.xp[u.id]!)>before)evolved.push(u.id);}
+ for(const id of b.captured){if(!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
+ const newRecruit=b.rival.find(u=>!Object.hasOwn(next.xp,u.id));
+ if(newRecruit){next.xp[newRecruit.id]=0;recruited.push(newRecruit.id);}
+ const unlocked=CARDS[Math.min(CARDS.length,3+Math.floor(next.wins/2))-1];
+ let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;}
+ return {progress:next,evolved,recruited,card};
+}

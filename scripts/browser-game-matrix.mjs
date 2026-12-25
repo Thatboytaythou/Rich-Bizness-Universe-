@@ -126,6 +126,7 @@ import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
 import {testHeroSkyline} from './browser-hero-skyline.mjs';
+import {testHeroEvolution} from './browser-hero-evolution.mjs';
 import {testSmokeRps,testSmokeRpsTechniques} from './browser-smoke-rps.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
@@ -1217,7 +1218,7 @@ try{
      console.log('Smoke Room Cards PASS: natural, tie, bust, double, replay and Mini Omni.');
    }
    if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
-     const press=async selector=>game.slug==='smoke-burst-arena'
+     const press=async selector=>['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)
        ?p.locator(selector).tap({timeout:5000}):p.locator(selector).click({timeout:5000});
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
      if(game.slug==='rich-chess'){
@@ -1343,7 +1344,7 @@ try{
        assert.equal(await p.locator('#round').textContent(),'2/5');
        assert.ok(Number((await p.locator('#score').textContent()).replaceAll(',',''))>0);
      }
-     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign','smoke-burst-arena':'#rpsExit'};
+     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign','smoke-burst-arena':'#rpsExit','hero-villain-showdown':'#rpgExit'};
      const end=endings[game.slug];
      if(end){
        await press(end);await mini('visible');
@@ -1358,6 +1359,10 @@ try{
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
    if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
    if(game.slug==='hero-villain-showdown'){
+     await testHeroEvolution(p);
+     await p.goto(origin+'/hero-villain-showdown.html?mode=skyline',{waitUntil:'domcontentloaded'});
+     await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted');
+     await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);
      await testHeroSkyline(p);
