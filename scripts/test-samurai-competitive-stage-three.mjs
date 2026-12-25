@@ -3,10 +3,11 @@ import {readFileSync} from 'node:fs';import {createRequire} from 'node:module';i
 import {havocUltimates,havocAwakenings} from '../apps/web/src/pages/games/samurai-havoc-techniques.ts';
 import {havocEvolutions} from '../apps/web/src/pages/games/samurai-evolution.ts';
 import {forms} from '../apps/web/src/pages/games/samurai-stage-three.ts';
-import {validCompetitiveBody} from '../api/games/samurai-competitive-v3.js';
+const VERSION=process.env.RB_TRIAL_RULES==='5'?5:process.env.RB_TRIAL_RULES==='4'?4:3;
+const {validCompetitiveBody}=await import('../api/games/samurai-competitive-v'+VERSION+'.js');
 const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
 const db=new PGlite(),uid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
-const rpc=(u,args,version=3)=>db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[u]);return (await tx.query('select public.rb_samurai_competitive_v'+version+'($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r;});
+const rpc=(u,args,version=VERSION)=>db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[u]);return (await tx.query('select public.rb_samurai_competitive_v'+version+'($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r;});
 const advance=(m,n)=>db.query("update rb_samurai_net.competitive_duels set started_at=clock_timestamp()-((tick+$2::int)*interval '100 milliseconds')-interval '5 milliseconds',request_at=array[null::timestamptz,null::timestamptz] where match_id=$1",[m,n]);
 let fixtureId=0;
 async function fixture(school,fighter='element:'+school){
@@ -25,7 +26,7 @@ async function awaken(f){
 }
 try{
  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',false)$$;");
- for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
+ for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql','20261225020500_samurai_competitive_clashes.sql','20261225021000_samurai_competitive_aerial.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
  const catalog=(await db.query('select * from rb_samurai_net.competitive_form_catalog')).rows;assert.equal(catalog.length,8);
  for(const {school,plan} of catalog)assert.deepEqual(plan,{ultimate:havocUltimates[school],awake:havocAwakenings[school],evolve:havocEvolutions[school],third:forms[school]??null});
  let formsHit=0,pulses=0;

@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import {skillProfile} from '../apps/web/src/pages/games/samurai-skill-motion.ts';
-const VERSION=process.env.RB_TRIAL_RULES==='3'?3:2;
+const VERSION=process.env.RB_TRIAL_RULES==='5'?5:process.env.RB_TRIAL_RULES==='4'?4:process.env.RB_TRIAL_RULES==='3'?3:2;
 const {default:handler,validCompetitiveBody}=await import('../api/games/samurai-competitive-v'+VERSION+'.js');
 const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
 const db=new PGlite(),schools=['earth','water','air','fire','light','dark','necromancer','summoner'];
@@ -17,7 +17,7 @@ const join=(u,m,school,version=VERSION)=>rpc(u,version,['join',m,null,null,null,
 const input=(u,m,seq,move='none',axis=0,guard=0,version=VERSION)=>rpc(u,version,['input',m,seq,axis,guard,move,null,null]);
 try{
  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',current_setting('request.jwt.claim.anon',true)='true')$$;");
- for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
+ for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql','20261225020500_samurai_competitive_clashes.sql','20261225021000_samurai_competitive_aerial.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
  const catalog=(await db.query('select * from rb_samurai_net.competitive_skill_catalog order by school,slot')).rows;
  assert.equal(catalog.length,80);for(const {school,slot,plan} of catalog){const {tip,...spec}=activeSkill(school,1023,slot);assert.deepEqual(plan,{...spec,motion:skillProfile(school,slot)},school+':'+slot);}
  let casts=0,totalHits=0,matchingPulses=0,helpers=0;

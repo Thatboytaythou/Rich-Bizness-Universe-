@@ -22,7 +22,7 @@ const advance=async(m,n)=>db.query("update rb_samurai_net.competitive_duels set 
 const resetReq=m=>db.query("update rb_samurai_net.competitive_duels set request_at=array[null::timestamptz,null::timestamptz] where match_id=$1",[m]);
 const check=async()=>{
  await db.exec(setup);
- for(const file of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql'])await db.exec(readFileSync('supabase/recovery/'+file,'utf8'));
+ for(const file of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql','20261225020500_samurai_competitive_clashes.sql','20261225021000_samurai_competitive_aerial.sql'])await db.exec(readFileSync('supabase/recovery/'+file,'utf8'));
  const a=uid(1),b=uid(2),c=uid(3),{id:m}=await room(a,b);
  assert.equal((await join(c,m)).error,'unavailable');
  assert.equal((await comp(a,'join',m,null,null,null,null,'original','fire',true)).error,'signin_required');

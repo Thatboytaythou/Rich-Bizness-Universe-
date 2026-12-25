@@ -1321,7 +1321,7 @@ try{
  await testSamuraiCloudReplay(browser,origin);
  // Two independent browser processes emulate separate devices; avoid a
  // background tab starving the guest's authoritative heartbeat.
- for(const stageThree of [false,true]){
+ for(const stageThree of [false,true,'clash','air']){
   const launch={headless:true,args:['--disable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']};
   const trialDevices=await Promise.all([chromium.launch(launch),chromium.launch(launch)]);
   let deviceIndex=0;

@@ -40,3 +40,5 @@
 [data-trial-result-rank-panel]:not([hidden]){border:1px solid #527c67;border-radius:12px;padding:8px;background:#0d2018}
 [data-trial-result-ranks] article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;font-size:.72rem;color:#deffe7;padding:5px 0}
 [data-trial-result-ranks] article strong{color:#ffe2a0}
+
+.rs-trial-awaken{grid-column:auto}.rs-trial-air{color:#c3f3ff;border-color:#7edcf6;background:linear-gradient(120deg,#123445,#382853)}.rs-trial-air[data-air-action=chase],.rs-trial-air[data-air-action=dive]{color:#fff0b7;border-color:#ffd285}.rs-trial-air[data-air-action=recover]{color:#fff;border-color:#f2a8bc;background:#603343}

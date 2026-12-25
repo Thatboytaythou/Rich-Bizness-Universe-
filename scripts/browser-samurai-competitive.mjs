@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
-import {validCompetitiveBody} from '../api/games/samurai-competitive-v3.js';
+import {validCompetitiveBody} from '../api/games/samurai-competitive-v5.js';
 import {normalizeReplay,validReplayBody} from '../api/games/samurai-cloud-replays.js';
 export async function testSamuraiCompetitive(browser,origin,stageThree=false){
+ const clashTrial=stageThree==='clash',airTrial=stageThree==='air';stageThree=stageThree===true;
  const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
  const db=new PGlite(),matchId='98fa0111-1111-4111-8111-111111111111',code='A12B34C56DEF';
  const ids=['98fa0222-1111-4111-8111-111111111111','98fa0333-1111-4111-8111-111111111111'],fixture='https://rb-browser-fixture.invalid';
  const sessions=ids.map(id=>{const user={id,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600;return{user,exp,token:[{alg:'HS256',typ:'JWT'},{sub:id,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.fixture'};});
  await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',false)$$;`);
- for(const sql of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql','20261225004500_samurai_cloud_replays.sql'])await db.exec(readFileSync('supabase/recovery/'+sql,'utf8'));
+ for(const sql of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql','20261225020500_samurai_competitive_clashes.sql','20261225021000_samurai_competitive_aerial.sql','20261225004500_samurai_cloud_replays.sql'])await db.exec(readFileSync('supabase/recovery/'+sql,'utf8'));
  await db.query("insert into rb_samurai_net.matches(id,code,host_id,guest_id,queue_kind) values($1,$2,$3,$4,'public')",[matchId,code,...ids]);
  const transport=`export async function openPixelTransport(action,code,receive,status){
   const seat=sessionStorage.getItem('rb-trial-fixture-seat');
@@ -26,10 +27,10 @@ export async function testSamuraiCompetitive(browser,origin,stageThree=false){
    const {user,token,exp}=sessions[i];
    await context.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());
-    if(u.origin===origin&&u.pathname==='/api/games/samurai-competitive-v3'){
+    if(u.origin===origin&&u.pathname==='/api/games/samurai-competitive-v5'){
      const b=req.postDataJSON();assert.ok(validCompetitiveBody(b));assert.equal(req.headers().authorization,'Bearer '+token);
      const r=await db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[user.id]);
-      return (await tx.query('select public.rb_samurai_competitive_v3($1,$2,$3,$4,$5,$6,$7,$8) as r',[b.action,b.matchId??null,b.seq??null,b.axis??null,b.guard??null,b.move??null,b.fighter??null,b.school??null])).rows[0].r;
+      return (await tx.query('select public.rb_samurai_competitive_v5($1,$2,$3,$4,$5,$6,$7,$8) as r',[b.action,b.matchId??null,b.seq??null,b.axis??null,b.guard??null,b.move??null,b.fighter??null,b.school??null])).rows[0].r;
      });responses.push({i,b,r});return route.fulfill({json:{ok:!r.error,...r},status:r.error?403:200});
     }
     if(u.origin===origin&&u.pathname==='/api/games/samurai-cloud-replays'){
@@ -70,14 +71,51 @@ export async function testSamuraiCompetitive(browser,origin,stageThree=false){
   assert.ok(layout.width<=layout.client+1);assert.ok(layout.buttons.every(h=>h>=44));assert.ok(layout.height<=layout.hClient+2,'portrait controls fit: '+JSON.stringify(layout));
   // Genuine touch input on host using the browser's CDP touch device.
   const cdp=await phone.newCDPSession(a),stick=await a.locator('[data-trial-stick]').boundingBox();
-  if(!stageThree){
+  if(!stageThree&&!clashTrial&&!airTrial){
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(stick.x+stick.width*.80),y:Math.round(stick.y+stick.height*.5)}]});
   await b.keyboard.down('ArrowLeft');
   await a.waitForFunction(()=>{const d=document.querySelector('[data-trial-stage]').dataset;return +d.guestX-+d.hostX<=38;});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await b.keyboard.up('ArrowLeft');await a.waitForTimeout(400);
   }
   const hp=async(page,who)=>page.locator('[data-trial-stage]').evaluate((c,side)=>+(c.dataset[side+'Hp']),who);
-  if(stageThree){
+  if(airTrial){
+   await db.query("update rb_samurai_net.competitive_duels set x=array[130,162],aura=array[100,100] where match_id=$1",[matchId]);
+   await a.waitForFunction(()=>+document.querySelector('[data-trial-stage]').dataset.guestX===162);
+   const air='[data-trial-move="air-chain"]';
+   const seen=(page,move,kind)=>page.waitForFunction(([m,k])=>JSON.parse(document.querySelector('[data-trial-stage]').dataset.aerial||'[]').some(e=>e[0]===m&&e[1]===k),[move,kind],{timeout:5000});
+   const ready=(page,action)=>page.waitForFunction(([s,a])=>{const b=document.querySelector(s);return !b.disabled&&b.dataset.airAction===a;},[air,action],{timeout:5000});
+   await a.locator(air).tap();await seen(a,'air-launch','hit');await ready(a,'chase');assert.ok(+await a.locator('[data-trial-stage]').getAttribute('data-guest-y')>0);
+   await a.locator(air).tap();await seen(a,'air-chase','hit');await ready(a,'dive');assert.ok(+await a.locator('[data-trial-stage]').getAttribute('data-host-y')>0);
+   await a.locator(air).tap();await Promise.all([seen(a,'air-dive','hit'),seen(b,'air-dive','hit')]);assert.equal(await hp(a,'guest'),69);
+   console.log('HAVOC_RANKED_AIR_BROWSER_CHAIN_PASS two seats saw mobile launcher, aerial pursuit and meteor slam; HP 69');
+   if(process.env.RB_AIR_ARTIFACT)await a.screenshot({path:process.env.RB_AIR_ARTIFACT});
+   await a.waitForTimeout(1500);
+   await db.query("update rb_samurai_net.competitive_duels set x=array[130,160] where match_id=$1",[matchId]);
+   await ready(a,'launch');await a.locator(air).tap();await ready(b,'recover');await b.locator(air).click();await Promise.all([seen(a,'air-recover','cast'),seen(b,'air-recover','cast')]);assert.equal(await hp(a,'guest'),61);
+   console.log('HAVOC_RANKED_AIR_BROWSER_RECOVERY_PASS opponent spent Aura to interrupt the second launch');
+   await a.waitForTimeout(1200);
+   await db.query("update rb_samurai_net.competitive_duels set x=array[130,153] where match_id=$1",[matchId]);
+   const before=await hp(a,'host');await b.locator('[data-trial-move="low-strike"]').click();await a.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.hostHp<before,before,{timeout:5000});
+  }else if(clashTrial){
+   // Isolated fixture positions both combatants at a controlled midrange.
+   // The actual browser inputs and server collision are not injected.
+   await db.query("update rb_samurai_net.competitive_duels set x=array[100,180],aura=array[100,100] where match_id=$1",[matchId]);
+   await a.waitForFunction(()=>+document.querySelector('[data-trial-stage]').dataset.guestX===180);
+   await a.locator('[data-trial-skill]').selectOption('6');await b.locator('[data-trial-skill]').selectOption('0');
+   await b.locator('[data-trial-cast-skill]').click();
+   await a.waitForFunction(()=>JSON.parse(document.querySelector('[data-trial-stage]').dataset.walls||'[]').some(x=>x.side===1&&x.remaining>=500));
+   await a.locator('[data-trial-cast-skill]').tap();
+   await Promise.all([a,b].map(page=>page.waitForFunction(()=>JSON.parse(document.querySelector('[data-trial-stage]').dataset.clashes||'[]').some(x=>x[0]==='steam'),null,{timeout:5000})));
+   assert.equal(await hp(a,'host'),100);assert.equal(await hp(a,'guest'),100);
+   assert.ok(responses.some(x=>x.r.events?.some(e=>e.kind==='clash'&&e.clash==='steam'&&e.keep)));
+   console.log('HAVOC_RANKED_CLASH_BROWSER_PASS two seats saw server Fireball intercepted by persistent Ice Wall; both HP unchanged');
+   if(process.env.RB_CLASH_ARTIFACT)await a.screenshot({path:process.env.RB_CLASH_ARTIFACT});
+   await a.waitForTimeout(1200);
+   // Focus the subsequent isolated result/replay test on final contacts.
+   await db.query("update rb_samurai_net.competitive_duels set x=array[130,153],hp=array[100,33] where match_id=$1",[matchId]);
+   await b.waitForTimeout(400);const before=await hp(a,'host');await b.locator('[data-trial-move="low-strike"]').click();
+   await a.waitForFunction(before=>+document.querySelector('[data-trial-stage]').dataset.hostHp<before,before,{timeout:5000});
+  }else if(stageThree){
    // Isolated fixture: grant initial 100 Aura to test 60+30 costs. Subsequent
    // 80-Aura ultimate must be earned through real guarded opponent strikes.
    await db.query("update rb_samurai_net.competitive_duels set aura=array[100,100],x=array[130,153] where match_id=$1",[matchId]);
@@ -188,7 +226,7 @@ export async function testSamuraiCompetitive(browser,origin,stageThree=false){
    assert.equal(await page.locator('#app').getAttribute('data-gameplay-active'),'false');
   }
   assert.equal(cloudCaptures.length,2);
-  for(const {capture} of cloudCaptures){assert.ok(capture.duration>1000);assert.deepEqual(capture.canonical.frames.at(-1).hp,[receipt.host_hp,receipt.guest_hp]);if(stageThree)assert.ok(capture.canonical.frames.some(f=>f.args[0][0].stage3&&f.args[16].length>0),'Stage III retained in cloud replay');}
+  for(const {capture} of cloudCaptures){assert.ok(capture.duration>1000);assert.deepEqual(capture.canonical.frames.at(-1).hp,[receipt.host_hp,receipt.guest_hp]);if(stageThree)assert.ok(capture.canonical.frames.some(f=>f.args[0][0].stage3&&f.args[16].length>0),'Stage III retained in cloud replay');if(airTrial)assert.ok(capture.canonical.frames.some(f=>f.args[0].some(v=>v.y>20))&&capture.canonical.frames.some(f=>f.args[3].some(v=>v.art==='uppercut'||v.burst==='crater')),'Actual aerial movement and contact retained in cloud replay');if(clashTrial)assert.ok(capture.canonical.frames.some(f=>f.args[5].some(v=>v.art?.steam===true)),'Actual server clash retained in cloud replay');}
   assert.equal((await db.query('select count(*) as n from rb_samurai_net.cloud_replays')).rows[0].n,2,'actual recorded trials persisted privately for both owners');
   assert.deepEqual(errors,[]);
   console.log('HAVOC_COMPETITIVE_BROWSER_PASS: isolated real SQL + two signed-in portrait/desktop browsers, touch joystick, keyboard, actual fire skill, water healing, earned Steam Nova dual-school contact and confirm, genuine hit/KO, server result, visual replay, cloud save and distinct standings; controls fit '+JSON.stringify(layout));
