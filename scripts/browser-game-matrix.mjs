@@ -125,6 +125,7 @@ import assert from 'node:assert/strict';
 import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
+import {testHeroSkyline} from './browser-hero-skyline.mjs';
 import {testSmokeRps,testSmokeRpsTechniques} from './browser-smoke-rps.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
@@ -1359,6 +1360,7 @@ try{
    if(game.slug==='hero-villain-showdown'){
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);
+     await testHeroSkyline(p);
    }
    const evidence=await p.evaluate(()=>({page:document.body.dataset.page,heading:document.querySelector('#app h1')?.textContent,controls:[...document.querySelectorAll('#app button,#app select,#app [role=button]')].filter(x=>x.getBoundingClientRect().width>0).length,canvas:[...document.querySelectorAll('#app canvas')].filter(c=>c.width>0&&c.height>0).length,overflow:document.documentElement.scrollWidth-innerWidth}));
    assert.equal(evidence.page,game.slug,'wrong game owner');assert.ok(evidence.heading?.trim(),'heading missing');assert.ok(evidence.controls>0||evidence.canvas>0,'game surface has no controls or canvas');assert.ok(evidence.overflow<=2,'mobile overflow '+evidence.overflow);assert.deepEqual(errors,[],'uncaught JavaScript error');
