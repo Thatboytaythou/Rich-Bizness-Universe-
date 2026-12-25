@@ -1,3 +1,5 @@
+import {testAuraShinobi} from './browser-aura-shinobi.mjs';
+import {testAuraShinobiInvite} from './browser-aura-shinobi-invite.mjs';
 import {testSamuraiArenaPresentation} from './browser-samurai-arena-presentation.mjs';
 import './test-samurai-arena-presentation.mjs';
 import './test-samurai-pixel-recovery.mjs';
@@ -236,7 +238,7 @@ let browser;const results=[];
 try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  assert.equal(GAMES.length,28);
- if(shard.surfaces){await testPublicSections(browser,origin);receipt.publicSections=true;}
+ if(shard.surfaces){await testPublicSections(browser,origin);receipt.publicSections=true;await testAuraShinobiInvite(browser,origin);}
  for(let start=0;start<selectedGames.length;start+=3)await Promise.all(selectedGames.slice(start,start+3).map(async game=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];try{
@@ -1345,6 +1347,7 @@ try{
        }
      }
    }
+   if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)){
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);

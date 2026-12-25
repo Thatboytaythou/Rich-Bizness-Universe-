@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {ARTS,SHINOBI,STEP,artSpec,ShinobiDuel} from '../apps/web/src/pages/games/aura-shinobi-engine.ts';
+const run=(d,ms)=>{for(let i=0;i<Math.ceil(ms/STEP);i++)d.tick();};
+const fresh=(skills=new Set(),mode='local')=>new ShinobiDuel(SHINOBI[0],SHINOBI[1],mode,2,1,skills,99,()=>.5);
+const close=(d)=>{d.actors[0].x=44;d.actors[1].x=56;};
+let d=fresh();const hp=d.actors[1].hp;assert.ok(d.command(0,'light'));run(d,500);assert.equal(d.actors[1].hp,hp);assert.equal(d.cue,'OUT OF REACH');
+d=fresh();d.move(0,1);run(d,900);d.move(0,0);run(d,200);assert.ok(d.actors[0].x>46);assert.ok(d.actors[0].x<d.actors[1].x-7);
+d=fresh();close(d);assert.ok(d.command(0,'light'));assert.equal(d.actors[1].hp,hp);run(d,50);assert.equal(d.actors[1].hp,hp);run(d,60);assert.ok(d.actors[1].hp<hp);const after=d.actors[1].hp;run(d,250);assert.equal(d.actors[1].hp,after);assert.ok(d.command(0,'low'));run(d,210);assert.equal(d.actors[0].combo,2);
+d=fresh();close(d);d.command(1,'crouch');d.command(0,'light');run(d,250);assert.equal(d.actors[1].hp,hp);assert.equal(d.cue,'DUCKED');
+d=fresh();close(d);d.command(1,'jump');d.command(0,'low');run(d,210);assert.ok(d.actors[1].y>4);assert.equal(d.actors[1].hp,hp);
+d=fresh();close(d);d.command(0,'heavy');run(d,100);d.command(1,'guard');run(d,150);assert.equal(d.actors[1].hp,hp);assert.equal(d.cue,'PERFECT GUARD');
+d=fresh();close(d);d.command(1,'guard');run(d,220);d.command(0,'heavy');run(d,250);assert.ok(d.actors[1].hp<hp&&d.actors[1].hp>hp-8);
+d=fresh(new Set(['power','aura','guard','ultimate']));assert.equal(d.actors[0].maxHp,SHINOBI[0].hp+8);assert.equal(d.actors[0].maxAura,SHINOBI[0].aura+18);close(d);d.command(1,'guard');d.command(0,'ultimate');run(d,450);assert.ok(d.actors[1].hp<hp&&d.actors[1].guardUntil<d.time);assert.ok(d.actors[1].y>0);
+d=fresh();assert.equal(d.command(0,'ultimate'),false);assert.equal(d.actors[0].aura,SHINOBI[0].aura);
+d=fresh();d.command(0,'dash');run(d,200);assert.ok(d.actors[0].x>36);assert.ok(d.actors[0].aura<SHINOBI[0].aura);
+d=fresh();close(d);d.command(0,'light');run(d,100);d.command(0,'heavy');run(d,500);assert.ok(d.actors[1].hp<hp-15);assert.equal(d.actors[0].combo,2);
+for(const f of SHINOBI){d=new ShinobiDuel(f,SHINOBI[1],'local',2,1);d.actors[0].x=31;d.actors[1].x=69;assert.ok(d.command(0,'technique'));assert.equal(d.actors[0].aura,f.aura-ARTS.technique.cost);run(d,450);assert.ok(d.effects.some(e=>e.kind==='cast'));assert.ok(d.actors[1].hp<hp);}
+assert.equal(new Set(SHINOBI.map(f=>artSpec(f,'technique').wind)).size,4);
+d=fresh(new Set(),'campaign');run(d,1500);assert.ok(d.actors[1].x<76);
+d=new ShinobiDuel(SHINOBI[0],SHINOBI[1],'local',2,1,new Set(),1);run(d,1100);assert.equal(d.end,true);assert.equal(d.winner,null);
+console.log('AURA_SHINOBI_ENGINE_PASS: real spacing, high/low/air/guard, cooldowns, combo buffer, caps, four arts, movement, AI, timer');

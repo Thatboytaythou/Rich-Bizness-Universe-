@@ -1,3 +1,4 @@
+import './test-aura-shinobi-engine.mjs';
 import assert from 'node:assert/strict';
 import {emptyBoard,parseBoard,dropDisc,winningLine,chooseColumn,validColumns} from '../apps/web/src/pages/games/connect-four.engine.ts';
 const board=emptyBoard();assert.deepEqual(validColumns(board),[0,1,2,3,4,5,6]);assert.equal(dropDisc(board,-1,1),-1);assert.equal(dropDisc(board,8,1),-1);assert.equal(dropDisc(board,NaN,1),-1);assert.equal(dropDisc(board,0,1),5);assert.equal(dropDisc(board,0,2),4);assert.deepEqual(parseBoard(board),board);assert.equal(parseBoard([[1]]),null);const floating=emptyBoard();floating[0][0]=1;assert.equal(parseBoard(floating),null);const winning=emptyBoard();for(let c=0;c<3;c++)dropDisc(winning,c,2);assert.equal(chooseColumn(winning,5),3);dropDisc(winning,3,2);assert.equal(winningLine(winning).player,2);const blocking=emptyBoard();for(let c=0;c<3;c++)dropDisc(blocking,c,1);assert.equal(chooseColumn(blocking,3),3);console.log('V1 Connect Four: board startup, gravity, invalid inputs, win detection and AI defense verified');
@@ -48,12 +49,13 @@ let dom=0,canvas=0;const cachedScenes=[];
 for(const game of GAMES){
  const html=readFileSync('apps/web/'+game.slug+'.html','utf8');const entry=html.match(/src="\/src\/([^"]+\.ts)"/)?.[1];assert.ok(entry,'Missing game entry '+game.slug);
  const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');
- if(source.includes('arcade-cinematic'))canvas++;
+ if(game.slug==='aura-shinobi-clash'){assert.match(source,/createShinobiRenderer\(/);assert.match(source,/renderer\.draw\(duel\)/);canvas++;}
+ else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
   assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\((?:activeFrameTime|sampleFrame\?t:undefined)\)/);cachedScenes.push(game.slug);canvas++;
  }else{assert.ok(materials.includes('data-page="'+game.slug+'"][data-rb-visual]'),'Missing game material '+game.slug);dom++;}
 }
-assert.equal(dom+canvas,28);assert.equal(canvas,13);assert.equal(dom,15);
+assert.equal(dom+canvas,28);assert.equal(canvas,14);assert.equal(dom,14);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
 assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner','portal-dash','rich-court-king']);
 {
