@@ -25,7 +25,7 @@ export async function testBossWalkInvite(browser,origin){
    if(fn==='game_room_members'){const member=u.searchParams.get('user_id')?.slice(3);return reply(members.has(member)?{user_id:member,role:member===host?'host':'player',status:'active'}:null);}
    if(fn==='game_moves'&&method==='POST'){
     assert.ok(members.has(uid),'only room members write');const incoming=req.postDataJSON();const row=Array.isArray(incoming)?incoming[0]:incoming;assert.equal(row.room_id,rid);assert.equal(row.user_id,uid);assert.equal(row.game_key,slug);assert.ok(Number.isInteger(row.move_number)&&row.move_number<=2147483647);assert.ok(!rows.some(r=>r.user_id===uid&&r.move_number===row.move_number));
-    assert.equal(row.move_data.v,6);if(uid===guest)assert.ok(['hello','forfeit','action','move','heartbeat'].includes(row.move_data.kind));else assert.equal(row.move_data.kind,'state');rows.push({...row,created_at:new Date().toISOString()});return reply({},201);
+    assert.equal(row.move_data.v,7);if(uid===guest)assert.ok(['hello','forfeit','action','move','heartbeat'].includes(row.move_data.kind));else assert.equal(row.move_data.kind,'state');rows.push({...row,created_at:new Date().toISOString()});return reply({},201);
    }
    if(fn==='game_moves'){let result=rows.filter(r=>r.room_id===rid);for(const key of ['user_id','move_number','created_at']){const filter=u.searchParams.get(key);if(!filter)continue;const [op,...rest]=filter.split('.'),v=rest.join('.');result=result.filter(r=>op==='eq'?r[key]===v:op==='neq'?r[key]!==v:op==='gt'?r[key]>Number(v):op==='gte'?r[key]>=v:true);}result.sort((a,b)=>(u.searchParams.get('order')?.includes('desc')?-1:1)*(a.move_number-b.move_number));return reply(result.slice(0,Number(u.searchParams.get('limit')||100)));}
    return reply([],400);
