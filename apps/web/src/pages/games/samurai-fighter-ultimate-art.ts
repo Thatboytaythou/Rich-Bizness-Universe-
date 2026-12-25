@@ -1,3 +1,5 @@
+import {familyForm} from './samurai-stage-three.ts';
+import {paintThird} from './samurai-stage-three-art.ts';
 import {fighterUltimate,type Motif} from './samurai-fighter-ultimate.ts';
 import {palettes} from './samurai-pixel-roster.ts';
 import {FINISHER_WINDOW,FINISHER_SCHOOLS,type FinisherWire} from './samurai-cinematic-finisher.ts';
@@ -74,6 +76,8 @@ export function paintFighterUltimates(c:C,fighters:readonly FighterView[],wires:
   const i=FINISHER_SCHOOLS.indexOf(school),[bright,deep]=palettes[f.profile?.palette??(side===0?'mint':'ember')];
   const colors:Color=['#fff9ea',schools[i]??bright,deep+'ba'];
   const full=!!receipt&&receipt[5]===havocUltimates[school].pulses.length;
+  const form=full&&f.stage3?familyForm(f.profile?.id,school):null;
+  if(form)continue;
   const p=receipt?clamp(age/FINISHER_WINDOW):clamp((t-cast!.at)/Math.max(1,cast!.end-cast!.at)),rise=reduced?.65:1-(1-clamp(receipt?age/260:p*2))**3;
   const fade=receipt?clamp((FINISHER_WINDOW-age)/320):.55+.35*Math.sin(Math.PI*p);
   const x=receipt?receipt[2]:f.x,y=floor-(receipt?receipt[3]:f.y)-43,dir=receipt?receipt[4]:f.face,r=(full?49:35)+(full?21:15)*rise;
@@ -92,5 +96,15 @@ export function paintFighterUltimates(c:C,fighters:readonly FighterView[],wires:
    c.globalAlpha=fade*.55;const n=compact?8:16;c.beginPath();for(let j=0;j<n;j++){const a=j*TAU/n+.37,rr=r*(.45+rise*.5);c.moveTo(Math.cos(a)*rr*.7,Math.sin(a)*rr*.62);c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr*.86);}ink(c,colors,.8);
   }
   c.restore();
+ }
+}
+
+// Draw before the character pass so faces, guards and attacking limbs stay readable.
+export function paintMantles(c:C,fighters:readonly FighterView[],wires:readonly FinisherWire[],floor:number,reduced:boolean,compact:boolean,elapsed=0){
+ for(const w of wires){
+  const f=fighters[w[0]],school=FINISHER_SCHOOLS[w[1]];
+  if(!f?.stage3||!school||w[5]!==havocUltimates[school].pulses.length)continue;
+  const form=familyForm(f.profile?.id,school);
+  if(form)paintThird(c,form,f.x,floor-f.y,f.face,w[7]*10+Math.max(0,elapsed),reduced,compact,false);
  }
 }

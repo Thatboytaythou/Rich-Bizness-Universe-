@@ -7,18 +7,24 @@ export type ReplayFrame={at:number;hp:[number,number];aura:[number,number];timer
 export type ReplayRecord={version:1;id:string;created:number;title:string;partial:boolean;frames:ReplayFrame[]};
 const MAX=7_000_000,MAX_FRAMES=2300,STEP=84,KEEP=4;
 export class MatchReplayCapture {
- private frames:ReplayFrame[]=[];private bytes=0;private last=-Infinity;private clipped=false;
+ private frames:ReplayFrame[]=[];private bytes=0;private lastSize=0;private last=-Infinity;private clipped=false;
  constructor(readonly scope:string,readonly key:string,readonly title:string,private partial:boolean){}
  capture(frame:ReplayFrame,force=false){
-  if(!force&&frame.at-this.last<STEP)return;
+  // Sample the first frame of damage between regular samples. A short
+  // minimum interval bounds the cost of simultaneous multi-hit attacks.
+  const prev=this.frames.at(-1);
+  const impact=prev&&(frame.hp[0]<prev.hp[0]||frame.hp[1]<prev.hp[1]);
+  if(!force&&frame.at-this.last<(impact?32:STEP))return;
   if(this.clipped)return;
   try{
    const raw=JSON.stringify(frame);
-   if(this.bytes+raw.length>MAX||this.frames.length>=MAX_FRAMES){this.clipped=true;return;}
+   const replace=!!prev&&frame.at===this.last;
+   const size=this.bytes+raw.length-(replace?this.lastSize:0);
+   if(size>MAX||(!replace&&this.frames.length>=MAX_FRAMES)){this.clipped=true;return;}
    const copy=JSON.parse(raw) as ReplayFrame;
    if(this.frames.length&&copy.at<this.last){this.clipped=true;return;}
    if(this.frames.length&&copy.at===this.last)this.frames.pop();
-   this.frames.push(copy);this.bytes+=raw.length;this.last=copy.at;
+   this.frames.push(copy);this.bytes=size;this.lastSize=raw.length;this.last=copy.at;
   }catch{this.clipped=true;}
  }
  finish():ReplayRecord|null{
@@ -61,7 +67,9 @@ export function createReplayPlayer(canvas:HTMLCanvasElement,paint:(frame:ReplayF
   const frames=record.frames,start=frames[0]!.at,duration=frames.at(-1)!.at-start;
   const at=pos>=duration-.001?frames.at(-1)!.at:start+pos,i=replayIndex(frames,at),f=frames[i]!,next=frames[i+1],args=[...f.args] as ReplayArgs;
   if(next&&next.at>f.at){const fraction=Math.min(1,(at-f.at)/(next.at-f.at));args[0]=f.args[0].map((v,j)=>{const n=next.args[0][j];return n&&v.pose===n.pose?{...v,x:v.x+(n.x-v.x)*fraction,y:v.y+(n.y-v.y)*fraction}:v;});}
-  args[1]=f.args[1]+Math.max(0,at-f.at);args[7]=epoch;args[10]=0;args[12]=3;args[18]=2;
+  // Interpolate the recorded fight clock, including hit-stop and slow motion.
+  const blend=next&&next.at>f.at?Math.min(1,Math.max(0,(at-f.at)/(next.at-f.at))):0;
+  args[1]=f.args[1]+(next?Math.max(0,next.args[1]-f.args[1])*blend:0);args[7]=epoch;args[10]=0;args[12]=3;args[18]=2;
   draw(...args);paint(f,pos,duration,playing);
  }
  function tick(now:number){if(!playing||!record)return;pos=Math.min(record.frames.at(-1)!.at-record.frames[0]!.at,pos+(last?Math.min(120,now-last)*speed:0));last=now;if(pos>=record.frames.at(-1)!.at-record.frames[0]!.at)playing=false;render();if(playing)raf=requestAnimationFrame(tick);}

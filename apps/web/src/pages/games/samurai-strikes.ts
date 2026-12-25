@@ -24,7 +24,7 @@ export const arsenalNodes=nodes;
 // consumed mask is replicated with FX, never used to award a second hit.
 export const arsenalPulseCount=(name:Art)=>name==='Needle Spray'?5:name==='Fire Spin'||name==='Thunderstorm'?3:1;
 export const arsenalTips:Record<Art,string>={
- Fireball:'Launch a fast fire projectile; jump or duck to evade.',
+ Fireball:'Launch a fireball. Duck, jump or intercept it with Ice Wall.',
  'Fire Wheel':'Roll a low flame wheel across the ground; jump over it.',
  'Fire Spin':'Three close spinning flame strikes. Guard low first, then high; the last hit launches.',
  'Air Blade':'Launch a wind crescent that lifts the rival on contact.',
@@ -71,6 +71,23 @@ export function authoredContactFace(name:Art,castFace:number,casterX:number,riva
  const direction=name==='Fire Spin'||name==='Thunder Strike'||name==='Thunderstorm'?Math.sign(rivalX-casterX)||castFace:castFace;
  return direction<0?-1:1;
 }
+const wallOffset=24,wallRise=94,wallEnd=1290
+const fireStart=80,fireEnd=610,fireLead=12,fireSpeed=.35,fireRadius=8
+// Intersect the travel interval with the active wall interval so a long
+// render frame cannot skip a clash or let a late wall catch a passed shot.
+export function steamContact(ball:Strike,wall:Strike,now:number,rival:Body,previous=ball.at){
+ if(ball.name!=='Fireball'||wall.name!=='Ice Wall'||ball.hits[0])return null
+ const y=ball.y+28
+ if(y-fireRadius>41)return null
+ const wx=wall.x+wall.d*wallOffset,along=(wx-ball.x)*ball.d
+ const radius=10+fireRadius
+ const enter=Math.max(ball.at+fireStart,wall.at+wallRise,ball.at+fireStart+(along-radius-fireLead)/fireSpeed)
+ const exit=Math.min(ball.at+fireEnd,ball.at+fireStart+(along+radius-fireLead)/fireSpeed)
+ if(enter>now||enter>exit||enter>=wall.at+wallEnd||enter<=previous)return null
+ const front=fireLead+(enter-ball.at-fireStart)*fireSpeed
+ if((rival.x-ball.x)*ball.d<front+15&&rival.y<=y+fireRadius&&rival.y+37>=y-fireRadius)return null
+ return {x:wx-10*ball.d,y:Math.min(41,y),at:enter}
+}
 export function advance(s:Strike,now:number,a:Body,b:Body,low:boolean,hit:(damage:number,push:number,lift:number,stun:number,low:boolean,pulse:number)=>void,visualOnly=false,spent=0){
  const t=now-s.at,{x,y,d,name}=s,[,,duration,damage,push,lift,stun]=specs[name]
  s.zones.length=0
@@ -84,7 +101,7 @@ export function advance(s:Strike,now:number,a:Body,b:Body,low:boolean,hit:(damag
   hit(damage,face*(name==='Fire Spin'&&index===2?16:push),name==='Fire Spin'&&index===2?137:lift,stun,authoredLane(name,index,Y)==='low',slot)
  }
  switch(name){
-  case 'Fireball':zone(80,610,x+d*(12+Math.max(0,t-80)*.35),y+28,8,8);break
+  case 'Fireball':zone(fireStart,fireEnd,x+d*(fireLead+Math.max(0,t-fireStart)*fireSpeed),y+28,fireRadius,fireRadius);break
   case 'Fire Wheel':zone(85,770,x+d*(13+Math.max(0,t-85)*.245),11,11,11);break
   case 'Fire Spin':for(let i=0;i<3;i++)zone(88+i*163,175+i*163,a.x,a.y+11+i*6,34,10,i,i);break
   case 'Air Blade':zone(65,495,x+d*(12+Math.max(0,t-65)*.46),y+30,6,17);break
@@ -97,9 +114,9 @@ export function advance(s:Strike,now:number,a:Body,b:Body,low:boolean,hit:(damag
    if(t>=i*48)zone(60+i*48,467+i*48,x+d*(11+v*.44),y+21+(i-2)*(4+v*.024),6,2,i,i)
   }break
   case 'Ice Wall':{
-   const wx=x+d*24
-   zone(94,228,wx,19,10,19)
-   if(!visualOnly&&t>=94&&t<1290){
+   const wx=x+d*wallOffset
+   zone(wallRise,228,wx,19,10,19)
+   if(!visualOnly&&t>=wallRise&&t<wallEnd){
     if(!s.blockedSide)s.blockedSide=(b.x-wx)*d < -12?-1:1
     for(const [body,side] of [[a,s.casterSide],[b,s.blockedSide]] as const){
      const dx=(body.x-wx)*d

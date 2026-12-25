@@ -4,7 +4,7 @@ import type {Discipline} from './samurai-disciplines.ts';
 import {havocUltimates} from './samurai-havoc-techniques.ts';
 export const FINISHER_WINDOW=960;
 export const FINISHER_SCHOOLS=['earth','water','air','fire','light','dark','necromancer','summoner'] as const;
-export type FinisherState={kind:Discipline|null;side:0|1;first:number;at:number;x:number;y:number;face:number;hits:number;damage:number};
+export type FinisherState={stage3?:boolean;applied?:boolean;kind:Discipline|null;side:0|1;first:number;at:number;x:number;y:number;face:number;hits:number;damage:number};
 export const freshFinisher=():FinisherState=>({kind:null,side:0,first:-1,at:-1,x:0,y:0,face:1,hits:0,damage:0});
 export type FinisherContact={kind:Discipline;castName:string;ultimate?:boolean;target?:string;side:0|1;x:number;y:number;face:number;damage:number;now:number;clean:boolean};
 const limit=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n));
@@ -15,7 +15,7 @@ export function confirmFinisher(state:FinisherState,contact:FinisherContact){
  // Both standard two-pulse and the three-pulse Astral Legion are finite.
  const max=havocUltimates[kind].pulses.length;
  if(continuing&&(now===state.at||state.hits>=max))return false;
- if(!continuing){state.kind=kind;state.side=side;state.first=now;state.hits=0;state.damage=0;}
+ if(!continuing){state.stage3=false;state.applied=false;state.kind=kind;state.side=side;state.first=now;state.hits=0;state.damage=0;}
  state.at=now;state.x=limit(Math.round(x),0,384);state.y=limit(Math.round(y),0,176);state.face=face<0?-1:1;
  state.hits++;state.damage=limit(state.damage+Math.round(damage),0,100);
  return true;

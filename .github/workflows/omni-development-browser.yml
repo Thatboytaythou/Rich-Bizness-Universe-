@@ -138,6 +138,9 @@ jobs:
           node scripts/test-samurai-competitive.mjs
           node scripts/test-samurai-competitive-arsenal.mjs
           node scripts/test-samurai-competitive-fusions.mjs
+          node scripts/test-samurai-competitive-stage-three.mjs
+          RB_TRIAL_RULES=3 node scripts/test-samurai-competitive-arsenal.mjs
+          RB_TRIAL_RULES=3 node scripts/test-samurai-competitive-fusions.mjs
           node scripts/test-samurai-cloud-replays.mjs
       - name: Render all 28 actual compiled game entries in offline Chromium
         if: steps.compiled.outcome == 'success' && !cancelled()

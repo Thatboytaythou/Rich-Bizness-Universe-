@@ -177,7 +177,7 @@ const awakenedArmor:Record<Discipline,readonly [string,string]>={
  earth:['#e5bf78','#73513e'],water:['#8cf6ff','#266c9a'],air:['#bdfaf0','#286d70'],fire:['#ffb05e','#a12f37'],
  light:['#fff2b2','#b0792c'],dark:['#be8bff','#44346f'],necromancer:['#dbf4a9','#436945'],summoner:['#f7a9f8','#764a99'],
 };
-export type FighterView={x:number;y:number;face:number;pose:string;seat?:'P1'|'P2'|undefined;profile?:FighterProfile;awakened?:Discipline|null;evolved?:boolean;
+export type FighterView={x:number;y:number;face:number;pose:string;seat?:'P1'|'P2'|undefined;profile?:FighterProfile;awakened?:Discipline|null;evolved?:boolean;stage3?:boolean;
  windProgress?:number;windKind?:string;movingAttack?:boolean;reverseDash?:boolean;articulated?:boolean;diveClosing?:boolean;contactHeld?:boolean;contact?:ContactCue|null;cast?:CastMotion|null;castSchool?:Discipline|null;verticalSpeed?:number|undefined;footwork?:{phase:number;footA:number;footB:number;plantA:boolean;plantB:boolean}|undefined;}
 type Track={pose:string;at:number;last:number;joints:number[];previous:number[];priorFace:number;castAt:number;priorX:number;priorY:number;blend:boolean;landAt:number;trail:{x:number;y:number;t:number}[];trailMove:string;gait:number;pace:number;direction:1|-1;lastTravel:number};
 export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:number,stamp=false){
@@ -318,6 +318,18 @@ export function createArticulatedFighters(c:CanvasRenderingContext2D,floor:numbe
   const px=v.x,py=floor-v.y;
   if(!stamp){c.fillStyle='#060f198f';c.beginPath();c.ellipse(px,floor+1,Math.max(4,14-v.y*.085),3,0,0,Math.PI*2);c.fill();}
   c.save();c.translate(px,py);c.scale(v.face<0?-1:1,1);c.lineCap='square';
+  // Travel streaks follow actual velocity, including retreat and mirrored seats.
+  if(!reduced&&!stamp&&v.pose==='walk'&&v.y<=1&&Math.abs(vx)>.085&&dt<90){
+   const drive=clamp((Math.abs(vx)-.085)/.075),behind=-state.direction;
+   c.save();
+   for(let i=0;i<(compact?2:4);i++){
+    const phase=(t/185+i*.37)%1,offset=behind*(6+phase*16);
+    const height=i===0?-1:-5-i*5;
+    c.globalAlpha=(1-phase)*(.32+drive*.55);
+    stroke(offset,height,offset+behind*(4+drive*11),height-(i===0?2:0),i===0?2:1,i%2?trim:'#fff6da');
+   }
+   c.restore();
+  }
   const x=(i:number)=>j[i*2]!,y=(i:number)=>j[i*2+1]!;
   const bone=(a:number,b:number,w:number,ink:string)=>{
    // Keep the real skeleton stroke for the exact endpoint and outline;

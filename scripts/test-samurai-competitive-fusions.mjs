@@ -4,10 +4,11 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {FUSIONS,fusionPlan} from '../apps/web/src/pages/games/samurai-fusions.ts';
 import {fusionFinisher,newFusionConfirm} from '../apps/web/src/pages/games/samurai-fusion-finisher.ts';
-import handler,{validCompetitiveBody} from '../api/games/samurai-competitive-v2.js';
+const VERSION=process.env.RB_TRIAL_RULES==='3'?3:2;
+const {default:handler,validCompetitiveBody}=await import('../api/games/samurai-competitive-v'+VERSION+'.js');
 const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
 const db=new PGlite(),uid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
-const rpc=(u,args,anon=false)=>db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.anon',$2,true)",[u,String(anon)]);return (await tx.query('select public.rb_samurai_competitive_v2($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r});
+const rpc=(u,args,anon=false)=>db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.anon',$2,true)",[u,String(anon)]);return (await tx.query('select public.rb_samurai_competitive_v'+VERSION+'($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r});
 const join=(u,m,school)=>rpc(u,['join',m,null,null,null,null,'original',school]);
 const input=(u,m,seq,move='none',axis=0,guard=0)=>rpc(u,['input',m,seq,axis,guard,move,null,null]);
 async function fixture(idx,primary,catalyst){
@@ -20,7 +21,7 @@ async function fixture(idx,primary,catalyst){
 const advance=(m,n)=>db.query("update rb_samurai_net.competitive_duels set started_at=clock_timestamp()-((tick+$2::integer)*interval '100 milliseconds')-interval '5 milliseconds',request_at=array[null::timestamptz,null::timestamptz] where match_id=$1",[m,n]);
 try{
  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',current_setting('request.jwt.claim.anon',true)='true')$$;");
- for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
+ for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
  const catalog=(await db.query('select * from rb_samurai_net.competitive_fusion_catalog')).rows;
  assert.equal(catalog.length,28);
  for(const {lo,hi,plan} of catalog){
@@ -84,7 +85,7 @@ try{
  try{
   process.env.SUPABASE_URL='https://fusion-test.invalid';delete process.env.NEXT_PUBLIC_SUPABASE_URL;delete process.env.VITE_SUPABASE_URL;process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_fusion_test';
   const tokens={'fusion-fixture-person-a':same.a,'fusion-fixture-outsider':uid(9999)};
-  globalThis.fetch=async(i,n)=>{const req=new Request(i,n),url=new URL(req.url),token=req.headers.get('Authorization')?.replace(/^Bearer /,''),user=tokens[token];assert.equal(url.hostname,'fusion-test.invalid');if(!user)return Response.json({}, {status:401});if(url.pathname==='/auth/v1/user')return Response.json({id:user,aud:'authenticated',role:'authenticated',is_anonymous:false});assert.equal(url.pathname,'/rest/v1/rpc/rb_samurai_competitive_v2');const x=await req.json();return Response.json(await rpc(user,[x.p_action,x.p_match,x.p_seq,x.p_axis,x.p_guard,x.p_move,x.p_fighter,x.p_school]));};
+  globalThis.fetch=async(i,n)=>{const req=new Request(i,n),url=new URL(req.url),token=req.headers.get('Authorization')?.replace(/^Bearer /,''),user=tokens[token];assert.equal(url.hostname,'fusion-test.invalid');if(!user)return Response.json({}, {status:401});if(url.pathname==='/auth/v1/user')return Response.json({id:user,aud:'authenticated',role:'authenticated',is_anonymous:false});assert.equal(url.pathname,'/rest/v1/rpc/rb_samurai_competitive_v'+VERSION);const x=await req.json();return Response.json(await rpc(user,[x.p_action,x.p_match,x.p_seq,x.p_axis,x.p_guard,x.p_move,x.p_fighter,x.p_school]));};
   const invoke=async(token,body)=>{const out={statusCode:0,setHeader(){},end(data){this.payload=JSON.parse(data);}};await handler({method:'POST',headers:{authorization:token?'Bearer '+token:undefined},body},out);return out};
   const data={action:'input',matchId:same.m,seq:2,axis:0,guard:0,move:'fusion-dark'};
   await advance(same.m,1);assert.equal((await invoke(null,data)).statusCode,401);assert.equal((await invoke('fusion-fixture-outsider',data)).statusCode,403);

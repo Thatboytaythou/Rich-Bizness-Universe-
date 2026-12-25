@@ -40,6 +40,8 @@ import {testSamuraiAuthoredGuards} from './browser-samurai-authored-guards.mjs';
 import {testSamuraiTide} from './browser-samurai-tide.mjs';
 import {testSamuraiTideLink} from './browser-samurai-tide-link.mjs';
 import {testSamuraiEvolutions} from './browser-samurai-evolution.mjs';
+import {testElementalClashes} from './browser-samurai-elemental-clash.mjs';
+import {testStageThree} from './browser-samurai-stage-three.mjs';
 import {testSamuraiCinematicFinishers} from './browser-samurai-cinematic-finishers.mjs';
 import {testSamuraiReactiveTerrain} from './browser-samurai-reactive-terrain.mjs';
 import {testSamuraiFootworkCounter} from './browser-samurai-footwork-counter.mjs';
@@ -709,6 +711,8 @@ try{
      await testSamuraiFootworkCounter(ctx,origin);
      await testSamuraiEvolutions(ctx,origin);
      await testSamuraiCinematicFinishers(ctx,origin);
+     await testStageThree(ctx,origin);
+     await testElementalClashes(ctx,origin);
      await testFighterUltimate(ctx,origin);
      await testSamuraiReactiveTerrain(ctx,origin);
      await testSamuraiSkillMotion(ctx,origin);
@@ -1315,7 +1319,15 @@ try{
  await testSamuraiInviteAuthRecovery(browser,origin);
  await testSamuraiReplayAuthRecovery(browser,origin);
  await testSamuraiCloudReplay(browser,origin);
- await testSamuraiCompetitive(browser,origin);
+ // Two independent browser processes emulate separate devices; avoid a
+ // background tab starving the guest's authoritative heartbeat.
+ for(const stageThree of [false,true]){
+  const launch={headless:true,args:['--disable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']};
+  const trialDevices=await Promise.all([chromium.launch(launch),chromium.launch(launch)]);
+  let deviceIndex=0;
+  try{await testSamuraiCompetitive({newContext:options=>trialDevices[deviceIndex++].newContext(options)},origin,stageThree);}
+  finally{await Promise.all(trialDevices.map(d=>d.close()));}
+ }
  await testSamuraiAccountLoadouts(browser,origin);
  await testSamuraiCareerCloudBrowser(browser,origin);
  await testPixelMatch(browser,origin);

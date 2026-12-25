@@ -20,6 +20,37 @@ const profile={id:uid(1),name:'private real name',style:'balanced',palette:'mint
 const frame=(at,hp)=>({at,hp:[100,hp],aura:[30,20],timer:150,args:[[{x:100,y:50,face:1,pose:'walk',profile}, {x:150,y:0,face:-1,pose:'hit',profile:{id:'element:fire',name:'other private name',style:'flash',palette:'ember',form:'bare hands'}}],at,false,[],1,[],true,1,null,null,0,[],3,[],[],0,[],false,3]});
 const record=(id=randomUUID())=>({version:1,id,created:Date.now(),title:'private title',partial:false,frames:[frame(0,100),frame(100,0)],owner_id:uid(2),chat:'secret'});
 const encode=r=>gzipSync(JSON.stringify(r)).toString('base64');
+// Preserve bounded impact markers in actual cloud playback, including Breakout.
+for(const burst of ['fracture','shatter','crater','reversal','knockout']){
+ const r=record();r.frames[0].args[3]=[{x:192,y:119,start:0,power:1,kind:'wave',face:1,burst}];
+ const validated=normalizeReplay(encode(canonicalCloudReplay(r)));
+ assert.equal(JSON.parse(gunzipSync(Buffer.from(validated.payload,'base64'))).frames[0].args[3][0].burst,burst);
+}
+{const r=record();r.frames[0].args[3]=[{x:192,y:119,start:0,power:1,kind:'wave',face:1,burst:'unknown'}];assert.throws(()=>canonicalCloudReplay(r),/Invalid replay shape/);}
+for(const school of ['earth','fire','water','air','summoner']){
+ const r=record();const actor=r.frames[0].args[0][1];actor.profile.id='element:'+school;
+ actor.stage3=school!=='earth';actor.awakened=school;actor.evolved=true;
+ const validated=normalizeReplay(encode(canonicalCloudReplay(r)));
+ const saved=JSON.parse(gunzipSync(Buffer.from(validated.payload,'base64'))).frames[0].args[0][1];
+ assert.equal(saved.stage3,school!=='earth');assert.equal(saved.profile.id,actor.profile.id);
+}
+const pairs=[['fire',6,'steam'],['fire',6,'gale'],['light',5,'surge'],['light',5,'ground'],['light',7,'eclipse']];
+for(const [kind,slot,key] of pairs)for(const owner of [0,1]){
+ const src=record();
+ const art={slot,span:0,delay:0,resolved:true,owner,pulse:0,...(key==='steam'?{steam:true}:{clash:key})};
+ const fx={kind,x:192,y:119,at:0,face:owner?-1:1,impact:false,ultimate:false,art:{...art,privateNote:'drop me'}};
+ src.frames[0].args[5]=[fx];
+ const server=normalizeReplay(encode(canonicalCloudReplay(src)));
+ const replay=canonicalCloudReplay(JSON.parse(gunzipSync(Buffer.from(server.payload,'base64'))));
+ assert.deepEqual(replay.frames[0].args[5][0].art,art);
+ assert.ok(!JSON.stringify(replay).includes('private real name'));
+ for(const change of [{slot:0},{resolved:false},{pulse:1},{clash:'invalid'},{steam:true,clash:'gale'},{owner:2}]){
+  fx.art={...art,...change};
+  assert.throws(()=>canonicalCloudReplay(src));
+ }
+}
+console.log('CLOUD_CLASH_PASS five effects, both seats, field filtering and malformed combinations');
+
 const original=record();const cooked=canonicalCloudReplay(original);
 assert.match(cooked.title,/Custom Fighter 1 vs Ashton/);assert.ok(!JSON.stringify(cooked).includes(uid(1)));assert.ok(!JSON.stringify(cooked).includes(uid(2)));assert.ok(!JSON.stringify(cooked).includes('private'));
 assert.throws(()=>canonicalCloudReplay({...original,frames:[frame(100,0),frame(0,100)]}),/timing/);

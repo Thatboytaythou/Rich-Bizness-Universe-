@@ -1,3 +1,4 @@
+import type {Clash} from './samurai-clashes';
 // Separate attack silhouettes from persistent awakening auras. All movement
 // here is a visual projection of the canonical cast and contact clocks.
 import {paintCachedGlow} from './samurai-fx-cache';
@@ -17,11 +18,13 @@ const shapes:Record<Discipline,readonly Shape[]>={
 };
 const TAU=2*Math.PI,clamp=(n:number)=>Math.max(0,Math.min(1,n));
 export const attackShape=(kind:Discipline,slot:number):Shape=>shapes[kind][slot]??({earth:'quake',water:'wave',air:'blade',fire:'orb',light:'bolt',dark:'beam',necromancer:'skull',summoner:'spirit'} as const)[kind];
-export type ArtVisual={slot:number;span:number;delay:number;resolved:boolean;owner?:0|1|undefined;linked?:boolean|undefined;pulse?:number|undefined;spent?:number|undefined};
+export type ArtVisual={clash?:Clash;steam?:true;slot:number;span:number;delay:number;resolved:boolean;owner?:0|1|undefined;linked?:boolean|undefined;pulse?:number|undefined;spent?:number|undefined};
 export function drawAttackFx(c:CanvasRenderingContext2D,fx:DisciplineFx,now:number,reduced:boolean,actors?:readonly {x:number;y:number}[],compact=false){
  const a=fx.art;if(!a)return false;
  const age=now-fx.at;
  const name=a.owner===undefined?undefined:arsenalArt(fx.kind,a.slot);
+ if(a.clash){paintClash(c,a.clash,fx.x,fx.y,fx.face,age,reduced,compact);return true;}
+ if(a.steam){paintSteam(c,fx.x,fx.y,fx.face,age,reduced,compact);return true;}
  if(name&&!a.resolved){
   if(age<0||age>=specs[name][2])return true;
   const floor=147,origin={x:fx.x,y:Math.max(0,floor-fx.y)},mark={x:fx.x+fx.face*a.span,y:0};
@@ -83,4 +86,82 @@ export function drawAttackFx(c:CanvasRenderingContext2D,fx:DisciplineFx,now:numb
  case 'burst':ball(travel,-17,13,false);ring(travel,-17,18+14*p,12+10*p,core,2);break;
  }
  c.restore();return true;
+}
+
+// Facing-local, time-based particles give replays the same arc as live hits.
+export function paintSteam(c:CanvasRenderingContext2D,x:number,y:number,face:number,age:number,reduced:boolean,compact:boolean){
+ if(age<0||age>=580)return;
+ const u=age/580,p=reduced?.27:u,spread=1-(1-p)**3;
+ c.save();c.translate(x,y);c.scale(face,1);
+ c.globalAlpha=Math.min(1,(1-u)*1.6);
+ if(!compact&&!reduced)paintCachedGlow(c,0,0,26+spread*12,'#fffddbba','#82e9ff66','#5b8abb00');
+ c.lineWidth=1.6;c.strokeStyle='#dcfcff';c.beginPath();c.ellipse(0,0,4+spread*10,7+spread*23,0,0,Math.PI*2);c.stroke();
+ for(let i=0;i<(compact?5:10);i++){
+  const a=i*2.4,r=(6+i%4*4)*spread,px=Math.cos(a)*r-9*p,py=Math.sin(a)*r*.65-p*(24+i%5*6);
+  const size=3+spread*(4+i%3);
+  c.fillStyle=i%2?'#ecffffbf':'#8acde2a6';
+  c.fillRect(Math.round(px-size),Math.round(py-size*.6),2*size,size*1.2);
+  c.fillRect(Math.round(px-size*.6),Math.round(py-size),size*1.2,size*2);
+ }
+ if(!reduced)for(let i=0;i<(compact?8:18);i++){
+  const hot=i%2===0,a=(i*2.39996),dx=(hot?-1:1)*(7+Math.abs(Math.cos(a))*32),dy=Math.sin(a)*37-18;
+  const px=spread*dx,py=p*dy+46*p*p;
+  c.fillStyle=hot?'#ffac46':'#77dfff';c.beginPath();c.moveTo(px,py);
+  c.lineTo(px-dx*.22,py-dy*.14);c.lineTo(px-dx*.16,py-dy*.14+3);c.closePath();c.fill();
+  c.fillStyle='#fffadd';c.fillRect(px-1,py-1,2,2);
+ }
+ c.restore();
+}
+
+const clashInk={surge:['#60deff','#fffc99'],ground:['#8bff85','#fff2a0'],gale:['#ff8235','#8effed'],eclipse:['#cb7cff','#ffed9b']} as const;
+export function paintClash(c:CanvasRenderingContext2D,key:Clash,x:number,y:number,face:number,age:number,still:boolean,compact:boolean){
+ if(age<0||age>=600)return;
+ const u=age/600,p=still?.32:u,q=1-(1-p)**3,[ink,core]=clashInk[key];
+ c.save();c.translate(x,y);c.scale(face,1);c.lineJoin='round';c.lineCap='round';
+ c.globalAlpha=Math.min(1,(1-u)*1.9);
+ const stroke=(color:string,width:number)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke()};
+ const ring=(a:number,b:number,r:number,h:number,color:string,w:number,tilt=0)=>{
+  c.beginPath();c.ellipse(a,b,r,h,tilt,0,TAU);stroke(color,w);
+ };
+ if(!compact&&!still)paintCachedGlow(c,0,0,22+q*23,core+'c0',ink+'86',ink+'00',.48);
+ if(key==='surge'||key==='ground'){
+  const ground=key==='ground',floor=147-y;
+  for(let i=0;i<(compact?4:8);i++){
+   const angle=i*.7854+p*.5;
+   const dx=ground?(i%2?1:-1)*q*(14+i*4):Math.cos(angle)*q*39;
+   const dy=ground?floor:Math.sin(angle)*q*33;
+   c.beginPath();c.moveTo(0,0);
+   for(let k=1;k<6;k++){
+    const j=Math.sin(i*17+k*5+p*23)*5;
+    c.lineTo(dx*k/6+j,dy*k/6-j*.55);
+   }
+   c.lineTo(dx,dy);stroke(ink,3);stroke(core,1);
+   if(ground){
+    c.fillStyle=i%2?'#387451':'#73c860';c.fillRect(dx-3,dy-5,6,6);
+    c.beginPath();c.moveTo(dx-3,dy);c.quadraticCurveTo(dx-12,dy-25*q,dx+3,dy-33*q);stroke(ink,1.6);
+   }else{
+    c.save();c.translate(dx,dy);c.rotate(angle);c.fillStyle='#bbfaff';
+    c.beginPath();c.moveTo(6,0);c.lineTo(-4,3);c.lineTo(-2,-4);c.fill();c.restore();
+   }
+  }
+  ring(0,ground?floor:0,10+q*27,ground?4:9+q*15,core,1.3);
+ }else if(key==='gale'){
+  for(let i=0;i<(compact?4:7);i++){
+   const a=p*11+i*1.35,b=19-i*6-p*15,r=(11+i*2)*q;
+   c.beginPath();c.ellipse(0,b,r,7,-.25,a,a+4.6);
+   stroke(i%2?core:ink,4);stroke('#fff6ce',1);
+   c.fillStyle=ink;c.fillRect(Math.cos(a)*r-1,b+Math.sin(a)*7,3,5);
+  }
+ }else{
+  const r=4+q*17;
+  ring(0,0,r*1.7,6,ink,2,p*3);ring(0,0,r*1.7,6,core,2,-p*3);
+  c.beginPath();c.arc(0,0,r,0,TAU);c.fillStyle='#170c32';c.fill();stroke(ink,2);
+  c.beginPath();c.arc(0,0,r,-1.6+p,1.55+p);stroke(core,3);
+  c.fillStyle='#fffadd';c.fillRect(-r-8,-1,r*2+16,2);
+ }
+ if(!still&&!compact)for(let i=0;i<15;i++){
+  const a=i*2.4+p,r=(14+i%5*6)*(key==='eclipse'?1-p:q);
+  c.fillStyle=i%2?core:ink;c.fillRect(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r),2,2);
+ }
+ c.restore();
 }

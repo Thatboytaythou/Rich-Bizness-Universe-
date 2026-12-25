@@ -4,19 +4,20 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import {skillProfile} from '../apps/web/src/pages/games/samurai-skill-motion.ts';
-import handler,{validCompetitiveBody} from '../api/games/samurai-competitive-v2.js';
+const VERSION=process.env.RB_TRIAL_RULES==='3'?3:2;
+const {default:handler,validCompetitiveBody}=await import('../api/games/samurai-competitive-v'+VERSION+'.js');
 const {PGlite}=createRequire(resolve(process.env.RB_SQL_PREFIX??process.env.RB_BROWSER_PREFIX??'.','package.json'))('@electric-sql/pglite');
 const db=new PGlite(),schools=['earth','water','air','fire','light','dark','necromancer','summoner'];
 const uid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 const rpc=(u,version,args,anon=false)=>db.transaction(async tx=>{
  await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.anon',$2,true)",[u,String(anon)]);
- return (await tx.query('select public.rb_samurai_competitive'+(version===2?'_v2':'')+'($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r;
+ return (await tx.query('select public.rb_samurai_competitive'+(version===1?'':'_v'+version)+'($1,$2,$3,$4,$5,$6,$7,$8) as r',args)).rows[0].r;
 });
-const join=(u,m,school,version=2)=>rpc(u,version,['join',m,null,null,null,null,'original',school]);
-const input=(u,m,seq,move='none',axis=0,guard=0,version=2)=>rpc(u,version,['input',m,seq,axis,guard,move,null,null]);
+const join=(u,m,school,version=VERSION)=>rpc(u,version,['join',m,null,null,null,null,'original',school]);
+const input=(u,m,seq,move='none',axis=0,guard=0,version=VERSION)=>rpc(u,version,['input',m,seq,axis,guard,move,null,null]);
 try{
  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('is_anonymous',current_setting('request.jwt.claim.anon',true)='true')$$;");
- for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
+ for(const f of ['20261220095000_samurai_private_pixel_matches.sql','20261224191800_samurai_public_matchmaking.sql','20261224203000_samurai_casual_results.sql','20261225004200_samurai_competitive_duels.sql','20261225010400_samurai_competitive_arsenal.sql','20261225015000_samurai_competitive_stage_three.sql'])await db.exec(readFileSync('supabase/recovery/'+f,'utf8'));
  const catalog=(await db.query('select * from rb_samurai_net.competitive_skill_catalog order by school,slot')).rows;
  assert.equal(catalog.length,80);for(const {school,slot,plan} of catalog){const {tip,...spec}=activeSkill(school,1023,slot);assert.deepEqual(plan,{...spec,motion:skillProfile(school,slot)},school+':'+slot);}
  let casts=0,totalHits=0,matchingPulses=0,helpers=0;
@@ -72,7 +73,7 @@ try{
  try{
   process.env.SUPABASE_URL='https://trial-arsenal-fixture.invalid';delete process.env.NEXT_PUBLIC_SUPABASE_URL;delete process.env.VITE_SUPABASE_URL;process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_trial_arsenal_fixture';
   const tokens={'trial-fixture-person-a':uid(1),'trial-fixture-outsider':uid(3),'trial-fixture-anonymous':uid(3)};
-  globalThis.fetch=async(input,init)=>{const req=new Request(input,init),url=new URL(req.url),token=req.headers.get('Authorization')?.replace(/^Bearer /,''),user=tokens[token];assert.equal(url.hostname,'trial-arsenal-fixture.invalid');if(!user)return Response.json({}, {status:401});if(url.pathname==='/auth/v1/user')return Response.json({id:user,is_anonymous:token.includes('anonymous'),aud:'authenticated',role:'authenticated'});assert.equal(url.pathname,'/rest/v1/rpc/rb_samurai_competitive_v2');const x=await req.json();return Response.json(await rpc(user,2,[x.p_action,x.p_match,x.p_seq,x.p_axis,x.p_guard,x.p_move,x.p_fighter,x.p_school],token.includes('anonymous')));};
+  globalThis.fetch=async(input,init)=>{const req=new Request(input,init),url=new URL(req.url),token=req.headers.get('Authorization')?.replace(/^Bearer /,''),user=tokens[token];assert.equal(url.hostname,'trial-arsenal-fixture.invalid');if(!user)return Response.json({}, {status:401});if(url.pathname==='/auth/v1/user')return Response.json({id:user,is_anonymous:token.includes('anonymous'),aud:'authenticated',role:'authenticated'});assert.equal(url.pathname,'/rest/v1/rpc/rb_samurai_competitive_v'+VERSION);const x=await req.json();return Response.json(await rpc(user,VERSION,[x.p_action,x.p_match,x.p_seq,x.p_axis,x.p_guard,x.p_move,x.p_fighter,x.p_school],token.includes('anonymous')));};
   const invoke=async(token,body,method='POST')=>{const output={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(data){this.payload=JSON.parse(data);}};await handler({method,headers:{authorization:token?'Bearer '+token:undefined},body},output);return output;};
   const body={action:'join',matchId:uid(1000),fighter:'original',school:'earth'};
   assert.equal((await invoke('trial-fixture-person-a',body,'GET')).statusCode,405);
@@ -80,7 +81,7 @@ try{
   assert.equal((await invoke('trial-fixture-anonymous',body)).statusCode,401);
   assert.equal((await invoke('trial-fixture-outsider',body)).statusCode,403);
   assert.equal((await invoke('trial-fixture-person-a',{action:'input',matchId:uid(1000),seq:3,axis:0,guard:0,move:'skill-0',damage:900})).statusCode,400);
-  const res=await invoke('trial-fixture-person-a',JSON.stringify(body));assert.equal(res.statusCode,200);assert.equal(res.payload.rules,2);assert.equal(res.payload.skillReady.length,10);assert.equal(res.headers['Cache-Control'],'no-store');
+  const res=await invoke('trial-fixture-person-a',JSON.stringify(body));assert.equal(res.statusCode,200);assert.equal(res.payload.rules,VERSION);assert.equal(res.payload.skillReady.length,10);assert.equal(res.headers['Cache-Control'],'no-store');
  }finally{globalThis.fetch=oldFetch;for(const[k,v]of Object.entries(oldEnv))if(v===undefined)delete process.env[k];else process.env[k]=v;}
  console.log('HAVOC_COMPETITIVE_80_API_PASS strict authenticated handler, v2 RPC, forged payload and outsider denial');
  console.log('HAVOC_COMPETITIVE_80_SQL_PASS',JSON.stringify({casts,matchingPulses,totalHits,helpers,versionIsolation:true,strictIntents:true}));

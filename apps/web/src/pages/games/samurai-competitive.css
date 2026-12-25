@@ -33,3 +33,10 @@
 .rs-trial-arsenal>[data-trial-skill-info]{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-height:760px){.rs-trial-screen canvas{height:clamp(115px,24dvh,210px)}}
 @media (max-height:650px){.rs-trial-arsenal{padding:3px 5px}.rs-trial-screen canvas{height:100px}}
+.rs-trial-awaken{grid-column:1/-1;color:#ffe2a0;border-color:#be9f56;background:linear-gradient(110deg,#183b29,#3d2d4e)}
+@media(max-height:900px){.rs-trial-screen canvas{height:clamp(96px,24dvh,230px)}}
+@media(max-height:650px){.rs-trial-screen canvas{height:88px}}
+.rs-trial-end>.rs-btn{min-height:44px}
+[data-trial-result-rank-panel]:not([hidden]){border:1px solid #527c67;border-radius:12px;padding:8px;background:#0d2018}
+[data-trial-result-ranks] article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;font-size:.72rem;color:#deffe7;padding:5px 0}
+[data-trial-result-ranks] article strong{color:#ffe2a0}

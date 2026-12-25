@@ -1,3 +1,4 @@
+import {replayHighlights} from './samurai-replay-highlights';
 import {createReplayPlayer,listReplays,deleteReplay,type ReplayRecord} from './samurai-match-replay';
 import {cloudReplayUrl,deleteCloudReplay,listCloudReplays,openCloudReplay,openSharedReplay,replayToken,revokeCloudReplay,saveCloudReplay,shareCloudReplay,type CloudReplayEntry} from './samurai-cloud-replay';
 import {copyReleaseUrl,openReleaseShare} from '../../features/upload/release-share';
@@ -5,7 +6,7 @@ const seconds=(ms:number)=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%6
 const errorMessage=(err:unknown)=>err instanceof Error?err.message:'Cloud archive unavailable.';
 export function createReplayPanel(root:HTMLElement,scope:()=>string){
  const dialog=document.createElement('dialog');dialog.className='rs-game-guide rs-replay-dialog';dialog.id='havocReplay';dialog.setAttribute('aria-labelledby','havocReplayTitle');
- dialog.innerHTML='<div class="rs-guide-top"><div><small data-replay-subtitle>HAVOC ARCHIVE · DEVICE + CLOUD</small><h2 id="havocReplayTitle">Match replays</h2></div><button class="rs-btn" data-replay-close>Close</button></div><section data-replay-archive><p class="rs-log" data-replay-status>Completed fights are captured from the actual arena. Recovered fights may be partial.</p><div class="rs-board" data-replay-list></div><h3>Cloud archive</h3><p class="rs-log" data-cloud-status></p><div class="rs-board" data-cloud-list></div></section><p class="rs-log" data-replay-shared-status hidden></p><section data-replay-view hidden><div class="rs-replay-hud"><span data-replay-hp></span><b data-replay-clock></b><span data-replay-aura></span></div><canvas width="384" height="176" aria-label="Recorded Havoc fight"></canvas><label>Replay timeline<input type="range" data-replay-seek min="0" max="0" value="0" step="any"></label><div class="rs-grid"><button class="rs-btn primary" data-replay-play>Play</button><label>Speed <select data-replay-speed><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><button class="rs-btn" data-replay-delete>Delete local replay</button></div><div data-cloud-actions hidden><div class="rs-grid"><button class="rs-btn primary" data-cloud-save>Save replay to cloud</button><button class="rs-btn" data-cloud-share hidden>Create share link</button><button class="rs-btn" data-cloud-revoke hidden>Revoke share link</button><button class="rs-btn" data-cloud-delete hidden>Delete cloud copy</button></div><p class="rs-log" data-cloud-action-status></p><div data-cloud-link-tools hidden><label>Anyone with this link can view until revoked<input type="text" data-cloud-link readonly autocomplete="off" spellcheck="false"></label><div class="rs-grid"><button class="rs-btn primary" data-cloud-send>Share link</button><button class="rs-btn" data-cloud-copy>Copy link</button></div></div></div></section>';
+ dialog.innerHTML='<div class="rs-guide-top"><div><small data-replay-subtitle>HAVOC ARCHIVE · DEVICE + CLOUD</small><h2 id="havocReplayTitle">Match replays</h2></div><button class="rs-btn" data-replay-close>Close</button></div><section data-replay-archive><p class="rs-log" data-replay-status>Completed fights are captured from the actual arena. Recovered fights may be partial.</p><div class="rs-board" data-replay-list></div><h3>Cloud archive</h3><p class="rs-log" data-cloud-status></p><div class="rs-board" data-cloud-list></div></section><p class="rs-log" data-replay-shared-status hidden></p><section data-replay-view hidden><div class="rs-replay-hud"><span data-replay-hp></span><b data-replay-clock></b><span data-replay-aura></span></div><canvas width="384" height="176" aria-label="Recorded Havoc fight"></canvas><label>Replay timeline<input type="range" data-replay-seek min="0" max="0" value="0" step="any"></label><div class="rs-grid"><button class="rs-btn primary" data-replay-play>Play</button><label>Speed <select data-replay-speed><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><button class="rs-btn" data-replay-delete>Delete local replay</button></div><label data-highlight-row hidden>Jump to highlight<select data-replay-highlight></select></label><div data-cloud-actions hidden><div class="rs-grid"><button class="rs-btn primary" data-cloud-save>Save replay to cloud</button><button class="rs-btn" data-cloud-share hidden>Create share link</button><button class="rs-btn" data-cloud-revoke hidden>Revoke share link</button><button class="rs-btn" data-cloud-delete hidden>Delete cloud copy</button></div><p class="rs-log" data-cloud-action-status></p><div data-cloud-link-tools hidden><label>Anyone with this link can view until revoked<input type="text" data-cloud-link readonly autocomplete="off" spellcheck="false"></label><div class="rs-grid"><button class="rs-btn primary" data-cloud-send>Share link</button><button class="rs-btn" data-cloud-copy>Copy link</button></div></div></div></section>';
  root.append(dialog);
  const $=<T extends HTMLElement=HTMLElement>(q:string)=>dialog.querySelector<T>(q)!;
  const status=$('[data-replay-status]'),cloudStatus=$('[data-cloud-status]'),actionStatus=$('[data-cloud-action-status]'),view=$('[data-replay-view]'),seek=$<HTMLInputElement>('[data-replay-seek]'),play=$<HTMLButtonElement>('[data-replay-play]');
@@ -17,7 +18,13 @@ export function createReplayPanel(root:HTMLElement,scope:()=>string){
  const cancel=()=>{controller?.abort();controller=null;generation++;selection++;busy=false;};
  const secure=()=>!disposed&&dialog.open&&owner===scope()&&source!=='shared';
  const stripLink=()=>{$('[data-cloud-link-tools]').hidden=true;$<HTMLInputElement>('[data-cloud-link]').value='';};
- const clearSelection=()=>{selection++;busy=false;current=null;player.clear();view.hidden=true;stripLink();actionStatus.textContent='';};
+ const highlights=$<HTMLSelectElement>('[data-replay-highlight]');
+ highlights.onchange=()=>{
+  if(!current||highlights.value==='')return;
+  const at=Number(highlights.value);
+  player.pause();player.seek(at);highlights.value='';
+ };
+ const clearSelection=()=>{selection++;busy=false;current=null;highlights.replaceChildren();$('[data-highlight-row]').hidden=true;player.clear();view.hidden=true;stripLink();actionStatus.textContent='';};
  const selectedCloud=()=>current?cloudEntries.find(e=>e.id===current?.id):undefined;
  function paintActions(){
   const cloud=selectedCloud(),shared=source==='shared';
@@ -33,6 +40,12 @@ export function createReplayPanel(root:HTMLElement,scope:()=>string){
  }
  function selectRecord(record:ReplayRecord,kind:typeof source){
   clearSelection();source=kind;current=record;view.hidden=false;player.load(record);paintActions();
+  const markers=replayHighlights(record);
+  if(markers.length){
+   highlights.add(new Option('Choose a moment…',''));
+   for(const m of markers)highlights.add(new Option(seconds(m.at)+' · '+m.label,String(m.at)));
+   $('[data-highlight-row]').hidden=false;
+  }
  }
  async function refreshCloud(token:number){
   if(!secure())return;

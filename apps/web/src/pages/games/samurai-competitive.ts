@@ -4,42 +4,47 @@ import {pixelStage,FLOOR} from './samurai-pixel-stage';
 import {MatchReplayCapture,saveReplay,type ReplayArgs} from './samurai-match-replay';
 import {appearances,starter,challenger,elementalPresets,stylePresets,type FighterProfile} from './samurai-pixel-roster';
 import type {Discipline,DisciplineFx} from './samurai-disciplines';
-import type {StageImpact} from './samurai-fight-fx';
+import {basicImpact,impactHeight,type StageImpact} from './samurai-fight-fx';
 import type {FighterView} from './samurai-pixel-fighter';
 import {activeSkill,SKILL_CAST_ACTIONS} from './samurai-active-skills';
 import {motionDuration} from './samurai-skill-motion';
 import type {PuppetView} from './samurai-puppets';
 import {fusionPlan,FUSION_ACTIONS} from './samurai-fusions';
 import {fusionFinisher,newFusionConfirm} from './samurai-fusion-finisher';
+import {havocAwakenings,havocUltimates} from './samurai-havoc-techniques';
+import {havocEvolutions} from './samurai-evolution';
+import {familyForm,forms} from './samurai-stage-three';
+import {validFinisherWire,type FinisherWire} from './samurai-cinematic-finisher';
+import {ultimateCastMotion} from './samurai-fighter-ultimate';
 import type {CastMotion} from './samurai-cast-choreography';
 import './samurai-competitive.css';
 
 const schools=['earth','water','air','fire','light','dark','necromancer','summoner'] as const;
-const baseMoves=['none','quick','heavy','low-strike','low-kick','dash','jump','special','ultimate'] as const;
+const baseMoves=['none','quick','heavy','low-strike','low-kick','dash','jump','special','ultimate','awaken'] as const;
 const skillMoves=SKILL_CAST_ACTIONS.slice(1) as readonly `skill-${number}`[];
 const moves=[...baseMoves,...skillMoves,...FUSION_ACTIONS,'fusion-sky','fusion-ground'] as const;
 const poses=['idle','walk','jump','guard','guard-low','dash','quick','heavy','low-strike','low-kick','special','hit','knockdown','fusion-cast','fusion-sky','fusion-ground'];
 type Move=typeof moves[number];
-type Actor={id:typeof appearances[number];school:Discipline;x:number;y:number;hp:number;aura:number;pose:string};
-type TrialEvent={id:number;tick:number;side:0|1;move:Move;damage:number;kind:'miss'|'guard'|'hit'|'cast';school:Discipline;slot?:number;pulse?:number;x?:number;mark?:number;originY?:number;primary?:Discipline;catalyst?:Discipline};
-type Trial={phase:'waiting'|'live'|'done'|'abandoned';status:'ok'|'stale'|'rate_limited';seat:0|1;tick:number;remaining:number;countdown:number;ack:number;joined:[boolean,boolean];outcome:'host'|'guest'|'draw'|'abandoned'|null;counted:boolean;events:TrialEvent[];fighters:[Actor,Actor];rules:2;skillReady:number[];fusionReady:number;finisherReady:boolean;puppets:PuppetView[]};
+type Actor={id:typeof appearances[number];school:Discipline;x:number;y:number;hp:number;aura:number;pose:string;awakeStage:0|1|2;awakeRemaining:number;stage3:boolean};
+type TrialEvent={id:number;tick:number;side:0|1;move:Move;damage:number;kind:'miss'|'guard'|'hit'|'cast';school:Discipline;slot?:number;pulse?:number;x?:number;mark?:number;originY?:number;primary?:Discipline;catalyst?:Discipline;stage?:1|2};
+type Trial={phase:'waiting'|'live'|'done'|'abandoned';status:'ok'|'stale'|'rate_limited';seat:0|1;tick:number;remaining:number;countdown:number;ack:number;joined:[boolean,boolean];outcome:'host'|'guest'|'draw'|'abandoned'|null;counted:boolean;events:TrialEvent[];fighters:[Actor,Actor];rules:3;awakeReady:number;ultimateReady:number;finishers:FinisherWire[];skillReady:number[];fusionReady:number;finisherReady:boolean;puppets:PuppetView[]};
 type Room={id:string;owner:string;seat:'host'|'guest';fighter:string;school:string;source:'private'|'public'};
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max;
-const actor=(v:unknown):v is Actor=>obj(v)&&(appearances as readonly unknown[]).includes(v.id)&&(schools as readonly unknown[]).includes(v.school)&&int(v.x,16,368)&&int(v.y,0,60)&&int(v.hp,0,100)&&int(v.aura,0,100)&&poses.includes(String(v.pose));
-const trialEvent=(v:unknown):v is TrialEvent=>obj(v)&&int(v.id,1,8192)&&int(v.tick,0,900)&&(v.side===0||v.side===1)&&(moves as readonly unknown[]).includes(v.move)&&int(v.damage,0,27)&&['miss','guard','hit','cast'].includes(String(v.kind))&&(schools as readonly unknown[]).includes(v.school)&&(v.slot===undefined||int(v.slot,0,9))&&(v.pulse===undefined||int(v.pulse,0,7))&&(v.x===undefined||int(v.x,-100,500))&&(v.mark===undefined||int(v.mark,16,368))&&(v.originY===undefined||int(v.originY,0,60))&&(v.primary===undefined||(schools as readonly unknown[]).includes(v.primary))&&(v.catalyst===undefined||(schools as readonly unknown[]).includes(v.catalyst));
+const actor=(v:unknown):v is Actor=>obj(v)&&(appearances as readonly unknown[]).includes(v.id)&&(schools as readonly unknown[]).includes(v.school)&&int(v.x,16,368)&&int(v.y,0,60)&&int(v.hp,0,100)&&int(v.aura,0,100)&&poses.includes(String(v.pose))&&int(v.awakeStage,0,2)&&int(v.awakeRemaining,0,100)&&typeof v.stage3==='boolean';
+const trialEvent=(v:unknown):v is TrialEvent=>obj(v)&&int(v.id,1,8192)&&int(v.tick,0,900)&&(v.side===0||v.side===1)&&(moves as readonly unknown[]).includes(v.move)&&int(v.damage,0,27)&&['miss','guard','hit','cast'].includes(String(v.kind))&&(schools as readonly unknown[]).includes(v.school)&&(v.slot===undefined||int(v.slot,0,9))&&(v.pulse===undefined||int(v.pulse,0,7))&&(v.x===undefined||int(v.x,-100,500))&&(v.mark===undefined||int(v.mark,16,368))&&(v.originY===undefined||int(v.originY,0,60))&&(v.primary===undefined||(schools as readonly unknown[]).includes(v.primary))&&(v.catalyst===undefined||(schools as readonly unknown[]).includes(v.catalyst))&&(v.stage===undefined||v.move==='awaken'&&(v.stage===1||v.stage===2));
 const puppet=(v:unknown):v is PuppetView=>obj(v)&&(v.side===0||v.side===1)&&int(v.x,16,368)&&(v.face===1||v.face===-1)&&typeof v.strike==='boolean'&&int(v.remaining,0,30000);
 function trial(v:unknown):v is Trial{
- return obj(v)&&['waiting','live','done','abandoned'].includes(String(v.phase))&&['ok','stale','rate_limited'].includes(String(v.status))&&(v.seat===0||v.seat===1)&&int(v.tick,0,900)&&int(v.remaining,0,90)&&int(v.countdown,0,2)&&int(v.ack,0,10000000)&&Array.isArray(v.joined)&&v.joined.length===2&&v.joined.every(x=>typeof x==='boolean')&&(v.outcome===null||['host','guest','draw','abandoned'].includes(String(v.outcome)))&&typeof v.counted==='boolean'&&Array.isArray(v.events)&&v.events.length<=24&&v.events.every(trialEvent)&&Array.isArray(v.fighters)&&v.fighters.length===2&&v.fighters.every(actor)&&v.rules===2&&Array.isArray(v.skillReady)&&v.skillReady.length===10&&v.skillReady.every(x=>int(x,0,1000))&&int(v.fusionReady,0,1000)&&typeof v.finisherReady==='boolean'&&Array.isArray(v.puppets)&&v.puppets.length<=8&&v.puppets.every(puppet);
+ return obj(v)&&['waiting','live','done','abandoned'].includes(String(v.phase))&&['ok','stale','rate_limited'].includes(String(v.status))&&(v.seat===0||v.seat===1)&&int(v.tick,0,900)&&int(v.remaining,0,90)&&int(v.countdown,0,2)&&int(v.ack,0,10000000)&&Array.isArray(v.joined)&&v.joined.length===2&&v.joined.every(x=>typeof x==='boolean')&&(v.outcome===null||['host','guest','draw','abandoned'].includes(String(v.outcome)))&&typeof v.counted==='boolean'&&Array.isArray(v.events)&&v.events.length<=24&&v.events.every(trialEvent)&&Array.isArray(v.fighters)&&v.fighters.length===2&&v.fighters.every(actor)&&v.rules===3&&int(v.awakeReady,0,1000)&&int(v.ultimateReady,0,1000)&&validFinisherWire(v.finishers)&&Array.isArray(v.skillReady)&&v.skillReady.length===10&&v.skillReady.every(x=>int(x,0,1000))&&int(v.fusionReady,0,1000)&&typeof v.finisherReady==='boolean'&&Array.isArray(v.puppets)&&v.puppets.length<=8&&v.puppets.every(puppet);
 }
 const ranks=(v:unknown)=>obj(v)&&Array.isArray(v.standings)&&v.standings.length<=50&&v.standings.every(x=>obj(x)&&typeof x.alias==='string'&&/^TRIAL-[0-9A-F]{32}$/.test(x.alias)&&[x.wins,x.losses,x.draws,x.points].every(n=>int(n,0,Number.MAX_SAFE_INTEGER))&&typeof x.mine==='boolean');
 const profile=(id:string):FighterProfile=>[starter,challenger,...stylePresets,...elementalPresets].find(f=>f.id===id)??starter;
 const CAP_LABEL='Rift Trial · visual recording';
-const labels:Record<typeof baseMoves[number],string>={none:'',quick:'High Strike',heavy:'High Kick','low-strike':'Low Strike','low-kick':'Low Kick',dash:'Dash',jump:'Jump',special:'Elemental Art',ultimate:'Ultimate'};
+const labels:Record<typeof baseMoves[number],string>={none:'',quick:'High Strike',heavy:'High Kick','low-strike':'Low Strike','low-kick':'Low Kick',dash:'Dash',jump:'Jump',special:'Elemental Art',ultimate:'Ultimate',awaken:'Awakening'};
 async function request(owner:string,body:object,signal:AbortSignal){
  const {data:{session}}=await supabase.auth.getSession();
  if(!session||session.user.id!==owner)throw Error('Sign in with the original Rich ID.');
- const {response,payload}=await fetchJsonWithTimeout('/api/games/samurai-competitive-v2',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body),signal},8000);
+ const {response,payload}=await fetchJsonWithTimeout('/api/games/samurai-competitive-v3',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body),signal},8000);
  if(response.status===401)throw Error('Rich ID session expired.');
  if(response.status===409)throw Error('This room uses an older Rift Trial. Both players need the same build; open a new room.');
  if(response.status===403)throw Error('The original match seat expired. Reopen a match.');
@@ -48,15 +53,16 @@ async function request(owner:string,body:object,signal:AbortSignal){
 }
 export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()=>string,onReplay:()=>void,onActivity:(active:boolean)=>void){
  const section=document.createElement('section');section.className='rs-lobby-part rs-competitive-lobby';section.id='havocCompetitive';
- section.innerHTML='<h3>Rift Trial · competitive beta</h3><p class="rs-log">Both seats opt in to a server-owned duel. Equal rules for the 13 original fighters; four strikes, dash, jump, guard, standard arts, ultimate and all ten learned arts for your chosen school (80 across eight schools). Fair competitive loadouts unlock all ten and seven two-school fusions (28 recipes). Land every pulse cleanly to unlock Sky or Ground Break. No XP or cash.</p><button class="rs-btn primary" data-trial-open disabled>Enter server trial</button><details><summary>Server-verified standings</summary><button class="rs-btn" data-trial-board>Refresh standings</button><p class="rs-log" data-trial-rank-status role="status"></p><div class="rs-board" data-trial-ranks></div></details>';
+ section.innerHTML='<h3>Rift Trial · competitive beta</h3><p class="rs-log">Both seats opt in to a server-owned duel. Awaken for 60 Aura; evolve for 30. A 10-second ranked Stage II window rewards each correct guard with 24 Aura. Land every Ultimate pulse for a family Stage III. Equal rules for the 13 original fighters; four strikes, dash, jump, guard, standard arts, ultimate and all ten learned arts for your chosen school (80 across eight schools). Fair competitive loadouts unlock all ten and seven two-school fusions (28 recipes). Land every pulse cleanly to unlock Sky or Ground Break. No XP or cash.</p><button class="rs-btn primary" data-trial-open disabled>Enter server trial</button><details><summary>Server-verified standings</summary><button class="rs-btn" data-trial-board>Refresh standings</button><p class="rs-log" data-trial-rank-status role="status"></p><div class="rs-board" data-trial-ranks></div></details>';
  const slot=root.querySelector('#pixelStartSlot');slot?slot.before(section):root.append(section);
  const dialog=document.createElement('dialog');dialog.className='rs-competitive';dialog.setAttribute('aria-labelledby','rs-trial-title');
- dialog.innerHTML='<div class="rs-trial-screen"><header><div><b id="rs-trial-title">Rift Trial</b><span>SERVER-OWNED · COMPETITIVE BETA</span></div><button type="button" class="rs-btn" data-trial-close>Close</button></header><div class="rs-trial-vitals"><div><strong data-trial-p1name>Player 1</strong><progress max="100" value="100" data-trial-health="0"></progress><progress max="100" value="35" class="aura" data-trial-aura="0"></progress><span data-trial-hp="0">100 HP</span></div><b data-trial-time>90</b><div><strong data-trial-p2name>Player 2</strong><progress max="100" value="100" data-trial-health="1"></progress><progress max="100" value="35" class="aura" data-trial-aura="1"></progress><span data-trial-hp="1">100 HP</span></div></div><canvas data-trial-stage aria-label="Server-owned competitive combat arena"></canvas><p class="rs-trial-status" role="status" data-trial-status></p><p class="rs-trial-contact" data-trial-contact></p><div class="rs-trial-controls"><div class="rs-trial-stick" data-trial-stick role="group" aria-label="Analog left right movement"><div data-trial-knob></div><span>MOVE · HOLD</span></div><div class="rs-trial-buttons"><button class="rs-btn" data-trial-move="quick">High Strike</button><button class="rs-btn" data-trial-move="heavy">High Kick</button><button class="rs-btn" data-trial-move="low-strike">Low Strike</button><button class="rs-btn" data-trial-move="low-kick">Low Kick</button><button class="rs-btn" data-trial-guard="1">High Guard</button><button class="rs-btn" data-trial-guard="2">Low Guard</button><button class="rs-btn" data-trial-move="dash">Dash</button><button class="rs-btn" data-trial-move="jump">Jump</button><button class="rs-btn" data-trial-move="special">Art · 25</button><button class="rs-btn" data-trial-move="ultimate">Ultimate · 60</button></div></div><div class="rs-trial-arsenal"><label><small>10 ARTS + 7 FUSIONS</small><select data-trial-skill aria-label="Choose a skill or fusion"></select></label><button class="rs-btn primary" data-trial-cast-skill disabled>Cast skill</button><small data-trial-skill-info></small></div><p class="rs-trial-help">Keys ←/→ · J/K high · U/I low · H/L guard · Space jump · Shift dash · E art · R ultimate · T selected art or fusion · 1–0 direct skill</p><div class="rs-trial-end"><button class="rs-btn primary" data-trial-replays hidden>Watch recorded trial</button><button class="rs-btn" data-trial-reconnect hidden>Reconnect trial</button></div></div>';
+ dialog.innerHTML='<div class="rs-trial-screen"><header><div><b id="rs-trial-title">Rift Trial</b><span>SERVER-OWNED · COMPETITIVE BETA</span></div><button type="button" class="rs-btn" data-trial-close>Close</button></header><div class="rs-trial-vitals"><div><strong data-trial-p1name>Player 1</strong><progress max="100" value="100" data-trial-health="0"></progress><progress max="100" value="35" class="aura" data-trial-aura="0"></progress><span data-trial-hp="0">100 HP</span></div><b data-trial-time>90</b><div><strong data-trial-p2name>Player 2</strong><progress max="100" value="100" data-trial-health="1"></progress><progress max="100" value="35" class="aura" data-trial-aura="1"></progress><span data-trial-hp="1">100 HP</span></div></div><canvas data-trial-stage aria-label="Server-owned competitive combat arena"></canvas><p class="rs-trial-status" role="status" data-trial-status></p><p class="rs-trial-contact" data-trial-contact></p><div class="rs-trial-controls"><div class="rs-trial-stick" data-trial-stick role="group" aria-label="Analog left right movement"><div data-trial-knob></div><span>MOVE · HOLD</span></div><div class="rs-trial-buttons"><button class="rs-btn" data-trial-move="quick">High Strike</button><button class="rs-btn" data-trial-move="heavy">High Kick</button><button class="rs-btn" data-trial-move="low-strike">Low Strike</button><button class="rs-btn" data-trial-move="low-kick">Low Kick</button><button class="rs-btn" data-trial-guard="1">High Guard</button><button class="rs-btn" data-trial-guard="2">Low Guard</button><button class="rs-btn" data-trial-move="dash">Dash</button><button class="rs-btn" data-trial-move="jump">Jump</button><button class="rs-btn" data-trial-move="special">Art · 25</button><button class="rs-btn" data-trial-move="ultimate">Ultimate · 80</button><button class="rs-btn rs-trial-awaken" data-trial-move="awaken">Awaken · 60 Aura</button></div></div><div class="rs-trial-arsenal"><label><small>10 ARTS + 7 FUSIONS</small><select data-trial-skill aria-label="Choose a skill or fusion"></select></label><button class="rs-btn primary" data-trial-cast-skill disabled>Cast skill</button><small data-trial-skill-info></small></div><p class="rs-trial-help">Keys ←/→ · J/K high · U/I low · H/L guard · Space jump · Shift dash · E art · R ultimate · B awaken · T selected art or fusion · 1–0 direct skill</p><div class="rs-trial-end"><button class="rs-btn" data-trial-result-board hidden>View standings</button><button class="rs-btn primary" data-trial-replays hidden>Watch recorded trial</button><button class="rs-btn" data-trial-reconnect hidden>Reconnect trial</button></div><div data-trial-result-rank-panel hidden><p class="rs-trial-status" data-trial-result-rank-status></p><div data-trial-result-ranks></div></div></div>';
  root.append(dialog);
  const $=<T extends HTMLElement=HTMLElement>(q:string)=>dialog.querySelector<T>(q)!;
  const lobby=<T extends HTMLElement=HTMLElement>(q:string)=>section.querySelector<T>(q)!;
  const canvas=$<HTMLCanvasElement>('[data-trial-stage]'),draw=pixelStage(canvas),reduced=matchMedia('(prefers-reduced-motion: reduce)'),stick=$('[data-trial-stick]'),knob=$('[data-trial-knob]');
  const controls=Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-trial-move],[data-trial-guard]'));
+ let lastVisualTime=0;
  let room:Room|null=null,state:Trial|null=null,prior:Trial|null=null,arrived=0,raf=0,poll=0,lastEvent=0,seenReceipt=false,record:MatchReplayCapture|null=null,recordAt=0;
  let generation=0,life:AbortController|null=null,boardLife:AbortController|null=null,boardGeneration=0,pointer:number|null=null,axis=0,guard=0,pending:Move='none',keyAxis=0,guardPointer:number|null=null;
  let effects:StageImpact[]=[],fx:DisciplineFx[]=[],selectedSlot=0,selectedSchool:Discipline|null=null,selectedFusion:Discipline|null=null;
@@ -73,11 +79,14 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
  function render(now:number){
   if(!state||!dialog.open)return;
   const snap=state,interpolation=Math.min(1,Math.max(0,(now-arrived)/135));
-  const time=snap.tick*100+Math.min(180,Math.max(0,now-arrived));
-  const fighters=snap.fighters.map((f,i):FighterView=>{const p=prior?.fighters[i],other=snap.fighters[1-i]!;return {x:p&&snap.phase==='live'?p.x+(f.x-p.x)*interpolation:f.x,y:p&&snap.phase==='live'?p.y+(f.y-p.y)*interpolation:f.y,face:f.x<other.x?1:-1,pose:f.pose,profile:profile(f.id),articulated:true,seat:i===0?'P1':'P2',cast:fusionMotion[i]&&time<=fusionMotion[i]!.end?fusionMotion[i]:null};});
+  // Preserve monotonic animation time even when snapshots repeat a server tick.
+  const time=Math.max(lastVisualTime,snap.tick*100+Math.min(99,Math.max(0,now-arrived)));
+  lastVisualTime=time;
+  const finishers=snap.finishers.flatMap(w=>{const age=w[7]+Math.max(0,Math.floor((time-snap.tick*100)/10));return age<96?[[...w.slice(0,7),age] as FinisherWire]:[];});
+  const fighters=snap.fighters.map((f,i):FighterView=>{const p=prior?.fighters[i],other=snap.fighters[1-i]!;return {x:p&&snap.phase==='live'?p.x+(f.x-p.x)*interpolation:f.x,y:p&&snap.phase==='live'?p.y+(f.y-p.y)*interpolation:f.y,face:f.x<other.x?1:-1,pose:f.pose,profile:profile(f.id),articulated:true,seat:i===0?'P1':'P2',awakened:f.awakeStage?f.school:null,evolved:f.awakeStage===2,stage3:f.stage3&&finishers.some(w=>w[0]===i),cast:fusionMotion[i]&&time<=fusionMotion[i]!.end?fusionMotion[i]:null};});
   effects=effects.filter(e=>time-e.start<450);fx=fx.filter(e=>time-e.at<(e.art&&!e.art.resolved?motionDuration(e.kind,e.art.slot,activeSkill(e.kind,1023,e.art.slot))+200:620));
   const aspect=canvas.clientWidth>0?Math.min(2.5,canvas.clientHeight/canvas.clientWidth):0;
-  const args:ReplayArgs=[fighters,time,reduced.matches,effects,1,fx,true,1,null,null,aspect,[],3,snap.puppets,[],0,[],false,2];
+  const args:ReplayArgs=[fighters,time,reduced.matches,effects,1,fx,true,1,null,null,aspect,[],3,snap.puppets,[],0,finishers,false,2];
   draw(...args);
   if(record){record.capture({at:Math.max(0,now-recordAt),hp:[snap.fighters[0].hp,snap.fighters[1].hp],aura:[snap.fighters[0].aura,snap.fighters[1].aura],timer:snap.remaining,args},snap.phase==='done'||snap.phase==='abandoned');}
  }
@@ -92,15 +101,20 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
  function repaint(next:Trial){
   const old=state;prior=old;state=next;arrived=performance.now();
   canvas.dataset.tick=String(next.tick);canvas.dataset.phase=next.phase;canvas.dataset.hostHp=String(next.fighters[0].hp);canvas.dataset.guestHp=String(next.fighters[1].hp);
-  canvas.dataset.hostX=String(next.fighters[0].x);canvas.dataset.guestX=String(next.fighters[1].x);
+  canvas.dataset.hostX=String(next.fighters[0].x);canvas.dataset.guestX=String(next.fighters[1].x);canvas.dataset.hostAwake=String(next.fighters[0].awakeStage);canvas.dataset.guestAwake=String(next.fighters[1].awakeStage);canvas.dataset.hostStage3=String(next.fighters[0].stage3);canvas.dataset.guestStage3=String(next.fighters[1].stage3);canvas.dataset.finishers=JSON.stringify(next.finishers);
   for(let i=0;i<2;i++){
    const f=next.fighters[i]!;
    text(i===0?'[data-trial-p1name]':'[data-trial-p2name]',profile(f.id).name+(i===next.seat?' · You':''));
    $<HTMLProgressElement>('[data-trial-health="'+i+'"]').value=f.hp;$<HTMLProgressElement>('[data-trial-aura="'+i+'"]').value=f.aura;text('[data-trial-hp="'+i+'"]',f.hp+' HP · '+f.aura+' Aura');
   }
   text('[data-trial-time]',String(next.remaining));
-  const me=next.fighters[next.seat];text('[data-trial-move="special"]',me.school.charAt(0).toUpperCase()+me.school.slice(1)+' Art · 25');text('[data-trial-move="ultimate"]',me.school.charAt(0).toUpperCase()+me.school.slice(1)+' Ultimate · 60');
-  const playable=next.phase==='live'&&next.countdown===0;disable(!playable);if(playable){$<HTMLButtonElement>('[data-trial-move="special"]').disabled=me.aura<25;$<HTMLButtonElement>('[data-trial-move="ultimate"]').disabled=me.aura<60;}
+  const me=next.fighters[next.seat],third=familyForm(me.id,me.school),awake=$<HTMLButtonElement>('[data-trial-move="awaken"]'),ultimate=$<HTMLButtonElement>('[data-trial-move="ultimate"]');
+  text('[data-trial-move="special"]',me.school.charAt(0).toUpperCase()+me.school.slice(1)+' Art · 25');
+  const count=(n:number)=>(n/10).toFixed(1)+'s';
+  ultimate.textContent=(me.awakeStage===2&&third?'III · '+forms[third].name:havocUltimates[me.school].name)+' · '+(next.ultimateReady?count(next.ultimateReady):'80 Aura');
+  awake.textContent=me.awakeStage===2?havocEvolutions[me.school].name+' · '+count(me.awakeRemaining):me.awakeStage===1?'Evolve · '+(next.awakeReady?count(next.awakeReady):'30 Aura'):'Awaken · '+(next.awakeReady?count(next.awakeReady):'60 Aura');
+  const playable=next.phase==='live'&&next.countdown===0;disable(!playable);
+  if(playable){$<HTMLButtonElement>('[data-trial-move="special"]').disabled=me.aura<25;ultimate.disabled=me.aura<80||next.ultimateReady>0;awake.disabled=me.awakeStage===2||next.awakeReady>0||me.aura<(me.awakeStage===1?30:60)||me.y>0;}
   if(selectedSchool!==me.school){selectedSchool=me.school;selectedSlot=0;selectedFusion=null;skillSelect.replaceChildren();const arts=document.createElement('optgroup');arts.label='10 school arts';const fusions=document.createElement('optgroup');fusions.label='7 elemental fusions';for(let i=0;i<10;i++){const plan=activeSkill(me.school,1023,i),o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+'. '+plan.name;arts.append(o);}for(const other of schools){const plan=fusionPlan(me.school,other);if(!plan)continue;const o=document.createElement('option');o.value='fusion-'+other;o.textContent=plan.name+' · '+other;fusions.append(o);}skillSelect.append(arts,fusions);skillSelect.value='0';}
   text('[data-trial-move="heavy"]',next.finisherReady?'Sky Break':'High Kick');text('[data-trial-move="low-kick"]',next.finisherReady?'Ground Break':'Low Kick');
   paintSkillChoice(next);
@@ -111,9 +125,12 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
    const attacker=next.fighters[e.side],victim=next.fighters[1-e.side]!,time=e.tick*100,face=attacker.x<victim.x?1:-1;
    const slot=e.slot,plan=slot===undefined?null:activeSkill(e.school,1023,slot);
    const fusion=e.primary&&e.catalyst?fusionPlan(e.primary,e.catalyst):undefined,branch=e.move==='fusion-sky'?'sky':e.move==='fusion-ground'?'ground':null;
-   const label=fusion?fusion.name+(branch?(branch==='sky'?' · Sky Break':' · Ground Break'):' · Fusion'):plan?.name??labels[e.move as typeof baseMoves[number]]??'Technique';
+   const label=e.move==='awaken'?(e.stage===2?havocEvolutions[e.school].name:havocAwakenings[e.school].name):e.move==='ultimate'?havocUltimates[e.school].name:fusion?fusion.name+(branch?(branch==='sky'?' · Sky Break':' · Ground Break'):' · Fusion'):plan?.name??labels[e.move as typeof baseMoves[number]]??'Technique';
    text('[data-trial-contact]',profile(attacker.id).name+' · '+label+' · '+(e.kind==='cast'?'Cast':e.kind==='miss'?'Miss':e.kind==='guard'?'Blocked · '+e.damage:'Hit · '+e.damage));
-   if(e.kind==='hit'||e.kind==='guard')effects.push({x:e.x??victim.x,y:FLOOR-victim.y-20,start:time,power:e.move==='ultimate'?1.8:1,kind:e.kind==='guard'?'guard':e.move==='heavy'||e.move==='low-kick'?'heavy':'strike',face});
+   if(next.tick-e.tick<5&&(e.kind==='hit'||e.kind==='guard')){
+    const physical=e.kind==='hit'&&slot===undefined&&!fusion?basicImpact(e.move):undefined;
+    effects.push({x:e.x??victim.x,y:FLOOR-victim.y-(physical?impactHeight(physical):20),start:time,power:e.move==='ultimate'?1.8:1,kind:e.kind==='guard'?'guard':e.move==='heavy'||e.move==='low-kick'?'heavy':'strike',face,...(physical?{physical}:{})});
+   }
    if(fusion&&e.primary&&e.catalyst){
     const fusionAttack=branch?fusionFinisher(newFusionConfirm(0,fusion,e.primary,e.catalyst,100),branch):fusion;
     if(e.kind==='cast'){
@@ -125,11 +142,19 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
     if(e.kind==='cast')fx.push({kind:e.school,x:e.x??attacker.x,y:FLOOR-(e.originY??attacker.y),at:time,face,impact:false,art:{slot,span:Math.abs((e.mark??victim.x)-(e.x??attacker.x)),delay:plan.pulses[0]?.delay??0,resolved:false,owner:e.side,spent:0}});
     else {if((e.pulse??0)<plan.pulses.length){const cast=fx.slice().reverse().find(v=>v.art&&!v.art.resolved&&v.art.owner===e.side&&v.art.slot===slot&&v.kind===e.school);if(cast?.art)cast.art.spent=(cast.art.spent??0)|(1<<(e.pulse??0));}
      if(e.kind==='hit'||e.kind==='guard')fx.push({kind:e.school,x:e.x??victim.x,y:FLOOR-victim.y-13,at:time,face,impact:true,art:{slot,span:plan.pulses[e.pulse??0]?.reach??40,delay:0,resolved:true,owner:e.side,pulse:e.pulse??0}});}
-   }else if(e.move==='special'||e.move==='ultimate')fx.push({kind:e.school,x:e.kind==='miss'?attacker.x+face*25:victim.x,y:FLOOR-victim.y-13,at:time,face,impact:e.kind==='hit',ultimate:e.move==='ultimate'});
+   }else if(e.move==='ultimate'){
+    if(e.kind==='cast'){
+     const ult=havocUltimates[e.school];
+     fusionMotion[e.side]=ultimateCastMotion(profile(attacker.id),e.school,time,time+Math.max(...ult.pulses.map(p=>p.delay))+350);
+     fx.push({kind:e.school,x:e.x??attacker.x,y:FLOOR-(e.originY??attacker.y)-13,at:time,face,impact:false,ultimate:true});
+    }else if(e.kind==='hit'||e.kind==='guard')fx.push({kind:e.school,x:e.x??victim.x,y:FLOOR-victim.y-13,at:time,face,impact:e.kind==='hit',ultimate:true});
+   }else if(e.move==='awaken'&&e.kind==='cast')fx.push({kind:e.school,x:e.x??attacker.x,y:FLOOR-attacker.y-13,at:time,face,impact:false,ultimate:true});
+   else if(e.move==='special')fx.push({kind:e.school,x:e.kind==='miss'?attacker.x+face*25:victim.x,y:FLOOR-victim.y-13,at:time,face,impact:e.kind==='hit',ultimate:false});
   }
+  if(next.finishers.some(w=>w[0]===next.seat)){const form=familyForm(me.id,me.school);if(form)text('[data-trial-contact]','Stage III · '+forms[form].name+' · confirmed');}
   if(next.phase==='done'||next.phase==='abandoned'){
    stopLoop();render(performance.now());if(record){const owner=record.scope,result=record.finish();record=null;if(result){const g=generation;void saveReplay(owner,result).then(()=>{if(g===generation&&scope()===owner&&dialog.open)$('[data-trial-replays]').hidden=false;}).catch(()=>text('[data-trial-contact]','Local recording could not be saved.'));}}
-   seenReceipt=true;onActivity(false);return;
+   seenReceipt=true;$('[data-trial-result-board]').hidden=false;onActivity(false);return;
   }
   if(!raf){const loop=(n:number)=>{raf=0;if(dialog.open&&state){render(n);raf=requestAnimationFrame(loop);}};raf=requestAnimationFrame(loop);}
  }
@@ -149,7 +174,7 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
  }
  async function join(){
   const chosen=getRoom();if(!chosen||scope()!==chosen.owner)return;
-  stopLoop();const g=++generation;life=new AbortController();room=chosen;state=null;prior=null;lastEvent=0;record=null;seenReceipt=false;effects=[];fx=[];selectedSchool=null;selectedFusion=null;fusionMotion=[null,null];disable(true);$('[data-trial-replays]').hidden=true;$('[data-trial-reconnect]').hidden=true;text('[data-trial-contact]','');text('[data-trial-status]','Connecting to server trial…');
+  stopLoop();const g=++generation;life=new AbortController();room=chosen;lastVisualTime=0;state=null;prior=null;lastEvent=0;record=null;seenReceipt=false;effects=[];fx=[];selectedSchool=null;selectedFusion=null;fusionMotion=[null,null];disable(true);$('[data-trial-replays]').hidden=true;$('[data-trial-reconnect]').hidden=true;$('[data-trial-result-board]').hidden=true;$('[data-trial-result-rank-panel]').hidden=true;text('[data-trial-contact]','');text('[data-trial-status]','Connecting to server trial…');
   if(!dialog.open)dialog.showModal();onActivity(true);
   const fighter=(appearances as readonly string[]).includes(chosen.fighter)?chosen.fighter:'original',school=(schools as readonly string[]).includes(chosen.school)?chosen.school:(fighter.startsWith('element:')?fighter.slice(8):'fire');
   try{
@@ -170,14 +195,16 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
  }
  function moveStick(e:PointerEvent){const rect=stick.getBoundingClientRect(),n=(e.clientX-(rect.left+rect.width/2))/(rect.width/2);axis=Math.abs(n)<.2?0:n<0?-1:1;knob.style.transform='translateX('+Math.round(Math.max(-1,Math.min(1,n))*34)+'px)';}
  stick.onpointerdown=e=>{if(stick.getAttribute('aria-disabled')==='true'||pointer!==null)return;pointer=e.pointerId;stick.setPointerCapture(pointer);moveStick(e);e.preventDefault();};stick.onpointermove=e=>{if(e.pointerId===pointer)moveStick(e);};const releaseStick=(e:PointerEvent)=>{if(e.pointerId===pointer){pointer=null;axis=0;knob.style.transform='translateX(0)';}};stick.onpointerup=releaseStick;stick.onpointercancel=releaseStick;stick.onlostpointercapture=releaseStick;
- const keyboard=new AbortController(),keyMoves:Record<string,Move>={j:'quick',k:'heavy',u:'low-strike',i:'low-kick',' ':'jump',shift:'dash',e:'special',r:'ultimate'};
+ const keyboard=new AbortController(),keyMoves:Record<string,Move>={j:'quick',k:'heavy',u:'low-strike',i:'low-kick',' ':'jump',shift:'dash',e:'special',r:'ultimate',b:'awaken'};
  window.addEventListener('keydown',e=>{if(!dialog.open)return;const k=e.key.toLowerCase();if(!['arrowleft','arrowright','h','l','t'].includes(k)&&!Object.hasOwn(keyMoves,k)&&!/^\d$/.test(k))return;e.preventDefault();e.stopImmediatePropagation();if(!state||state.phase!=='live'||state.countdown)return;if(k==='arrowleft')keyAxis=-1;else if(k==='arrowright')keyAxis=1;else if(k==='h'||k==='l')guard=k==='h'?1:2;else if(!e.repeat){if(k==='t'){if(!skillCast.disabled)sendIntent(selectedMove());}else if(/^\d$/.test(k)){selectedFusion=null;selectedSlot=k==='0'?9:Number(k)-1;skillSelect.value=String(selectedSlot);paintSkillChoice(state);if(!skillCast.disabled)sendIntent(selectedMove());}else sendIntent(keyMoves[k]!);}},{capture:true,signal:keyboard.signal});
  window.addEventListener('keyup',e=>{if(!dialog.open)return;const k=e.key.toLowerCase();if(['arrowleft','arrowright','h','l'].includes(k)){e.preventDefault();e.stopImmediatePropagation();if(k==='arrowleft'&&keyAxis===-1||k==='arrowright'&&keyAxis===1)keyAxis=0;else if(k==='h'||k==='l')guard=0;}},{capture:true,signal:keyboard.signal});
  window.addEventListener('blur',neutral,{signal:keyboard.signal});document.addEventListener('visibilitychange',()=>{if(document.hidden)neutral();},{signal:keyboard.signal});
- lobby<HTMLButtonElement>('[data-trial-board]').onclick=async()=>{
-  boardLife?.abort();const ctl=new AbortController(),g=++boardGeneration,owner=scope();boardLife=ctl;const btn=lobby<HTMLButtonElement>('[data-trial-board]'),message=lobby('[data-trial-rank-status]'),rows=lobby('[data-trial-ranks]');btn.disabled=true;rows.replaceChildren();message.textContent='Loading server results…';
+ async function showBoard(btn:HTMLButtonElement,message:HTMLElement,rows:HTMLElement){
+  boardLife?.abort();const ctl=new AbortController(),g=++boardGeneration,owner=scope();boardLife=ctl;btn.disabled=true;rows.replaceChildren();message.textContent='Loading server results…';
   try{const value=await request(owner,{action:'board'},ctl.signal);if(g!==boardGeneration||owner!==scope())return;if(!ranks(value))throw Error('Invalid standings.');const list=value.standings as Array<{alias:string;wins:number;losses:number;draws:number;points:number;mine:boolean}>;message.textContent=list.length?'Server-owned ranked beta. One public result per opponent per UTC day, both players must land a hit.':'No verified public results yet.';list.forEach((r,i)=>{const a=document.createElement('article'),b=document.createElement('b'),s=document.createElement('span'),p=document.createElement('strong');b.textContent='#'+(i+1)+' '+r.alias.slice(0,16)+(r.mine?' · You':'');s.textContent=r.wins+'W '+r.losses+'L '+r.draws+'D';p.textContent=r.points+' pts';a.append(b,s,p);rows.append(a);});}
   catch(e){if(g===boardGeneration)message.textContent=e instanceof Error?e.message:'Standings unavailable.';}finally{if(g===boardGeneration)btn.disabled=false;}
- };
+ }
+ lobby<HTMLButtonElement>('[data-trial-board]').onclick=()=>void showBoard(lobby('[data-trial-board]'),lobby('[data-trial-rank-status]'),lobby('[data-trial-ranks]'));
+ $<HTMLButtonElement>('[data-trial-result-board]').onclick=()=>{$('[data-trial-result-rank-panel]').hidden=false;void showBoard($('[data-trial-result-board]'),$('[data-trial-result-rank-status]'),$('[data-trial-result-ranks]'));};
  return {update(){lobby<HTMLButtonElement>('[data-trial-open]').disabled=!getRoom();if(dialog.open&&!validScope())close();},close,reset,open,dispose(){reset();keyboard.abort();dialog.remove();section.remove();}};
 }

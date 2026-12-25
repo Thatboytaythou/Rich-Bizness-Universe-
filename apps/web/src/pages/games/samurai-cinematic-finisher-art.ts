@@ -1,3 +1,5 @@
+import {familyForm,forms} from './samurai-stage-three.ts';
+import {paintThird} from './samurai-stage-three-art.ts';
 import {fighterUltimate} from './samurai-fighter-ultimate.ts';
 import type {FighterView} from './samurai-pixel-fighter.ts';
 import {FINISHER_WINDOW,FINISHER_SCHOOLS,type FinisherWire} from './samurai-cinematic-finisher.ts';
@@ -37,7 +39,9 @@ export function paintCinematicFinishers(c:C,wires:readonly FinisherWire[],floor:
   };
   c.save();c.globalAlpha*=.55;ring(r*1.15,6+u*5,0,mid,3);ring(r,4+u*3,0,core,.8);c.restore();
   // Layered, hand-shaped paths. All world anchors come from confirmed hits.
-  if(kind==='earth'){
+  const form=fighters[side]?.stage3&&hits===havocUltimates[kind].pulses.length?familyForm(fighters[side]?.profile?.id,kind):null;
+  if(form)paintThird(c,form,0,0,face,t,reduced,compact,true);
+  else if(kind==='earth'){
    const n=compact?3:5;
    for(let i=0;i<n;i++){const k=i-(n-1)/2,px=k*12*power,h=(24+Math.cos(k)*20)*u+12;
     c.beginPath();c.moveTo(px-9,0);c.lineTo(px-6,-h*.75);c.lineTo(px+1,-h);c.lineTo(px+7,-h*.6);c.lineTo(px+9,0);c.closePath();c.fillStyle=dark;c.fill();line(bright,1.2);
@@ -117,7 +121,8 @@ function inkReceipt(c:C,title:string,schoolTitle:string,receipt:string,width:num
 }
 function paintReceipt(c:C,wire:FinisherWire,floor:number,fade:number,u:number,viewport:Camera|undefined,fighters:readonly FighterView[],count:number){
  const [side,index,x,y,,hits,damage]=wire,kind=FINISHER_SCHOOLS[index];if(!kind)return;
- const [core,bright]=PALETTES[kind],title=fighterUltimate(fighters[side]?.profile).name,schoolTitle=havocUltimates[kind].name;
+ const form=fighters[side]?.stage3&&hits===havocUltimates[kind].pulses.length?familyForm(fighters[side]?.profile?.id,kind):null;
+ const [core,bright]=PALETTES[kind],title=form?'III · '+forms[form].name:fighterUltimate(fighters[side]?.profile).name,schoolTitle=havocUltimates[kind].name;
  const receipt='P'+(side+1)+' • '+hits+' HIT'+(hits===1?'':'S')+' • '+damage+' DMG';
  const half=Math.min((viewport?.w??384)/2-4,Math.max(title.length*2.9,schoolTitle.length*2.3,receipt.length*2.2)+4);
  const offsetX=viewport?clamp(x,viewport.left+half,viewport.left+viewport.w-half)-x:0;

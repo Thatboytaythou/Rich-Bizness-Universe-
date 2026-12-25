@@ -39,17 +39,29 @@ const fighter=(v,i)=>{
  v=record(v);const x={x:n(v.x,-100,500),y:n(v.y,-100,400),face:face(v.face),pose:poses.includes(v.pose)?v.pose:'idle'};
  only(v,'seat',a=>one(a,['P1','P2']),x);only(v,'profile',p=>profile(p,i),x);
  withNullable(v,'awakened',a=>one(a,schools),x);withNullable(v,'castSchool',a=>one(a,schools),x);
- for(const k of ['evolved','movingAttack','reverseDash','articulated','diveClosing','contactHeld'])only(v,k,b,x);
+ for(const k of ['stage3','evolved','movingAttack','reverseDash','articulated','diveClosing','contactHeld'])only(v,k,b,x);
  only(v,'windProgress',a=>n(a,-1,2),x);only(v,'windKind',a=>poses.includes(a)?a:'idle',x);
  withNullable(v,'contact',contact,x);withNullable(v,'cast',cast,x);only(v,'verticalSpeed',a=>n(a,-3000,3000),x);only(v,'footwork',footwork,x);
  return x;
 };
 const effect=e=>{e=record(e);const out={x:n(e.x,-100,500),y:n(e.y,-200,400),start:t(e.start),power:n(e.power,0,20),kind:one(e.kind,impact)};
- only(e,'face',face,out);only(e,'art',a=>one(a,['uppercut','heel','fade']),out);only(e,'physical',a=>one(a,physical),out);return out;};
+ only(e,'face',face,out);only(e,'art',a=>one(a,['uppercut','heel','fade']),out);only(e,'physical',a=>one(a,physical),out);only(e,'burst',a=>one(a,['fracture','shatter','crater','reversal','knockout']),out);return out;};
+// Keep the five authored contact variants without copying arbitrary event fields.
+const clashSlots=new Map([['steam',['fire',6]],['gale',['fire',6]],['ground',['light',5]],['surge',['light',5]],['eclipse',['light',7]]]);
 const art=a=>{a=record(a);const out={slot:integer(a.slot,-1,9),span:n(a.span,0,1000),delay:n(a.delay,0,20000),resolved:b(a.resolved)};
  only(a,'owner',side,out);only(a,'linked',b,out);only(a,'pulse',x=>integer(x,0,64),out);only(a,'spent',x=>integer(x,0,1000000),out);return out;};
 const disc=e=>{e=record(e);const out={kind:one(e.kind,schools),x:n(e.x,-100,500),y:n(e.y,-200,400),at:t(e.at),face:face(e.face),impact:b(e.impact)};
- only(e,'ultimate',b,out);only(e,'art',art,out);return out;};
+ only(e,'ultimate',b,out);only(e,'art',art,out);
+ if(out.art&&(e.art.steam!==undefined||e.art.clash!==undefined)){
+  const steam=e.art.steam!==undefined;
+  const pair=clashSlots.get(steam?'steam':e.art.clash);
+  if((steam?(e.art.steam!==true||e.art.clash!==undefined):e.art.clash==='steam')||
+     !pair||pair[0]!==out.kind||pair[1]!==out.art.slot||out.art.owner===undefined||
+     !out.art.resolved||out.art.pulse!==0||out.impact||out.ultimate)throw Error('Invalid replay clash');
+  if(steam)out.art.steam=true;
+  else out.art.clash=e.art.clash;
+ }
+ return out;};
 const gate=v=>{v=record(v);return {integrity:integer(v.integrity,0,2),hitAt:t(v.hitAt)}};
 const terrain=v=>{if(v===null)return null;v=record(v);return {left:gate(v.left),right:gate(v.right),floor:arr(v.floor,4,m=>{m=record(m);return{x:n(m.x,-100,500),at:t(m.at),force:n(m.force,0,20)}}),props:tuple(v.props,2).map(gate)}};
 const hit=v=>{v=record(v);return {x:n(v.x,-100,500),y:n(v.y,-200,400),start:t(v.start),damage:n(v.damage,0,300),broken:integer(v.broken,0,3),side:side(v.side)}};

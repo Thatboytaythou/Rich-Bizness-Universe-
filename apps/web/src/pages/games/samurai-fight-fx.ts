@@ -1,3 +1,4 @@
+import {drawBurst,type Burst} from './samurai-breakout.ts';
 import {paintCachedGlow} from './samurai-fx-cache.ts';
 import type {DirectionalImpact} from './samurai-directional-arts';
 export type ImpactKind='strike'|'heavy'|'guard'|'perfect'|'counter'|'aura'|'wave';
@@ -6,7 +7,17 @@ export type PhysicalHit='high-hand'|'low-hand'|'high-kick'|'low-kick';
 // the contact BEFORE knockback, not the post-hit character location.
 export type PhysicalContact=[x:number,y:number,face:1|-1,shape:PhysicalHit];
 export const physicalHit=(height:string,kick:boolean):PhysicalHit=>height==='low'?(kick?'low-kick':'low-hand'):(kick?'high-kick':'high-hand');
-export type StageImpact={x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number;art?:DirectionalImpact;physical?:PhysicalHit};
+export function basicImpact(move:string):PhysicalHit|undefined{
+ switch(move){
+  case 'quick':return 'high-hand';
+  case 'heavy':return 'high-kick';
+  case 'low-strike':return 'low-hand';
+  case 'low-kick':return 'low-kick';
+ }
+}
+const contactHeights={'high-hand':27,'high-kick':25,'low-hand':13,'low-kick':6};
+export const impactHeight=(shape:PhysicalHit)=>contactHeights[shape];
+export type StageImpact={burst?:Burst;x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number;art?:DirectionalImpact;physical?:PhysicalHit};
 const bounded=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const output:Record<ImpactKind,{ink:string;core:string;life:number;rays:number;kick:number}>={
  strike:{ink:'#f5a655',core:'#ffe8b9',life:235,rays:6,kick:0},
@@ -35,6 +46,7 @@ export function impactCamera(effects:readonly StageImpact[],now:number,reduced:b
 }
 export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:number,reduced:boolean,compact=false){
  const look=output[fx.kind],age=t-fx.start;
+ if(fx.burst&&!reduced)drawBurst(c,fx.burst,fx.x,fx.y,fx.face??1,age,compact);
  if(age<0||age>=look.life)return;
  const p=age/look.life,face=fx.face??1,fade=1-p;
  const scale=(reduced?10:7+Math.sqrt(p)*29)*fx.power;
@@ -87,6 +99,34 @@ function paintPhysicalImpact(c:CanvasRenderingContext2D,fx:StageImpact,shape:Phy
  const power=Math.max(.65,Math.min(1.65,fx.power)),r=(11+Math.sqrt(p)*28)*power*(kick?1.15:.88);
  const core=low?'#efffff':'#fffdf0',ink=low?(kick?'#53d3ff':'#8fffdf'):(kick?'#ffad47':'#fff2a2'),edge=low?'#2878e0':'#ee4d22';
  c.save();c.translate(Math.round(fx.x),Math.round(fx.y));c.scale(face,1);c.lineCap='round';c.lineJoin='round';
+ // Secondary motion runs off the same contact clock, including in replays.
+ if(!compact){
+  c.globalAlpha=fade*fade*.88;
+  c.lineWidth=1.2;c.strokeStyle=ink;c.beginPath();
+  if(shape==='high-hand'){
+   const x=r*(.34+p);
+   c.ellipse(x,0,r*.26,r*.79,-.14,0,Math.PI*2);
+   c.moveTo(x-r,0);c.lineTo(x+r*.65,0);
+  }else if(shape==='high-kick'){
+   for(const k of [1,1.21]){
+    c.moveTo(-r*k,r*.57);c.quadraticCurveTo(r*k*.92,r*.07,r*k*.42,-r*1.23);
+   }
+  }else if(shape==='low-hand'){
+   for(const k of [-1,0,1]){
+    c.moveTo(-r*1.4,k*6);c.quadraticCurveTo(-r*.17,k*2,r*1.24,k*8-3);
+   }
+  }else{
+   for(const k of [-1,1]){
+    c.moveTo(0,5);c.lineTo(r*.45*k,4);c.lineTo(r*.54*k,6);c.lineTo(r*k,5);
+   }
+   c.fillStyle=ink;
+   for(let i=0;i<7;i++){
+    const x=(i%3===0?-1:1)*r*(.33+i*.16),y=4-(6+i*2)*4*p*fade;
+    c.fillRect(Math.round(x),Math.round(y),2,1+i%2);
+   }
+  }
+  c.stroke();
+ }
  // Forward silhouettes: chest burst / compact body thrust / high heel
  // crescent / long low sweeping fan. Never paint the same circle four times.
  function path(){

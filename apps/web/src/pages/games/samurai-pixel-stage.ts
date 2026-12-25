@@ -1,10 +1,10 @@
-import {paintFighterUltimates} from './samurai-fighter-ultimate-art';
+import {paintFighterUltimates,paintMantles} from './samurai-fighter-ultimate-art';
 import {finisherCamera,type FinisherWire} from './samurai-cinematic-finisher';
 import {paintCinematicFinishers} from './samurai-cinematic-finisher-art';
 import {paintEvolution} from './samurai-evolution-art';
 import {paintTides} from './samurai-tide-art';
 import type {TideWire} from './samurai-tide';
-import {paintPuppets} from './samurai-summon-art';
+import {paintPuppets,paintPuppetBlades} from './samurai-summon-art';
 import type {PuppetView} from './samurai-puppets';
 import {paintCachedDamage} from './samurai-fx-cache';
 import type {RenderTier} from './samurai-render-budget';
@@ -193,7 +193,9 @@ export function pixelStage(canvas:HTMLCanvasElement){
   }
   for(const [i,f] of fighters.entries()){const school=f.awakened??(i===0?awakening:null);if(school){drawAwakenedAura(c,school,f.x,FLOOR-f.y,f.face,t,reduced);if(f.evolved)paintEvolution(c,school,f.x,FLOOR-f.y,f.face,t,reduced,quality===2);}}
   if(puppets.length)paintPuppets(c,puppets,FLOOR,t,reduced,quality===2);
+  if(finishers.length)paintMantles(c,fighters,finishers,FLOOR,reduced,quality===2,tideElapsed);
   fighters.forEach((fighter,i)=>sprite(fighter,i,t,reduced,quality===2));
+  if(puppets.length)paintPuppetBlades(c,puppets,FLOOR,t,reduced,quality===2);
   for(const fighter of fighters){if(!fighter.seat)continue;const x=Math.round(fighter.x),y=Math.round(FLOOR-fighter.y-57);c.fillStyle='#0b1728d9';c.fillRect(x-10,y-6,20,10);c.fillStyle=fighter.seat==='P1'?'#a5f7dc':'#ffc5a8';c.font='bold 7px monospace';c.textAlign='center';c.fillText(fighter.seat,x,y+1);}
   for(const fx of disciplines)drawElementalMotion(c,fx,t,reduced,fighters,quality===2);
   for(const fx of effects)paintStageImpact(c,fx,t,reduced,quality===2);
