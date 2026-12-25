@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {createRankingFixture} from './browser-samurai-ranking-fixture.mjs';
 export async function testPixelMatch(browser,origin,styleTest=false){
  const sockets=new Map(),count={input:0,snapshot:0};let previousGuestAction=null,latestHostFrame=null;
+ const familyInputs=new Map();
  const fixtureCode='A12B34C56DEF',fixtureId='98fa0111-1111-4111-8111-111111111111';
  const elementTest=typeof styleTest==='object'&&styleTest!==null?styleTest:null;
  const ranking=elementTest?.action==='rankings'?await createRankingFixture(origin,fixtureId,fixtureCode):null;
@@ -49,6 +50,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      if(elementTest?.action==='forge'){const json=Buffer.from(body).toString('utf8');assert.ok(!json.includes('DEVICE ONLY HOST')&&!json.includes('DEVICE ONLY GUEST'),'Private fighter names never travel in transport');}
      assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
+     if(elementTest?.action==='family'){const packet=JSON.parse(Buffer.from(body).toString('utf8'));if(seat==='host')latestHostFrame=packet;else for(const a of packet.actions??[])familyInputs.set(a.action,(familyInputs.get(a.action)??0)+1);}
      if(elementTest?.action==='reconnect'||elementTest?.action==='public-recovery'){
       const packet=JSON.parse(Buffer.from(body).toString('utf8'));
       if(seat==='host')latestHostFrame=packet;
@@ -60,6 +62,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    });
   }
   const [host,guest]=await Promise.all([ctxA.newPage(),ctxB.newPage()]);
+  if(elementTest?.action==='family')await host.clock.install();
   for(const [i,page] of [host,guest].entries()){
    if(ranking)await ranking.seed(page,i);
    await page.addInitScript(i=>{Math.random=()=>.5;sessionStorage.setItem('rb-fixture-role',i===0?'host':'guest');},i);
@@ -486,44 +489,80 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     if(action==='family'){
      const foe=i===0?guest:host;
-     const label=(kind,name)=>page.waitForFunction(({kind,name})=>document.querySelector('[data-action='+kind+'] span').textContent===name,{kind,name},{timeout:2500});
+     // Keep the actual host simulation on a controlled clock through this
+     // timing-sensitive sequence. All movement/attacks still enter through
+     // the genuine touch or keyboard controls and normal peer transport.
+     const waitPacket=async(kind,prior)=>{for(let n=0;n<120&&(familyInputs.get(kind)??0)===prior;n++)await new Promise(r=>setTimeout(r,10));assert.ok((familyInputs.get(kind)??0)>prior,`Actual guest ${kind} input reached transport`);};
+     const input=async(p,kind,axis)=>{
+      const prior=familyInputs.get(kind)??0;
+      if(axis)await p.keyboard.down(axis);
+      await press(p,kind);
+      if(p===guest)await waitPacket(kind,prior);
+      if(axis)await p.keyboard.up(axis);
+      await new Promise(r=>setTimeout(r,20));
+     };
+     const stepUntil=async(predicate,description,limit=80)=>{
+      for(let n=0;n<limit;n++){
+       if(await predicate())return;
+       await host.clock.runFor(16);
+       await new Promise(r=>setTimeout(r,10));
+      }
+      assert.ok(await predicate(),description);
+     };
+     const label=(kind,name)=>stepUntil(async()=>await page.locator('[data-action='+kind+'] span').textContent()===name,'Visible follow-up: '+name);
      const direction=async(toward)=>{const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);return ((pos[side-1]<pos[other-1])===toward)?'d':'a';};
-     const strike=async(kind,axis)=>{if(axis)await page.keyboard.down(axis);await press(page,kind);if(axis)await page.keyboard.up(axis);};
      const contact=async(kind,variant,amount,axis)=>{
       const before=await hp(host,other);
-      await strike(kind,axis);
-      await both(({side,variant})=>document.querySelector('#fightCanvas').dataset['p'+side+'Wind']===variant,{side,variant});
-      await both(({side,other,before,variant,amount,school})=>{
-       const d=document.querySelector('#fightCanvas').dataset;
-       return d['p'+side+'Pose']===variant&&d.elementFx.split(',').includes(school)&&Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===before-amount;
-      },{side,other,before,variant,amount,school});
+      // Capture both real painted windup/impact states, not synthetic combat events.
+      await Promise.all([host,guest].map(p=>p.evaluate(({side,other,before,variant,amount,school})=>{
+       const board=document.querySelector('#fightCanvas'),meter=document.querySelector('#p'+other+'Life').parentElement;
+       window.__familyContactObserver?.disconnect();
+       window.__familyContactSeen={wind:false,impact:false};
+       const sample=()=>{
+        const d=board.dataset,seen=window.__familyContactSeen;
+        if(d['p'+side+'Wind']===variant)seen.wind=true;
+        if(seen.wind&&d['p'+side+'Pose']===variant&&d.elementFx.split(',').includes(school)&&Number(meter.getAttribute('aria-valuenow'))===before-amount)seen.impact=true;
+        if(seen.impact)window.__familyContactObserver.disconnect();
+       };
+       window.__familyContactObserver=new MutationObserver(sample);
+       window.__familyContactObserver.observe(board,{attributes:true});window.__familyContactObserver.observe(meter,{attributes:true});
+      },{side,other,before,variant,amount,school})));
+      await input(page,kind,axis);
+      try{await stepUntil(async()=> (await Promise.all([host,guest].map(p=>p.evaluate(()=>window.__familyContactSeen?.wind&&window.__familyContactSeen?.impact)))).every(Boolean),'Both screens show windup and exact damage for '+variant);}
+      catch(e){console.log('MATCH_FAMILY_CONTACT_FAILURE',school,side,variant,await Promise.all([host,guest].map(p=>p.evaluate(()=>({seen:window.__familyContactSeen,board:{...document.querySelector('#fightCanvas').dataset},cue:document.querySelector('#fightCue').textContent})))));throw e;}
+      finally{await Promise.all([host,guest].map(p=>p.evaluate(()=>window.__familyContactObserver?.disconnect())));}
      };
-     if(school==='fire'){
-      await contact('quick','ember-draw',9,await direction(true));
-      await label('low-strike','Flame Cleave');await contact('low-strike','flame-cleave',13);
-     }else if(school==='air'){
-      await press(page,'low-strike');await label('heavy','Comet Rise');
-      await press(page,'heavy');await label('quick','Gale Rush');
-      await contact('quick','gale-rush',10);await label('heavy','Typhoon Drop');await contact('heavy','typhoon-drop',19);
-     }else if(school==='summoner'){
-      const reserve=await aura(host,side);assert.ok(reserve>=18);
-      await contact('heavy','spirit-clash',15,await direction(false));
-      assert.equal(await aura(host,side),Math.min(100,reserve-18+14));
-      await label('quick','Astral Echo');await contact('quick','astral-echo',12);
-     }else if(school==='water'){
-      // Rival's long high kick is telegraphed. Time the guard from the host's
-      // actual wind-up, allowing for the guest's next 50ms input packet.
-      const own=await hp(host,side),reserve=await aura(host,side);
-      await press(foe,'heavy');
-      await host.waitForFunction(other=>document.querySelector('#fightCanvas').dataset['p'+other+'Wind']==='heavy',other);
-      await host.waitForTimeout(i===0?105:71);
-      await press(page,'guard');
-      await label('low-strike','Tide Riposte');
-      assert.equal(await hp(host,side),own,'Perfect guard takes no damage');
-      assert.equal(await aura(host,side),Math.min(100,reserve+12));
-      await contact('low-strike','tide-riposte',11);
-      await label('quick','Undertow Lift');await contact('quick','undertow-lift',14);
-     }
+     await host.clock.pauseAt(new Date(await host.evaluate(()=>Date.now()+150)));
+     try{
+      if(school==='fire'){
+       await contact('quick','ember-draw',9,await direction(true));
+       await label('low-strike','Flame Cleave');await contact('low-strike','flame-cleave',13);
+      }else if(school==='air'){
+       await input(page,'low-strike');await label('heavy','Comet Rise');
+       await input(page,'heavy');await label('quick','Gale Rush');
+       await contact('quick','gale-rush',10);await label('heavy','Typhoon Drop');await contact('heavy','typhoon-drop',19);
+      }else if(school==='summoner'){
+       const reserve=await aura(host,side);assert.ok(reserve>=18);
+       await contact('heavy','spirit-clash',15,await direction(false));
+       assert.equal(await aura(host,side),Math.min(100,reserve-18+14));
+       await label('quick','Astral Echo');await contact('quick','astral-echo',12);
+      }else if(school==='water'){
+       const own=await hp(host,side),reserve=await aura(host,side);
+       latestHostFrame=null;
+       await input(foe,'heavy');
+       await stepUntil(()=>{
+        const tell=latestHostFrame?.frame?.actors?.[other-1];
+        return tell?.wind==='heavy'&&tell.progress>=.5&&tell.progress<1;
+       },'Authoritative heavy windup entered the actual guard window',22);
+       assert.equal(await host.locator('#fightCanvas').getAttribute('data-p'+other+'-wind'),'heavy','Heavy is still visibly winding');
+       await input(page,'guard');
+       await label('low-strike','Tide Riposte');
+       assert.equal(await hp(host,side),own,'Perfect guard takes no damage');
+       assert.equal(await aura(host,side),Math.min(100,reserve+12));
+       await contact('low-strike','tide-riposte',11);
+       await label('quick','Undertow Lift');await contact('quick','undertow-lift',14);
+      }
+     }finally{await host.clock.resume();}
      console.log('MATCH_FAMILY_PASS',school,'seat',side,'both screens show signature windup, impact and identical damage');continue;
     }
     if(action==='mobility'){

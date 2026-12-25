@@ -8,7 +8,9 @@ export async function testSamuraiLegacySurge(ctx,origin){
   try{
    await page.setViewportSize({width,height:width===320?568:844});await page.goto(url);await page.locator('#quickHavoc').waitFor({state:'attached'});
    await page.evaluate(key=>{localStorage.setItem(key,JSON.stringify({version:1,focus:'fire',schools:{fire:{battles:23,skills:1,slot:0}}}));},key);await page.reload();
-   const pick=page.locator('[data-family-fighter]');assert.equal(await pick.count(),4);
+   // Navigation completion precedes async standalone entry mounting. Wait for the real route before counting or touching fighters.
+   await page.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted',null,{timeout:15000});
+   const pick=page.locator('[data-family-fighter]');await pick.first().waitFor({state:'visible'});assert.equal(await pick.count(),4);
    for(const [id,name] of [['element:water','Jadah'],['element:air','Avia'],['element:summoner','Reagan'],['element:fire','Ashton']]){
     const button=page.locator('[data-family-fighter="'+id+'"]');await button.tap();assert.equal(await button.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#fighterA').inputValue(),id);assert.equal(await page.locator('#fighterPortraitNameA').textContent(),name);assert.ok(await button.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)));
    }
