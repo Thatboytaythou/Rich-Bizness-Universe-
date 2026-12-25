@@ -242,7 +242,13 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
-   if(['vault-unlock','smoke-burst-arena','hero-villain-showdown','dj-radio-run','money-road-runner'].includes(game.slug)){
+   if(game.slug==='vault-unlock'){
+    // Freeze before navigation and before the vault starts any gameplay timer.
+    // An explicit future fixture epoch avoids a wall-clock race on a loaded runner.
+    const epoch=new Date('2026-01-01T00:00:00Z');
+    await p.clock.install({time:epoch});
+    await p.clock.pauseAt(new Date(epoch.getTime()+60000));
+   }else if(['smoke-burst-arena','hero-villain-showdown','dj-radio-run','money-road-runner'].includes(game.slug)){
     await p.clock.install();
    }
    if(game.slug==='market-flip')await p.addInitScript(()=>{
@@ -1312,8 +1318,8 @@ try{
        assert.match(await p.locator('#alignment').textContent(),/Aligned/);
        await p.clock.runFor(1000);
        assert.match(await p.locator('#alignment').textContent(),/Aligned/,'timer must not reset the ring');
-       // Freeze real time while asserting the five-second in-game window.
-       await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+100));
+       // The fixture clock has been frozen since before mount. Only explicit
+       // runFor calls advance the real five-second in-game jammer window.
        await p.locator('[data-tool=jammer]').dispatchEvent('click');
        assert.equal(await p.locator('#vault').getAttribute('data-jammed'),'true');
        const frozen=await p.locator('#alarm').textContent(), remaining=Number(await p.locator('#time').textContent());
