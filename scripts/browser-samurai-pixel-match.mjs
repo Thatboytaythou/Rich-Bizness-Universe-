@@ -115,6 +115,10 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   assert.equal(await guest.locator('#start').isDisabled(),true,'Guest cannot start a round');
   await host.locator('#start').click();
   await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true');
+  // The first live snapshot can still be paused during the round fence handshake.
+  // Inputs are intentionally discarded until the neutral fresh acknowledgement.
+  // Wait for both sides' actual resumed state before testing held movement.
+  await guest.waitForFunction(()=>document.querySelector('#pixelStatus').textContent==='Connected · live fight');
   if(ranking){
    // Actual game runtime, no simulated health/KO/phase or direct body edits.
    const health=(page,side)=>page.locator('#p'+side+'Life').evaluate(e=>Number(e.parentElement.getAttribute('aria-valuenow')));
@@ -456,8 +460,26 @@ export async function testPixelMatch(browser,origin,styleTest=false){
       const observer=new MutationObserver(()=>{if(c.getAttribute(key))window.__bufferedPowerSeen=true;});
       observer.observe(c,{attributes:true,attributeFilter:[key]});
      },side);
-     await press(page,'low-strike');await press(page,'technique');
-     await host.waitForFunction(()=>window.__bufferedPowerSeen===true,undefined,{timeout:2500});
+     // Precompute actual touch coordinates before the strike, rather than
+     // spending a second locator round trip inside the shortened Overdrive
+     // startup window. Press both inputs as a real two-thumb sequence.
+     if(page===host){
+      const targets=await Promise.all(['low-strike','technique'].map(kind=>page.locator('[data-action='+kind+']').boundingBox()));
+      for(const b of targets)assert.ok(b&&b.y>=0&&b.y+b.height<=height);
+      // Two contacts in the same input sample preserve their order without
+      // depending on the remote runner's per-command scheduling latency.
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:targets.map((b,i)=>({x:b.x+b.width/2,y:b.y+b.height/2,id:i+2}))});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }else{
+      const keys=await ctxB.newCDPSession(guest);
+      // Ordered keyboard events on the same DevTools connection, without
+      // awaiting a renderer acknowledgement between the two keydowns.
+      const low={key:'u',code:'KeyU',windowsVirtualKeyCode:85},power={key:'p',code:'KeyP',windowsVirtualKeyCode:80};
+      await Promise.all([keys.send('Input.dispatchKeyEvent',{type:'keyDown',...low}),keys.send('Input.dispatchKeyEvent',{type:'keyDown',...power})]);
+      await Promise.all([keys.send('Input.dispatchKeyEvent',{type:'keyUp',...power}),keys.send('Input.dispatchKeyEvent',{type:'keyUp',...low})]);
+      await keys.detach();
+     }
+     try{await host.waitForFunction(()=>window.__bufferedPowerSeen===true,undefined,{timeout:2500});}catch(error){console.log('BUFFER DEBUG',school,side,await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})));throw error;}
      await both(({side,beforeAura,cost})=>Number.parseFloat(document.querySelector('#aura'+side).style.width)===Math.min(100,beforeAura+14)-cost,{side,beforeAura,cost:art.cost});
      await both(({side,other,beforeHp,school})=>{const c=document.querySelector('#fightCanvas');return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp-6&&c.dataset.elementFx.split(',').includes(school);},{side,other,beforeHp,school});
      console.log('MATCH_BUFFERED_POWER_PASS',school,'seat',side,'real queued strike-to-art and shared damage, Aura spent once');continue;
@@ -605,6 +627,25 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     const cost=fusion?fusion.cost:action==='special'?costs[school]:action==='technique'?(equipped?.cost??techCosts[school]):action==='ultimate'?80:60;
     assert.ok(beforeAura>=cost,'Aura earned for '+action);
     if(fusion){
+      // Observe the named remote cue from the start of the actual cast.
+      // Pose, the short-lived cue, and damage may arrive in separate
+      // animation/snapshot frames before the next runner round trip.
+      await guest.evaluate(name=>{
+       const cue=document.querySelector('#fightCue');
+       window.__fusionCueSeen=false;
+       const observer=new MutationObserver(()=>{
+        if(cue.textContent?.includes(name)){window.__fusionCueSeen=true;observer.disconnect();}
+       });
+       observer.observe(cue,{childList:true,subtree:true,characterData:true});
+      },fusion.name);
+      await Promise.all([host,guest].map(peer=>peer.evaluate(side=>{
+       const board=document.querySelector('#fightCanvas'),key='data-p'+side+'-pose';
+       window.__fusionCastSeen=false;
+       const observer=new MutationObserver(()=>{
+        if(board.getAttribute(key)==='fusion-cast'){window.__fusionCastSeen=true;observer.disconnect();}
+       });
+       observer.observe(board,{attributes:true,attributeFilter:[key]});
+      },side)));
       const catalyst=elementTest.catalysts[i];
       if(elementTest.rail)await railFusion(page,fusion);
       else if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('#skillDeckFusion').tap();await page.locator('[data-fusion-school="'+catalyst+'"]').tap();}
@@ -629,8 +670,8 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     if(action==='technique'&&equipped)await both(({school,slot})=>document.querySelector('#fightCanvas').dataset.artFx.split(',').some(x=>x===school+':'+slot+':cast'||x===school+':'+slot+':resolve'),{school,slot:elementTest.slots[i]});
     if(fusion){
-     await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='fusion-cast',side);
-     await guest.waitForFunction(name=>(document.querySelector('#fightCue').textContent??'').includes(name),fusion.name,{timeout:3500});
+     await both(()=>window.__fusionCastSeen===true);
+     await guest.waitForFunction(()=>window.__fusionCueSeen===true,undefined,{timeout:3500});
      await both(catalyst=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(catalyst),elementTest.catalysts[i]);
      await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});
      if(elementTest.finishers){
@@ -724,20 +765,23 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   const after=await host.getByRole('meter',{name:'Rich Ninja health'}).getAttribute('aria-valuenow');
   await guest.waitForFunction(hp=>document.querySelector('[aria-label="Rich Ninja health"]').getAttribute('aria-valuenow')===hp,after);
   const touch=await ctxA.newCDPSession(host);
-  async function directionAction(page,side,forward,kind){
+  async function prepareDirectionAction(page,side,forward,kind){
    if(page===host){
     const a=await host.locator('#stick').boundingBox(),b=await host.locator('[data-action='+kind+']').boundingBox();
     assert.ok(a&&b&&a.y+a.height<=844&&b.y+b.height<=844,'Both control targets fit phone screen');
     const right=(side===1)===forward;
     const thumb={x:a.x+a.width*(right?.88:.12),y:a.y+a.height*.5,id:1},button={x:b.x+b.width/2,y:b.y+b.height/2,id:2};
-    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
-    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,button]});
-    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    return async()=>{
+     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
+     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,button]});
+     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    };
    }else{
     const key=(side===1)===forward?'d':'a';
-    await page.keyboard.down(key);await page.keyboard.press(kind==='dash'?'Shift':kind==='heavy'?'k':'o');await page.keyboard.up(key);
+    return async()=>{await page.keyboard.down(key);await page.keyboard.press(kind==='dash'?'Shift':kind==='heavy'?'k':'o');await page.keyboard.up(key);};
    }
   }
+  async function directionAction(page,side,forward,kind){return (await prepareDirectionAction(page,side,forward,kind))();}
   const hp=async(page,side)=>Number(await page.locator(side===1?'#p1Life':'#p2Life').evaluate(e=>e.parentElement.getAttribute('aria-valuenow')));
   const aura=async(page,side)=>Number(await page.locator('#aura'+side).evaluate(e=>parseFloat(e.style.width)));
   const close=async(page,side)=>{
@@ -747,10 +791,10 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    await page.keyboard.up(key);
   };
   const synchronize=async(side,life,pose)=>{
-   for(const page of [host,guest])await page.waitForFunction(({side,life,pose})=>{
+   await Promise.all([host,guest].map(page=>page.waitForFunction(({side,life,pose})=>{
     const b=document.querySelector('#fightCanvas');
     return Number(document.querySelector('#p'+side+'Life').parentElement.getAttribute('aria-valuenow'))===life&&(!pose||b.dataset['p'+side+'Pose']===pose);
-   },{side,life,pose},{timeout:3000});
+   },{side,life,pose},{timeout:3000})));
   };
   if(styleTest){
    const attacker=swapped?guest:host,defender=swapped?host:guest,side=swapped?2:1,target=swapped?1:2;
@@ -780,12 +824,20 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    await host.waitForTimeout(550);await close(defender,ironSide);
    const beforeIron=await hp(host,ironTarget),auraIron=await aura(host,ironSide);
    assert.ok(auraIron>=30);await attacker.keyboard.press('l');
+   // Observe the short live combo window from the recipient before the
+   // input is sent. Separate round trips after health confirmation can
+   // otherwise consume the very window this real follow-up is testing.
+   const wind=guest.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Wind']==='iron-break',ironSide,{timeout:3000});
+   const ironHealth=synchronize(ironTarget,beforeIron-17);
+   const ironAura=guest.waitForFunction(({side,target,life})=>Number(document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow'))===life?{value:parseFloat(document.querySelector('#aura'+side).style.width)}:false,{side:ironSide,target:ironTarget,life:beforeIron-17},{timeout:3000});
+   const orbitRoute=defender.waitForFunction(({target,life})=>Number(document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow'))===life?{route:document.querySelector('#fusionRoute').textContent}:false,{target:ironTarget,life:beforeIron-17},{timeout:3000}).then(async handle=>{
+    const observed=await handle.jsonValue();assert.match(observed.route,/Orbit Slam/);
+    await defender.keyboard.press('o');
+   });
    await directionAction(defender,ironSide,true,'heavy');
-   await guest.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Wind']==='iron-break',ironSide,{timeout:3000});
-   await synchronize(ironTarget,beforeIron-17);
-   assert.equal(await aura(guest,ironSide),auraIron-30+14);
-   assert.match(await defender.locator('#fusionRoute').textContent(),/Orbit Slam/);
-   await defender.keyboard.press('o');await synchronize(ironTarget,beforeIron-35,'knockdown');
+   const [, , observedAura]=await Promise.all([wind,ironHealth,ironAura,orbitRoute]);
+   assert.equal((await observedAura.jsonValue()).value,auraIron-30+14);
+   await synchronize(ironTarget,beforeIron-35,'knockdown');
    console.log('MATCH_STYLE_PASS Iron Orbit 35 damage through guard, 30 Aura cost, synchronized windup and knockdown, seat '+ironSide);
    assert.equal(await host.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null);
    if(styleTest==='flash'){
@@ -816,10 +868,12 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const defender=side===1?2:1;
    await host.waitForTimeout(500);await close(page,side);
    const before=await hp(host,defender),oldAura=await aura(host,side);
-   await page.keyboard.press('j');
-   if(page===host)await host.waitForFunction(({defender,before})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===before-7,{defender,before});else await synchronize(defender,before-7);
-   // Press direction and button, then release both before the next network cadence.
-   await directionAction(page,side,true,'low-kick');
+   const sweepInput=await prepareDirectionAction(page,side,true,'low-kick');
+   const hit=synchronize(defender,before-7);
+   // Press direction and button on the actual confirmed hit, then release
+   // both before the next network cadence; geometry is already measured.
+   const sweep=page.waitForFunction(({defender,before})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===before-7,{defender,before},{timeout:3000}).then(sweepInput);
+   await page.keyboard.press('j');await Promise.all([hit,sweep]);
    try{await synchronize(defender,before-19,'knockdown');}catch(error){console.log('SWEEP DEBUG',side,await hp(host,defender),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').getAttribute('data-p2-pose'));throw error;}
    assert.equal(await aura(host,side),Math.min(100,oldAura+28));
    assert.equal(await aura(guest,side),Math.min(100,oldAura+28));
@@ -835,8 +889,12 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const attackSide=side===1?2:1;
    await host.waitForTimeout(500);await close(attacker,attackSide);
    const before=await hp(host,side),oldAura=await aura(host,side);
-   await attacker.keyboard.press('j');await synchronize(side,before-7);
-   await directionAction(defender,side,false,'dash');
+   // Arm both confirmed-health checks before striking, then send the
+   // actual dodge input as soon as the defending screen receives the hit.
+   const dodgeInput=await prepareDirectionAction(defender,side,false,'dash');
+   const hit=synchronize(side,before-7);
+   const dodge=defender.waitForFunction(({side,life})=>Number(document.querySelector('#p'+side+'Life').parentElement.getAttribute('aria-valuenow'))===life,{side,life:before-7},{timeout:3000}).then(dodgeInput);
+   await attacker.keyboard.press('j');await Promise.all([hit,dodge]);
    for(const page of [host,guest])await page.waitForFunction(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:oldAura-32});
    await attacker.keyboard.press('u');
    await host.waitForTimeout(450);
@@ -849,13 +907,18 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const defender=side===1?2:1;
    await host.waitForTimeout(500);await close(page,side);
    const before=await hp(host,defender);
-   await page.keyboard.press('u');await synchronize(defender,before-6);
-   await page.keyboard.press('k');await synchronize(defender,before-19);
-   const oldAura=await aura(host,side);
-   await directionAction(page,side,true,'dash');
-   for(const p of [host,guest])await p.waitForFunction(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:oldAura-14});
-   await page.keyboard.press('j');await synchronize(defender,before-29);
-   await page.keyboard.press('k');await synchronize(defender,before-43);
+   const oldAura=Math.min(100,await aura(host,side)+28),dash=await prepareDirectionAction(page,side,true,'dash');
+   const lowHit=synchronize(defender,before-6);
+   const launchInput=page.waitForFunction(({defender,life})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===life,{defender,life:before-6},{timeout:3000}).then(()=>page.keyboard.press('k'));
+   const launched={side,defender,life:before-19,amount:oldAura};
+   const launchHit=synchronize(defender,before-19);
+   const launchAura=page.waitForFunction(({side,defender,life,amount})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===life&&parseFloat(document.querySelector('#aura'+side).style.width)===amount,launched,{timeout:3000}).then(dash);
+   const chaseSpent=Promise.all([host,guest].map(p=>p.waitForFunction(({side,defender,life,amount})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===life&&parseFloat(document.querySelector('#aura'+side).style.width)===amount,{...launched,amount:oldAura-14},{timeout:3000})));
+   const chaseInput=page.waitForFunction(({side,defender,life,amount})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===life&&parseFloat(document.querySelector('#aura'+side).style.width)===amount,{...launched,amount:oldAura-14},{timeout:3000}).then(()=>page.keyboard.press('j'));
+   const chaseHit=synchronize(defender,before-29);
+   const finalInput=page.waitForFunction(({defender,life})=>Number(document.querySelector('#p'+defender+'Life').parentElement.getAttribute('aria-valuenow'))===life,{defender,life:before-29},{timeout:3000}).then(()=>page.keyboard.press('k'));
+   await page.keyboard.press('u');await Promise.all([lowHit,launchInput,launchHit,launchAura,chaseSpent,chaseInput,chaseHit,finalInput]);
+   await synchronize(defender,before-43);
    console.log('MATCH_SKY_CHASE_PASS seat='+side+' 43 damage and 14 Aura cost synchronized');
   }
   await pursuit(host,1);await pursuit(guest,2);

@@ -210,7 +210,7 @@ export function mountCompetitive(root:HTMLElement,getRoom:()=>Room|null,scope:()
  dialog.oncancel=e=>{e.preventDefault();close();};
  for(const b of controls){
   if(b.dataset.trialMove)b.onclick=()=>{if(!b.disabled)sendIntent(b.dataset.trialMove as Move);};
-  else{b.onpointerdown=e=>{if(b.disabled||guardPointer!==null)return;guardPointer=e.pointerId;guard=Number(b.dataset.trialGuard);b.setPointerCapture(e.pointerId);e.preventDefault();};const release=(e:PointerEvent)=>{if(e.pointerId===guardPointer){guardPointer=null;guard=0;}};b.onpointerup=release;b.onpointercancel=release;b.onlostpointercapture=release;}
+  else{b.addEventListener('pointerdown',e=>{if(b.disabled||guardPointer!==null)return;guardPointer=e.pointerId;guard=Number(b.dataset.trialGuard);b.setPointerCapture(e.pointerId);e.preventDefault();});const release=(e:PointerEvent)=>{if(e.pointerId===guardPointer){guardPointer=null;guard=0;}};b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);}
  }
  function moveStick(e:PointerEvent){const rect=stick.getBoundingClientRect(),n=(e.clientX-(rect.left+rect.width/2))/(rect.width/2);axis=Math.abs(n)<.2?0:n<0?-1:1;knob.style.transform='translateX('+Math.round(Math.max(-1,Math.min(1,n))*34)+'px)';}
  stick.onpointerdown=e=>{if(stick.getAttribute('aria-disabled')==='true'||pointer!==null)return;pointer=e.pointerId;stick.setPointerCapture(pointer);moveStick(e);e.preventDefault();};stick.onpointermove=e=>{if(e.pointerId===pointer)moveStick(e);};const releaseStick=(e:PointerEvent)=>{if(e.pointerId===pointer){pointer=null;axis=0;knob.style.transform='translateX(0)';}};stick.onpointerup=releaseStick;stick.onpointercancel=releaseStick;stick.onlostpointercapture=releaseStick;

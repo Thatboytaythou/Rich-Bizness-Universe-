@@ -11,7 +11,7 @@ export async function testSamuraiInviteControls(browser,origin){
     if(kind==='fail')throw Error('The arena service is unavailable. Try again in a moment.');
     if(kind==='wait'){await new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Cancelled')),{once:true}));}
     stage('Connecting to the fight server…');status(false);
-    return {seat:'host',id:'fixture',code:'A12B34C56DEF',send:async()=>{},close:async()=>{}};
+    return {seat:'host',id:'fixture',code:'A12B34C56DEF',ownerId:'98fa0222-1111-4111-8111-111111111111',source:'private',send:async()=>{},close:async()=>{}};
    }`;
    await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();if(/samurai-pixel-transport-.*\.js$/.test(u.pathname))return r.fulfill({contentType:'text/javascript',body:stub});return r.continue();});
    await p.goto(origin+'/rich-samurais-son-ninja.html');await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));
@@ -22,6 +22,8 @@ export async function testSamuraiInviteControls(browser,origin){
    await p.evaluate(()=>window.__inviteMode='fail');await create.tap();await p.locator('#pixelStatus').filter({hasText:'arena service is unavailable'}).waitFor({state:'visible',timeout:5000});assert.match(await p.locator('#pixelStatus').textContent(),/arena service is unavailable/);assert.ok(await create.isEnabled());
    await p.evaluate(()=>window.__inviteMode='wait');await create.tap();await p.locator('#pixelLeave').filter({hasText:'Cancel connection'}).waitFor({state:'visible',timeout:5000});assert.equal(await p.locator('#pixelLeave').textContent(),'Cancel connection');await click('#pixelLeave');assert.ok(await create.isEnabled());assert.equal(await p.locator('#pixelStatus').textContent(),'Match closed.');
    await p.evaluate(()=>window.__inviteMode='ready');await create.tap();await p.waitForFunction(()=>document.querySelector('#pixelCode').value==='A12B34C56DEF');assert.equal(await p.locator('#pixelCode').inputValue(),'A12B34C56DEF');assert.equal(await p.locator('#start').textContent(),'Waiting for opponent');assert.ok(await p.locator('#start').isDisabled());assert.ok(await p.locator('#pixelCopy').isEnabled());
+   // A private seat is copyable; assert the actual copy action and payload.
+   await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__copiedInvite=value;}}}));await p.locator('#pixelCopy').tap();assert.equal(await p.evaluate(()=>window.__copiedInvite),'A12B34C56DEF');assert.match(await p.locator('#pixelStatus').textContent(),/Invite code copied/);
    await click('#pixelLeave');await p.locator('#pixelFighter').selectOption('element:fire');await p.locator('#pixelForgePanel').evaluate(e=>e.open=true);await p.locator('#pixelForgeStyle').selectOption('comet');await p.locator('#pixelForgePalette').selectOption('lime');await p.locator('#pixelForgeForm').selectOption('bare hands');await click('#pixelForgeUse');
    await p.locator('#pixelSkillTree').evaluate(e=>e.open=true);await click('#pixelAllSkills');await p.locator('#pixelSkillSlot').selectOption('0');await click('#pixelSpar');await step(48);
    assert.equal(await p.locator('#mode').inputValue(),'training');assert.ok(await p.locator('#app').evaluate(e=>e.hasAttribute('data-havoc-screen')));assert.equal(await p.locator('#techniqueName').textContent(),'Coal Heart');const canvas=p.locator('#fightCanvas');

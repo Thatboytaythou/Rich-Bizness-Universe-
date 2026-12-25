@@ -634,8 +634,10 @@ let puppetSquads:PuppetSquad[]=[],remotePuppets:PuppetWire[]=[];
 let tides=[freshTide(),freshTide()] as const,remoteTides:TideWire[]=[];
 let cinematicFinishers=[freshFinisher(),freshFinisher()] as const,remoteFinishers:FinisherWire[]=[];
 function tidePower(side:0|1,evt:TimedPulse,g:Body,clean:boolean){
- // Burns and autonomous summons are never valid combo catalysts.
- if(evt.puppet||evt.target==='burn'||evt.damage<=0)return null;
+ // Burns, autonomous summons and composite fusion routes are not stand-alone
+ // Tide catalysts. Fusion and its one-time finisher already own their damage
+ // and contact contracts, so neither should leave nor consume a Tide mark.
+ if(evt.puppet||evt.fusion||evt.finisherHit||evt.target==='burn'||evt.damage<=0)return null;
  return react(tides[side],evt.kind,tick,g.x,g.y,evt.castName,clean);
 }
 function applyTide(side:0|1,r:ReturnType<typeof react>,g:Body){
@@ -2166,7 +2168,12 @@ function receiveMatch(bytes:Uint8Array,sender:string){
  // Do not repaint an entire arena and hidden lobby from every network packet.
  if(v.phase!=='live'||!wasLive||changedFence||changedRound||wasHostPaused!==hostPaused){
   paint();frameDraw();pixelControls();
- }else paint();
+ }else{
+  // The guest receives health and the matching combo opportunity in the
+  // same authoritative frame. Publish both HUD values before the next RAF
+  // so a fast follow-up cannot see an unrelated or stale attack label.
+  paint();paintComboRoute();
+ }
 }
 // Capture the actual host simulation after input fencing, not a rounded
 // guest snapshot. All absolute deadlines remain on the saved simulation clock.

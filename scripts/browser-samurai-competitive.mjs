@@ -110,6 +110,13 @@ export async function testSamuraiCompetitive(browser,origin,stageThree=false){
    assert.ok(responses.some(x=>x.r.events?.some(e=>e.kind==='clash'&&e.clash==='steam'&&e.keep)));
    console.log('HAVOC_RANKED_CLASH_BROWSER_PASS two seats saw server Fireball intercepted by persistent Ice Wall; both HP unchanged');
    if(process.env.RB_CLASH_ARTIFACT)await a.screenshot({path:process.env.RB_CLASH_ARTIFACT});
+   // A public ranked result is eligible only after the server clock
+   // reaches tick 80, with real hits by both seats. The shortened clash
+   // fixture can otherwise KO at tick 79 and correctly earn zero points.
+   // Let genuine authenticated browser polling advance the server; never
+   // assign a tick or weaken the authoritative anti-farming threshold.
+   for(let t=0;t<150&&!responses.some(({r})=>r.phase==='live'&&r.tick>=80);t++)await a.waitForTimeout(100);
+   assert.ok(responses.some(({r})=>r.phase==='live'&&r.tick>=80),'Clash trial reaches the ranked minimum through normal server ticks');
    await a.waitForTimeout(1200);
    // Focus the subsequent isolated result/replay test on final contacts.
    await db.query("update rb_samurai_net.competitive_duels set x=array[130,153],hp=array[100,33] where match_id=$1",[matchId]);
@@ -210,8 +217,8 @@ export async function testSamuraiCompetitive(browser,origin,stageThree=false){
   for(const page of [a,b])await page.getByRole('button',{name:'Watch recorded trial'}).waitFor({state:'visible'});
   assert.match(await a.locator('[data-trial-status]').textContent(),/VICTORY · Server result counted/);
   assert.match(await b.locator('[data-trial-status]').textContent(),/DEFEAT · Server result counted/);
-  const [receipt]=(await db.query('select outcome,host_hp,guest_hp,counted from rb_samurai_net.competitive_receipts')).rows;
-  assert.equal(receipt.outcome,'host');assert.equal(receipt.guest_hp,0);assert.equal(receipt.counted,true);
+  const [receipt]=(await db.query('select outcome,host_hp,guest_hp,counted,tick from rb_samurai_net.competitive_receipts')).rows;
+  assert.equal(receipt.outcome,'host');assert.equal(receipt.guest_hp,0);assert.equal(receipt.counted,true);assert.ok(receipt.tick>=80,'Counted public result meets the authoritative minimum trial duration');
   for(const page of [a,b]){
    await page.getByRole('button',{name:'View standings'}).click();
    await page.waitForFunction(()=>document.querySelector('[data-trial-result-ranks]').textContent.includes('3 pts'));
