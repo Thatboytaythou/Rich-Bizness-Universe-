@@ -556,3 +556,16 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
  .rs-head-tools .rs-btn{min-width:0;min-height:44px;flex:1 1 76px}
  .rs-head-tools .rs-status{display:none}
 }
+/* Compact portrait dojo: reclaim noninteractive header and deck whitespace.
+   The four strike targets stay 48px; defense, flight and aura stay 44px.
+   Never resize the active Havoc cockpit or its camera. */
+@media(max-width:360px) and (max-height:620px) and (orientation:portrait){
+ #app:not([data-havoc-screen]) .rs-top{gap:4px;margin-bottom:3px}
+ #app:not([data-havoc-screen]) .rs-dojo-banner{padding:3px 5px;margin-bottom:3px}
+ #app:not([data-havoc-screen]) .rs-dojo-banner>div>span{display:none}
+ #app:not([data-havoc-screen]) .rs-hud{margin-bottom:4px}
+ #app:not([data-havoc-screen]) .rs-feedback{padding-block:2px;min-height:29px}
+ #app:not([data-havoc-screen]) .rs-input-deck{padding:3px}
+ #app:not([data-havoc-screen]) .rs-face{row-gap:4px}
+ #app:not([data-havoc-screen]) .rs-utility{margin-top:3px}
+}

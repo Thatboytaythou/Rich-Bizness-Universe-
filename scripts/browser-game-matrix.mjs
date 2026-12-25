@@ -445,7 +445,10 @@ try{
        await arcade.goto(origin+'/rich-samurais-son-ninja.html');
        await arcade.setViewportSize({width:320,height:568});
        await arcade.locator('#stick').waitFor();
-       assert.equal(await arcade.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden])')].every(el=>{const b=el.getBoundingClientRect();return b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.height>=44;})),true,'All face buttons must fit on a compact phone');
+       const compactTargets=await arcade.evaluate(()=>[...document.querySelectorAll('#stick,[data-action]:not([hidden])')].map(el=>{const b=el.getBoundingClientRect();return {id:el.id||el.dataset.action,top:b.top,bottom:b.bottom,left:b.left,right:b.right,width:b.width,height:b.height,fit:b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.width>=44&&b.height>=44};}));
+        assert.deepEqual(compactTargets.filter(el=>!el.fit),[],'All face buttons must fit on a compact phone');
+        assert.ok(['stick','quick','heavy','low-strike','low-kick','dash','guard','special','flight'].every(id=>compactTargets.some(el=>el.id===id)),'Compact dojo retains all nine controls');
+        console.log('Samurai compact portrait controls PASS: '+JSON.stringify(compactTargets));
        await arcade.locator('#mode').selectOption('local');
        await arcade.evaluate(()=>{window.scrollTo(0,0);document.activeElement.blur();});
        await arcade.clock.install();
