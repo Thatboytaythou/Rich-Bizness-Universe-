@@ -1,3 +1,4 @@
+import './test-browser-reduced-motion-ready.mjs';
 // Exact compiled entry points, no live backend, desktop Linux browser engines with mobile emulation.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -5,6 +6,7 @@ import {createReadStream,statSync,readdirSync,readFileSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import {GAMES} from '../packages/config/src/games.ts';
+import {waitForReducedMotionReady} from './browser-reduced-motion-ready.mjs';
 const {chromium,webkit}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
 const server=createServer((req,res)=>{try{let path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(path===dist)path=resolve(dist,'index.html');if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
@@ -41,11 +43,11 @@ try{
       else await p.locator('#app').waitFor({state:'visible',timeout:18000});
       if(!games.has(file))await p.waitForFunction(()=>document.querySelector('#app')?.childElementCount>0,{},{timeout:18000});
       if(owner!=='profile'&&!privatePages.has(owner)&&!protectedPages.has(owner)){
-       // Reduced-motion readiness is a DOM-state check, not an animation-frame
-       // check. Concurrent mobile WebKit pages can throttle background frames.
-       // Keep the same 5s deadline and exact skipped/overlay assertions.
+       // Read the same DOM state directly from the Node runner. Background
+       // WebKit pages can throttle even interval-based page-side polling.
+       // Keep the original 5-second deadline and exact overlay assertion.
        try{
-        await p.waitForFunction(()=>document.body.dataset.rbTransitionState==='skipped',undefined,{polling:100,timeout:5000});
+        await waitForReducedMotionReady(p,5000);
        }catch(error){
         const state=await p.evaluate(()=>({transition:document.body.dataset.rbTransitionState??null,admitted:document.body.dataset.rbSectionTransition??null,owner:document.body.dataset.page,gameOwner:document.querySelector('#app')?.getAttribute('data-game-owner'),children:document.querySelector('#app')?.childElementCount,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,ready:document.readyState,overlays:document.querySelectorAll('.rb-section-reveal').length})).catch(()=>null);
         throw new Error('Reduced-motion readiness: '+JSON.stringify(state)+'; '+error.message,{cause:error});
