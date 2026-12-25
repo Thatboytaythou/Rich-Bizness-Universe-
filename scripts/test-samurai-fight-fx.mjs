@@ -44,7 +44,15 @@ for(const shape of ['high-hand','low-hand','high-kick','low-kick']){
  const full=render(false),compact=render(true);
  assert.ok(compact.length<full.length,'Compact tier reduces decorative geometry');
  // The first complete closed shape remains identical; only sparks are reduced.
- const outline=trace=>{const i=trace.findIndex(x=>x[0]==='beginPath'),j=trace.findIndex(x=>x[0]==='closePath');return trace.slice(i,j+1);};
+ const outline=trace=>{
+  const j=trace.findIndex(x=>x[0]==='closePath');assert.ok(j>0,'Primary closed contact shape exists');
+  // Full quality may draw open secondary trails before the primary shape.
+  // Capture the complete closed path, not the unrelated open strokes.
+  const i=trace.slice(0,j).findLastIndex(x=>x[0]==='beginPath');
+  assert.ok(i>=0&&j>i+2,'Primary outline has nontrivial geometry');
+  const path=trace.slice(i,j+1);assert.ok(path.every(([name])=>['beginPath','moveTo','lineTo','quadraticCurveTo','closePath'].includes(name)),'Primary outline contains only geometry');
+  return path;
+ };
  assert.deepEqual(outline(full),outline(compact));assert.ok(full.some(x=>x[0]==='createRadialGradient'));
 }
 console.log('IMPACT_ENERGY_PASS directional core and pressure streak retained; fewer compact draw operations');
