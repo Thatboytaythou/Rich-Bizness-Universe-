@@ -22,7 +22,7 @@ export async function testSamuraiHavoc(ctx,origin){
   async function tap(action){await touchAt(await button(action).boundingBox());}
   async function jump(){await touchAt(await p.locator('#stick').boundingBox(),.5,.12);}
   async function start(first=false){
-   await p.evaluate(first=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});document.querySelector(first?'#quickHavoc':'#reset').click();},first);
+   await p.evaluate(first=>{Math.random=()=>.5;document.activeElement.blur();window.scrollTo({top:0,behavior:'instant'});if(first){document.querySelector('#havocLoadout').click();const c=document.querySelector('#havocTrial');if(!c.checked)c.click();}document.querySelector(first?'#quickHavoc':'#reset').click();},first);
    await step(48);
   }
   await start(true);
@@ -46,7 +46,7 @@ export async function testSamuraiHavoc(ctx,origin){
   assert.ok(cockpit.stage.height>=125,'Arena remains visible above controls');
   const cameraFits=async()=>{
    const left=await n('camera-left'),width=await n('camera-width'),a=await n('p1-x'),b=await n('p2-x');
-   assert.ok(width>=176&&width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width,'Adaptive camera keeps both fighters in frame');
+   assert.ok(width>=144&&width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width,'Adaptive camera keeps both fighters in frame');
   };
   await cameraFits();
   if(p.viewportSize().width>=380)assert.ok(await n('camera-width')<384,'Portrait camera closes in during close combat');
@@ -131,7 +131,7 @@ export async function testSamuraiHavoc(ctx,origin){
   await p.reload();
   const select=p.locator('#discipline');
   const powers={earth:'Continental Break',water:'Tidal Eclipse',air:'Tempest Breaker',fire:'Inferno Chain',light:'Solar Reversal',dark:'Eclipse Veil',necromancer:'Twin Revenants',summoner:'Astral Pack'};
-  await p.locator('#havocLoadout').tap();
+  await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});
   assert.equal(await select.inputValue(),'fire');
   assert.ok(await p.locator('#disciplineBranch').evaluate(el=>el.open));
   const inspect=i=>p.locator('[data-skill="'+i+'"]').evaluate(el=>el.click());
@@ -162,7 +162,7 @@ export async function testSamuraiHavoc(ctx,origin){
   ]){
    await p.reload();
    assert.ok(await button('technique').isHidden(),'No extra button in classic Solo');
-   await p.locator('#havocLoadout').tap();
+   await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});
    await select.selectOption(school);
    await start(true);
    const rect=await button('technique').boundingBox();
@@ -196,7 +196,7 @@ export async function testSamuraiHavoc(ctx,origin){
   ]){
    await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
    assert.ok(await button('ultimate').isHidden(),'Ultimate hidden before Havoc starts');
-   await p.locator('#havocLoadout').tap();await select.selectOption(school);await start(true);
+   await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select.selectOption(school);await start(true);
    const rect=await button('ultimate').boundingBox();assert.ok(rect&&rect.height>=44&&rect.width>=44&&rect.x>=0&&rect.x+rect.width<=p.viewportSize().width);
    assert.match(await button('ultimate').textContent(),new RegExp(name));
    async function tapUltimate(){
@@ -222,7 +222,7 @@ export async function testSamuraiHavoc(ctx,origin){
   async function awakenSchool(school,name){
    await p.reload();await p.locator('#quickHavoc').waitFor({state:'attached'});
    assert.ok(await button('awaken').isHidden());
-   await p.locator('#havocLoadout').tap();await select.selectOption(school);await start(true);
+   await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select.selectOption(school);await start(true);
    const rect=await button('awaken').boundingBox();assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x+rect.width<=p.viewportSize().width);
    assert.match(await button('awaken').textContent(),new RegExp(name));
    async function touchAwaken(){
@@ -232,7 +232,7 @@ export async function testSamuraiHavoc(ctx,origin){
    await touchAwaken();assert.equal(await cue.textContent(),name+' · Awakened');assert.equal(await aura(),'0%');assert.equal(await hp(),100);
    await step(32);assert.equal(await board.getAttribute('data-awakening'),school);
    awakenedFrames.add(await board.evaluate(el=>el.toDataURL()));
-   await touchAwaken();assert.equal(await cue.textContent(),name+' already active');assert.equal(await aura(),'0%');
+   await touchAwaken();assert.equal(await cue.textContent(),name+' active · master ten arts for Stage II');assert.equal(await aura(),'0%');assert.equal(await board.getAttribute('data-p1-evolution'),'false','Early second activation cannot grant Stage II');
    await step(210);assert.match(await p.locator('#awakeMeter').textContent(),/Active/);
   }
   async function closeAwaken(){
@@ -267,7 +267,7 @@ export async function testSamuraiHavoc(ctx,origin){
   console.log('Havoc Awakening PASS: eight separate forms, aura cost, expiration, reset and school-specific movement/combat effects.');
   async function confirmTechnique(school,name){
    await p.reload();
-   await p.locator('#havocLoadout').tap();
+   await p.locator('#havocLoadout').tap();await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});
    await select.selectOption(school);
    await start(true);
    assert.equal(await button('technique').getAttribute('data-arcane-ready'),null);

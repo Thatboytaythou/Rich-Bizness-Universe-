@@ -30,7 +30,7 @@ export const skillTrees={
   node('Coal Heart',{burn:1}),node('Flare Fist',{damage:4}),node('Heat Haze',{step:7}),node('Wildfire',{burn:2}),
   node('Furnace Reach',{reach:12}),node('Short Fuse',{wind:32}),node('Flame Economy',{cost:7}),
   node('Backdraft',{push:8,stun:32}),node('Furnace Cycle',{recovery:37,cooldown:390}),
-  cap('Inferno Chain','A clean Cinder Rush hit leaves a third ember, and all embers hit harder.'),
+  cap('Inferno Chain','A clean Cinder Rush leaves a third ember. Equip Inferno Chain to unleash three flame dragons.'),
  ],
  light:[
   node('Morning Mantle',{parry:140}),node('Sunblade',{damage:3}),node('Halo Span',{reach:13}),node('Prismatic Edge',{stun:52,damage:2}),
@@ -48,7 +48,7 @@ export const skillTrees={
   node('Grave Radius',{reach:7}),node('Bone Choir',{damage:4}),node('Restless Mark',{wind:65}),node('Grave Weight',{push:10,stun:50}),
   node('Grave Hunger',{hitHeal:5}),node('Echo Retrieval',{recovery:42}),node('Bone Bargain',{cost:7,wind:42}),
   node('Grave Resonance',{damage:5}),node('Midnight Rite',{cooldown:380,reach:6}),
-  cap('Twin Revenants','Two revenants strike the same mark at staggered times.'),
+  cap('Twin Revenants','Four puppets pursue nearby rivals for 30 seconds when equipped and cast.'),
  ],
  summoner:[
   node('Spirit Leash',{reach:10}),node('Twin Fangs',{damage:2}),node('Fast Call',{wind:55}),node('Familiar Grip',{stun:45}),

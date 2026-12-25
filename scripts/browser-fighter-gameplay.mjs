@@ -140,6 +140,10 @@ export async function testFighterTactics(page, slug){
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('[data-fighter="'+fighter+'"]').tap();
   await page.locator('#mode').selectOption(mode);
+  // Keep every recovery and windup on one deterministic clock. Freezing
+  // halfway through the round can mix real-time callbacks with virtual time
+  // under the 28-game parallel matrix and miss the exact startup frame.
+  await freeze();
   await page.locator('#start').tap();
  };
  const p2Heavy=smoke?'o':'k',p2Guard=smoke?'k':'l';
@@ -151,7 +155,6 @@ export async function testFighterTactics(page, slug){
  assert.ok(await x()<old,'backstep must retreat rather than only changing a pose');
  await page.clock.runFor(300);
  for(let i=0;i<2;i++)await node(right).tap();
- await freeze();
  const playerFull=await hp('#pHp');
  await page.keyboard.press(p2Heavy);await page.clock.runFor(100);
  await input('sidestep');
@@ -162,7 +165,7 @@ export async function testFighterTactics(page, slug){
  await page.clock.runFor(650);
  const enemyFull=await hp('#eHp');
  await input('technique');await page.clock.runFor(80);
- assert.equal(await page.locator('#player').getAttribute('data-fighter-pose'),'windup-sweep');
+ assert.equal(await page.locator('#player').getAttribute('data-fighter-pose'),'windup-sweep','Tracking sweep must visibly wind up; cue: '+await cue());
  await page.keyboard.press('m');await page.clock.runFor(145);
  assert.ok(await hp('#eHp')<enemyFull,'the sweep must track a sidestep');
  await page.clock.runFor(650);
@@ -175,7 +178,6 @@ export async function testFighterTactics(page, slug){
 
  await match(smoke?'golden-smoke':'void-tyrant');
  for(let i=0;i<4;i++)await node(right).tap();
- await freeze();
  for(let i=0;i<2;i++){
   await input('technique');await page.clock.runFor(120);
   await page.keyboard.press(p2Guard);await page.clock.runFor(260);
@@ -201,5 +203,6 @@ export async function testFighterTactics(page, slug){
  await page.locator('#exitTraining').tap();
  assert.match(await cue(),/Nothing was recorded/);
  assert.deepEqual(await readSave(),before,'Training Lab must not write progression or records');
+ await page.clock.resume();
  console.log(slug+' FIGHTER_TACTICS_PASS: footwork, tracking, interruption, guard break and no-write training');
 }

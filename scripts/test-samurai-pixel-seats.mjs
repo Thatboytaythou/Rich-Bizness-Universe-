@@ -25,7 +25,10 @@ try{
  const guest=await call(b,'join',host.code);
  assert.equal(guest.seat,'guest');assert.equal(guest.id,host.id);
  assert.equal((await call(c,'join',host.code)).error,'unavailable');
- assert.equal((await call(b,'seat',host.code)).seat,'guest');
+ const recoveredHost=await call(a,'seat',host.code),recoveredGuest=await call(b,'seat',host.code);
+ assert.deepEqual([recoveredHost.id,recoveredHost.code,recoveredHost.seat],[host.id,host.code,'host']);
+ assert.deepEqual([recoveredGuest.id,recoveredGuest.code,recoveredGuest.seat],[host.id,host.code,'guest']);
+ assert.equal((await call(c,'seat',host.code)).error,'unavailable');
  await db.exec('set role authenticated');
  await assert.rejects(db.query('select * from rb_samurai_net.matches'),/permission denied/);
  await assert.rejects(db.query('update rb_samurai_net.matches set guest_id=null'),/permission denied/);
@@ -34,5 +37,6 @@ try{
  await db.exec('reset role');
  await db.query('update rb_samurai_net.matches set expires_at=now()-interval \'1 second\' where id=$1',[host.id]);
  assert.equal((await call(b,'seat',host.code)).error,'unavailable');
+ assert.equal((await call(a,'seat',host.code)).error,'unavailable');
  console.log('SAMURAI_PIXEL_SEATS_PASS: authenticated private two-seat invite, existing-seat refresh, outsider/anon denial, expiration and no direct table write.');
 }finally{await db.close();}

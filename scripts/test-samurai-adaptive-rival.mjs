@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {newAdaptiveMemory,observeRival,chooseAdaptiveRead,habits,nextAdaptiveRound,stylePressure} from '../apps/web/src/pages/games/samurai-adaptive-rival.ts';
+const sample={x:130,rivalX:155,y:0,guard:true,low:false};
+const signal={gap:24,playerY:0,rivalY:0,style:'balanced',dashReady:true,nearWall:false,phase:0};
+function learn(sample){const m=newAdaptiveMemory();for(let t=0;t<=3400;t+=200)observeRival(m,t,sample(t));return m;}
+let m=learn(()=>sample);
+assert.equal(chooseAdaptiveRead(m,3000,signal),null);
+assert.equal(chooseAdaptiveRead(m,3400,signal)?.move,'low-kick');
+assert.equal(chooseAdaptiveRead(m,3450,signal),null,'cooldown');
+for(let t=3600;t<=10000;t+=200)observeRival(m,t,{...sample,low:true});
+assert.equal(chooseAdaptiveRead(m,10000,signal)?.move,'heavy','adapt when habit changes');
+assert.ok(m.samples.length<=26);
+assert.ok(habits(nextAdaptiveRound(m,10000),0)['low-guard']<=3,'bounded carry across rounds');
+m=learn(()=>({...sample,guard:false,y:16}));
+assert.equal(chooseAdaptiveRead(m,3400,{...signal,playerY:16})?.move,'heavy');
+m=learn(t=>({...sample,x:130-t/20,rivalX:155,guard:false}));
+assert.equal(chooseAdaptiveRead(m,3400,{...signal,gap:60,nearWall:true}),null);
+assert.equal(chooseAdaptiveRead(m,3400,{...signal,gap:60})?.move,'dash');
+m=learn(()=>({...sample,guard:false}));
+assert.equal(chooseAdaptiveRead(m,3400,signal),null);
+assert.deepEqual(['flash','sentinel','comet'].map(s=>stylePressure(s,0,20,0)?.move),['quick','heavy','low-kick']);
+assert.equal(stylePressure('flash',0,60,0),null);
+console.log('ADAPTIVE_RIVAL_PASS: bounded observations, switchable guard counters, aerial and retreat responses, decay, round memory, distinct styles, fair range and cooldown');

@@ -52,6 +52,7 @@ export type Database = {
     };
     Views: { active_brand_assets: Table; creator_products: Table };
     Functions: {
+      rb_samurai_career_sync: { Args: { p_owner: string; p_action: string; p_school?: string | null; p_node?: number | null; p_event_id?: string | null }; Returns: Json };
       rb_claim_upload_jobs: { Args: { p_limit?: number; p_worker: string }; Returns: Row[] };
       rb_dm_assert_member: { Args: { p_thread_id: string; p_user_id?: string }; Returns: boolean };
       rb_finish_upload_job: { Args: { p_error?: string | null; p_job_id: string; p_result?: Json; p_success: boolean; p_worker: string }; Returns: Row };

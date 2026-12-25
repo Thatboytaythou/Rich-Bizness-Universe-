@@ -13,7 +13,7 @@ assert.deepEqual(impactCamera([impact],107,true),[0,0]);
 assert.deepEqual(impactCamera([impact],240,false),[0,0]);
 const n=impactCamera([impact],107,false);assert.ok(n[0]<0&&Math.abs(n[0])<=3&&Math.abs(n[1])<=2);
 function ink(reduced){
- const actions=[];const c=new Proxy({}, {get(_,name){return (...args)=>actions.push([name,...args]);}});
+ const actions=[];const c=new Proxy({}, {get(_,name){return (...args)=>{actions.push([name,...args]);if(name==='createRadialGradient')return {addColorStop:(...stop)=>actions.push(['gradientStop',...stop])};};}});
  paintStageImpact(c,impact,180,reduced);return actions;
 }
 assert.ok(ink(false).filter(([n])=>n==='lineTo').length>=10);
@@ -21,3 +21,30 @@ assert.equal(ink(true).filter(([n])=>n==='lineTo').length,0);
 assert.equal(ink(true).filter(([n])=>n==='ellipse').length,1);
 assert.deepEqual(ink(false).map(x=>x[0]).filter(x=>/save|restore/.test(x)),['save','restore']);
 console.log('Samurai Cinematic FX Rules PASS: bounded and frame-stable dash distance, camera recoil and reduced-motion rendering.');
+
+const distinct=new Set();
+for(const shape of ['high-hand','low-hand','high-kick','low-kick']){
+ const traces=[];
+ for(const face of [-1,1]){
+  const actions=[];const c=new Proxy({}, {get(_,name){return (...args)=>{actions.push([name,...args]);if(name==='createRadialGradient')return {addColorStop:(...stop)=>actions.push(['gradientStop',...stop])};};}});
+  paintStageImpact(c,{...impact,kind:shape.endsWith('kick')?'heavy':'strike',physical:shape,face},120,false);
+  assert.deepEqual(actions.find(([n])=>n==='scale'),['scale',face,1]);
+  assert.ok(actions.filter(([n])=>n==='lineTo').length>=8);
+  assert.deepEqual(actions.map(x=>x[0]).filter(x=>/save|restore/.test(x)),['save','restore']);
+  traces.push(JSON.stringify(actions.filter(([n])=>n!=='scale')));
+ }
+ assert.equal(traces[0],traces[1],'Left and right contact uses exactly mirrored stage geometry');
+ distinct.add(traces[0]);
+}
+assert.equal(distinct.size,4,'All basic contacts render distinct silhouettes');
+console.log('PHYSICAL_FX_PASS four distinct mirrored hit silhouettes, bounded paths.');
+
+for(const shape of ['high-hand','low-hand','high-kick','low-kick']){
+ const render=compact=>{const actions=[];const c=new Proxy({}, {get(_,name){return (...args)=>{actions.push([name,...args]);if(name==='createRadialGradient')return {addColorStop:(...stop)=>actions.push(['gradientStop',...stop])};};}});paintStageImpact(c,{...impact,kind:shape.endsWith('kick')?'heavy':'strike',physical:shape,face:1},120,false,compact);return actions;};
+ const full=render(false),compact=render(true);
+ assert.ok(compact.length<full.length,'Compact tier reduces decorative geometry');
+ // The first complete closed shape remains identical; only sparks are reduced.
+ const outline=trace=>{const i=trace.findIndex(x=>x[0]==='beginPath'),j=trace.findIndex(x=>x[0]==='closePath');return trace.slice(i,j+1);};
+ assert.deepEqual(outline(full),outline(compact));assert.ok(full.some(x=>x[0]==='createRadialGradient'));
+}
+console.log('IMPACT_ENERGY_PASS directional core and pressure streak retained; fewer compact draw operations');

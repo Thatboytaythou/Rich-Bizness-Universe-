@@ -1,5 +1,7 @@
 import type {Discipline,SpellPulse} from './samurai-disciplines.ts';
 import {skillTrees,treeComplete} from './samurai-skill-trees.ts';
+import {skillProfile} from './samurai-skill-motion.ts';
+import {arsenalArt,arsenalTips,type Art} from './samurai-strikes.ts';
 import {havocTechniques} from './samurai-havoc-techniques.ts';
 
 type ActiveSkill=typeof havocTechniques[Discipline];
@@ -59,7 +61,7 @@ const moves:Record<Discipline,readonly Spec[]>={
  move('Economical cinder projectile for repeated pressure.',15,1550,[f(100,9,73,7)]),
  move('Backdraft blasts both sides and staggers.',27,2600,[n(165,15,62,24,285)]),
  move('Three furnace pulses sweep the arena.',35,3400,[n(110,9,48),n(305,9,68),n(515,11,88,15)]),
- move('Inferno chain: three fierce forward blasts.',48,4400,[f(100,15,72,6),f(340,15,96,10),f(600,15,126,23)],{step:25}),
+ move('Inferno Chain: three advancing flame dragons; each jaw has its own collision window.',48,4400,[f(100,15,72,6),f(340,15,96,10),f(600,15,126,23)],{step:25}),
  ],
  light:[
  move('Protect yourself with a timed return flash.',22,2400,[],{parry:620}),
@@ -87,7 +89,7 @@ const moves:Record<Discipline,readonly Spec[]>={
  ],
  necromancer:[
  move('A grave mark erupts under the rival.',22,2300,[mark(250,13,34,8)]),
- move('Two bone choir revenants strike a fixed mark.',26,2800,[mark(230,10,30),mark(510,12,39,12)]),
+ move('Bone Choir: two puppets pursue and strike for 5 seconds after the initial mark.',26,2800,[mark(230,10,30),mark(510,12,39,12)]),
  move('Restless mark erupts quickly to interrupt.',20,1800,[mark(100,11,30,5,240)]),
  move('Grave weight pins its target with a long stagger.',29,2900,[mark(315,15,37,15,450)]),
  move('Grave hunger drains health when the mark connects.',27,2700,[hit(230,15,38,'spot',8,150,9)]),
@@ -95,7 +97,7 @@ const moves:Record<Discipline,readonly Spec[]>={
  move('Bone bargain is a cheap, fast ground eruption.',15,1600,[mark(115,10,29,6)]),
  move('Two powerful resonances punish stationary rivals.',32,3100,[mark(240,12,40),mark(480,15,49,15)]),
  move('Midnight rite: three staggered revenants.',35,3400,[mark(185,9,29),mark(390,10,39),mark(610,12,49,13)]),
- move('Twin revenants call three enormous grave eruptions.',48,4500,[mark(230,15,42,6),mark(480,15,53,12),mark(730,16,64,23)]),
+ move('Twin Revenants: four puppets fight for 30 seconds after three grave eruptions.',48,4500,[mark(230,15,42,6),mark(480,15,53,12),mark(730,16,64,23)]),
  ],
  summoner:[
  move('Summon a long-leash spirit that follows your position.',22,2300,[n(160,12,77,8)]),
@@ -110,7 +112,13 @@ const moves:Record<Discipline,readonly Spec[]>={
  move('Astral pack calls four escalating spirit attacks.',48,4600,[n(120,10,60),n(315,11,80),n(510,12,100),n(720,13,122,22)]),
  ],
 };
-const activeMoves=Object.fromEntries(Object.entries(moves).map(([school,plans])=>[school,plans.map((plan,i)=>({...plan,name:skillTrees[school as Discipline][i]!.name+(i===9?' Art':'')}))])) as Record<Discipline,ActiveSkill[]>;
+function motionTip(school:Discipline,slot:number,plan:Spec){
+ const profile=skillProfile(school,slot);if(!profile)return '';
+ if(!plan.pulses.length)return plan.parry?' Timed guard returns a real counter.':plan.heal?' Recovery restores health and moves the fighter.':' Defensive window applies immediately.';
+ const extra=profile.pull?' Pulls the rival inward on contact.':profile.lift?' Final clean impact launches the rival.':'';
+ return ' '+(plan.pulses.length===1?'One active strike.':plan.pulses.length+' individually timed strikes.')+extra;
+}
+const activeMoves=Object.fromEntries(Object.entries(moves).map(([school,plans])=>[school,plans.map((plan,i)=>({...plan,name:arsenalArt(school as Discipline,i)??(skillTrees[school as Discipline][i]!.name+(i===9?' Art':'')),tip:arsenalArt(school as Discipline,i)?arsenalTips[arsenalArt(school as Discipline,i) as Art]:plan.tip+motionTip(school as Discipline,i,plan)}))])) as Record<Discipline,ActiveSkill[]>;
 export function unlockedActiveSkill(school:Discipline,mask:number,index:number){
  return Number.isInteger(index)&&index>=0&&index<10&&treeComplete(mask,index);
 }

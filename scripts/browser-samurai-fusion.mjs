@@ -12,7 +12,7 @@ export async function testSamuraiFusions(ctx,origin){
  const hp=()=>p.locator('#p2Life').evaluate(e=>Number(e.parentElement.getAttribute('aria-valuenow')));
  async function show(){await p.keyboard.press('f');assert.ok(await deck.isVisible());assert.ok(await p.locator('#fusionGrid').isVisible());}
  async function exit(){await click('#havocPause');await click('#havocExit');await step(16);}
- await click('#havocLoadout');await select.selectOption('fire');await click('#quickHavoc');await step(48);
+ await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select.selectOption('fire');await click('#quickHavoc');await step(48);
  await show();assert.equal(await button('earth').isDisabled(),true);await p.keyboard.press('1');assert.equal(await aura(),60,'Locked fusion cannot charge or cast');await exit();
  let casts=0,contacts=0;
  for(const school of FUSION_SCHOOLS){

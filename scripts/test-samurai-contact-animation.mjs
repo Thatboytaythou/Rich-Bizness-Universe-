@@ -55,3 +55,25 @@ console.log('SAMURAI_DIRECTIONAL_ANIMATION_PASS real anticipation, extension and
 const {forgeWireId,forgeWireProfile}=await import('../apps/web/src/pages/games/samurai-forge-wire.ts');
 const wireCustom=forgeWireProfile(forgeWireId(custom));
 assert.deepEqual(sample({pose:'idle',profile:custom}),sample({pose:'idle',profile:wireCustom}),'Private wire fighter renders precisely the saved custom silhouette');
+
+// Confirm startup is a true chamber -> accelerating release, not a single
+// teleporting contact pose. Every limb reaches the same authoritative frame.
+for(const [move,tip] of [['quick',[27,-26]],['low-strike',[24,-15]],['heavy',[32,-29]],['low-kick',[31,-4]]]){
+ const frames=[0,.25,.52,.75,1].map(windProgress=>sample({pose:'wind',windKind:move,windProgress}));
+ for(let i=1;i<frames.length;i++)assert.notDeepEqual(frames[i],frames[i-1],move+' wind stage '+i+' visibly changes');
+ assert.ok(frames[4].some(([name,x,y])=>name==='lineTo'&&x===tip[0]&&y===tip[1]),move+' reaches contact before resolution');
+ assert.ok(sample({pose:move}).some(([name,x,y])=>name==='lineTo'&&x===tip[0]&&y===tip[1]),move+' contact has continuity');
+ assert.notDeepEqual(sample({pose:move},20),sample({pose:move},100),move+' follows through and recovers');
+}
+const schoolReleases=new Set();
+for(const school of ['earth','water','air','fire','light','dark','necromancer','summoner']){
+ const cast={at:200,end:600,beats:[{at:330,school}]};
+ const gather=sample({pose:'special',cast},50),release=sample({pose:'special',cast},130),recover=sample({pose:'special',cast},260);
+ assert.notDeepEqual(gather,release,school+' actual release gesture');
+ assert.notDeepEqual(release,recover,school+' actual recovery');
+ schoolReleases.add(JSON.stringify(release));
+}
+assert.equal(schoolReleases.size,8,'Eight distinct physical casting gestures');
+const twoBeat={at:200,end:600,beats:[{at:300,school:'fire'},{at:470,school:'water'}]};
+assert.notDeepEqual(sample({pose:'fusion-cast',cast:twoBeat},100),sample({pose:'fusion-cast',cast:twoBeat},270),'Fusion choreographs both real elemental beats');
+console.log('HAVOC_MOTION_PASS four continuous startup/contact/recovery sequences, eight physical spell gestures and two-beat fusion.');

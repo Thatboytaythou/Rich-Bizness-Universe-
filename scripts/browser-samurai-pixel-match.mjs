@@ -1,30 +1,39 @@
+import {spellPlan} from '../apps/web/src/pages/games/samurai-disciplines.ts';
+import {fighterUltimate} from '../apps/web/src/pages/games/samurai-fighter-ultimate.ts';
+import {elementalPresets} from '../apps/web/src/pages/games/samurai-pixel-roster.ts';
+import {tideSchools,tideEffects} from '../apps/web/src/pages/games/samurai-tide.ts';
 import {forgeWireId} from '../apps/web/src/pages/games/samurai-forge-wire.ts';
 import {FUSION_SCHOOLS,fusionPlan} from '../apps/web/src/pages/games/samurai-fusions.ts';
 import {activeSkill} from '../apps/web/src/pages/games/samurai-active-skills.ts';
 import assert from 'node:assert/strict';
+import {createRankingFixture} from './browser-samurai-ranking-fixture.mjs';
 export async function testPixelMatch(browser,origin,styleTest=false){
- const sockets=new Map(),count={input:0,snapshot:0};
- const fixtureCode='A12B34C56DEF';
+ const sockets=new Map(),count={input:0,snapshot:0};let previousGuestAction=null,latestHostFrame=null;
+ const fixtureCode='A12B34C56DEF',fixtureId='98fa0111-1111-4111-8111-111111111111';
  const elementTest=typeof styleTest==='object'&&styleTest!==null?styleTest:null;
+ const ranking=elementTest?.action==='rankings'?await createRankingFixture(origin,fixtureId,fixtureCode):null;
  const swapped=typeof styleTest==='string'&&styleTest.endsWith('-guest');
  const comet=typeof styleTest==='string'&&styleTest.startsWith('comet');
  const styleId=comet?'style:comet':'style:flash';
  const transport=`
   export async function openPixelTransport(action,code,receive,status){
-    const seat=action==='create'?'host':'guest';
-    if(seat==='guest'&&code!=='${fixtureCode}')throw Error('Invite unavailable');
+    const seat=action==='create'?'host':action==='seat'?(sessionStorage.getItem('rb-fixture-seat')||'guest'):action==='matchmake'?sessionStorage.getItem('rb-fixture-role'):'guest';sessionStorage.setItem('rb-fixture-seat',seat);if(action!=='seat')sessionStorage.setItem('rb-fixture-source',action==='matchmake'?'public':'private');
+    if(action!=='matchmake'&&seat==='guest'&&code!=='${fixtureCode}')throw Error('Invite unavailable');
     const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/__samurai_fixture?seat='+seat);
-    ws.onmessage=e=>{const x=JSON.parse(e.data);if('ready' in x)status(x.ready);else receive(new Uint8Array(x.bytes),x.sender);};
+    ws.onmessage=e=>{const x=JSON.parse(e.data);if('ready' in x)status(x.ready,x.detail);else receive(new Uint8Array(x.bytes),x.sender);};
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    return {seat,id:'private-pixel-test',code:'${fixtureCode}',send:async (bytes,reliable)=>ws.send(JSON.stringify({bytes:Array.from(bytes),reliable})),close:async()=>ws.close()};
-  }`;
+    return {seat,id:'${fixtureId}',code:'${fixtureCode}',source:sessionStorage.getItem('rb-fixture-source')||'private',ownerId:seat==='host'?'98fa0222-1111-4111-8111-111111111111':'98fa0333-1111-4111-8111-111111111111',send:async (bytes,reliable)=>ws.send(JSON.stringify({bytes:Array.from(bytes),reliable})),close:async()=>ws.close()};
+  }
+  export async function cancelPixelMatchmaking(){return {ok:true,cancelled:true};}
+  export async function leavePixelMatchmaking(){return {ok:true,left:true};}`;
  const [hostBrowser,guestBrowser]=await Promise.all([browser.browserType().launch(),browser.browserType().launch()]);
  const width=elementTest?.phoneWidth===320?320:390,height=width===320?568:844;
  const ctxA=await hostBrowser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const ctxB=await guestBrowser.newContext({viewport:{width:1366,height:768},reducedMotion:'reduce'});
  try{
-  for(const ctx of [ctxA,ctxB]){
-   await ctx.route('**/*',r=>{
+  for(const [i,ctx] of [ctxA,ctxB].entries()){
+   await ctx.route('**/*',async r=>{
+    if(ranking){const url=new URL(r.request().url());if(url.pathname==='/api/games/samurai-pixel-results'||url.origin==='https://rb-browser-fixture.invalid')return ranking.route(r,i);}
     const u=new URL(r.request().url());
     if(u.origin!==origin)return r.abort();
     if(/samurai-pixel-transport-.*\.js$/.test(u.pathname))return r.fulfill({contentType:'text/javascript',body:transport});
@@ -35,18 +44,25 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     const peer=seat==='host'?'guest':'host';sockets.set(seat,ws);
     for(const socket of sockets.values())socket.send(JSON.stringify({ready:sockets.size===2}));
     ws.onMessage(bytes=>{
-     const sent=JSON.parse(bytes),body=sent.bytes;
+     const sent=JSON.parse(bytes);let body=sent.bytes;
+     if(elementTest?.action==='version'){const packet=JSON.parse(Buffer.from(body).toString('utf8'));body=Array.from(Buffer.from(JSON.stringify({...packet,v:15})));}
      if(elementTest?.action==='forge'){const json=Buffer.from(body).toString('utf8');assert.ok(!json.includes('DEVICE ONLY HOST')&&!json.includes('DEVICE ONLY GUEST'),'Private fighter names never travel in transport');}
      assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
+     if(elementTest?.action==='reconnect'||elementTest?.action==='public-recovery'){
+      const packet=JSON.parse(Buffer.from(body).toString('utf8'));
+      if(seat==='host')latestHostFrame=packet;
+      if(seat==='guest'&&packet.actions?.length)previousGuestAction=[...body];
+     }
      sockets.get(peer)?.send(JSON.stringify({sender:seat,bytes:body}));
     });
     ws.onClose(()=>{if(sockets.get(seat)===ws)sockets.delete(seat);sockets.get(peer)?.send(JSON.stringify({ready:false}));});
    });
   }
   const [host,guest]=await Promise.all([ctxA.newPage(),ctxB.newPage()]);
-  for(const page of [host,guest]){
-   await page.addInitScript(()=>{Math.random=()=>.5;});
+  for(const [i,page] of [host,guest].entries()){
+   if(ranking)await ranking.seed(page,i);
+   await page.addInitScript(i=>{Math.random=()=>.5;sessionStorage.setItem('rb-fixture-role',i===0?'host':'guest');},i);
    await page.goto(origin+'/rich-samurais-son-ninja.html');
    if(elementTest){await page.locator('#quickPrivate').click();assert.equal(await page.locator('#mode').inputValue(),'match');assert.equal(await page.locator('#pixelSchool').inputValue(),'fire');assert.match(await page.locator('#pixelSkillCount').textContent(),/10\/10/);}else await page.locator('#mode').selectOption('match');
   }
@@ -82,13 +98,79 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    }
   }
   if(styleTest&&!elementTest){await host.locator('#pixelFighter').selectOption(swapped?'style:iron':styleId);await guest.locator('#pixelFighter').selectOption(swapped?styleId:'style:iron');}
-  await host.locator('#pixelCreate').click();
-  await host.waitForFunction(code=>document.querySelector('#pixelCode').value===code,fixtureCode);
-  await guest.locator('#pixelCode').fill(fixtureCode);await guest.locator('#pixelJoin').click();
+  if(elementTest?.action==='public-recovery'||ranking){
+   await Promise.all([host.locator('#pixelFind').click(),guest.locator('#pixelFind').click()]);
+   await Promise.all([host,guest].map(p=>p.waitForFunction(code=>document.querySelector('#pixelCode').value===code,fixtureCode)));
+   console.log('MATCH_PUBLIC_UI_PASS both accounts use Find without entering an invite');
+  }else{
+   await host.locator('#pixelCreate').click();
+   await host.waitForFunction(code=>document.querySelector('#pixelCode').value===code,fixtureCode);
+   await guest.locator('#pixelCode').fill(fixtureCode);await guest.locator('#pixelJoin').click();
+  }
+  if(elementTest?.action==='version'){
+   for(const p of [host,guest]){await p.getByText('Game version mismatch. Both players must refresh to the same Havoc build before fighting.').waitFor();assert.equal(await p.locator('#start').isDisabled(),true);assert.notEqual(await p.locator('#app').getAttribute('data-gameplay-active'),'true');}
+   console.log('MATCH_VERSION_PASS both seats reject obsolete packet before battle starts');return;
+  }
   await host.getByText('Both players connected.').waitFor();
   assert.equal(await guest.locator('#start').isDisabled(),true,'Guest cannot start a round');
   await host.locator('#start').click();
   await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true');
+  if(ranking){
+   // Actual game runtime, no simulated health/KO/phase or direct body edits.
+   const health=(page,side)=>page.locator('#p'+side+'Life').evaluate(e=>Number(e.parentElement.getAttribute('aria-valuenow')));
+   await guest.evaluate(()=>document.activeElement.blur());
+   for(let strike=0;strike<18&&await health(host,1)>0;strike++){
+    await host.waitForTimeout(650);
+    const direction=await host.locator('#fightCanvas').evaluate(c=>+c.dataset.p1X<+c.dataset.p2X?'a':'d');
+    await guest.keyboard.down(direction);
+    await host.waitForFunction(()=>Math.abs(+document.querySelector('#fightCanvas').dataset.p1X-+document.querySelector('#fightCanvas').dataset.p2X)<=22);
+    await guest.keyboard.up(direction);
+    const before=await health(host,1);await guest.keyboard.press('k');
+    await host.waitForFunction(before=>+document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow')<before,before,{timeout:3000});
+   }
+   assert.equal(await health(host,1),0,'Actual guest KO');
+   await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='false');
+   assert.equal(await health(guest,1),0);
+   for(const page of [host,guest]){
+    const control=page.locator('[data-rank-confirm]');
+    await control.waitFor({state:'visible'});assert.ok(await control.isEnabled());
+    assert.match(await page.locator('[data-rank-receipt]').textContent(),/0–100/);
+   }
+   await host.locator('[data-rank-confirm]').click();
+   await host.waitForFunction(()=>document.querySelector('[data-rank-confirm-status]').textContent.includes('Waiting for the other player'));
+   await guest.locator('[data-rank-confirm]').click();
+   await guest.waitForFunction(()=>document.querySelector('[data-rank-confirm-status]').textContent.includes('Both agreed'));
+   await host.locator('[data-rank-confirm]').click();
+   await host.waitForFunction(()=>document.querySelector('[data-rank-confirm-status]').textContent.includes('Both agreed'));
+   for(const [i,page] of [host,guest].entries()){
+    await page.locator('#pixelRankOpen').click();
+    await page.waitForFunction(()=>document.querySelector('[data-rank-status]').textContent.includes('Your standing:'));
+    assert.match(await page.locator('[data-rank-status]').textContent(),i===0?/#2 · 0 points/:/#1 · 3 points/);
+    assert.match(await page.locator('[data-rank-board]').textContent(),/1W 0L 0D/);
+    assert.match(await page.locator('[data-rank-history]').textContent(),i===0?/LOSS.*0–100.*Counted/:/WIN.*100–0.*Counted/);
+   }
+   await ranking.verify();
+   console.log('MATCH_RANKINGS_BROWSER_PASS actual two-account public KO, both confirmation controls visible, pending then agreed, exact 0–100 evidence, winner #1 and loser #2, personal histories from isolated SQL');
+   for(const [i,page] of [host,guest].entries()){
+    await page.locator('#pixelReplayOpen').click();
+    const replay=page.locator('[data-replay-id]').first();await replay.waitFor({state:'visible'});await replay.click();
+    const seek=page.locator('[data-replay-seek]');await seek.waitFor({state:'visible'});
+    const stored=await page.evaluate(()=>new Promise((resolve,reject)=>{
+     const db=indexedDB.open('rb-havoc-replay-v1',1);db.onerror=()=>reject(db.error);db.onsuccess=()=>{
+      const owner=JSON.parse(localStorage.getItem('rich-bizness-auth')).user.id,req=db.result.transaction('replays').objectStore('replays').get(owner);
+      req.onsuccess=()=>{const replay=req.result[0],last=replay.frames.at(-1);db.result.close();resolve({hp:last.hp,at:last.at,frames:replay.frames.length});};req.onerror=()=>reject(req.error);
+     };
+    }));
+    assert.deepEqual(stored.hp,[0,100],'Actual KO final persisted frame');
+    const max=Number(await seek.getAttribute('max'));assert.ok(max>0);
+    await seek.evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));},max);
+    assert.ok(Math.abs(Number(await seek.inputValue())-max)<.001,'Seek can reach the exact final recorded tick');
+    const hp=await page.locator('[data-replay-hp]').textContent();
+    assert.match(hp,/HP 0 \/ 100/,'Actual KO final replay health');
+    console.log('MATCH_RANKINGS_REPLAY_PASS',i===0?'host phone':'guest PC',max,hp);
+   }
+   return;
+  }
   if(styleTest&&!elementTest){
    for(const page of [host,guest]){
     assert.equal(await page.locator('#fightCanvas').getAttribute('data-p1-fighter'),swapped?'style:iron':styleId);
@@ -145,7 +227,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    const touch=await ctxA.newCDPSession(host);
    async function press(page,kind){
     if(page===host){const b=await page.locator('[data-action='+kind+']').boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=height,'In-arena power control fits the phone');await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:2}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-strike':'u','low-kick':'o',dash:'Shift',throw:'t',guard:'l'}[kind]);
+    else await page.keyboard.press({special:'i',technique:'p',ultimate:'y',awaken:'b',quick:'j',heavy:'k','low-strike':'u','low-kick':'o',dash:'Shift',throw:'t',guard:'l',flight:'g'}[kind]);
    }
    const railTap=(page,id)=>page===host?page.locator(id).tap():page.locator(id).click();
    async function railArt(page,slot){
@@ -163,6 +245,162 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await page.waitForFunction(before=>document.querySelector('#quickFusionName').textContent!==before,before);
     }
     assert.equal(await name.textContent(),plan.name);await railTap(page,'#quickFusionCast');assert.ok(await page.locator('#skillDeck').isHidden());
+   }
+   if(elementTest.action==='reconnect'||elementTest.action==='public-recovery'){
+    const board=page=>page.locator('#fightCanvas');
+    const state=async()=>({p1:await hp(host,1),p2:await hp(host,2),a1:await aura(host,1),a2:await aura(host,2),timer:await host.locator('#timer').textContent(),x1:await board(host).getAttribute('data-p1-x'),x2:await board(host).getAttribute('data-p2-x'),terrain:await board(host).getAttribute('data-terrain')});
+    const awaitLive=async()=>{await host.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true'&&!document.querySelector('#pixelStatus').textContent.includes('Waiting'),undefined,{timeout:5000});await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true'&&document.querySelector('#pixelStatus').textContent.includes('live'),undefined,{timeout:5000});};
+    await awaitLive();await close(guest,2);const before=await hp(host,1);await press(guest,'quick');await both(before=>+document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow')<before,before);
+    await host.waitForTimeout(500);const oldAction=previousGuestAction,oldLink=latestHostFrame.link.slice(0,3);assert.ok(oldAction&&oldLink);
+    for(const socket of sockets.values())socket.send(JSON.stringify({ready:false,detail:'reconnecting'}));
+    await host.waitForTimeout(180);const paused=await state();
+    if(process.env.RB_HAVOC_RECONNECT_ART)await host.screenshot({path:process.env.RB_HAVOC_RECONNECT_ART+'/Paused.png'});
+    await host.keyboard.down('d');await guest.keyboard.press('j');await host.waitForTimeout(1300);await host.keyboard.up('d');
+    assert.deepEqual(await state(),paused,'Transport loss freezes health, Aura, terrain, timer and position; no queued outage input');
+    for(const socket of sockets.values())socket.send(JSON.stringify({ready:true,detail:'connected'}));
+    await awaitLive();assert.notDeepEqual(latestHostFrame.link.slice(0,3),oldLink,'New fence on reconnect');
+    sockets.get('host').send(JSON.stringify({sender:'guest',bytes:oldAction}));await host.waitForTimeout(360);
+    assert.equal(await hp(host,1),paused.p1,'Previously accepted packet cannot hit again after reconnect');
+    const afterRecover=await hp(host,1);await close(guest,2);await press(guest,'quick');await both(before=>+document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow')<before,afterRecover);
+    console.log('MATCH_RECONNECT_FENCE_PASS actual round paused; replay rejected; fresh input connects');
+    await host.waitForTimeout(420);
+    const saved=await state(),runRound=latestHostFrame.link.slice(0,2);
+    // Reload the guest browser and reclaim its existing code. Host never resets.
+    await guest.reload();await guest.locator('#quickResume').click();
+    await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true',undefined,{timeout:8000});await awaitLive();
+    assert.deepEqual(latestHostFrame.link.slice(0,2),runRound,'Guest reload preserves host run and round');
+    for(const i of [1,2]){assert.equal(await hp(guest,i),i===1?saved.p1:saved.p2);assert.equal(await aura(guest,i),i===1?saved.a1:saved.a2);}
+    assert.equal(await board(guest).getAttribute('data-terrain'),saved.terrain);
+    if(process.env.RB_HAVOC_RECONNECT_ART)await guest.screenshot({path:process.env.RB_HAVOC_RECONNECT_ART+'/Recovered.png'});
+    console.log('MATCH_GUEST_RELOAD_PASS fresh browser recovered same health, Aura, terrain and round');
+    // Terminal loss on the host: reissue a seat grant through the visible recovery button,
+    // but retain the host authority and simulation in the open page.
+    const beforeSeat=await state();sockets.get('host').send(JSON.stringify({ready:false,detail:'disconnected'}));
+    await host.locator('#pixelReconnect').waitFor({state:'visible'});
+    await host.locator('#pixelReconnect').tap();await awaitLive();
+    assert.deepEqual(latestHostFrame.link.slice(0,2),runRound);assert.equal(await hp(host,1),beforeSeat.p1);assert.equal(await hp(host,2),beforeSeat.p2);
+    console.log('MATCH_SEAT_RECOVERY_PASS host reconnect button preserves same run, round and damage');
+    const stable=await state(),oldFence=latestHostFrame.link[2],seqBefore=latestHostFrame.seq;
+    await host.reload();await host.locator('#quickResume').waitFor({state:'visible',timeout:8000});
+    // The original guest must pause until the same host resumes, without a new round.
+    const checkpoint=await host.evaluate(()=>JSON.parse(sessionStorage.getItem('rb-havoc-seat-recovery-v1')));
+    assert.equal(checkpoint.seat,'host');assert.equal(checkpoint.host.p1,stable.p1);assert.equal(checkpoint.host.p2,stable.p2);assert.equal(checkpoint.host.energy1,stable.a1);assert.equal(checkpoint.host.energy2,stable.a2);
+    assert.equal(checkpoint.source,elementTest.action==='public-recovery'?'public':'private');assert.equal(checkpoint.host.link[0],runRound[0]);
+    const waiting=await guest.locator('#timer').textContent();await guest.waitForTimeout(1100);assert.equal(await guest.locator('#timer').textContent(),waiting);
+    if(elementTest.action==='public-recovery'){
+     await host.locator('#quickPrivate').click();await host.locator('#pixelFind').click();
+    }else await host.locator('#quickResume').click();
+    await awaitLive();
+    assert.deepEqual(latestHostFrame.link.slice(0,2),runRound,'Host reload resumes original run and round');
+    assert.ok(latestHostFrame.link[2]>oldFence&&latestHostFrame.seq>seqBefore,'Reload preserves sequence and fences old inputs');
+    assert.equal(await hp(host,1),stable.p1);assert.equal(await hp(host,2),stable.p2);assert.equal(await aura(host,1),stable.a1);assert.equal(await aura(host,2),stable.a2);assert.equal(await board(host).getAttribute('data-terrain'),stable.terrain);
+    sockets.get('host').send(JSON.stringify({sender:'guest',bytes:oldAction}));await host.waitForTimeout(250);assert.equal(await hp(host,1),stable.p1);
+    console.log('MATCH_HOST_RELOAD_PASS exact host checkpoint, same seat, round, Aura, health, terrain and sequence');
+    // Save an already committed elemental attack before its first impact.
+    await close(host,1);await host.waitForTimeout(300);
+    const initialAura=await aura(host,1),initialHp=await hp(host,2),cost=spellPlan(elementTest.schools[0],{skills:1023,points:0,milestones:0}).cost;assert.ok(initialAura>=cost);
+    await host.evaluate(()=>{document.querySelector('[data-action=special]').click();location.reload();});
+    await host.locator('#quickResume').waitFor({state:'visible',timeout:8000});
+    const midCast=await host.evaluate(()=>JSON.parse(sessionStorage.getItem('rb-havoc-seat-recovery-v1')));
+    assert.equal(midCast.host.energy1,initialAura-cost);assert.equal(midCast.host.p2,initialHp);assert.ok(midCast.host.powers[0].pulses.length>0,'Committed pulses preserved, not discarded or replayed');
+    await host.locator('#quickResume').click();await awaitLive();
+    await both(before=>+document.querySelector('#p2Life').parentElement.getAttribute('aria-valuenow')<before,initialHp);
+    await host.waitForTimeout(1100);assert.equal(await aura(host,1),initialAura-cost,'Restored attack paid once');
+    console.log('MATCH_HOST_MID_CAST_RELOAD_PASS committed pulse resumed and spent Aura once');
+
+    // Finish via actual normal combat, then both sides must consent to a rematch.
+    for(let i=0;i<20&&await hp(host,1)>0;i++){
+     await close(guest,2);const previous=await hp(host,1);await press(guest,'quick');
+     await both(previous=>+document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow')<previous,previous);
+     await host.waitForTimeout(370);
+    }
+    assert.equal(await hp(host,1),0,'Actual play reaches round completion');
+    await guest.getByRole('button',{name:'Ready for rematch',exact:true}).waitFor();
+    assert.equal(await host.locator('#start').isDisabled(),true,'Host cannot force a rematch');
+    if(process.env.RB_HAVOC_RECONNECT_ART){await guest.locator('#start').scrollIntoViewIfNeeded();await guest.screenshot({path:process.env.RB_HAVOC_RECONNECT_ART+'/Rematch.png'});}
+    const priorRound=latestHostFrame.link[1];await guest.locator('#start').click();
+    await host.getByRole('button',{name:'Start rematch',exact:true}).waitFor();await host.locator('#start').click();await awaitLive();
+    assert.equal(await hp(host,1),100);assert.equal(await hp(host,2),100);assert.equal(await hp(guest,1),100);assert.ok(latestHostFrame.link[1]>priorRound);
+    sockets.get('host').send(JSON.stringify({sender:'guest',bytes:oldAction}));await host.waitForTimeout(300);assert.equal(await hp(host,1),100);
+    console.log('MATCH_MUTUAL_REMATCH_PASS real KO, guest ready, same invite fresh health and old actions rejected');
+    return;
+   }
+   if(elementTest.action==='evolution'){
+    for(const [i,page] of [host,guest].entries()){
+     const side=i+1,target=i===0?2:1;
+     await page.evaluate(()=>document.activeElement.blur());
+     for(let j=0;j<3;j++){await close(page,side);const before=await hp(host,target);await press(page,'quick');await both(({target,before})=>+document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow')<before,{target,before});await host.waitForTimeout(410);}
+     const pre=await aura(host,side);assert.ok(pre>=90,'Actual melee builds evolution Aura');
+     await press(page,'awaken');await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Awake']!=='',side);await host.waitForTimeout(700);
+     const first=await aura(host,side);assert.equal(first,pre-60);
+     await press(page,'awaken');await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Evolution']==='true',side);
+     assert.equal(await aura(host,side),first-30);assert.equal(await aura(guest,side),first-30);
+     console.log('MATCH_EVOLUTION_PASS',side,elementTest.schools[i],'host/guest form and 30 Aura cost');
+     await host.waitForTimeout(350);
+    }
+    return;
+   }
+   if(elementTest.action==='precision-footwork'){
+    for(const [i,defender] of [host,guest].entries()){
+     const attacker=i===0?guest:host,side=i+1,target=i===0?2:1;
+     await host.waitForTimeout(1200);await close(attacker,target);
+     const before=await hp(host,side),counterHp=await hp(host,target);
+     const coords=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);
+     const away=coords[i]<coords[1-i]?'a':'d';
+     await attacker.evaluate(()=>document.activeElement.blur());await defender.evaluate(()=>document.activeElement.blur());
+     await press(attacker,'heavy');
+     await host.waitForFunction(target=>document.querySelector('#fightCanvas').dataset['p'+target+'Pose']==='wind',target);
+     await defender.keyboard.down(away);await press(defender,'dash');await defender.keyboard.up(away);
+     await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Backstep']==='true',side);
+     assert.equal(await hp(host,side),before,'Actually stepped out of the strike, no chip or health loss');
+     assert.equal(await defender.locator('[data-action=quick] span').textContent(),'Return Strike');
+     await press(defender,'quick');
+     try{await both(({target,counterHp})=>+document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow')<counterHp,{target,counterHp});}
+     catch(err){console.log('RETURN_STRIKE_FAILURE',side,await host.locator('#fightCanvas').evaluate(e=>({p1X:e.dataset.p1X,p2X:e.dataset.p2X,p1Pose:e.dataset.p1Pose,p2Pose:e.dataset.p2Pose,backstep1:e.dataset.p1Backstep,backstep2:e.dataset.p2Backstep,cue:document.querySelector('#fightCue')?.textContent})));throw err;}
+     assert.equal(counterHp-await hp(host,target),11,'Real chase counter damage');
+     assert.equal(await host.locator('#fightCanvas').getAttribute('data-p'+side+'-backstep'),'false','Single use');
+     console.log('MATCH_PRECISION_FOOTWORK_PASS',side,'dodge and return counter synchronized');
+    }
+    return;
+   }
+   if(elementTest.action==='tide'){
+    for(const [i,page] of [host,guest].entries()){
+     const side=i+1,target=i===0?2:1,school=elementTest.schools[i];
+     await page.evaluate(()=>document.activeElement.blur());await close(page,side);
+     await press(page,'low-kick');
+     await both(i=>JSON.parse(document.querySelector('#fightCanvas').dataset.tides||'[]').some(s=>s[0]===i&&s[1]>0),i);
+     await host.waitForTimeout(440);await close(page,side);const before=await hp(host,target);
+     await press(page,'technique');
+     await both(({i,kind})=>JSON.parse(document.querySelector('#fightCanvas').dataset.tides||'[]').some(s=>s[0]===i&&s[1]===0&&s[2]===kind),{i,kind:tideSchools.indexOf(school)});
+     await both(({target,before})=>+document.querySelector('#p'+target+'Life').parentElement.getAttribute('aria-valuenow')<before,{target,before});
+     const delta=before-await hp(host,target);assert.ok(delta>=tideEffects[school].bonus+1);
+     console.log('MATCH_TIDE_PASS',school,'seat',side,'damage',delta);
+     await host.waitForTimeout(1300);
+    }
+    return;
+   }
+   if(elementTest.action==='puppet-reload'){
+    await close(host,1);await press(host,'technique');
+    await both(()=>JSON.parse(document.querySelector('#fightCanvas').dataset.puppets||'[]').some(s=>s[0]===0&&s[1]===4&&s[3].length===4));
+    await host.reload();await host.locator('#quickResume').waitFor({state:'visible',timeout:8000});
+    const saved=await host.evaluate(()=>JSON.parse(sessionStorage.getItem('rb-havoc-seat-recovery-v1')));
+    const squad=saved.host.puppets.find(s=>s.side===0);assert.equal(squad.count,4);assert.equal(squad.puppets.length,4);assert.ok(squad.until>saved.host.tick);
+    const before=saved.host.p2;await host.locator('#quickResume').click();
+    await both(()=>JSON.parse(document.querySelector('#fightCanvas').dataset.puppets||'[]').some(s=>s[0]===0&&s[1]===4&&s[3].length===4));
+    await both(before=>+document.querySelector('#p2Life').parentElement.getAttribute('aria-valuenow')<before,before);
+    console.log('MATCH_PUPPET_RELOAD_PASS four original active summons restored and continue dealing real damage');return;
+   }
+   if(elementTest.action==='puppets'){
+    const verify=async(side,count)=>both(({side,count})=>JSON.parse(document.querySelector('#fightCanvas').dataset.puppets||'[]').some(s=>s[0]===side&&s[1]===count&&s[3].length===count),{side,count});
+    await close(host,1);const beforeGuest=await hp(host,2);await press(host,'technique');await verify(0,2);
+    await both(before=>+document.querySelector('#p2Life').parentElement.getAttribute('aria-valuenow')<before,beforeGuest);
+    await host.waitForTimeout(1800);
+    await close(guest,2);const beforeHost=await hp(host,1);
+    for(let i=0;i<3;i++){await press(guest,'technique');await guest.waitForTimeout(280);if(await guest.locator('#fightCanvas').evaluate(e=>JSON.parse(e.dataset.puppets||'[]').some(s=>s[0]===1)))break;}
+    await verify(1,4);
+    await both(before=>+document.querySelector('#p1Life').parentElement.getAttribute('aria-valuenow')<before,beforeHost);
+    await both(()=>!JSON.parse(document.querySelector('#fightCanvas').dataset.puppets||'[]').some(s=>s[0]===0));
+    await verify(1,4);console.log('MATCH_PUPPETS_PASS host 2 and guest 4, shared real damage, five-second expiry and persistent four-army state');return;
    }
    const costs={earth:54,water:52,air:53,fire:53,light:55,dark:54,necromancer:53,summoner:53};
    const techCosts={earth:25,water:25,air:25,fire:30,light:25,dark:25,necromancer:25,summoner:30};
@@ -184,6 +422,88 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     await close(page,side);
     const beforeAura=await aura(host,side),beforeHp=await hp(host,other),beforeSelf=await hp(host,side);
+    if(action==='physical-contact'){
+     const kind=i===0?'quick':'low-kick',shape=i===0?'high-hand':'low-kick',damage=i===0?7:10;
+     const expected=i===0?1:-1;
+     await press(page,kind);
+     await both(({other,beforeHp,damage,shape,expected})=>{
+      const d=document.querySelector('#fightCanvas').dataset,p=JSON.parse(d['p'+other+'Physical']);
+      return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===beforeHp-damage&&p?.[2]===expected&&p?.[3]===shape;
+     },{other,beforeHp,damage,shape,expected});
+     const a=await host.locator('#fightCanvas').getAttribute('data-p'+other+'-physical');
+     assert.equal(await guest.locator('#fightCanvas').getAttribute('data-p'+other+'-physical'),a,'Both screens show the same real contact location');
+     console.log('MATCH_PHYSICAL_CONTACT_PASS',school,'seat',side,a);
+     await host.waitForTimeout(540);
+     await press(page,'flight');
+     await host.waitForFunction(side=>+document.querySelector('#fightCanvas').dataset['p'+side+'Y']>=25,side);
+     const away=expected===1?'a':'d';
+     await page.keyboard.down(away);
+     await press(page,'quick');
+     await host.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='wind',side);
+     const start=+await host.locator('#fightCanvas').getAttribute('data-p'+side+'-x');
+     await host.waitForFunction(({side,start,expected})=>{
+      const d=document.querySelector('#fightCanvas').dataset;
+      return (+d['p'+side+'X']-start)*-expected>=3&&+d['p'+side+'Y']>0&&['wind','quick'].includes(d['p'+side+'Pose']);
+     },{side,start,expected},{timeout:1200});
+     await page.keyboard.up(away);
+     console.log('MATCH_AIR_STEER_PASS',school,'seat',side,'world-axis movement during committed airborne strike');continue;
+    }
+    if(action==='buffered-power'){
+     const slot=elementTest.slots[i],art=activeSkill(school,1023,slot);
+     await host.evaluate(side=>{
+      const c=document.querySelector('#fightCanvas'),key='data-p'+side+'-power-queued';
+      window.__bufferedPowerSeen=false;
+      const observer=new MutationObserver(()=>{if(c.getAttribute(key))window.__bufferedPowerSeen=true;});
+      observer.observe(c,{attributes:true,attributeFilter:[key]});
+     },side);
+     await press(page,'low-strike');await press(page,'technique');
+     await host.waitForFunction(()=>window.__bufferedPowerSeen===true,undefined,{timeout:2500});
+     await both(({side,beforeAura,cost})=>Number.parseFloat(document.querySelector('#aura'+side).style.width)===Math.min(100,beforeAura+14)-cost,{side,beforeAura,cost:art.cost});
+     await both(({side,other,beforeHp,school})=>{const c=document.querySelector('#fightCanvas');return Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp-6&&c.dataset.elementFx.split(',').includes(school);},{side,other,beforeHp,school});
+     console.log('MATCH_BUFFERED_POWER_PASS',school,'seat',side,'real queued strike-to-art and shared damage, Aura spent once');continue;
+    }
+    if(action==='family'){
+     const foe=i===0?guest:host;
+     const label=(kind,name)=>page.waitForFunction(({kind,name})=>document.querySelector('[data-action='+kind+'] span').textContent===name,{kind,name},{timeout:2500});
+     const direction=async(toward)=>{const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);return ((pos[side-1]<pos[other-1])===toward)?'d':'a';};
+     const strike=async(kind,axis)=>{if(axis)await page.keyboard.down(axis);await press(page,kind);if(axis)await page.keyboard.up(axis);};
+     const contact=async(kind,variant,amount,axis)=>{
+      const before=await hp(host,other);
+      await strike(kind,axis);
+      await both(({side,variant})=>document.querySelector('#fightCanvas').dataset['p'+side+'Wind']===variant,{side,variant});
+      await both(({side,other,before,variant,amount,school})=>{
+       const d=document.querySelector('#fightCanvas').dataset;
+       return d['p'+side+'Pose']===variant&&d.elementFx.split(',').includes(school)&&Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===before-amount;
+      },{side,other,before,variant,amount,school});
+     };
+     if(school==='fire'){
+      await contact('quick','ember-draw',9,await direction(true));
+      await label('low-strike','Flame Cleave');await contact('low-strike','flame-cleave',13);
+     }else if(school==='air'){
+      await press(page,'low-strike');await label('heavy','Comet Rise');
+      await press(page,'heavy');await label('quick','Gale Rush');
+      await contact('quick','gale-rush',10);await label('heavy','Typhoon Drop');await contact('heavy','typhoon-drop',19);
+     }else if(school==='summoner'){
+      const reserve=await aura(host,side);assert.ok(reserve>=18);
+      await contact('heavy','spirit-clash',15,await direction(false));
+      assert.equal(await aura(host,side),Math.min(100,reserve-18+14));
+      await label('quick','Astral Echo');await contact('quick','astral-echo',12);
+     }else if(school==='water'){
+      // Rival's long high kick is telegraphed. Time the guard from the host's
+      // actual wind-up, allowing for the guest's next 50ms input packet.
+      const own=await hp(host,side),reserve=await aura(host,side);
+      await press(foe,'heavy');
+      await host.waitForFunction(other=>document.querySelector('#fightCanvas').dataset['p'+other+'Wind']==='heavy',other);
+      await host.waitForTimeout(i===0?105:71);
+      await press(page,'guard');
+      await label('low-strike','Tide Riposte');
+      assert.equal(await hp(host,side),own,'Perfect guard takes no damage');
+      assert.equal(await aura(host,side),Math.min(100,reserve+12));
+      await contact('low-strike','tide-riposte',11);
+      await label('quick','Undertow Lift');await contact('quick','undertow-lift',14);
+     }
+     console.log('MATCH_FAMILY_PASS',school,'seat',side,'both screens show signature windup, impact and identical damage');continue;
+    }
     if(action==='mobility'){
      const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('MOBILITY_WAIT_FAILURE',side,kind,label,'actual',await page.locator('[data-action='+kind+'] span').textContent(),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
      const dashToward=async()=>{
@@ -225,16 +545,35 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     }
     if(action==='chain'){
      const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('CHAIN_WAIT_FAILURE',side,kind,label,await page.locator('[data-action='+kind+'] span').textContent(),await page.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
-     await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');await waitLabel('heavy','Launch');
+     await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');
+     // Launch is also offered after the first low strike. Wait for the actual
+     // elbow contact on the attacking screen, not the already-present label.
+     await page.waitForFunction(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-15;},{side,other,beforeHp},{timeout:2800});
+     await waitLabel('heavy','Launch');
      await press(page,'heavy');await waitLabel('quick','Air Strike');await press(page,'quick');await waitLabel('quick','Rift Volley');
      await press(page,'quick');await waitLabel('quick','High strike');
+     if(elementTest.extend){
+      await waitLabel('low-strike','Sky Rift Elbow');
+      await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'AirExtend']==='true',side);
+      await press(page,'low-strike');
+      await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-53&&d['p'+side+'AirExtend']==='false';},{side,other,beforeHp});
+     }
      const end=i===0?'skyfall':'crosswind';await press(page,i===0?'heavy':'low-kick');
-     await both(({side,other,beforeHp,end})=>{
+     await both(({side,other,beforeHp,end,extra})=>{
       const d=document.querySelector('#fightCanvas').dataset,hp=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));
-      return d['p'+side+'Pose']===end&&hp===beforeHp-(end==='skyfall'?57:52);
-     },{side,other,beforeHp,end});
-     assert.equal(await page.locator('#combo').textContent(),'6');
-     console.log('MATCH_CHAIN_EXPANSION_PASS',school,'seat',side,end,'six actual hits on both screens');continue;
+      return d['p'+side+'Pose']===end&&hp===beforeHp-(end==='skyfall'?57:52)-extra;
+     },{side,other,beforeHp,end,extra:elementTest.extend?10:0});
+     assert.equal(await page.locator('#combo').textContent(),elementTest.extend?'7':'6');
+     console.log(elementTest.extend?'MATCH_SKY_RIFT_PASS':'MATCH_CHAIN_EXPANSION_PASS',school,'seat',side,end,elementTest.extend?'seven actual hits on both screens':'six actual hits on both screens');
+     if(elementTest.extend&&i===1){
+      await waitLabel('dash','Crosswind Chase');
+      const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);const key=pos[side-1]<pos[other-1]?'d':'a';
+      await page.keyboard.down(key);await page.keyboard.press('Shift');await page.keyboard.up(key);
+      await waitLabel('quick','Chase Strike');await press(page,'quick');
+      await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='chase-strike'&&h===beforeHp-73;},{side,other,beforeHp});
+      assert.equal(await page.locator('#combo').textContent(),'8');
+      console.log('MATCH_SKY_RIFT_CHASE_PASS',school,'seat',side,'eight actual hits and identical damage on both screens');
+     }continue;
     }
     if(action==='directional'){
      const art=elementTest.arts[i],kind=art==='dragon-upper'?'quick':art==='cyclone-heel'?'heavy':'low-strike',amount=art==='dragon-upper'?10:art==='cyclone-heel'?16:9;
@@ -276,8 +615,19 @@ export async function testPixelMatch(browser,origin,styleTest=false){
       else if(page===host){await page.locator('#skillDeckOpen').tap();await page.locator('[data-live-skill="'+slot+'"]').tap();}
       else await page.keyboard.press(String((slot+1)%10));
     }else await press(page,action);
+    if(elementTest.verifyMotion&&action==='technique'&&equipped){await both(({side,slot})=>document.querySelector('#fightCanvas').dataset['p'+side+'CastSlot']===String(slot),{side,slot:elementTest.slots[i]});console.log('MATCH_CAST_MOTION_PASS',school,elementTest.slots[i],'seat',side);}
     await both(({side,amount})=>parseFloat(document.querySelector('#aura'+side).style.width)===amount,{side,amount:beforeAura-cost});
     await both(school=>document.querySelector('#fightCanvas').dataset.elementFx.split(',').includes(school),school);
+    if(action==='ultimate'&&elementTest.verifyCinematic){
+     const index=['earth','water','air','fire','light','dark','necromancer','summoner'].indexOf(school);
+     await both(({i,index})=>JSON.parse(document.querySelector('#fightCanvas').dataset.finishers||'[]').some(w=>w[0]===i&&w[1]===index&&w[5]>0),{i,index});
+     await both(()=>Array.isArray(JSON.parse(document.querySelector('#fightCanvas').dataset.terrain||'null')));
+     const signature=fighterUltimate(elementalPresets.find(f=>f.id==='element:'+school));
+     await both(({i,name,motif})=>JSON.parse(document.querySelector('#fightCanvas').dataset.fighterFinishers||'[]').some(w=>w[0]===i&&w[1]===name&&w[2]===motif&&w[3]>0),{i,name:signature.name,motif:signature.motif});
+     console.log('MATCH_CINEMATIC_RECEIPT_PASS',school,'seat',side,signature.motif);
+
+    }
+    if(action==='technique'&&equipped)await both(({school,slot})=>document.querySelector('#fightCanvas').dataset.artFx.split(',').some(x=>x===school+':'+slot+':cast'||x===school+':'+slot+':resolve'),{school,slot:elementTest.slots[i]});
     if(fusion){
      await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='fusion-cast',side);
      await guest.waitForFunction(name=>(document.querySelector('#fightCue').textContent??'').includes(name),fusion.name,{timeout:3500});
@@ -305,12 +655,26 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     else if(action==='special'||action==='ultimate'||action==='technique'&&(equipped?equipped.pulses.length>0:['earth','fire','necromancer','summoner'].includes(school))){
      try{await both(({other,beforeHp})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))<beforeHp,{other,beforeHp});}catch(e){console.log('ELEMENT DEBUG',school,action,await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(x=>({...x.dataset})));throw e;}
     }
-    if(action==='technique'&&!equipped&&school==='water'&&beforeSelf<100)assert.ok(await hp(host,side)>beforeSelf,'Slipstream heals actual health');
-    if(action==='technique'&&!equipped&&school==='light'){
+    if(elementTest.verifyContact&&action==='technique'&&equipped){
+     const slot=elementTest.slots[i];
+     await both(({school,slot})=>JSON.parse(document.querySelector('#fightCanvas').dataset.artContacts).some(c=>c[0]===school&&c[1]===slot&&c[6]===true),{school,slot});
+     const contact=page=>page.locator('#fightCanvas').evaluate((c,{school,slot})=>JSON.parse(c.dataset.artContacts).filter(x=>x[0]===school&&x[1]===slot&&x[6]),{school,slot});
+     const hostHits=await contact(host),guestHits=await contact(guest);
+     assert.ok(hostHits.some(a=>guestHits.some(b=>JSON.stringify(a)===JSON.stringify(b))),JSON.stringify({hostHits,guestHits}));
+     await both(({school,slot})=>JSON.parse(document.querySelector('#fightCanvas').dataset.artSpent).some(c=>c[0]===school&&c[1]===slot&&c[2]>0),{school,slot});
+     console.log('MATCH_ELEMENT_CONTACT_PASS',school,slot,'seat',side,'shared impact anchor, pulse identity and consumed mask',JSON.stringify(hostHits));
+    }
+    if(action==='technique'&&school==='water'&&(!equipped||equipped.heal)&&beforeSelf<100)assert.ok(await hp(host,side)>beforeSelf,'Water recovery heals actual health');
+    if(elementTest.verifySupport&&action==='technique'&&equipped?.heal&&!equipped.pulses.length){
+     assert.ok(beforeSelf<100,'Support test must take real damage first');assert.equal(await hp(host,side),Math.min(100,beforeSelf+equipped.heal),'Actual recovery amount');
+     console.log('MATCH_SUPPORT_PASS',equipped.name,'restored health',equipped.heal);
+    }
+    if(action==='technique'&&school==='light'&&(!equipped||equipped.parry)){
      const rival=page===host?guest:host,me=await hp(host,side),them=await hp(host,other);
      await press(rival,'quick');
      await both(({other,them})=>Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'))===them-12,{other,them});
      assert.equal(await hp(host,side),me,'Halo Counter absorbs the strike and deals actual return damage');
+     if(equipped)console.log('MATCH_SUPPORT_PASS',equipped.name,'parried and countered 12 damage');
     }
     if(elementTest.direct){
      const initialSlot=elementTest.slots[i],nextSlot=elementTest.secondSlots[i],second=activeSkill(school,1023,nextSlot);
@@ -434,6 +798,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
     await guest.locator('#pixelFighter').selectOption('style:comet');
     await host.waitForFunction(()=>document.querySelector('#fightCanvas').dataset.p2Fighter==='style:comet');
     await host.locator('#pixelFighter').selectOption('rival');
+    await guest.locator('#start').click();
     await host.locator('#start').click();
     await guest.waitForFunction(()=>document.querySelector('#app').dataset.gameplayActive==='true');
     for(const p of [host,guest]){
@@ -503,5 +868,5 @@ export async function testPixelMatch(browser,origin,styleTest=false){
   assert.equal(await host.locator('#fightCanvas').getAttribute('data-p1-x'),still,'Host physics pauses after peer disconnect');
   assert.equal(await host.evaluate(()=>localStorage.getItem('rb-rich-samurai-best')),null,'Unranked matches never save ranked scores');
   console.log('SAMURAI_PIXEL_MATCH_FIXTURE_PASS: isolated phone host + desktop guest, movement, hit, synchronized health, disconnect pause, no ranked record.');
- }finally{await Promise.allSettled([hostBrowser.close(),guestBrowser.close()]);}
+ }finally{await Promise.allSettled([hostBrowser.close(),guestBrowser.close()]);if(ranking)await ranking.close();}
 }

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {nextPixelLink,fencePixelLink,samePixelLink,stalePixelLink,validPixelLink} from '../apps/web/src/pages/games/samurai-pixel-link.ts';
+import {encodePixel,receivePixel,incompatiblePixel} from '../apps/web/src/pages/games/samurai-pixel-net.ts';
+const start=nextPixelLink(55),newFence=fencePixelLink(start),newRound=fencePixelLink(newFence,true);
+assert.ok(validPixelLink(start));assert.ok(!samePixelLink(start,newFence));assert.ok(stalePixelLink(start,newFence));assert.ok(stalePixelLink(newFence,newRound));
+assert.ok(samePixelLink(newFence,[55,0,2,0]));assert.ok(!samePixelLink(newRound,nextPixelLink(56)));
+for(const bad of [[0,0,1,0],[55,-1,1,0],[55,1,0,0],[55,1,1,2],[55,1,1,0,0]])assert.equal(validPixelLink(bad),false);
+const val={type:'input',axis:0,crouch:false,actions:[{action:'quick',axis:0,crouch:false}],fighter:'original',build:{school:'none',skills:0,slot:-1},link:newRound};
+const id='AB12CD34EF56',bytes=encodePixel(id,9,val);
+assert.deepEqual(receivePixel(bytes,'guest','host',id,8)?.link,newRound);
+assert.equal(receivePixel(bytes,'guest','host',id,9),null);
+assert.equal(receivePixel(encodePixel(id,9,{...val,link:[55,1,0,0]}),'guest','host',id,0),null);
+const old=new TextEncoder().encode(JSON.stringify({v:16,match:id,seq:9,...val}));assert.equal(incompatiblePixel(old,'guest','host',id),true);
+console.log('PIXEL_LINK_PASS epoch, round, replay, old-version rejection, validated readiness');

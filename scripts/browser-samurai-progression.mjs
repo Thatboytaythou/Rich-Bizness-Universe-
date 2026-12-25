@@ -11,7 +11,7 @@ export async function testSamuraiProgression(ctx,origin){
   const select=(id,value)=>p.locator(id).selectOption(value),click=id=>p.locator(id).evaluate(e=>e.click());
   // A deliberate copy must win over the lobby default, without replacing the saved private build.
   await p.evaluate(key=>localStorage.setItem(key,JSON.stringify({'private:water':{skills:1,slot:0}})),LOADOUT_KEY);
-  await click('#havocLoadout');await select('#discipline','water');await click('#masterHavocSkills');
+  await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select('#discipline','water');await click('#masterHavocSkills');
   await select('#activeSkillSlot','2');await click('#start');await click('#havocPause');await click('#battleSetup');
   await select('#activeSkillSlot','4');await click('#saveSoloLoadout');await click('#battleSetupBack');await click('#havocResume');
   assert.ok(await p.locator('#activeSkillSlot').isDisabled());
@@ -43,8 +43,8 @@ export async function testSamuraiProgression(ctx,origin){
   await click('#start');assert.equal(await p.locator('#techniqueName').textContent(),skill('fire',1));assert.ok(await p.locator('#quickLearnEquip').isHidden(),'Competitive build is fixed during a fight');
   await click('#havocPause');await click('#havocExit');
   await p.reload();await prepare('ascendant','water');assert.match(await points(),/1\/10 · 2 available/);assert.equal(await p.locator('#activeSkillSlot').inputValue(),'0');
-  await p.reload();await click('#havocLoadout');await select('#discipline','fire');assert.match(await points(),/0\/10 · 10 available/,'Ascendant budget is not copied into Havoc');await learn(0);await select('#activeSkillSlot','0');await p.locator('#saveSoloLoadout').tap();
-  await p.reload();await click('#havocLoadout');assert.match(await points(),/1\/10 · 9 available/);assert.equal(await p.locator('#activeSkillSlot').inputValue(),'0');
+  await p.reload();await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select('#discipline','fire');assert.match(await points(),/0\/10 · 10 available/,'Ascendant budget is not copied into Havoc');await learn(0);await select('#activeSkillSlot','0');await p.locator('#saveSoloLoadout').tap();
+  await p.reload();await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});assert.match(await points(),/1\/10 · 9 available/);assert.equal(await p.locator('#activeSkillSlot').inputValue(),'0');
   await p.reload();await click('#quickPrivate');await select('#pixelSchool','water');await p.locator('#pixelSkillTree').evaluate(e=>e.open=true);await click('[data-pixel-node="0"]');await click('[data-pixel-node="2"]');await select('#pixelSkillSlot','2');await p.locator('#savePrivateLoadout').tap();
   await select('#pixelSchool','fire');assert.match(await p.locator('#pixelSkillCount').textContent(),/10\/10/,'Initial mastered private draft preserved');await click('#pixelClearSkills');await click('[data-pixel-node="0"]');await select('#pixelSkillSlot','0');await p.locator('#savePrivateLoadout').tap();
   await select('#pixelSchool','water');assert.equal(await p.locator('#pixelSkillSlot').inputValue(),'2');assert.match(await p.locator('#pixelSkillCount').textContent(),/2\/10/);
@@ -60,7 +60,7 @@ export async function testSamuraiProgression(ctx,origin){
   // Tampered stored masks cannot bypass prerequisites or the three-point budget.
   await p.evaluate(key=>localStorage.setItem(key,JSON.stringify({'ascendant:fire':{skills:1023,slot:9},'ascendant:water':{skills:512,slot:9}})),LOADOUT_KEY);
   await p.reload();await prepare('ascendant','fire');assert.match(await points(),/0\/10 · 3 available/);await select('#discipline','water');assert.match(await points(),/0\/10 · 3 available/);
-  await clear();await p.reload();await click('#havocLoadout');await select('#discipline','fire');await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));await click('#quickHavoc');await p.clock.runFor(48);
+  await clear();await p.reload();await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});await select('#discipline','fire');await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+220));await click('#quickHavoc');await p.clock.runFor(48);
   const havocLearn=p.locator('#quickLearnEquip');
   for(let i=0;i<10;i++){assert.ok(await havocLearn.isVisible());await havocLearn.tap();await p.clock.runFor(32);assert.equal(await p.locator('#techniqueName').textContent(),skill('fire',i));}
   assert.match(await points(),/10\/10 · 0 available/);assert.ok(await havocLearn.isHidden());assert.ok(await p.locator('#quickFusionCast').isVisible(),'Mastered Havoc learns into actual fusion control');assert.ok(await p.locator('#skillDeck').isHidden(),'All advancement stays in arena');

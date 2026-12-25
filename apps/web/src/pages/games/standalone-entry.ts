@@ -20,7 +20,23 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
    const heading=document.createElement('h1');heading.textContent=title;
    const info=document.createElement('p');info.textContent=message;
    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';retry.onclick=()=>location.reload();
-   const access=document.createElement('a');access.href='/tap-in.html?next='+encodeURIComponent(location.pathname+location.search+location.hash);access.textContent='Return to Tap In';
+   const access=document.createElement('a');
+   // Samurai invite fragments are private capability links: don't put them into
+   // Tap In's query string when auth recovery appears before the game mounts.
+   const samuraiInvite=slug==='rich-samurais-son-ninja'&&location.hash.startsWith('#invite=');
+   access.href='/tap-in.html?next='+encodeURIComponent(location.pathname+location.search+(samuraiInvite?'':location.hash));access.textContent='Return to Tap In';
+   if(samuraiInvite){
+     const code=location.hash.slice('#invite='.length);
+     if(/^[A-Fa-f0-9]{12}$/.test(code))access.onclick=async event=>{
+       event.preventDefault();
+       try{
+         const {rememberSamuraiInviteForSignIn}=await import('./samurai-share');
+         if(closed||leaving)return;
+         if(rememberSamuraiInviteForSignIn(code)){location.assign(access.href);return;}
+       }catch{/* Keep the original private fragment available for retry. */}
+       if(!closed&&!leaving)info.textContent='This browser could not preserve the private invite. Keep the original link and retry.';
+     };
+   }
    const gaming=document.createElement('a');gaming.href='/gaming.html';gaming.textContent='Back to Gaming';
    panel.append(heading,info,retry,access,gaming);root.replaceChildren(panel);
  };

@@ -89,7 +89,7 @@ jobs:
       - name: Install application and isolated browser runner
         run: |
           npm ci --no-audit --no-fund
-          npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          npm install --prefix "$RUNNER_TEMP/rb-browser" --ignore-scripts --no-audit --no-fund playwright@1.55.1 @electric-sql/pglite@0.6.3
           "$RUNNER_TEMP/rb-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build exact checked-out commit using nonfunctional public fixture configuration
         id: compiled
@@ -129,6 +129,11 @@ jobs:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
         run: node scripts/browser-live-watch.mjs
 
+      - name: Verify isolated Havoc casual result consent, privacy and duplicate protection
+        if: steps.compiled.outcome == 'success' && !cancelled()
+        env:
+          RB_SQL_PREFIX: ${{ runner.temp }}/rb-browser
+        run: node scripts/test-samurai-pixel-results.mjs
       - name: Render all 28 actual compiled game entries in offline Chromium
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:

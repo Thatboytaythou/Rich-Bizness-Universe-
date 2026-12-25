@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {arsenalArt,specs as strikeSpecs} from '../apps/web/src/pages/games/samurai-strikes.ts';
 import {disciplines,freshAffinity,earnAffinity,spendAffinity,spellPlan,abilityName,stagesToEarn,skillForecast,disciplineTip} from '../apps/web/src/pages/games/samurai-disciplines.ts';
 import {skillTrees,skillDescription,treeNeeds,treeCanBuy,treeCount} from '../apps/web/src/pages/games/samurai-skill-trees.ts';
 
@@ -71,14 +72,15 @@ const {havocTechniques}=await import('../apps/web/src/pages/games/samurai-havoc-
 const moveFingerprints=new Set();
 for(const school of keys)for(let i=0;i<10;i++){
  const active=activeSkill(school,1023,i);
- assert.equal(active.name,skillTrees[school][i].name+(i===9?' Art':''));
+ const art=arsenalArt(school,i);
+ assert.equal(active.name,art??(skillTrees[school][i].name+(i===9?' Art':'')));
  assert.equal(unlockedActiveSkill(school,1023,i),true);
  assert.equal(activeSkill(school,0,i),havocTechniques[school],'Locked nodes cannot be cast');
  assert.ok(active.cost>=15&&active.cost<=48&&active.cooldown>=1500);
  assert.ok(active.pulses.length||active.heal||active.parry||active.phase||active.brace||active.lift||active.step);
  assert.ok(active.pulses.every(p=>p.delay>0&&p.delay<active.cooldown&&p.damage>0&&p.reach>0));
  const {name,tip,...mechanics}=active;
- const fingerprint=JSON.stringify(mechanics);
+ const fingerprint=JSON.stringify(art?{art,spec:strikeSpecs[art],cost:active.cost,cooldown:active.cooldown}:mechanics);
  assert.ok(!moveFingerprints.has(fingerprint),school+' '+name+' must have distinct mechanics');moveFingerprints.add(fingerprint);
 }
 assert.equal(moveFingerprints.size,80);

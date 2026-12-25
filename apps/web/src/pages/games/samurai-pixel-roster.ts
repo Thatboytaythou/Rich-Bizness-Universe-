@@ -27,14 +27,26 @@ export const stylePresets:readonly FighterProfile[]=[
 ];
 export const elementalPresets:readonly FighterProfile[]=[
  {id:'element:earth',name:'Terra Vanguard',style:'sentinel',palette:'gold',form:'orbit staff'},
- {id:'element:water',name:'Tide Ronin',style:'balanced',palette:'ice',form:'aura edge'},
- {id:'element:air',name:'Storm Strider',style:'comet',palette:'mint',form:'pulse gloves'},
- {id:'element:fire',name:'Inferno Blade',style:'flash',palette:'ember',form:'aura edge'},
+ {id:'element:water',name:'Jadah',style:'balanced',palette:'ice',form:'aura edge'},
+ {id:'element:air',name:'Avia',style:'comet',palette:'mint',form:'pulse gloves'},
+ {id:'element:fire',name:'Ashton',style:'flash',palette:'ember',form:'aura edge'},
  {id:'element:light',name:'Dawn Sentinel',style:'balanced',palette:'gold',form:'aura edge'},
  {id:'element:dark',name:'Void Specter',style:'flash',palette:'shadow',form:'pulse gloves'},
  {id:'element:necromancer',name:'Grave Warden',style:'sentinel',palette:'lime',form:'orbit staff'},
- {id:'element:summoner',name:'Astral Weaver',style:'comet',palette:'rose',form:'orbit staff'},
+ {id:'element:summoner',name:'Reagan',style:'comet',palette:'rose',form:'orbit staff'},
 ];
+// Family dedication: the four existing elemental personas retain their canonical
+// IDs, gear and style, so local saves, account builds and private match picks keep
+// resolving. A copied wardrobe or custom fighter is not a family persona.
+export const familyFighterRoles={
+ 'element:water':'Sister',
+ 'element:air':'Sister',
+ 'element:summoner':'Sister',
+ 'element:fire':'Brother',
+} as const;
+export function familyFighterRole(id:string):'Sister'|'Brother'|undefined{
+ return Object.hasOwn(familyFighterRoles,id)?familyFighterRoles[id as keyof typeof familyFighterRoles]:undefined;
+}
 const KEY='rb-samurai-pixel-roster-v1',MAX=96;
 export function safeFighter(value:unknown):FighterProfile|null{
  if(!value||typeof value!=='object')return null;

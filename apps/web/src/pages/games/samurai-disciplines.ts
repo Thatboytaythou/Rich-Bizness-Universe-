@@ -97,7 +97,7 @@ export function skillForecast(key:Discipline,s:Affinity,index:number){
  metric('Aura refunded on dodge',before.dodgeAura,after.dodgeAura);
  return {learned,missing,stats};
 }
-export type DisciplineFx={kind:Discipline;x:number;y:number;at:number;face:number;impact:boolean;ultimate?:boolean};
+export type DisciplineFx={kind:Discipline;x:number;y:number;at:number;face:number;impact:boolean;ultimate?:boolean;art?:import("./samurai-attack-fx").ArtVisual|undefined};
 // Directional silhouette for every ultimate, with bounded layers and no
 // per-frame particle allocation. Reduced motion keeps a steady translucent mark.
 function paintUltimate(c:CanvasRenderingContext2D,fx:DisciplineFx,p:number,reduced:boolean){

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {starter,challenger,stylePresets,elementalPresets} from '../apps/web/src/pages/games/samurai-pixel-roster.ts';
+import {starter,challenger,stylePresets,elementalPresets,familyFighterRole,styles} from '../apps/web/src/pages/games/samurai-pixel-roster.ts';
+import {forgeWireId,forgeWireProfile} from '../apps/web/src/pages/games/samurai-forge-wire.ts';
 export async function testSamuraiCharacterArt(ctx,origin){
  const p=await ctx.newPage();
  try{
@@ -7,11 +8,24 @@ export async function testSamuraiCharacterArt(ctx,origin){
   await p.clock.install();await p.clock.pauseAt(await p.evaluate(()=>Date.now()+1500));await p.evaluate(()=>{Math.random=()=>.5});
   const step=p.clock.runFor.bind(p.clock),click=id=>p.locator(id).evaluate(el=>el.click()),png=id=>p.locator(id).evaluate(el=>el.toDataURL());
   const profiles=[starter,challenger,...stylePresets,...elementalPresets],portraits=new Map(),battle=new Set();
-  await click('#havocLoadout');
+  const family={
+   'element:water':['Jadah','Sister','balanced','ice','aura edge'],
+   'element:air':['Avia','Sister','comet','mint','pulse gloves'],
+   'element:summoner':['Reagan','Sister','comet','rose','orbit staff'],
+   'element:fire':['Ashton','Brother','flash','ember','aura edge']
+  };
+  for(const [id,[name,role,style,palette,form]] of Object.entries(family)){
+   const f=profiles.find(p=>p.id===id);assert.ok(f);
+   assert.deepEqual([f.name,familyFighterRole(f.id),f.style,f.palette,f.form],[name,role,style,palette,form]);
+   const wire=forgeWireProfile(forgeWireId(f));
+   assert.deepEqual([wire.appearance,wire.style,wire.palette,wire.form],[id,style,palette,form],'Existing wire recipe stays stable');
+  }
+  await click('#havocLoadout');await p.locator('#havocTrial').evaluate(e=>{if(!e.checked)e.click()});
   for(const profile of profiles){
    await p.locator('#fighterA').selectOption(profile.id);assert.equal(await p.locator('#fighterPortraitNameA').textContent(),profile.name);
    portraits.set(profile.id,await png('#fighterPortraitA'));await click('#quickHavoc');await step(48);
    assert.equal(await p.locator('#fightCanvas').getAttribute('data-p1-fighter'),profile.id);
+   assert.equal(await p.locator('#playerName').textContent(),profile.name,'Named fighter appears in the arena HUD');
    battle.add(await png('#fightCanvas'));await click('#havocPause');await click('#havocExit');await step(16);
   }
   assert.equal(new Set(portraits.values()).size,13,'Every actual portrait has distinct pixels');assert.equal(battle.size,13,'Every fighter has distinct actual battle rendering');
@@ -22,7 +36,7 @@ export async function testSamuraiCharacterArt(ctx,origin){
   await p.locator('#saveFighter').tap();const id=await p.locator('#fighterA').inputValue();assert.ok(id&&id!=='original');assert.equal(await png('#fighterPortraitA'),after,'Saved live fighter uses the same preview');
   await p.reload();await p.locator('#fighterA').selectOption(id);assert.equal(await png('#fighterPortraitA'),after,'Custom appearance persists after reload');
   await click('#quickPrivate');
-  for(const profile of profiles){await p.locator('#pixelFighter').selectOption(profile.id);assert.equal(await png('#pixelPortrait'),portraits.get(profile.id),'Private roster uses the same rig: '+profile.name);}
+  for(const profile of profiles){await p.locator('#pixelFighter').selectOption(profile.id);assert.equal(await png('#pixelPortrait'),portraits.get(profile.id),'Private roster uses the same rig: '+profile.name);if(family[profile.id]){assert.equal(await p.locator('#pixelFighter option:checked').textContent(),profile.name+' · '+styles[profile.style].label);assert.ok((await p.locator('#pixelPortraitDetail').textContent()).startsWith(family[profile.id][1]+' · '));}}
   console.log('SAMURAI_CHARACTER_BROWSER_PASS 13 real battle silhouettes, 13 consistent private portraits, custom wardrobe and skin preview/persistence');
  }finally{await p.close();}
 }

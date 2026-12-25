@@ -1,6 +1,12 @@
+import {paintCachedGlow} from './samurai-fx-cache.ts';
 import type {DirectionalImpact} from './samurai-directional-arts';
 export type ImpactKind='strike'|'heavy'|'guard'|'perfect'|'counter'|'aura'|'wave';
-export type StageImpact={x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number;art?:DirectionalImpact};
+export type PhysicalHit='high-hand'|'low-hand'|'high-kick'|'low-kick';
+// Compact, validated, host-authored contact. Integer arena coordinates represent
+// the contact BEFORE knockback, not the post-hit character location.
+export type PhysicalContact=[x:number,y:number,face:1|-1,shape:PhysicalHit];
+export const physicalHit=(height:string,kick:boolean):PhysicalHit=>height==='low'?(kick?'low-kick':'low-hand'):(kick?'high-kick':'high-hand');
+export type StageImpact={x:number;y:number;start:number;power:number;kind:ImpactKind;face?:number;art?:DirectionalImpact;physical?:PhysicalHit};
 const bounded=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const output:Record<ImpactKind,{ink:string;core:string;life:number;rays:number;kick:number}>={
  strike:{ink:'#f5a655',core:'#ffe8b9',life:235,rays:6,kick:0},
@@ -27,11 +33,15 @@ export function impactCamera(effects:readonly StageImpact[],now:number,reduced:b
  }
  return [0,0];
 }
-export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:number,reduced:boolean){
+export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:number,reduced:boolean,compact=false){
  const look=output[fx.kind],age=t-fx.start;
  if(age<0||age>=look.life)return;
  const p=age/look.life,face=fx.face??1,fade=1-p;
  const scale=(reduced?10:7+Math.sqrt(p)*29)*fx.power;
+ if(fx.physical&&fx.kind!=='guard'&&fx.kind!=='perfect'&&!reduced){
+  paintPhysicalImpact(c,fx,fx.physical,p,face,compact);
+  return;
+ }
  const shield=fx.kind==='guard'||fx.kind==='perfect',big=fx.kind==='heavy'||fx.kind==='counter'||fx.kind==='aura'||fx.kind==='wave';
  c.save();c.translate(Math.round(fx.x),Math.round(fx.y));
  c.globalAlpha=fade*(reduced?.53:.82);
@@ -44,7 +54,7 @@ export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:num
    c.beginPath();c.ellipse(0,0,scale*(shield?.6:.98),scale*(shield?1.04:.34),shield?-.12*face:0,0,Math.PI*2);c.stroke();
   }
   // Use stable ray angles instead of allocating particles or randomizing per frame.
-  for(let i=0;i<look.rays;i++){
+  for(let i=0;i<look.rays;i+=compact?2:1){
    const a=(i+.35*(i%2))*Math.PI*2/look.rays,dx=Math.cos(a),dy=Math.sin(a);
    const end=scale*(.64+(i%4)*.20),beg=end*(.46+p*.28);
    c.globalAlpha=fade*(i%2?.68:.90);c.strokeStyle=i%3?look.ink:look.core;c.lineWidth=i%3?1:2;
@@ -66,6 +76,57 @@ export function paintStageImpact(c:CanvasRenderingContext2D,fx:StageImpact,t:num
    c.globalAlpha=(1-p/.37)*.66;c.strokeStyle=look.core;c.lineWidth=big?2:1;
    c.beginPath();c.moveTo(-scale*.77*face,scale*.48);c.quadraticCurveTo(scale*.64*face,scale*.16,scale*.84*face,-scale*.61);c.stroke();
   }
+ }
+ c.restore();
+}
+
+// A fast, directional contact flash followed by a distinct silhouette and
+// slower debris. The art is bounded, deterministic and anchored to the real hit.
+function paintPhysicalImpact(c:CanvasRenderingContext2D,fx:StageImpact,shape:PhysicalHit,p:number,face:number,compact:boolean){
+ const kick=shape.endsWith('kick'),low=shape.startsWith('low'),fade=1-p;
+ const power=Math.max(.65,Math.min(1.65,fx.power)),r=(11+Math.sqrt(p)*28)*power*(kick?1.15:.88);
+ const core=low?'#efffff':'#fffdf0',ink=low?(kick?'#53d3ff':'#8fffdf'):(kick?'#ffad47':'#fff2a2'),edge=low?'#2878e0':'#ee4d22';
+ c.save();c.translate(Math.round(fx.x),Math.round(fx.y));c.scale(face,1);c.lineCap='round';c.lineJoin='round';
+ // Forward silhouettes: chest burst / compact body thrust / high heel
+ // crescent / long low sweeping fan. Never paint the same circle four times.
+ function path(){
+  c.beginPath();
+  if(fx.art==='uppercut'){c.moveTo(-r*.58,r*.7);c.quadraticCurveTo(r*.67,r*.03,r*.35,-r*1.4);c.quadraticCurveTo(r*.06,-r*.03,-r*.58,r*.7);c.closePath();}
+  else if(fx.art==='fade'){c.moveTo(-r*.92,-r*.22);c.lineTo(r*.05,-r*.38);c.lineTo(r*1.12,0);c.lineTo(r*.05,r*.33);c.closePath();}
+  else if(shape==='high-hand'){c.moveTo(-r*.47,0);c.lineTo(r*.68,-r*.55);c.lineTo(r*.4,-r*.12);c.lineTo(r*1.12,-r*.02);c.lineTo(r*.4,r*.18);c.lineTo(r*.66,r*.5);c.closePath();}
+  else if(shape==='low-hand'){c.moveTo(-r*.64,-r*.18);c.quadraticCurveTo(r*.12,-r*.43,r*1.12,-r*.09);c.quadraticCurveTo(r*.46,r*.34,-r*.64,r*.14);c.closePath();}
+  else if(shape==='high-kick'){c.moveTo(-r*.78,r*.69);c.quadraticCurveTo(r*.97,r*.14,r*.61,-r*1.0);c.quadraticCurveTo(r*.25,-r*.04,-r*.78,r*.69);c.closePath();}
+  else{c.moveTo(-r*.91,r*.21);c.quadraticCurveTo(r*.5,-r*.62,r*1.15,r*.12);c.quadraticCurveTo(r*.18,-r*.18,-r*.91,r*.21);c.closePath();}
+ }
+ // One cached bloom at the real contact. Keep the readable core and exact
+ // attack-specific outline at every quality; no full-screen white flashes.
+ c.globalAlpha=fade*.72;
+ paintCachedGlow(c,r*.12,0,r*1.40,core+'b0',edge+'62',edge+'00',.32);
+ path();
+ c.globalAlpha=fade*.52;c.fillStyle=edge;c.fill();
+ c.globalAlpha=fade*.34;c.strokeStyle=edge;c.lineWidth=kick?6:4;c.stroke();
+ c.globalAlpha=fade*.88;c.strokeStyle=ink;c.lineWidth=kick?3:2;c.stroke();
+ c.globalAlpha=fade*.95;c.strokeStyle=core;c.lineWidth=1;c.stroke();
+ // Flash is brief, not an extra hit. All rays point from the impact.
+ if(p<.30){
+  const q=1-p/.30;c.globalAlpha=q*.93;c.fillStyle=core;
+  c.beginPath();c.moveTo(-r*.32,0);c.lineTo(0,-r*(low?.20:.42));c.lineTo(r*.46,0);c.lineTo(0,r*(low?.20:.42));c.closePath();c.fill();
+ }
+ // Extended pressure streak follows the real hit orientation. Heavy kicks
+ // create a broad crescent wake; compact punches emit a narrow thrust.
+ if(p<.65){
+  c.globalAlpha=fade*.68;c.strokeStyle=ink;c.lineWidth=kick?1.8:1.3;c.beginPath();
+  c.moveTo(-r*.7,low?r*.4:r*.25);
+  if(kick)c.quadraticCurveTo(r*.25,low?-r*.25:-r*.72,r*1.46,low?r*.13:-r*.30);
+  else c.lineTo(r*1.40,low?r*.02:-r*.12);
+  c.stroke();
+ }
+ const count=kick?12:8;
+ for(let i=0;i<count;i+=compact?2:1){
+  const u=(i/(count-1)-.5),len=r*(.45+(i%4)*.17),dx=r*(.20+p*.66)+len,dy=u*r*(low?.63:1.45)+(shape==='high-kick'?-p*r*.30:0);
+  c.globalAlpha=fade*(i%2?.81:.52);c.strokeStyle=i%3===0?core:ink;c.lineWidth=i%4===0?1.7:.8;
+  c.beginPath();c.moveTo(dx*.44,dy*.54);c.lineTo(dx,dy);c.stroke();
+  if(kick&&i%2===0){c.fillStyle=edge;c.fillRect(dx+2,dy,1.8,1.8);}
  }
  c.restore();
 }

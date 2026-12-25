@@ -499,3 +499,60 @@ body:has(#app[data-havoc-screen]){overflow:hidden;overscroll-behavior:none}
 #soloLoadoutSave .rs-btn,#savePrivateLoadout{min-height:44px;width:100%;margin-top:5px}
 /* Only a clean, affordable, currently confirmed move gets this distinct state. */
 [data-havoc-screen] [data-power-link]{outline:2px solid #eaba61;outline-offset:-2px;box-shadow:inset 0 0 10px #dca75155,0 0 8px #f5d48c66}
+
+/* Havoc health reserves are actual combat durability, never extra menu cards. */
+.rs-life-reserve{display:block;font:700 .55rem/1.1 system-ui;color:#ffe4ab;letter-spacing:.025em;padding:2px 0}
+.rs-life-reserve[hidden]{display:none!important}
+.rs-life-reserve[data-stocks="0"]{color:#eea39c}
+.rs-hud>div:last-child .rs-life-reserve{text-align:right}
+.rs-run #quickHavoc{background:linear-gradient(130deg,#254f45,#483056);border:2px solid #d5fae1}
+.rs-run #quickHavoc strong{font-size:1.12rem;color:#f9ffe9}
+
+/* Career is part of the actual portrait arena: the tree lives inside the
+   arsenal, and the header + health meters occupy their existing HUD rows. */
+.rs-career-trial{display:flex;align-items:center;gap:8px;color:#a4d3ca;font-size:.7rem;padding:6px 3px}
+.rs-career-trial input{width:20px;height:20px;accent-color:#d1ad67}
+.rs-career-progress{padding:8px 10px;border:1px solid #578c7d;border-radius:9px;background:linear-gradient(120deg,#142d34,#233c34);color:#f6ddb0;font:700 .75rem/1.35 system-ui}
+.rs-career-tree{color:#e5f3ef;--rune:#66dfbc}
+.rs-career-tree[hidden],.rs-career-trial[hidden],.rs-career-progress[hidden]{display:none!important}
+.rs-fusion-switch:has(#skillDeckTree:not([hidden])){grid-template-columns:1fr 1fr 1fr}
+.rs-career-schools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 0}
+.rs-career-schools span{border:1px solid #517568;border-radius:999px;text-align:center;padding:4px;font:700 .62rem system-ui;color:#b3cabe}
+.rs-career-schools [data-current]{background:#294d45;box-shadow:inset 0 0 0 1px #e8c47c;color:#ffe4a2}
+#careerTreeStatus{font:700 .72rem/1.35 system-ui;margin:5px 0 9px;color:#ffe3a0}
+.rs-career-nodes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;position:relative;padding:0 2px 8px}
+.rs-career-nodes:before{content:"";position:absolute;left:50%;top:3px;bottom:15px;width:2px;background:linear-gradient(#c9b279,#3a8a83,transparent)}
+.rs-career-nodes .rs-btn{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:4px 5px;text-align:left;min-height:56px;padding:6px 7px;background:linear-gradient(145deg,#103035,#172936);border:1px solid #54736b;border-radius:14px;position:relative}
+.rs-career-nodes [data-career-node="0"]{grid-column:1/-1;justify-self:center;width:70%}
+.rs-career-nodes b{grid-row:1/3;display:grid;place-items:center;aspect-ratio:1;background:radial-gradient(circle,#39655a,#172e37 70%);color:#d9e6ba;border:1px solid #679181;border-radius:50%;font-size:.65rem}
+.rs-career-nodes strong{font:800 .75rem system-ui;color:#f3dcaa;overflow-wrap:anywhere}
+.rs-career-nodes small{font-size:.62rem;line-height:1.2;color:#b8d1c7;overflow-wrap:anywhere}
+.rs-career-nodes [data-state=learned]{border-color:#75d6ae;background:linear-gradient(145deg,#215c4a,#122c37)}
+.rs-career-nodes [data-state=available]{border-color:#ffe18c;box-shadow:0 0 10px #ffd0824c}
+.rs-career-nodes [data-state=locked]{opacity:.62;border-style:dashed}
+[data-havoc-screen] .rs-life-reserve{position:relative;padding:3px 2px 5px;font-size:.53rem;white-space:nowrap;overflow:hidden;isolation:isolate}
+[data-havoc-screen] .rs-life-reserve:after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#edc779 var(--total-life,100%),#344149 var(--total-life,100%));border-radius:2px}
+[data-havoc-screen] .rs-life-reserve:before{content:"";position:absolute;z-index:1;bottom:0;height:3px;left:33.33%;width:1px;background:#18212a;box-shadow:calc(32vw / 3) 0 #18212a}
+[data-havoc-screen] .rs-hud>div:last-child .rs-life-reserve:after{background:linear-gradient(90deg,#f4a48b var(--total-life,100%),#344149 var(--total-life,100%))}
+@media(max-width:360px){[data-havoc-screen] .rs-life-reserve{font-size:.48rem;letter-spacing:0}.rs-career-nodes .rs-btn{padding:4px;min-height:52px}.rs-career-nodes strong{font-size:.68rem}}
+[data-havoc-screen] .rs-life-reserve:before{left:0;width:100%;box-shadow:none;background:linear-gradient(90deg,transparent 33%,#18212a 33%,#18212a 34%,transparent 34%,transparent 66%,#18212a 66%,#18212a 67%,transparent 67%)}
+.rs-career-trial,.rs-career-progress{grid-column:1/-1}
+.rs-career-schools span{font-size:.55rem;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+.rs-career-cloud{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:space-between;background:#102b32;border:1px solid #567766;border-radius:8px;padding:6px 8px}
+.rs-career-cloud[hidden]{display:none!important}.rs-career-cloud p{margin:0;font:700 .7rem/1.25 system-ui;color:#b9e6d7}.rs-career-cloud button{min-height:44px;font-size:.68rem;flex:none}
+
+.rs-replay-dialog canvas{display:block;width:100%;height:auto;max-height:44vh;object-fit:contain;background:#081321;border:1px solid #b9944b;border-radius:12px;image-rendering:pixelated}
+.rs-replay-dialog [data-replay-list]{display:grid;gap:.4rem;margin:1rem 0}
+.rs-replay-dialog [data-replay-seek]{width:100%;accent-color:#d7b75f}
+.rs-replay-hud{display:flex;justify-content:space-between;align-items:center;gap:.4rem;font-size:.75rem;color:#e8d6a5;flex-wrap:wrap;margin:.5rem 0}
+.rs-replay-dialog [data-replay-view][hidden]{display:none}
+/* Game sharing remains outside the live combat cockpit. */
+#samuraiShareStatus:empty{display:none}
+#samuraiShareManual:not([hidden]),#pixelShareManual:not([hidden]){display:block;width:100%;min-width:0;min-height:44px;margin:3px 0 7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#142a30;color:var(--ink);font-size:16px;box-sizing:border-box}
+[data-havoc-screen] #samuraiShareStatus,[data-havoc-screen] #samuraiShareManual,[data-havoc-screen] #pixelShareManual{display:none!important}
+@media(max-width:600px){
+ .rs-top{grid-template-columns:44px minmax(0,1fr)}
+ .rs-head-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px}
+ .rs-head-tools .rs-btn{min-width:0;min-height:44px;flex:1 1 76px}
+ .rs-head-tools .rs-status{display:none}
+}

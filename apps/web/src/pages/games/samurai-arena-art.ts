@@ -1,3 +1,4 @@
+import {carveSky,citadel} from './samurai-rift-light';
 // Original pixel scenery rendered once per arena palette, not once per frame.
 export const SCENE_PAD=4;
 const art=[
@@ -5,10 +6,10 @@ const art=[
  {sky:'#111933',horizon:'#355983',halo:'#6e9de3',moon:'#c7edff',far:'#314974',mid:'#233859',near:'#142641',stone:'#233449',edge:'#8adced',accent:'#5d93c8',shade:'#111d31',lamp:'#aafeed'},
  {sky:'#160f25',horizon:'#673453',halo:'#c66297',moon:'#e5a5d5',far:'#563658',mid:'#352c48',near:'#221e36',stone:'#33283a',edge:'#dca0d4',accent:'#bc6689',shade:'#1b1327',lamp:'#ffc198'}
 ] as const;
-export function paintArenaBackdrop(canvas:HTMLCanvasElement,palette:number,w:number,h:number,floor:number){
+export function paintArenaBackdrop(canvas:HTMLCanvasElement,palette:number,w:number,h:number,floor:number,raster=1){
  const p=art[palette]??art[0],c=canvas.getContext('2d',{alpha:false})!;
  const pad=SCENE_PAD;
- c.translate(pad,pad);
+ c.scale(raster,raster);c.translate(pad,pad);
  const rect=(x:number,y:number,width:number,height:number,color:string)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),width,height);};
  const path=(points:readonly number[],color:string)=>{
   c.fillStyle=color;c.beginPath();c.moveTo(points[0]!,points[1]!);
@@ -17,15 +18,8 @@ export function paintArenaBackdrop(canvas:HTMLCanvasElement,palette:number,w:num
  };
  const sky=c.createLinearGradient(0,0,0,floor);sky.addColorStop(0,p.sky);sky.addColorStop(1,p.horizon);
  c.fillStyle=sky;c.fillRect(-pad,-pad,w+2*pad,h+2*pad);
- const glow=c.createRadialGradient(291,49,8,291,49,69);glow.addColorStop(0,p.halo+'af');glow.addColorStop(1,p.halo+'00');
- c.fillStyle=glow;c.fillRect(216,0,150,121);
- for(let i=0;i<34;i++)rect((i*67+13)%w,(i*29+7)%74,1+i%13%2,1,i%5?p.halo+'7c':p.moon+'d1');
- // Stepped moon scanlines and cloud cuts preserve the pixel silhouette.
- for(let dy=-25;dy<=25;dy++){
-  const half=Math.floor(Math.sqrt(625-dy*dy));
-  if(half>0)rect(291-half,49+dy,half*2,1,dy>7?p.halo:p.moon);
- }
- for(const [x,y,width] of [[248,58,58],[265,65,76],[283,71,46]])rect(x!,y!,width!,2,p.horizon+'8e');
+ // Astra's detailed, stage-specific eclipse and stars, rendered once.
+ carveSky(c,palette);
  path([-8,102,30,60,46,67,72,43,91,57,121,101,144,83,187,119,231,100,253,72,280,92,305,81,349,102,379,67,394,85,394,140,-8,140],p.far);
  path([-8,111,38,94,70,101,106,76,124,89,145,113,174,97,205,106,235,93,281,112,317,92,351,105,395,91,395,145,-8,145],p.mid);
  path([40,91,72,43,91,57,103,78,82,65,67,69],p.halo+'56');
@@ -38,6 +32,8 @@ export function paintArenaBackdrop(canvas:HTMLCanvasElement,palette:number,w:num
   path([x-4,y-3,x+1,y-tall-5,x+6,y-3],p.near+'cc');
   if(i%4===0){rect(x+2,y-5,1,3,p.lamp+'88');}
  }
+ // Astra's backlit citadels sit behind the existing foreground buildings.
+ citadel(c,palette);
  // Tile roofs stacked in depth; screens on the closest hall and lamps on distant streets.
  function roof(x:number,y:number,half:number){
   path([x-half-7,y+8,x-half+9,y+6,x-8,y-2,x,y-5,x+8,y-2,x+half-9,y+6,x+half+7,y+8,x+half+3,y+11,x-half-3,y+11],p.shade);
