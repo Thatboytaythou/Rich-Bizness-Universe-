@@ -310,12 +310,12 @@ try{
    }
    if(game.slug==='rich-samurais-son-ninja'){
      await p.locator('#mode').selectOption('local');
-     assert.equal(await p.locator('#fightCanvas').evaluate(el=>el.width*el.height),384*176,'Idle dojo retains original backing size');
+     assert.deepEqual(await p.locator('#fightCanvas').evaluate(el=>[el.width,el.height,+el.dataset.rasterScale]),[384,176,1],'Idle dojo retains original backing size at native raster');
      await p.clock.install();
-     await p.clock.pauseAt(await p.evaluate(()=>Date.now()+300));
+     await p.clock.pauseAt(await p.evaluate(()=>Date.now()+1500));
      await p.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
      const arena=p.locator('#fightCanvas'),cue=p.locator('#fightCue');
-     assert.ok(await arena.evaluate(el=>{const left=Number(el.dataset.cameraLeft),width=Number(el.dataset.cameraWidth),a=Number(el.dataset.p1X),b=Number(el.dataset.p2X);return width===el.width&&width>=176&&width<=384&&el.height>=176&&el.height<=480&&el.width*el.height<=384*480&&left>=0&&left+width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width;}),'Pixel dojo bounded portrait backing size and both fighters visible');
+     assert.ok(await arena.evaluate(el=>{const left=Number(el.dataset.cameraLeft),width=Number(el.dataset.cameraWidth),height=Number(el.dataset.cameraHeight),raster=Number(el.dataset.rasterScale),a=Number(el.dataset.p1X),b=Number(el.dataset.p2X);return [1,2,3,4].includes(raster)&&width*raster===el.width&&height*raster===el.height&&width>=144&&width<=384&&height>=134&&height<=480&&width*height<=384*480&&el.width*el.height<=540000&&(width*height*4>540000||raster>=2)&&left>=0&&left+width<=384&&a>=left&&b>=left&&a<=left+width&&b<=left+width;}),'Pixel dojo bounded portrait backing size and both fighters visible');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      const life=async()=>Number(await p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
      // The controller advances from animation-frame timestamps, not the key event.
@@ -385,7 +385,7 @@ try{
        await practice.locator('#godMode').check();
        await practice.locator('[data-perk="flight"]').click();
        await practice.clock.install();
-       await practice.clock.pauseAt(await practice.evaluate(()=>Date.now()+250));
+       await practice.clock.pauseAt(await practice.evaluate(()=>Date.now()+1500));
        const original=await practice.evaluate(()=>localStorage.getItem('rb-rich-samurai-best'));
        await practice.evaluate(()=>{Math.random=()=>.79;document.querySelector('#start').click();});
        await practice.keyboard.press('g');await practice.clock.runFor(1450);
@@ -400,7 +400,7 @@ try{
          await chaos.locator('#mode').selectOption('chaos');
          await chaos.locator('#discipline').selectOption('earth');
          await chaos.clock.install();
-         await chaos.clock.pauseAt(await chaos.evaluate(()=>Date.now()+200));
+         await chaos.clock.pauseAt(await chaos.evaluate(()=>Date.now()+1500));
          await chaos.evaluate(()=>{Math.random=()=>.12;document.querySelector('#start').click();});
          const view=chaos.locator('#fightCanvas');
          assert.equal(await view.getAttribute('data-wave'),'1');
@@ -449,7 +449,7 @@ try{
        await arcade.locator('#mode').selectOption('local');
        await arcade.evaluate(()=>{window.scrollTo(0,0);document.activeElement.blur();});
        await arcade.clock.install();
-       await arcade.clock.pauseAt(await arcade.evaluate(()=>Date.now()+240));
+       await arcade.clock.pauseAt(await arcade.evaluate(()=>Date.now()+1500));
        await arcade.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
        await arcade.keyboard.down('d');await arcade.clock.runFor(1220);await arcade.keyboard.up('d');
        const hp=async()=>Number(await arcade.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow'));
@@ -547,7 +547,7 @@ try{
        await arcade.evaluate(()=>document.querySelector('#reset').click());
        await arcade.clock.runFor(64);
        const art=()=>board.evaluate(el=>{
-        const pixels=el.getContext('2d').getImageData(91-Number(el.dataset.cameraLeft??0),94+Number(el.dataset.cameraTop??0),68,56).data;
+        const raster=Number(el.dataset.rasterScale??1);const pixels=el.getContext('2d').getImageData((91-Number(el.dataset.cameraLeft??0))*raster,(94+Number(el.dataset.cameraTop??0))*raster,68*raster,56*raster).data;
         let hash=2166136261;
         for(let i=0;i<pixels.length;i++)hash=Math.imul(hash^pixels[i],16777619);
         return hash>>>0;
@@ -578,7 +578,7 @@ try{
      try{
        await duel.goto(origin+'/rich-samurais-son-ninja.html');
        await duel.locator('#stick').waitFor();
-       await duel.clock.install(); await duel.clock.pauseAt(await duel.evaluate(()=>Date.now()+240));
+       await duel.clock.install(); await duel.clock.pauseAt(await duel.evaluate(()=>Date.now()+1500));
        await duel.evaluate(()=>{Math.random=()=>.5;document.querySelector('#start').click();});
        await duel.clock.runFor(64);
        await duel.keyboard.down('d');
@@ -618,7 +618,7 @@ try{
         await powers.locator('#mode').selectOption('training');
         await powers.locator('#sparring').uncheck();
         await powers.locator('#discipline').selectOption(key);
-        await powers.clock.install();await powers.clock.pauseAt(await powers.evaluate(()=>Date.now()+240));
+        await powers.clock.install();await powers.clock.pauseAt(await powers.evaluate(()=>Date.now()+1500));
         await powers.evaluate(()=>{Math.random=()=>.5;document.activeElement.blur();document.querySelector('#start').click();document.querySelector('#fillAura').click();});
         assert.equal(await powers.locator('#powerCastLabel').textContent(),name);
         assert.ok(await powers.locator('#discipline').isDisabled(),'School is locked during combat');

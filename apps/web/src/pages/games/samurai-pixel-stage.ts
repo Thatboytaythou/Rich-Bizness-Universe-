@@ -153,7 +153,7 @@ export function pixelStage(canvas:HTMLCanvasElement){
   const setData=(key:string,value:string)=>{if(canvas.dataset[key]!==value)canvas.dataset[key]=value;};
   setData('rasterScale',String(raster));setData('arenaRaster',String(SCENE_RASTER));setData('renderQuality',String(quality));setData('fighterDetail',articulated?'faceted-rig':'classic');
   c.imageSmoothingEnabled=false;
-  if(battleAspect){setData('cameraLeft',String(camera.left));setData('cameraWidth',String(camera.w));setData('cameraTop',String(camera.top));}else{delete canvas.dataset.cameraLeft;delete canvas.dataset.cameraWidth;delete canvas.dataset.cameraTop;}
+  if(battleAspect){setData('cameraLeft',String(camera.left));setData('cameraWidth',String(camera.w));setData('cameraHeight',String(camera.h));setData('cameraTop',String(camera.top));}else{delete canvas.dataset.cameraLeft;delete canvas.dataset.cameraWidth;delete canvas.dataset.cameraHeight;delete canvas.dataset.cameraTop;}
   const motion=cinematic&&!reduced;
   if(!motion||lastEpoch!==epoch||t<last){resetTail(0);resetTail(1);}
   lastEpoch=epoch;last=t;

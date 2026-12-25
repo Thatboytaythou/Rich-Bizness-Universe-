@@ -2621,7 +2621,7 @@ function frameDraw(){
  const tideGuest=mode==='match'&&pixel?.seat==='guest',tideElapsed=tideGuest?Math.max(0,performance.now()-remoteAt):0,tideView=tideGuest?(tideElapsed<700?remoteTides:[]):tideWire(tides,tick);
  const finishView=tideGuest?(tideElapsed<1100?remoteFinishers:[]):finisherWire(cinematicFinishers,tick);
  const terrainView=reactiveTerrain()?(tideGuest&&remoteTerrain?terrainFromWire(remoteTerrain,tick-tideElapsed):havocGates):null;
- const renderArgs:ReplayArgs=[renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade,matchEpoch,terrainView,awakening,root.hasAttribute('data-havoc-screen')?battleAspect:0,havocSolo()?combatContacts:[],renderBudget.tier,puppetViews(mode==='match'&&pixel?.seat==='guest'?(performance.now()-remoteAt<700?remotePuppets:[]):puppetWire(puppetSquads,tick)),tideView,tideElapsed,finishView,!havocSolo(),renderBudget.rasterLimit];
+ const renderArgs:ReplayArgs=[renderViews,tick,still,effects,ascendantPhase?2:waveMode()?waveStats.stageIndex:havocSolo()?1:0,disciplineFx,arcade,matchEpoch,terrainView,awakening,root.hasAttribute('data-havoc-screen')&&(active||replayForce)?battleAspect:0,havocSolo()?combatContacts:[],renderBudget.tier,puppetViews(mode==='match'&&pixel?.seat==='guest'?(performance.now()-remoteAt<700?remotePuppets:[]):puppetWire(puppetSquads,tick)),tideView,tideElapsed,finishView,!havocSolo(),active||replayForce?renderBudget.rasterLimit:1];
  draw(...renderArgs);
  if((active&&!roundBreak||replayForce)&&(mode==='match'||havocSolo())){
   const scope=careerOwner(),key=mode==='match'?pixel?.id+':'+matchEpoch:String(matchEpoch)+':'+duelSeries.round;

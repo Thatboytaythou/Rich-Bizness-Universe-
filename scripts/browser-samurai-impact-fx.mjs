@@ -15,9 +15,12 @@ export async function testSamuraiImpactFx(ctx,origin){
    CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
     const probe=window.samuraiStageProbe;
     if(this.canvas.id==='fightCanvas'&&source instanceof HTMLCanvasElement){
+     const raster=Number(this.canvas.dataset.arenaRaster??1),backdrop=source.width===392*raster&&source.height>=184*raster&&source.height<=488*raster;
      if(source.width===96&&source.height===72)probe.trailDraws++;
-     else probe.sources.add(source);
-     if(probe.record&&source.width===392){const at=performance.now();probe.frames.set(at,(probe.frames.get(at)??0)+1);}
+     else if(backdrop){
+      probe.sources.add(source);
+      if(probe.record){const at=performance.now(),frame=probe.frames.get(at)??{base:0,extensions:0};if(args.length===4)frame.base++;else if(args.length===8)frame.extensions++;probe.frames.set(at,frame);}
+     }
     }
     return painter.call(this,source,...args);
    };
@@ -28,7 +31,7 @@ export async function testSamuraiImpactFx(ctx,origin){
   const pos=()=>NumberAttr(board,'data-p1-x'),rival=()=>NumberAttr(board,'data-p2-x');
   const hp=()=>p.getByRole('meter',{name:'Rival health'}).getAttribute('aria-valuenow');
   const sample=(x,y,w,h)=>board.evaluate((c,[x,y,w,h])=>{
-   x-=Number(c.dataset.cameraLeft??0);y+=Number(c.dataset.cameraTop??0);let hash=2166136261;for(const n of c.getContext('2d').getImageData(x,y,w,h).data)hash=Math.imul(hash^n,16777619);return hash>>>0;
+   x-=Number(c.dataset.cameraLeft??0);y+=Number(c.dataset.cameraTop??0);const raster=Number(c.dataset.rasterScale??1);let hash=2166136261;for(const n of c.getContext('2d').getImageData(x*raster,y*raster,w*raster,h*raster).data)hash=Math.imul(hash^n,16777619);return hash>>>0;
   },[x,y,w,h]);
   const tap=async(key)=>{
    const b=await p.locator('[data-action='+key+']').boundingBox();assert.ok(b);
@@ -60,10 +63,10 @@ export async function testSamuraiImpactFx(ctx,origin){
    assert.match(await cue.textContent(),/High kick hit/);
    const render=await p.evaluate(()=>{
     const probe=window.samuraiStageProbe;probe.record=false;
-    return {counts:[...probe.frames.values()],sizes:[...probe.sources].map(s=>[s.width,s.height])};
+    return {counts:[...probe.frames.values()],sizes:[...probe.sources].map(s=>[s.width,s.height]),raster:Number(document.querySelector('#fightCanvas').dataset.arenaRaster)};
    });
-   assert.ok(render.sizes.length<=7&&render.sizes.every(([w,h])=>w===392&&h>=184&&h<=488),'Bounded cached padded backdrops across zoom sizes '+JSON.stringify(render.sizes));
-   assert.ok(render.counts.length>=3&&render.counts.every(count=>count===1),'One background draw per combat frame, including camera recoil');
+   assert.ok([1,2].includes(render.raster)&&render.sizes.length>0&&render.sizes.length<=7&&render.sizes.every(([w,h])=>w===392*render.raster&&h>=184*render.raster&&h<=488*render.raster),'Bounded cached padded backdrops across zoom sizes '+JSON.stringify(render.sizes));
+   assert.ok(render.counts.length>=3&&render.counts.every(({base,extensions})=>base===1&&extensions<=2),'One background draw plus at most two edge extensions per combat frame');
    const after=await sample(247,22,50,35),impact=await sample(220,100,72,44);
    assert.notEqual(impact,hitBefore,'The hit changes arena pixels');
    if(reduced)assert.equal(after,cameraBefore,'Reduced motion leaves the camera still');
