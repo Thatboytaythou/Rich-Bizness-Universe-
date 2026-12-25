@@ -21,10 +21,11 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
    const info=document.createElement('p');info.textContent=message;
    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';retry.onclick=()=>location.reload();
    const access=document.createElement('a');
-   // Samurai invite fragments are private capability links: don't put them into
-   // Tap In's query string when auth recovery appears before the game mounts.
+   // Samurai invite and shared replay fragments are capability links; never put
+   // them into Tap In's query string when recovery appears before mounting.
    const samuraiInvite=slug==='rich-samurais-son-ninja'&&location.hash.startsWith('#invite=');
-   access.href='/tap-in.html?next='+encodeURIComponent(location.pathname+location.search+(samuraiInvite?'':location.hash));access.textContent='Return to Tap In';
+   const samuraiReplay=slug==='rich-samurais-son-ninja'&&location.hash.startsWith('#replay=');
+   access.href='/tap-in.html?next='+encodeURIComponent(location.pathname+location.search+(samuraiInvite||samuraiReplay?'':location.hash));access.textContent='Return to Tap In';
    if(samuraiInvite){
      const code=location.hash.slice('#invite='.length);
      if(/^[A-Fa-f0-9]{12}$/.test(code))access.onclick=async event=>{
@@ -35,6 +36,17 @@ export async function bootStandaloneGame(slug:string,load:()=>Promise<unknown>):
          if(rememberSamuraiInviteForSignIn(code)){location.assign(access.href);return;}
        }catch{/* Keep the original private fragment available for retry. */}
        if(!closed&&!leaving)info.textContent='This browser could not preserve the private invite. Keep the original link and retry.';
+     };
+   }
+   if(samuraiReplay){
+     const token=location.hash.slice('#replay='.length);
+     if(/^[a-f0-9]{64}$/.test(token))access.onclick=event=>{
+       event.preventDefault();
+       try{
+         sessionStorage.setItem('rb-samurai-replay-sign-in-v1',JSON.stringify({token,expires:Date.now()+15*60_000}));
+         if(!closed&&!leaving){location.assign(access.href);return;}
+       }catch{/* Preserve the original link rather than putting it in a query. */}
+       if(!closed&&!leaving)info.textContent='This browser could not preserve the replay link. Keep the original link and retry.';
      };
    }
    const gaming=document.createElement('a');gaming.href='/gaming.html';gaming.textContent='Back to Gaming';

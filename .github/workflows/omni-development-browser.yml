@@ -129,11 +129,14 @@ jobs:
           RB_BROWSER_PREFIX: ${{ runner.temp }}/rb-browser
         run: node scripts/browser-live-watch.mjs
 
-      - name: Verify isolated Havoc casual result consent, privacy and duplicate protection
+      - name: Verify isolated Havoc combat authority, consent and cloud replay security
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:
           RB_SQL_PREFIX: ${{ runner.temp }}/rb-browser
-        run: node scripts/test-samurai-pixel-results.mjs
+        run: |
+          node scripts/test-samurai-pixel-results.mjs
+          node scripts/test-samurai-competitive.mjs
+          node scripts/test-samurai-cloud-replays.mjs
       - name: Render all 28 actual compiled game entries in offline Chromium
         if: steps.compiled.outcome == 'success' && !cancelled()
         env:

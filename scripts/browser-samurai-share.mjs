@@ -90,3 +90,42 @@ export async function testSamuraiInviteAuthRecovery(browser,origin){
   console.log('SAMURAI_SHARE_AUTH_RECOVERY_PASS mismatched owner still blocks controller, code excluded from Tap In query, explicit sign-in return preserves invite');
  }finally{await ctx.close();}
 }
+
+// Like private invites, a shared replay capability must never be copied into
+// the Tap In next-query when the standalone auth guard needs recovery.
+export async function testSamuraiReplayAuthRecovery(browser,origin){
+ const ctx=await browser.newContext(),token='d'.repeat(64),path='/rich-samurais-son-ninja.html';let requests=0;
+ try{
+  const user={id:'98fa0222-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
+  const other={...user,id:'98fa0333-1111-4111-8111-111111111111'};
+  const exp=Math.floor(Date.now()/1000)+3600,encode=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+  const auth=[encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,role:'authenticated',exp}),Buffer.from('fixture').toString('base64url')].join('.');
+  await ctx.addInitScript(({user,auth,exp})=>{if(!sessionStorage.getItem('replay-recovery-fixture-seeded')){sessionStorage.setItem('replay-recovery-fixture-seeded','1');localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:auth,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600}));}},{user,auth,exp});
+  await ctx.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   assert.ok(!u.search.includes(token),'Capability must never become a query');
+   if(u.origin===origin){
+    if(u.pathname==='/tap-in.html')return route.fulfill({contentType:'text/html',body:'<h1>Fixture sign-in</h1>'});
+    if(u.pathname==='/api/games/samurai-cloud-replays'){
+     const body=route.request().postDataJSON();
+     if(body?.action==='shared'){requests++;assert.equal(body.token,token);assert.equal(route.request().headers().authorization,undefined);return route.fulfill({status:404,json:{ok:false,error:'replay_unavailable'}});}
+    }
+    return route.continue();
+   }
+   if(u.origin!=='https://rb-browser-fixture.invalid')return route.abort();
+   const reply=data=>route.fulfill({json:data,headers:{'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}});
+   return reply(route.request().method()==='OPTIONS'?{}:u.pathname==='/auth/v1/user'?other:[]);
+  });
+  const p=await ctx.newPage();await p.goto(origin+path+'#replay='+token);
+  await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='reconnect');
+  assert.equal(await p.locator('#havocReplay').count(),0);assert.equal(requests,0);
+  const access=p.getByRole('link',{name:'Return to Tap In'});assert.ok(!(await access.getAttribute('href')).includes(token));
+  await access.click();await p.waitForURL('**/tap-in.html?next=*');assert.ok(!p.url().includes(token));
+  await p.evaluate(()=>localStorage.removeItem('rich-bizness-auth'));
+  await p.goto(origin+path);await p.locator('#havocReplay[open]').waitFor();
+  await p.waitForFunction(()=>/unavailable|revoked/i.test(document.querySelector('[data-replay-shared-status]')?.textContent??''));
+  assert.equal(requests,1);assert.equal(await p.evaluate(()=>sessionStorage.getItem('rb-samurai-replay-sign-in-v1')),null);
+  await p.reload();await p.locator('#replayOpen').waitFor();assert.equal(await p.locator('#havocReplay[open]').count(),0);assert.equal(requests,1);
+  console.log('SAMURAI_REPLAY_AUTH_RECOVERY_PASS one-time capability recovery; no token in Tap In query, no account sent to shared viewer, no replay after reload');
+ }finally{await ctx.close();}
+}

@@ -1,4 +1,5 @@
 import {createRankingPanel} from './samurai-ranking-panel';
+import {mountCompetitive} from './samurai-competitive';
 import {shareSamurai,takeSamuraiInvite,showSamuraiShareResult,rememberSamuraiInviteForSignIn} from './samurai-share';
 import {MatchReplayCapture,saveReplay,type ReplayArgs} from './samurai-match-replay';
 import {createReplayPanel} from './samurai-replay-panel';
@@ -756,6 +757,7 @@ const HAVOC_SKILL_POINTS=10; // Free training only. Career starts with zero.
 const careerOwner=()=>getAuthSnapshot().user?.id??'guest';
 const replayPanel=createReplayPanel(root,careerOwner);
 const rankingPanel=createRankingPanel($('#pixelMatch'),careerOwner);
+const competitive=mountCompetitive(root,()=>mode==='match'&&pixel&&!active?{id:pixel.id,owner:pixel.ownerId,seat:pixel.seat,fighter:pixelProfile(pixelPick).appearance??pixelProfile(pixelPick).id,school:pixelBuild.school,source:matchSource}:null,careerOwner,()=>replayPanel.open(),showing=>{root.dataset.gameplayActive=String(active||showing);if(!showing)pixelControls();});
 let replayCapture:MatchReplayCapture|null=null,replayForce=false;
 function archiveFight(){
  const capture=replayCapture;replayCapture=null;
@@ -1963,7 +1965,7 @@ function matchActor(f:Body):NetFrame['actors'][number]{
 const fixedStep=1000/60;
 function pixelText(value:string){if($('#pixelStatus').textContent!==value)$('#pixelStatus').textContent=value;}
 function pixelControls(){
- if(mode!=='match')return;
+ competitive.update();if(mode!=='match')return;
  $('#pixelLobbyState').textContent=pixelBusy?'03 · Connecting…':incompatiblePeer?'03 · Game version mismatch':peerReady?'03 · Both players connected':pixel?'03 · Waiting for opponent':'01–02 · Prepare your fighter & arts';
  $<HTMLButtonElement>('#pixelCopy').disabled=!pixel||pixelBusy||matchSource!=='private';
  const shareInvite=$<HTMLButtonElement>('#pixelShareInvite'),canShare=!!pixel&&pixel.seat==='host'&&matchSource==='private'&&!pixelBusy&&!active;
@@ -1972,7 +1974,7 @@ function pixelControls(){
 
 
  const ready=!active&&matchInputReady()&&peerPick!==null&&pixel?.seat==='host'&&(!matchFinished||peerRematch);
- const startButton=$<HTMLButtonElement>('#start'),readyGuest=!active&&matchFinished&&pixel?.seat==='guest'&&matchInputReady();startButton.disabled=!(ready||readyGuest);
+ const startButton=$<HTMLButtonElement>('#start'),readyGuest=!active&&matchFinished&&pixel?.seat==='guest'&&matchInputReady();startButton.disabled=competitive.open()||!(ready||readyGuest);
  if(!active)startButton.textContent=ready?(matchFinished?'Start rematch':'Start fight'):readyGuest?(guestRematch?'Cancel ready':'Ready for rematch'):pixel?.seat==='guest'?'Waiting for host to start':pixelBusy?'Connecting…':matchFinished?'Waiting for rival to ready':'Waiting for opponent';
  const retry=$<HTMLButtonElement>('#pixelReconnect');retry.hidden=!(pixel&&connectionKind==='disconnected');retry.disabled=pixelBusy;retry.textContent=pixelBusy&&pixelAction==='seat'?'Reconnecting…':'Reconnect seat';
  const find=$<HTMLButtonElement>('#pixelFind');find.disabled=pixelBusy||queueUpdating||!!pixel||active;putText(find,queueUpdating?'Updating queue…':pixelBusy&&pixelAction==='matchmake'?'Searching…':'Find public opponent');
@@ -2139,7 +2141,7 @@ async function resumeSavedMatch(){
  await enterPixel('seat',saved);
 }
 function closePixel(preserveRecovery=false){
- replayCapture=null;replayPanel.close();rankingPanel.reset();const shareField=$<HTMLInputElement>('#pixelShareManual');shareField.value='';shareField.hidden=true;
+ competitive.reset(); replayCapture=null;replayPanel.close();rankingPanel.reset();const shareField=$<HTMLInputElement>('#pixelShareManual');shareField.value='';shareField.hidden=true;
  const wasSearching=pixelAction==='matchmake',oldSource=matchSource;
  if(!preserveRecovery)clearSavedRecovery();
  pixelEpoch++;pixelAttempt?.abort();pixelAttempt=null;pixelAction=null;const rt=pixel;pixel=null;pixelBusy=false;peerReady=false;incompatiblePeer=false;peerPick=null;remoteVisual=null;remoteFrom=null;remoteContact=[-1,-1];
@@ -3710,7 +3712,7 @@ dashButton.hidden=!isArcadeCombat();
 function updateBladeLabel(){paintComboRoute();}
 function updateAccuracyControls(){$('#accuracyControls').hidden=!accuracyDrill();}
 $<HTMLSelectElement>('#bossDrill').addEventListener('change',()=>{updateBladeLabel();updateAccuracyControls();},{signal});
-$('#start').onclick=()=>{if(mode==='match'&&pixel?.seat==='guest'&&matchFinished&&!active&&matchInputReady()){guestRematch=!guestRematch;readyBuildStamp=matchBuildStamp();pixelControls();sendPixel(performance.now(),true);return;}if(roundBreak)beginNextAscendantRound();else start();};
+$('#start').onclick=()=>{if(competitive.open())return;if(mode==='match'&&pixel?.seat==='guest'&&matchFinished&&!active&&matchInputReady()){guestRematch=!guestRematch;readyBuildStamp=matchBuildStamp();pixelControls();sendPixel(performance.now(),true);return;}if(roundBreak)beginNextAscendantRound();else start();};
 $('#quickAscendant').onclick=()=>{
  if(active||mode!=='solo')return;
  const choose=$<HTMLSelectElement>('#mode');
@@ -4088,7 +4090,7 @@ const stopCareerAuth=subscribeAuth(snapshot=>{
  if(disposed||!snapshot.ready)return;
  $('#pixelTapIn').hidden=!!snapshot.user;
  const next=careerOwner();if(next===lastCareerScope)return;
- lastCareerScope=next;replayCapture=null;replayPanel.close();rankingPanel.reset();$('#replayNotice').textContent=$('#replayLobbyNotice').textContent='';refreshCareer();requestCareerSync();
+ lastCareerScope=next;competitive.reset();replayCapture=null;replayPanel.close();replayPanel.openIncoming();rankingPanel.reset();$('#replayNotice').textContent=$('#replayLobbyNotice').textContent='';refreshCareer();requestCareerSync();
  if(careerMode()){
   if(active){careerRoundFinished=true;careerRoundOwner=null;stopOfflineBattle();setHavocScreen(false);}
   syncCareer();updateDiscipline();cue('Rich ID changed · career loadout refreshed');
@@ -4096,6 +4098,6 @@ const stopCareerAuth=subscribeAuth(snapshot=>{
  if(savedRecovery&&next!==savedRecovery.owner)clearSavedRecovery();
  if(mode==='match'){if(pixel&&next!==pixel.ownerId){closePixel();pixelText('Rich ID changed · sign in to recover your own seat.');}lastPixelBuildPaint='';paintPixelBuild();}
 });
-const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();closePixel(true);disposed=true;matchEpoch++;active=false;setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();closePixel(true);competitive.dispose();replayPanel.dispose();disposed=true;matchEpoch++;active=false;setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
