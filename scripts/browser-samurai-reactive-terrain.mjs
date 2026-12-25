@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
-import {chromium} from 'playwright';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
 
 export async function testSamuraiReactiveTerrain(ctx,origin,artifacts){
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -54,6 +55,7 @@ export async function testSamuraiReactiveTerrain(ctx,origin,artifacts){
  }finally{await p.close();}
 }
 if(process.argv[1]?.endsWith('browser-samurai-reactive-terrain.mjs')){
+ const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
  const output='/tmp/havoc-terrain-art';mkdirSync(output,{recursive:true});
  const browser=await chromium.launch({headless:true});try{const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});await testSamuraiReactiveTerrain(ctx,'http://localhost:8793',output);}finally{await browser.close();}
 }

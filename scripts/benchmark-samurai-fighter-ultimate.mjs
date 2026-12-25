@@ -1,4 +1,6 @@
-import {chromium} from 'playwright';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 import assert from 'node:assert/strict';
 const origin=process.argv[2]??'http://127.0.0.1:8787',b=await chromium.launch();
 const ctx=await b.newContext({viewport:{width:Number(process.env.BENCH_WIDTH||390),height:Number(process.env.BENCH_HEIGHT||844)},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'no-preference'});

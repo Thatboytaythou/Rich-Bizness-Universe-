@@ -1,4 +1,6 @@
-import {chromium} from 'playwright';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 // Run against the built game locally: node scripts/benchmark-samurai-render.mjs http://127.0.0.1:8777
 // Same arena, same inputs, normal and CDP-throttled CPU. No absolute FPS gate:
 // measurements vary by hardware. Combat must still produce damage.
