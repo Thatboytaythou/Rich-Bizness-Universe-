@@ -1216,7 +1216,8 @@ try{
      console.log('Smoke Room Cards PASS: natural, tie, bust, double, replay and Mini Omni.');
    }
    if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
-     const press=async selector=>p.locator(selector).click({timeout:5000});
+     const press=async selector=>game.slug==='smoke-burst-arena'
+       ?p.locator(selector).tap({timeout:5000}):p.locator(selector).click({timeout:5000});
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
      if(game.slug==='rich-chess'){
        await press('[data-mode="local"]');
@@ -1297,6 +1298,8 @@ try{
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
        'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
+       // Smoke Burst now opens the RPS arena; continue to assert real gameplay.
+       'smoke-burst-arena':['#rpsStart'],
        // The dedicated Rush flow already starts a mission and leaves it running.
        // Still assert the Mini Omni lifecycle and active gameplay below.
        'market-flip':[],'portal-room-rush':[],'rich-samurais-son-ninja':[]
@@ -1339,7 +1342,7 @@ try{
        assert.equal(await p.locator('#round').textContent(),'2/5');
        assert.ok(Number((await p.locator('#score').textContent()).replaceAll(',',''))>0);
      }
-     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign'};
+     const endings={'rich-chess':'#resign','rich-checkers-elite':'#resign','rich-color-clash':'#newRound','rich-spades-royale':'#newGame','vault-unlock':'#abort','boss-walk-battle':'#resign','aura-shinobi-clash':'#resign','smoke-burst-arena':'#rpsExit'};
      const end=endings[game.slug];
      if(end){
        await press(end);await mini('visible');
