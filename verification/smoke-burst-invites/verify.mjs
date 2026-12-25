@@ -117,7 +117,7 @@ try{
    return route.abort();
   });
   const page=await ctx.newPage();page.setDefaultTimeout(13000);page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+initial);await page.locator('#openSmokeInvite').first().waitFor({state:initial===path?'visible':'attached'});return {page,ctx};
+  await page.goto(origin+(initial===path?path+'?mode=legacy':initial));await page.locator('#openSmokeInvite').first().waitFor({state:initial===path?'visible':'attached'});return {page,ctx};
  }
  const g=await load(null,320);
  await g.page.locator('#openSmokeInvite').tap();await g.page.getByRole('link',{name:'Tap In to play'}).waitFor();
