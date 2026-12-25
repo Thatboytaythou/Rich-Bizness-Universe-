@@ -125,7 +125,7 @@ import assert from 'node:assert/strict';
 import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
-import {testSmokeRps} from './browser-smoke-rps.mjs';
+import {testSmokeRps,testSmokeRpsTechniques} from './browser-smoke-rps.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
 import {matrixShard,shardOwns} from './browser-matrix-shards.mjs';
@@ -1352,7 +1352,7 @@ try{
    }
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
-   if(game.slug==='smoke-burst-arena')await testSmokeRps(p);
+   if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
    if(game.slug==='hero-villain-showdown'){
      await testFighterGameplay(p,game.slug);
      await testFighterTactics(p,game.slug);

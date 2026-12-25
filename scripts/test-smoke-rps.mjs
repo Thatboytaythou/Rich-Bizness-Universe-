@@ -10,3 +10,26 @@ const defeat=createMatch('duel');for(let i=0;i<5;i++)applyRound(defeat,'rock','p
 const history=[{player:'rock',rival:'paper',winner:'rival'},{player:'rock',rival:'rock',winner:'draw'}];
 assert.equal(rivalChoice(history,1,()=>.8),'paper');assert.equal(rivalChoice([],2,()=>.1),'rock');
 console.log('SMOKE_RPS_ENGINE_PASS: nine outcomes, deadlines, three match targets, gauntlet progression, defeat, sealed adaptive rival and terminal rejection');
+const {TECHNIQUES,techniqueList,applyTechniqueRound,canUse,chooseRivalTechnique}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+assert.equal(Object.keys(TECHNIQUES).length,9);
+for(const g of GESTURES)assert.equal(techniqueList(g).length,3);
+for(const p of Object.keys(TECHNIQUES))for(const r of Object.keys(TECHNIQUES)){
+ const m=createMatch('duel'),round=applyTechniqueRound(m,p,r);
+ assert.equal(round.winner,resolveRound(TECHNIQUES[p].gesture,TECHNIQUES[r].gesture),'all technique combinations preserve the winning sign');
+ const win=round.winner==='player'?p:round.winner==='rival'?r:null,lose=round.winner==='player'?r:p;
+ assert.equal(round.seals,!win?0:TECHNIQUES[win].kind==='surge'&&TECHNIQUES[lose].kind!=='ward'?2:1);
+ assert.ok(m.playerEnergy>=0&&m.playerEnergy<=4&&m.rivalEnergy>=0&&m.rivalEnergy<=4);
+}
+const energy=createMatch('duel');
+let r=applyTechniqueRound(energy,'meteor-crush','razor-flash');
+assert.equal(r.seals,2);assert.equal(energy.playerEnergy,0);assert.equal(energy.player,2);
+assert.equal(canUse('meteor-crush',energy.playerEnergy),false);
+assert.throws(()=>applyTechniqueRound(energy,'meteor-crush','razor-flash'),/Insufficient/);
+applyTechniqueRound(energy,'granite-fist','razor-flash');assert.equal(energy.playerEnergy,1);
+applyTechniqueRound(energy,'granite-fist','razor-flash');assert.equal(energy.playerEnergy,2);
+const ward=createMatch('duel');r=applyTechniqueRound(ward,'obsidian-fort','solar-shroud');
+assert.equal(r.blocked,true);assert.equal(r.seals,1);assert.equal(ward.rival,1);assert.equal(ward.playerEnergy,1);
+const enough=createMatch('duel');enough.player=4;r=applyTechniqueRound(enough,'meteor-crush','razor-flash');assert.equal(enough.player,5);assert.equal(r.seals,1);
+const timeout=createMatch('duel');r=applyTechniqueRound(timeout,'meteor-crush',null);assert.equal(r.seals,1);
+assert.ok(Object.hasOwn(TECHNIQUES,chooseRivalTechnique(createMatch('duel'),2,()=>.2)));
+console.log('SMOKE_RPS_TECHNIQUES_ENGINE_PASS: all 81 technique matchups, resource costs, surge scoring, ward defense, recharge, timeout and target caps');

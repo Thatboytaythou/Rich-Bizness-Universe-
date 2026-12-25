@@ -3,7 +3,29 @@ export type Gesture = typeof GESTURES[number];
 export type Mode = 'duel'|'blitz'|'gauntlet'|'local';
 export type Winner = 'player'|'rival'|'draw';
 export type Decision = Gesture|null;
-export type Round = {player:Decision;rival:Decision;winner:Winner};
+export const TECHNIQUES = {
+ 'granite-fist':{gesture:'rock',kind:'charge',name:'Granite Fist',short:'Granite',cost:0},
+ 'meteor-crush':{gesture:'rock',kind:'surge',name:'Meteor Crush',short:'Meteor',cost:2},
+ 'obsidian-fort':{gesture:'rock',kind:'ward',name:'Obsidian Fort',short:'Fort',cost:1},
+ 'silk-spiral':{gesture:'paper',kind:'charge',name:'Silk Spiral',short:'Silk',cost:0},
+ 'solar-shroud':{gesture:'paper',kind:'surge',name:'Solar Shroud',short:'Solar',cost:2},
+ 'mirror-veil':{gesture:'paper',kind:'ward',name:'Mirror Veil',short:'Veil',cost:1},
+ 'razor-flash':{gesture:'scissors',kind:'charge',name:'Razor Flash',short:'Razor',cost:0},
+ 'eclipse-split':{gesture:'scissors',kind:'surge',name:'Eclipse Split',short:'Eclipse',cost:2},
+ 'phantom-guard':{gesture:'scissors',kind:'ward',name:'Phantom Guard',short:'Phantom',cost:1}
+} as const;
+export type Technique=keyof typeof TECHNIQUES;
+export type TechniqueDecision=Technique|null;
+export type Round = {player:Decision;rival:Decision;winner:Winner;playerMove?:TechniqueDecision;rivalMove?:TechniqueDecision;seals?:number;blocked?:boolean};
+export const MAX_ENERGY=4;
+export const START_ENERGY=2;
+export function isTechnique(v:unknown):v is Technique{return typeof v==='string'&&Object.hasOwn(TECHNIQUES,v);}
+export const baseTechnique=(g:Gesture):Technique=>g==='rock'?'granite-fist':g==='paper'?'silk-spiral':'razor-flash';
+export const techniqueList=(g:Gesture):Technique[]=>(Object.keys(TECHNIQUES) as Technique[]).filter(k=>TECHNIQUES[k].gesture===g);
+export const signFor=(m:TechniqueDecision):Decision=>m?TECHNIQUES[m].gesture:null;
+export const canUse=(move:Technique,energy:number)=>energy>=TECHNIQUES[move].cost;
+export const roleText=(move:Technique)=>TECHNIQUES[move].kind==='charge'?'+1 ENERGY':TECHNIQUES[move].kind==='surge'?'2 SEALS · −2':'WARD · −1';
+
 export const MODES = {duel:{target:5,seconds:8},blitz:{target:7,seconds:3},gauntlet:{target:3,seconds:5},local:{target:5,seconds:12}} as const;
 export const RIVALS = [
  {name:'ONYX',title:'The unpredictable',strategy:'random'},
@@ -46,16 +68,42 @@ export function roundMessage(p:Decision,r:Decision,result:Winner):string{
  const winner=result==='player'?p:r;
  return winner==='rock'?'ROCK CRUSHES SCISSORS':winner==='paper'?'PAPER COVERS ROCK':'SCISSORS CUT PAPER';
 }
-export type Match = {mode:Mode;player:number;rival:number;streak:number;bestStreak:number;points:number;level:number;round:number;history:Round[];complete:boolean;winner:Winner|null};
-export function createMatch(mode:Mode):Match{return {mode,player:0,rival:0,streak:0,bestStreak:0,points:0,level:0,round:1,history:[],complete:false,winner:null};}
-export function applyRound(m:Match,p:Decision,r:Decision):Round{
+export type Match = {mode:Mode;playerEnergy:number;rivalEnergy:number;player:number;rival:number;streak:number;bestStreak:number;points:number;level:number;round:number;history:Round[];complete:boolean;winner:Winner|null};
+export function createMatch(mode:Mode):Match{return {mode,playerEnergy:START_ENERGY,rivalEnergy:START_ENERGY,player:0,rival:0,streak:0,bestStreak:0,points:0,level:0,round:1,history:[],complete:false,winner:null};}
+export function chooseRivalTechnique(m:Match,difficulty:number,random:()=>number=Math.random):Technique{
+ const gesture=rivalChoice(m.history,difficulty,random),moves=techniqueList(gesture);
+ if(difficulty===0)return moves[0]!;
+ const prior=m.history.slice(-5);
+ // Rival choice uses only previously revealed moves and its own energy.
+ const surgeCount=prior.filter(x=>x.playerMove&&TECHNIQUES[x.playerMove].kind==='surge').length;
+ const r=random();
+ if(m.rivalEnergy>=1&&surgeCount>=2&&r<.45)return moves[2]!;
+ if(m.rivalEnergy>=2&&r<(difficulty===2?.62:.45))return moves[1]!;
+ return moves[0]!;
+}
+export function applyTechniqueRound(m:Match,p:TechniqueDecision,r:TechniqueDecision):Round{
  if(m.complete)throw Error('Match already completed');
- const winner=resolveRound(p,r),round={player:p,rival:r,winner};
- m.history.push(round);if(m.history.length>40)m.history.shift();
- if(winner==='player'){m.player++;m.streak++;m.bestStreak=Math.max(m.bestStreak,m.streak);m.points+=100+Math.min(5,m.streak-1)*30;}
- else if(winner==='rival'){m.rival++;m.streak=0;}
+ if(p&&!canUse(p,m.playerEnergy)||r&&!canUse(r,m.rivalEnergy))throw Error('Insufficient technique energy');
+ const pSign=signFor(p),rSign=signFor(r),winner=resolveRound(pSign,rSign);
+ const updateEnergy=(move:TechniqueDecision,energy:number)=>move?Math.min(MAX_ENERGY,energy-TECHNIQUES[move].cost+(TECHNIQUES[move].kind==='charge'?1:0)):energy;
+ m.playerEnergy=updateEnergy(p,m.playerEnergy);m.rivalEnergy=updateEnergy(r,m.rivalEnergy);
+ const winning=winner==='player'?p:winner==='rival'?r:null;
+ const losing=winner==='player'?r:winner==='rival'?p:null;
+ // A surge earns a second seal only on an actual sign win against an active choice.
+ // A ward cancels only that bonus. It can never reverse the winning sign.
+ const surge=winning&&losing&&TECHNIQUES[winning].kind==='surge';
+ const blocked=Boolean(surge&&losing&&TECHNIQUES[losing].kind==='ward');
  const target=MODES[m.mode].target;
- if(m.player>=target){if(m.mode==='gauntlet'&&m.level<2){m.level++;m.player=0;m.rival=0;m.history=[];}else{m.complete=true;m.winner='player';}}
+ const requested=winner==='draw'?0:surge&&!blocked?2:1;
+ const seals=winner==='player'?Math.min(requested,target-m.player):winner==='rival'?Math.min(requested,target-m.rival):0;
+ const round:Round={player:pSign,rival:rSign,winner,playerMove:p,rivalMove:r,seals,blocked};
+ m.history.push(round);if(m.history.length>40)m.history.shift();
+ if(winner==='player'){m.player+=seals;m.streak++;m.bestStreak=Math.max(m.bestStreak,m.streak);m.points+=100*seals+Math.min(5,m.streak-1)*30;}
+ else if(winner==='rival'){m.rival+=seals;m.streak=0;}
+ if(m.player>=target){if(m.mode==='gauntlet'&&m.level<2){m.level++;m.player=0;m.rival=0;m.history=[];m.playerEnergy=START_ENERGY;m.rivalEnergy=START_ENERGY;}else{m.complete=true;m.winner='player';}}
  else if(m.rival>=target){m.complete=true;m.winner='rival';}
  m.round++;return round;
+}
+export function applyRound(m:Match,p:Decision,r:Decision):Round{
+ return applyTechniqueRound(m,p?baseTechnique(p):null,r?baseTechnique(r):null);
 }
