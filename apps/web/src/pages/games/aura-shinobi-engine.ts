@@ -13,10 +13,13 @@ export function artSpec(fighter:Shinobi,art:Art):ArtSpec{const base=ARTS[art];if
 export type Command=Art|'guard'|'dash'|'jump'|'crouch'|'left'|'right';
 export type Seat=0|1;
 export type ProgressArt='power'|'aura'|'guard'|'ultimate';
-export type ShinobiPose='idle'|'walk'|'air'|'crouch'|'guard'|'dash'|'hurt'|Art;
+export type ShinobiPose='idle'|'walk'|'air'|'crouch'|'guard'|'dash'|'hurt'|'clash'|Art;
 export type Actor={fighter:Shinobi; x:number;y:number;vx:number;vy:number;facing:1|-1;hp:number;maxHp:number;aura:number;maxAura:number;move:number;guardUntil:number;guardSince:number;crouchUntil:number;dashUntil:number;hurtUntil:number;combo:number;bestCombo:number;lastHit:number;score:number;attack:{art:Art;at:number;resolved:boolean;dir:1|-1}|null;buffer:Art|null;pose:ShinobiPose;skill:Set<ProgressArt>};
 export type Effect={kind:'cast'|'hit'|'guard'|'perfect'|'miss'|'dash'|'jump'|'clash';seat:Seat;art?:Art|undefined;x:number;y:number;at:number;dir:1|-1;amount?:number|undefined};
 export const STEP=1000/60;
+export const CLASH_READY=900,CLASH_LENGTH=3600,CLASH_TAP_GAP=75,CLASH_ONLINE_SETTLE=650;
+export type Clash={id:number;kind:'body'|'aura';readyAt:number;deadline:number;settleAt:number;taps:[number,number];lastTap:[number,number];center:number;aiNext:number};
+export const CLASH_MAX_TAPS=Math.floor(CLASH_LENGTH/CLASH_TAP_GAP)+1;
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 export const isArt=(v:string):v is Art=>Object.hasOwn(ARTS,v);
 export const isCommand=(v:string):v is Command=>isArt(v)||['guard','dash','jump','crouch','left','right'].includes(v);
@@ -25,13 +28,13 @@ const fresh=(fighter:Shinobi,x:number,skills:Set<ProgressArt>,boss=0):Actor=>{
  return {fighter,x,y:0,vx:0,vy:0,facing:x<50?1:-1,hp:maxHp,maxHp,aura:maxAura,maxAura,move:0,guardUntil:0,guardSince:-1000,crouchUntil:0,dashUntil:0,hurtUntil:0,combo:0,bestCombo:0,lastHit:-1000,score:0,attack:null,buffer:null,pose:'idle',skill:new Set(skills)};
 };
 export class ShinobiDuel {
- actors:[Actor,Actor]; time=0; end=false; winner:Seat|null=null; cue='FIGHT'; effects:Effect[]=[]; aiAt=0;
+ actors:[Actor,Actor]; time=0; end=false; winner:Seat|null=null; cue='FIGHT'; effects:Effect[]=[]; aiAt=0;clash:Clash|null=null;clashSerial=0;clashCooldownUntil=0;
  readonly mode:'campaign'|'boss'|'local'|'online';readonly difficulty:number;readonly stage:number;readonly duration:number;readonly rng:()=>number;
  constructor(a:Shinobi,b:Shinobi,mode:'campaign'|'boss'|'local'|'online',difficulty:number,stage:number,unlocked:Set<ProgressArt>=new Set(),duration=99,rng=Math.random){this.mode=mode;this.difficulty=difficulty;this.stage=stage;this.duration=duration;this.rng=rng;this.actors=[fresh(a,24,mode==='online'?new Set():unlocked),fresh(b,76,new Set(),mode==='boss'?stage*18:0)];}
  get seconds(){return Math.max(0,Math.ceil(this.duration-this.time/1000));}
- move(seat:Seat,axis:number){const a=this.actors[seat];a.move=Number.isFinite(axis)?clamp(axis,-1,1):0;}
+ move(seat:Seat,axis:number){const a=this.actors[seat];if(this.clash){a.move=0;return;}a.move=Number.isFinite(axis)?clamp(axis,-1,1):0;}
  emit(kind:Effect['kind'],seat:Seat,art?:Art,target?:Actor,amount?:number){const a=target??this.actors[seat];this.effects.push({kind,seat,art,x:a.x,y:a.y,at:this.time,dir:this.actors[seat].facing,amount});if(this.effects.length>44)this.effects.shift();}
- command(seat:Seat,command:Command){if(this.end)return false;const a=this.actors[seat],b=this.actors[1-seat as Seat],t=this.time;
+ command(seat:Seat,command:Command){if(this.end||this.clash)return false;const a=this.actors[seat],b=this.actors[1-seat as Seat],t=this.time;
   if(command==='left'||command==='right'){this.move(seat,command==='left'?-1:1);return true}
   if(a.hurtUntil>t)return false;
   if(command==='guard'){if(a.attack)return false;if(a.guardUntil<=t){a.guardSince=t;a.guardUntil=t+670;}a.pose='guard';return true;}
@@ -44,6 +47,37 @@ export class ShinobiDuel {
   a.aura-=art.cost;a.guardUntil=t;a.crouchUntil=t;a.attack={art:command,at:t,resolved:false,dir:a.facing};a.pose=command;this.cue=command==='technique'?a.fighter.technique.toUpperCase():art.name.toUpperCase();if(art.height==='power')this.emit('cast',seat,command);
   return true;
  }
+ private beginClash(kind:Clash['kind']){
+  if(this.clash||this.end||this.time<this.clashCooldownUntil||this.duration*1000-this.time<CLASH_READY+CLASH_LENGTH+(this.mode==='online'?CLASH_ONLINE_SETTLE:0)+100)return false;
+  const [a,b]=this.actors,center=clamp((a.x+b.x)/2,19,81);
+  const sign=a.x<=b.x?1:-1;a.x=center-8*sign;b.x=center+8*sign;a.facing=sign;b.facing=sign===1?-1:1;
+  // Consume the two committed actions, not a second invisible hit after the duel.
+  for(const f of this.actors){f.move=0;f.vx=0;f.vy=0;f.y=0;f.attack=null;f.buffer=null;f.guardUntil=0;f.crouchUntil=0;f.dashUntil=0;f.hurtUntil=0;f.pose='clash';f.combo=0;}
+  this.effects=[];const readyAt=this.time+CLASH_READY,deadline=readyAt+CLASH_LENGTH;
+  this.clash={id:++this.clashSerial,kind,readyAt,deadline,settleAt:deadline+(this.mode==='online'?CLASH_ONLINE_SETTLE:0),taps:[0,0],lastTap:[-1000,-1000],center,aiNext:readyAt+160};
+  this.cue=kind==='body'?'COLLISION CLASH':'AURA CLASH';return true;
+ }
+ tapClash(seat:Seat,id:number){const c=this.clash,t=this.time;if(!c||id!==c.id||this.end||t<c.readyAt||t>=c.deadline||t-c.lastTap[seat]<CLASH_TAP_GAP||c.taps[seat]>=CLASH_MAX_TAPS)return false;c.lastTap[seat]=t;c.taps[seat]++;return true;}
+ // Unranked guest sends monotonic cumulative intent, never scores/damage.
+ // The host caps a burst by elapsed authorized clash time to tolerate batching.
+ acceptGuestClash(id:number,total:number){const c=this.clash;if(this.mode!=='online'||!c||id!==c.id||this.time<c.readyAt||this.time>c.settleAt||!Number.isInteger(total)||total<0||total>CLASH_MAX_TAPS)return false;
+  const limit=Math.min(CLASH_MAX_TAPS,Math.floor(Math.max(0,Math.min(CLASH_LENGTH,this.time-c.readyAt))/CLASH_TAP_GAP)+1);
+  if(total<=c.taps[1])return false;c.taps[1]=Math.min(total,limit);return true;}
+ private resolveClash(){const c=this.clash;if(!c)return;const [a,b]=this.actors,delta=c.taps[0]-c.taps[1],champ:Seat|null=delta===0?null:delta>0?0:1;
+  this.clash=null;this.clashCooldownUntil=this.time+1550;
+  const order=a.x<=b.x?1:-1;a.x=clamp(c.center-18*order,7,93);b.x=clamp(c.center+18*order,7,93);
+  for(const f of this.actors){f.move=0;f.vx=0;f.attack=null;f.buffer=null;f.pose='idle';}
+  if(champ===null){this.cue='CLASH DRAW';this.emit('clash',0,undefined,a,0);this.emit('clash',1,undefined,b,0);return;}
+  const victor=this.actors[champ],loser=this.actors[(1-champ) as Seat],damage=Math.min(38,18+Math.abs(delta)*2);
+  loser.hp=Math.max(0,loser.hp-damage);loser.hurtUntil=this.time+420;loser.vx=victor.facing*42;loser.y=.3;loser.vy=24;loser.pose='hurt';
+  victor.aura=Math.min(victor.maxAura,victor.aura+10);victor.score+=damage*15;victor.combo=1;victor.lastHit=this.time;victor.bestCombo=Math.max(victor.bestCombo,1);
+  this.cue=victor.fighter.name+' WINS CLASH';this.emit('clash',champ,undefined,loser,damage);
+ }
+ private advanceClash(){const c=this.clash;if(!c)return;
+  if((this.mode==='campaign'||this.mode==='boss')&&this.time>=c.readyAt&&this.time<c.deadline&&this.time>=c.aiNext){this.tapClash(1,c.id);c.aiNext=this.time+(this.difficulty===1?310:this.difficulty===2?205:137)+this.rng()*72;}
+  if(this.time>=c.settleAt)this.resolveClash();
+ }
+ private checkEnd(){const [a,b]=this.actors;if(a.hp<=0||b.hp<=0||this.time>=this.duration*1000){this.end=true;const p=a.hp/a.maxHp,q=b.hp/b.maxHp;this.winner=Math.abs(p-q)<.0001?null:p>q?0:1;this.cue=this.winner===null?'DRAW':this.winner===0?'VICTORY':'RIVAL WINS';}}
  private resolve(seat:Seat){const a=this.actors[seat],b=this.actors[1-seat as Seat],attack=a.attack;if(!attack||attack.resolved)return;attack.resolved=true;
   const art=artSpec(a.fighter,attack.art),power=art.height==='power',forward=(b.x-a.x)*attack.dir;
   const reach=art.range,vertical=attack.art==='technique'&&a.fighter.style==='mist'?40:power?27:attack.art==='kick'?20:11;
@@ -73,7 +107,11 @@ export class ShinobiDuel {
   else if(b.y>4)this.command(1,'kick');else this.command(1,r<.33?'light':r<.60?'low':r<.86?'heavy':'technique');
  }
  tick(dt=STEP){if(this.end)return;dt=clamp(dt,0,STEP);this.time+=dt;const t=this.time,sec=dt/1000;
+  if(this.clash){this.advanceClash();this.effects=this.effects.filter(e=>e.at+820>t);if(!this.clash)this.checkEnd();return;}
   if(this.mode==='campaign'||this.mode==='boss')this.ai();
+  const [left,right]=this.actors;
+  const power=(a:Actor)=>a.attack&&!a.attack.resolved&&artSpec(a.fighter,a.attack.art).height==='power';
+  if(power(left)&&power(right)&&Math.abs(left.x-right.x)<=Math.min(artSpec(left.fighter,left.attack!.art).range+artSpec(right.fighter,right.attack!.art).range,82)&&Math.abs(left.y-right.y)<13&&left.attack!.dir===-right.attack!.dir&&(right.x-left.x)*left.attack!.dir>0&&this.beginClash('aura'))return;
   for(const [i,a] of this.actors.entries()){const other=this.actors[1-i]!;if(!a.attack)a.facing=a.x<=other.x?1:-1;
    if(a.dashUntil<=t&&a.hurtUntil<=t){const target=a.attack||a.guardUntil>t||a.crouchUntil>t?0:a.move*(a.fighter.speed*2.5+5);a.vx+=(target-a.vx)*Math.min(1,sec*15);}
    a.x=clamp(a.x+a.vx*sec,7,93);if(a.y>0||a.vy>0){a.y=Math.max(0,a.y+a.vy*sec);a.vy-=105*sec;if(a.y===0)a.vy=0;}
@@ -84,8 +122,11 @@ export class ShinobiDuel {
    a.pose=a.hurtUntil>t?'hurt':a.attack?a.attack.art:a.guardUntil>t?'guard':a.crouchUntil>t?'crouch':a.dashUntil>t?'dash':a.y>0.1?'air':Math.abs(a.vx)>1?'walk':'idle';
   }
   // Capsule separation is shared by both seats. They may cross only above each other.
-  const [a,b]=this.actors,delta=b.x-a.x;if(Math.abs(delta)<8&&Math.abs(a.y-b.y)<7){const d=delta>=0?1:-1,mid=(a.x+b.x)/2;a.x=clamp(mid-4*d,7,93);b.x=clamp(mid+4*d,7,93);if(Math.abs(b.x-a.x)<8){if(a.x<50){a.x=7;b.x=15}else{a.x=93;b.x=85}}}
+  const [a,b]=this.actors,delta=b.x-a.x;
+  const direction=delta>=0?1:-1,mutual=a.move*direction>.35&&b.move*direction<-.35,rush=(a.dashUntil>t&&a.vx*direction>25)||(b.dashUntil>t&&b.vx*direction<-25);
+  if(Math.abs(delta)<=10&&Math.abs(a.y-b.y)<5&&!a.attack&&!b.attack&&a.hurtUntil<=t&&b.hurtUntil<=t&&(mutual||rush)&&this.beginClash('body'))return;
+  if(Math.abs(delta)<8&&Math.abs(a.y-b.y)<7){const d=delta>=0?1:-1,mid=clamp((a.x+b.x)/2,11,89);a.x=mid-4*d;b.x=mid+4*d;}
   this.effects=this.effects.filter(e=>e.at+820>t);
-  if(a.hp<=0||b.hp<=0||t>=this.duration*1000){this.end=true;const p=a.hp/a.maxHp,q=b.hp/b.maxHp;this.winner=Math.abs(p-q)<.0001?null:p>q?0:1;this.cue=this.winner===null?'DRAW':this.winner===0?'VICTORY':'RIVAL WINS';}
+  this.checkEnd();
  }
 }
