@@ -268,8 +268,18 @@ try{
  assert.ok(await page.locator('#view canvas').count()===1,'Switchback renderer did not mount');
  assert.ok(sameRoute(await page.getByRole('link',{name:'Back to Portal Dash'}).getAttribute('href'),'/portal-dash.html'));
  await page.getByRole('button',{name:'Start Switchback Run'}).tap();
- await page.getByText('TURN NOW: RIGHT',{exact:true}).waitFor({state:'visible',timeout:20000});
- await page.locator('#right').tap({timeout:1000});
+ // Read the live cue each animation frame and tap the actual hit target.
+ // Locator.tap's stability/retry polling can spend most of the 820ms turn
+ // window waiting for two animation frames *after* the cue has appeared.
+ const rightTap=await page.waitForFunction(()=>{
+   const cue=document.querySelector('#relic-alert'),call=document.querySelector('#relic-call'),right=document.querySelector('#right');
+   if(cue?.textContent!=='TURN NOW: RIGHT'||!call||call.hidden||call.dataset.now!=='true'||!right||right.disabled)return false;
+   const hint=cue.getBoundingClientRect(),r=right.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+   if(hint.width<=0||hint.height<=0||getComputedStyle(cue).visibility!=='visible'||hint.top<0||hint.bottom>innerHeight)return false;
+   return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&document.elementFromPoint(x,y)?.closest('#right')===right?{x,y}:false;
+ },null,{timeout:20000,polling:'raf'});
+ const point=await rightTap.jsonValue();await rightTap.dispose();
+ await page.touchscreen.tap(point.x,point.y);
  await page.getByText('CORNER CLEARED',{exact:true}).waitFor({state:'visible',timeout:3000});
  await page.getByRole('button',{name:'Pause',exact:true}).tap();
  await page.getByRole('heading',{name:'Flight paused'}).waitFor({state:'visible',timeout:3000});

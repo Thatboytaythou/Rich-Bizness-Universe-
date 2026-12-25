@@ -607,12 +607,12 @@ try{
  const film=j.locator('#clipFilmstrip');
  await film.scrollIntoViewIfNeeded();
  await j.waitForFunction(()=>document.querySelectorAll('#clipFilmstrip [data-frame-ready="true"]').length===6);
- for (const [time,color] of [[0,0],[1,1],[2,2]]) {
-   const dominant=await film.locator('[data-frame-time="'+time+'"] canvas').evaluate(canvas=>{
-     const {data}=canvas.getContext('2d').getImageData(52,30,1,1);
-     return data[0]>data[1]&&data[0]>data[2]?0:data[1]>data[2]?1:2;
-   });
-   assert.equal(dominant,color,'filmstrip must show real source frames, not placeholders');
+ for (const [time,color] of [[0,0],[.5,0],[1,1],[1.5,1],[2,2],[2.5,2]]) {
+   const rgba=await film.locator('[data-frame-time="'+time+'"] canvas').evaluate(canvas=>
+     Array.from(canvas.getContext('2d').getImageData(52,30,1,1).data));
+   assert.equal(rgba[3],255,'decoded filmstrip frame must be opaque');
+   assert.ok(rgba[color]>60&&rgba[color]>Math.max(...rgba.slice(0,3).filter((_,index)=>index!==color))+30,
+     'filmstrip must show real source frames, not placeholders: '+time+'s '+JSON.stringify(rgba));
  }
  assert.equal(await j.locator('#preview video').evaluate(v=>v.currentTime),0,'sampling must not seek the editing preview');
  for (const width of [320,390]) {

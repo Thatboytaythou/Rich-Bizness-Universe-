@@ -6,6 +6,22 @@ const w=390,h=844;
 assert.ok(q.buffer(w,h,3)**2*w*h<=1120001);
 assert.ok(q.buffer(w,h,3)**2*w*h>650000);
 assert.equal(q.tier.fps,60);
+const overloaded=createQuality('auto');
+for(const ms of [170,16,160,16,160,16])assert.equal(overloaded.sample(ms),false,'Isolated long callbacks must not downshift');
+for(let downshift=0;downshift<3;downshift++){
+ assert.equal(overloaded.sample(180),false);assert.equal(overloaded.sample(180),false);
+ assert.equal(overloaded.sample(180),true,'Repeated severe callback stalls must lower quality promptly');
+}
+assert.equal(overloaded.tier.fps,30);
+assert.ok(overloaded.buffer(w,h,3)**2*w*h<=380001);
+assert.equal(overloaded.sample(0),false,'An idle redraw is not a performance sample');
+const detail=createQuality('detail');
+assert.ok(detail.buffer(w,h,3)**2*w*h>1120000&&detail.buffer(w,h,3)**2*w*h<=1380001);
+for(let i=0;i<3;i++)detail.sample(180);
+assert.equal(detail.preference,'detail','Adaptive quality must not change the selected preference');
+assert.equal(detail.tier.label,'Balanced');
+for(let i=0;i<84*4;i++)detail.sample(16);
+assert.equal(detail.tier.label,'High detail','Stable Detail mode restores the original tier');
 for(let i=0;i<84*3;i++)q.sample(33);
 assert.equal(q.tier.fps,30);
 assert.ok(q.buffer(w,h,3)**2*w*h<=380001);

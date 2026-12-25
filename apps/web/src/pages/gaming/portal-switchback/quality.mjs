@@ -6,10 +6,10 @@ const caps=[
 ];
 export const qualityOptions=['auto','detail','steady'];
 export function createQuality(initial='auto'){
- let preference='auto',level=0,slow=0,samples=0,stable=0,base=0;
+ let preference='auto',level=0,slow=0,samples=0,stable=0,base=0,severe=0;
  function change(v){
   preference=qualityOptions.includes(v)?v:'auto';
-  base=level=preference==='steady'?3:0;slow=samples=stable=0;
+  base=level=preference==='steady'?3:0;slow=samples=stable=severe=0;
  }
  change(initial);
  return {
@@ -17,7 +17,12 @@ export function createQuality(initial='auto'){
   get tier(){return caps[level];},
   get preference(){return preference;},
   sample(ms){
-   if(preference==='steady'||!Number.isFinite(ms)||ms<4||ms>120)return false;
+   if(preference==='steady'||!Number.isFinite(ms)||ms<4)return false;
+   // Three consecutive severe callback stalls (>120ms) mean the renderer is
+   // missing input and animation budgets, not that we lack quality samples.
+   // Keep a single incidental stall from forcing a downshift.
+   severe=ms>120?severe+1:0;
+   if(severe>=3&&level<3){level++;slow=samples=stable=severe=0;return true;}
    // Measure animation callbacks, not just rendered frames; no mistaken downshifts in 30 mode.
    samples++;if(ms>23)slow++;
    if(samples<84)return false;

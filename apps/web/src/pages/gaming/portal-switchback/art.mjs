@@ -552,8 +552,11 @@ export function buildView(host){
   skies.forEach((m,i)=>m.visible=z===i);
  }
  const draw=(s,frame,active,now,ghost)=>{
-  if(active&&graphics.sample(frame))buffer();
-  if(active&&graphics.tier.fps===30&&now-lastPaint<31)return;
+  // Positive callback intervals include the launch countdown. Adapt there so
+  // the first precision turn does not start at an overloaded rendering tier.
+  // Idle, resize, and manual draws pass zero and may not alter the tier.
+  if(graphics.sample(frame))buffer();
+  if(frame>0&&graphics.tier.fps===30&&now-lastPaint<31)return;
   lastPaint=now;const endless=isEndless(s),realm=realmAt(courseTime(s.t,endless)),route=isSwitchback(s)?routeFrame(s):null;zone(switchPalette(s,realm.palette));
   const moved=runDistance(s,s.t);
   const tmp={};

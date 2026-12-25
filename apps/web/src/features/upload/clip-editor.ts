@@ -33,50 +33,50 @@ export function projectCaptions(cues: readonly CaptionCue[], kept: readonly Clip
   }).sort((a, b) => a.start - b.start);
 }
 
-// Sample a few local frames without seeking or playing the user's preview.
-async function fillFilmstrip(source: string, duration: number, buttons: HTMLButtonElement[], signal: AbortSignal) {
-  const sampler = document.createElement('video');
-  sampler.muted = true; sampler.playsInline = true; sampler.preload = 'auto';
-
-  function waitFor(event: 'loadeddata' | 'seeked', action: () => void) {
-    return new Promise<boolean>(resolve => {
-      if (signal.aborted) { resolve(false); return; }
-      const done = (ok: boolean) => {
-        clearTimeout(timeout);
-        sampler.removeEventListener(event, ready);
-        sampler.removeEventListener('error', failed);
-        signal.removeEventListener('abort', failed);
-        resolve(ok);
-      };
-      const ready = () => done(true), failed = () => done(false);
-      const timeout = window.setTimeout(failed, 3500);
-      sampler.addEventListener(event, ready, {once:true});
-      sampler.addEventListener('error', failed, {once:true});
-      signal.addEventListener('abort', failed, {once:true});
-      try { action(); } catch { failed(); }
-    });
-  }
-
+// Decode a few local frames at their source timestamps without touching preview
+// playback. A detached HTMLVideoElement's seeked event does not guarantee its
+// compositor has published the new decoded frame: drawImage can copy the
+// preceding segment. The same timestamp-addressable decoder used for exports
+// avoids that race, while the six small canvas results stay bounded.
+async function fillFilmstrip(file: File, duration: number, buttons: HTMLButtonElement[], signal: AbortSignal) {
   try {
-    if (!await waitFor('loadeddata', () => { sampler.src = source; sampler.load(); })) return;
-    for (const button of buttons) {
-      if (signal.aborted || !button.isConnected) return;
-      const target = Math.min(duration - .03, Number(button.dataset.frameTime) + .035);
-      if (Math.abs(target - sampler.currentTime) > .025 && !await waitFor('seeked', () => { sampler.currentTime = target; })) return;
-      if (signal.aborted || !sampler.videoWidth || !sampler.videoHeight) return;
-      const frame = button.querySelector('canvas')!;
-      const context = frame.getContext('2d');
-      if (!context) return;
-      const scale = Math.max(frame.width / sampler.videoWidth, frame.height / sampler.videoHeight);
-      const w = frame.width / scale, h = frame.height / scale;
-      context.drawImage(sampler, (sampler.videoWidth - w) / 2, (sampler.videoHeight - h) / 2, w, h, 0, 0, frame.width, frame.height);
-      button.dataset.frameReady = 'true';
+    const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
+    if (signal.aborted) return;
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+    let stopped = false;
+    const dispose = () => { if (!stopped) { stopped = true; input.dispose(); } };
+    signal.addEventListener('abort', dispose, { once: true });
+    // Match the old bounded seek loop's total sampling budget, including
+    // format probing, while releasing the decoder on replacement or timeout.
+    const timeout = window.setTimeout(dispose, 24500);
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      if (stopped || !track || !await track.canDecode()) return;
+      const first = await track.getFirstTimestamp();
+      if (stopped || !Number.isFinite(first)) return;
+      const timestamps = buttons.map(button =>
+        Math.max(first, Math.min(duration - .03, Number(button.dataset.frameTime) + .035)));
+      const sink = new CanvasSink(track, { width: 104, height: 60, fit: 'cover', poolSize: 2 });
+      let index = 0;
+      for await (const decoded of sink.canvasesAtTimestamps(timestamps)) {
+        const button = buttons[index++];
+        if (stopped || signal.aborted || !button?.isConnected) return;
+        if (!decoded) continue;
+        const frame = button.querySelector('canvas')!;
+        const context = frame.getContext('2d');
+        if (!context) continue;
+        // Copy while this pooled canvas contains the exact decoded sample;
+        // do not retain a reference that can change on the next decode.
+        context.drawImage(decoded.canvas, 0, 0);
+        button.dataset.frameReady = 'true';
+      }
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', dispose);
+      dispose();
     }
   } catch {
     // Time buttons and the exact playhead still work when decoding thumbnails is unavailable.
-  } finally {
-    sampler.removeAttribute('src');
-    sampler.load();
   }
 }
 
@@ -364,7 +364,7 @@ export function mountClipEditor(
         filmObserver?.disconnect();
         if (signal.aborted || filmJob) return;
         filmJob = new AbortController();
-        void fillFilmstrip(video.currentSrc || video.src, duration, filmButtons, filmJob.signal);
+        void fillFilmstrip(file, duration, filmButtons, filmJob.signal);
       };
       if (typeof IntersectionObserver === 'function') {
         filmObserver = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) sample(); }, {rootMargin:'200px'});
