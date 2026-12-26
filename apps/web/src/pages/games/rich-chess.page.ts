@@ -10,6 +10,10 @@ import {createArcadePersistence} from './arcade-persistence';
 const cloudGame=createArcadePersistence('rich-chess');
 let disposed=false,matchEpoch=0,roomEpoch=0,aiTimer=0,roomBusy=false,roomPoll=0,roomReady=false,onlineSending=false;
 let roomRefresh:Promise<boolean>|null=null;
+// A rejected or uncertain move remains visible across identical server snapshots.
+// It is cleared only by a new submission, a changed board or leaving the room.
+let roomMoveNotice='';
+function setRoomMoveNotice(message:string){roomMoveNotice=message;$('#log').textContent=message;}
 
 type C=Color;type K=Kind;type P=Piece;type M=ChessMove;
 const G='d23b71a5-86ea-4164-9057-7d688b9e1af6';
@@ -172,7 +176,7 @@ function restore(){
 async function finish(result:string,points:number){const own=matchEpoch;const status=await cloudGame.complete(points,mode,result,{board,turn,history,last});if(!disposed&&own===matchEpoch){$('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';if(status==='synced')await stats();}}
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug','rich-chess').order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rc-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',G).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
 function closeRoomView(){
- roomEpoch++;inviteGame=null;roomReady=false;onlineSending=false;roomRefresh=null;clearInterval(roomPoll);roomPoll=0;
+ roomEpoch++;inviteGame=null;roomReady=false;onlineSending=false;roomMoveNotice='';roomRefresh=null;clearInterval(roomPoll);roomPoll=0;
  const prior=channel;channel=null;room=null;if(prior)void supabase.removeChannel(prior);
 }
 const roomKey=()=>user?.id?'rb-chess-room:'+user.id:'';
@@ -196,12 +200,13 @@ function showInvite(state:InviteState,animate=false){
  const result=state.result&&Object.hasOwn(inviteResult,state.result)?inviteResult[state.result]:null;
  if(game.outcome()!==result)throw Error('Invite outcome could not be verified.');
  const advanced=state.ply>history.length;
+ if(state.ply!==history.length||state.turn!==turn||result)roomMoveNotice='';
  if(advanced){clearMatchInput();}
  inviteGame=game;board=game.board();turn=game.turn();history=game.history();last=history.at(-1)??null;
  roomReady=state.ready;over=!!result;render();
  if(result)$('#boardTurn').textContent=result;
  if(advanced&&animate&&last)slidePiece(last.from,last.to);
- $('#log').textContent=result??(state.ready?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.');
+ $('#log').textContent=result??(roomMoveNotice||(state.ready?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.'));
  roomHint('INVITE '+state.code+' · '+(state.seat==='w'?'WHITE':'BLACK')+(state.ready?'':' · WAITING'));
 }
 async function enterInvite(action:'create'|'join'){
@@ -235,7 +240,7 @@ function refreshInvite(animate:boolean):Promise<boolean>{
 async function sendInviteMove(m:M){
  if(onlineSending||!roomReady||room?.authority!=='invite'||room.color!==turn||over)return;
  const own=roomEpoch,code=room.room_code;onlineSending=true;
- clearMatchInput();render();$('#log').textContent='Sending move…';
+ clearMatchInput();roomMoveNotice='';render();$('#log').textContent='Sending move…';
  try{
    if(roomRefresh)await roomRefresh;
    if(disposed||own!==roomEpoch||!roomReady||over||room.color!==turn)return;
@@ -245,7 +250,7 @@ async function sendInviteMove(m:M){
  }catch{
    if(disposed||own!==roomEpoch)return;
    await refreshInvite(false);
-   if(!disposed&&own===roomEpoch)$('#log').textContent='Move not confirmed. Check the board before trying again.';
+   if(!disposed&&own===roomEpoch)setRoomMoveNotice('Move not confirmed. Check the board before trying again.');
  }finally{if(!disposed&&own===roomEpoch)onlineSending=false;}
 }
 function roomHint(message:string){$('#roomState').textContent=message;}
@@ -322,7 +327,7 @@ function refreshRoom(animate:boolean):Promise<boolean>{
        }
        const arrivedDuringMatch=roomReady&&!over&&ordered.length>history.length;
        const changed=history.length!==ordered.length||turn!==side||!sameBoard(board,expected);
-       if(changed){clearMatchInput();board=expected;turn=side;history=ordered;last=history.at(-1)??null;}
+       if(changed){roomMoveNotice='';clearMatchInput();board=expected;turn=side;history=ordered;last=history.at(-1)??null;}
        const finished=!all(board,turn).length;
        over=finished;roomReady=snapshot.status==='active';render();
        if(changed&&last&&animate)slidePiece(last.from,last.to);
@@ -330,7 +335,7 @@ function refreshRoom(animate:boolean):Promise<boolean>{
          const result=check(board,turn)?`${turn==='w'?'BLACK':'WHITE'} WINS`:'STALEMATE';
          $('#boardTurn').textContent=result;$('#log').textContent=result;
          if(arrivedDuringMatch)void finish(result,result.includes('WHITE')?1200:result.includes('BLACK')?800:400);
-       }else $('#log').textContent=roomReady?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.';
+       }else $('#log').textContent=roomMoveNotice||(roomReady?`${turn==='w'?'WHITE':'BLACK'} TO MOVE`:'Waiting for the other player.');
        roomHint('ROOM '+room.room_code+' · '+(room.color==='w'?'WHITE':'BLACK')+(roomReady?'':' · WAITING'));
        return true;
      }
@@ -342,7 +347,7 @@ function refreshRoom(animate:boolean):Promise<boolean>{
 async function sendMove(m:M){
  if(!room||!user||!roomReady||onlineSending||room.color!==turn)return;
  const own=roomEpoch,id=room.id;
- onlineSending=true;pick=null;legal=[];render();$('#log').textContent='Sending move…';
+ onlineSending=true;roomMoveNotice='';pick=null;legal=[];render();$('#log').textContent='Sending move…';
  try{
    // Do not let an already-running poll overwrite or duplicate this submission.
    if(roomRefresh)await roomRefresh;
@@ -362,7 +367,7 @@ async function sendMove(m:M){
  }catch(e){
    if(disposed||own!==roomEpoch)return;
    await refreshRoom(false);
-   if(!disposed&&own===roomEpoch)$('#log').textContent=e instanceof Error?e.message:'Could not send the move.';
+   if(!disposed&&own===roomEpoch)setRoomMoveNotice(e instanceof Error?e.message:'Could not send the move.');
  }finally{if(!disposed&&own===roomEpoch)onlineSending=false;}
 }
 async function init(){const {data:{user:u}}=await supabase.auth.getUser();user=u;if(user){const {data:p}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p;$('#whiteName').textContent=String(p?.display_name||p?.username||'YOU');$('#netState').textContent='ONLINE'}else $('#netState').textContent='OFFLINE';if(disposed)return;restore();cloudGame.begin(user?.id);if(mode==='solo'&&turn==='b'&&!over)ai();if(user){
