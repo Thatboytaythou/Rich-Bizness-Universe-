@@ -1,3 +1,4 @@
+import {CHAPTER_LAYOUTS} from './hero-expedition-layouts';
 import {ROSTER,createBattle,makeUnit,stageFor,creatureLevel,upgradeLevelCurve,CARDS,type Battle,type Progress} from './hero-evolution-engine';
 export const MAP_WIDTH=9,MAP_HEIGHT=7;
 export type Direction='up'|'down'|'left'|'right';
@@ -10,21 +11,18 @@ export type MapData={zone:number;realm:number;name:string;tiles:Tile[];sites:Rec
 export type QuestState=Point&{accepted:boolean;relic:boolean;wild:boolean;dungeon:boolean;boss:boolean;claimed:boolean};
 export type ExpeditionSave={version:1;records:Record<number,QuestState>};
 export const REALMS=['Dawn Citadel','Tidal Expanse','Ember Archives','Verdant Bastion','Astral Dominion'] as const;
-const siteBase:Record<Site,Point>={camp:{x:1,y:5},quest:{x:2,y:5},relic:{x:5,y:5},wild:{x:3,y:3},dungeon:{x:6,y:3},boss:{x:7,y:1}};
-const paths:readonly (readonly [number,number])[]=[[1,5],[2,5],[3,5],[4,5],[5,5],[5,4],[5,3],[3,4],[3,3],[4,3],[6,3],[7,3],[7,2],[7,1],[1,4],[2,4],[2,3],[3,2],[4,2],[5,2],[6,2],[6,1],[7,4],[7,5],[6,5]];
 const key=(x:number,y:number)=>x+','+y;
 const clampZone=(z:number)=>Number.isFinite(z)?Math.min(19,Math.max(0,Math.floor(z))):0;
 export function createMap(z:number):MapData{
- const zone=clampZone(z),realm=Math.floor(zone/4),flipX=zone%2===1,flipY=zone%4>=2;
- const transform=(p:Point):Point=>({x:flipX?MAP_WIDTH-1-p.x:p.x,y:flipY?MAP_HEIGHT-1-p.y:p.y});
- const sites=Object.fromEntries(Object.entries(siteBase).map(([name,p])=>[name,transform(p)])) as Record<Site,Point>;
- const walk=new Set(paths.map(([x,y])=>{const p=transform({x,y});return key(p.x,p.y);}));
+ const zone=clampZone(z),realm=Math.floor(zone/4),layout=CHAPTER_LAYOUTS[zone]!;
+ const kinds:readonly Site[]=['camp','quest','relic','wild','dungeon','boss'];
+ const sites=Object.fromEntries(kinds.map((kind,i)=>[kind,{x:layout.sites[i]![0],y:layout.sites[i]![1]}])) as Record<Site,Point>;
  const tiles:Tile[]=[];
  for(let y=0;y<MAP_HEIGHT;y++)for(let x=0;x<MAP_WIDTH;x++){
-  const site=(Object.keys(sites) as Site[]).find(k=>sites[k].x===x&&sites[k].y===y);
+  const site=kinds.find(k=>sites[k].x===x&&sites[k].y===y);
   const seed=(x*73+y*47+zone*113+x*y*13)%13;
-  const edge=x===0||y===0||x===8||y===6;
-  const terrain:Terrain=site||walk.has(key(x,y))?'path':!edge&&seed<4?'grass':realm===1?'water':realm===2?'rock':realm===3?'forest':realm===4?'crystal':seed%2?'forest':'rock';
+  const walkable=layout.walk[y*MAP_WIDTH+x]==='1';
+  const terrain:Terrain=walkable?(site||seed>=4?'path':'grass'):realm===1?'water':realm===2?'rock':realm===3?'forest':realm===4?'crystal':seed%2?'forest':'rock';
   tiles.push({x,y,terrain,...(site?{site}:{})});
  }
  return {zone,realm,name:REALMS[realm]!,tiles,sites};

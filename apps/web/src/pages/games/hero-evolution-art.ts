@@ -1,3 +1,4 @@
+import {LINEAGES} from './hero-evolution-lineages';
 import {ROSTER,MONSTER_STARTERS,species,type Species,type Element,type EvolutionPath} from './hero-evolution-engine';
 export const palette:Record<Element,readonly [string,string,string]>={fire:['#f89639','#743021','#fff1a0'],water:['#4eaff5','#133b74','#a5f8ff'],earth:['#a1bf62','#3e5b2d','#efffb7'],air:['#77d9d5','#23596c','#e8fffc'],light:['#e7c668','#65502a','#fff7bb'],dark:['#ac77e6','#402557','#f0c1ff'],volt:['#9cd7ff','#3844a2','#fcf6ae'],spirit:['#e58ec6','#6b3168','#ffe0f7']};
 import {polishedPortrait} from './hero-evolution-portrait';
@@ -5,11 +6,12 @@ import {polishedPortrait} from './hero-evolution-portrait';
 // sprites. A 192px cell is clipped in SVG so a browser fetches each shared
 // atlas once, rather than 240 separate requests. Stages use distinct artwork.
 export const SPRITE_CELL=192;
-export const SPRITE_STAGES=['rookie','champion','ultimate','mega'] as const;
+export const SPRITE_STAGES=['rookie','champion','ultimate','mega','mastery'] as const;
 export function spriteFor(s:Species,stage:number,path?:EvolutionPath){
- const index=ROSTER.findIndex(x=>x.id===s.id),tier=Math.max(0,Math.min(3,Math.floor(stage)));
+ const index=ROSTER.findIndex(x=>x.id===s.id),tier=Math.max(0,Math.min(4,Math.floor(stage)));
  if(index<0)return null;
  const starter=MONSTER_STARTERS.findIndex(id=>id===s.id);
+ if(starter>=0&&tier===4)return {url:'/images/hero-evolution/mastery-starters.webp',col:starter,row:path==='guardian'?1:0,tier,cell:320,cols:3,rows:2};
  if(starter>=0&&path==='guardian'&&tier>=2)return {url:'/images/hero-evolution/guardian-lineages.webp',col:starter,row:tier-2,tier,cell:320,cols:3,rows:2};
  if(starter>=0)return {url:'/images/hero-evolution/starter-lineages.webp',col:starter,row:tier,tier,cell:320,cols:3,rows:4};
  const local=index%30,col=local%5,row=Math.floor(local/5);
@@ -37,4 +39,11 @@ const starterNames:Record<string,readonly string[]>={
  'dune-fang':['Sandstone Cub','Dune Fang','Crystal Ravager','Desert Colossus']
 };
 const guardianNames:Record<string,readonly [string,string]>={'pyre-drake':['Obsidian Warden','Magma Citadel'], 'aqua-wyvern':['Pearl Leviathan','Abyssal Sovereign'], 'dune-fang':['Geode Guardian','Amber Titan']};
-export const formName=(id:string,stage:number,path?:EvolutionPath)=>{const tier=Math.min(stage,3),name=path==='guardian'&&tier>=2&&guardianNames[id]?guardianNames[id]![tier-2]!:starterNames[id]?.[tier]??species(id)!.name;return stage===4?name+' · Mastery':name;};
+const guardianMastery:Record<string,string>={'pyre-drake':'Magma Citadel · Eternal Aegis','aqua-wyvern':'Abyssal Sovereign · Eternal Aegis','dune-fang':'Amber Titan · Eternal Aegis'};
+export const formName=(id:string,stage:number,path?:EvolutionPath)=>{
+ const tier=Math.max(0,Math.min(4,Math.floor(stage))),s=species(id)!;
+ if(path==='guardian'&&tier===4&&guardianMastery[id])return guardianMastery[id]!;
+ if(path==='guardian'&&tier>=2&&guardianNames[id])return guardianNames[id]![tier-2]!;
+ if(tier===0)return starterNames[id]?.[0]??s.name;
+ return LINEAGES[id]?.[tier-1]??s.name;
+};

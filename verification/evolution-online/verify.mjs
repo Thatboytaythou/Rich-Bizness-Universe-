@@ -28,6 +28,15 @@ try{
  await db.exec(readFileSync('supabase/migrations/20261226034900_v1_evolution_cloud_saves.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql','utf8'));
  for(const migration of ['20261226151000_v1_evolution_single_starter.sql','20261226192000_v1_evolution_guardian_paths.sql','20261226202926_v1_evolution_level_curve.sql','20261226215251_v1_evolution_trained_duels.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+ const oldCells=(await db.query('select z,x,y from generate_series(0,19) z cross join generate_series(0,8) x cross join generate_series(0,6) y where rb_evolution_cloud.valid_tile(z,x,y)')).rows;
+ await db.exec(readFileSync('supabase/migrations/20261226233346_v1_evolution_expedition_layouts.sql','utf8'));
+ const worldBundle=await build({entryPoints:['apps/web/src/pages/games/hero-expedition-engine.ts'],bundle:true,write:false,format:'esm'});
+ const world=await import('data:text/javascript;base64,'+Buffer.from(worldBundle.outputFiles[0].text).toString('base64'));
+ for(const row of (await db.query('select z,x,y,rb_evolution_cloud.valid_tile(z,x,y) valid from generate_series(0,19) z cross join generate_series(0,8) x cross join generate_series(0,6) y')).rows)
+  assert.equal(row.valid,Boolean(world.openTile(world.createMap(row.z),row.x,row.y)));
+ for(const {z,x,y} of oldCells)assert.ok(world.openTile(world.createMap(z),x,y));
+ assert.equal((await db.query("select has_function_privilege('authenticated','rb_evolution_cloud.valid_tile(integer,integer,integer)','EXECUTE') allow")).rows[0].allow,false);
+ console.log('EVOLUTION_CHAPTER_DB_PASS 1260 client/SQL tile checks; legacy coordinates preserved and private validator unchanged');
  // Exact SQL catalog parity to full 60-character Mega arsenals.
  const js=await build({stdin:{contents:'export * from "./apps/web/src/pages/games/hero-evolution-engine.ts"; export * from "./apps/web/src/pages/games/hero-evolution-arts.ts";',resolveDir:process.cwd()},bundle:true,write:false,format:'esm'});
  const e=await import('data:text/javascript;base64,'+Buffer.from(js.outputFiles[0].text).toString('base64'));

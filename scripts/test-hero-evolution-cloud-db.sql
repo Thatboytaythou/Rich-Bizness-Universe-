@@ -13,6 +13,7 @@ grant execute on function auth.jwt() to authenticated,anon;
 \ir ../supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql
 \ir ../supabase/migrations/20261226192000_v1_evolution_guardian_paths.sql
 \ir ../supabase/migrations/20261226202926_v1_evolution_level_curve.sql
+\ir ../supabase/migrations/20261226233346_v1_evolution_expedition_layouts.sql
 -- A disposable fixture, never applied to live accounts.
 create function public.rb_evolution_fixture() returns jsonb language sql immutable as $$ select '{"progress":{"version":1,"xp":{"gold-sentinel":0,"storm-heir":0,"pyre-drake":0},"party":["gold-sentinel","storm-heir","pyre-drake"],"wins":0,"zone":0,"cards":["arc","aegis","mend","rupture"],"deck":["arc","aegis","mend","rupture"],"questAwards":[]},"expedition":{"version":1,"records":{}}}'::jsonb $$;
 do $$ begin

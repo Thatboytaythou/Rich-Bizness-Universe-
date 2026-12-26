@@ -110,3 +110,34 @@ const high={...e.chooseStarter('aqua-wyvern'),xp:{'aqua-wyvern':99}},legendQ={..
 const veteran=habitatBattle(high,map0,legendQ,3),less=habitatBattle({...high,xp:{'aqua-wyvern':64}},map0,legendQ,3);
 assert.ok(veteran.rival[0].maxHp>less.rival[0].maxHp&&veteran.rival[0].attack>less.rival[0].attack);assert.ok(e.masteryFor(veteran.rival[0],'master:3'));
 console.log('HERO_FIELD_LOADOUT_AND_VETERAN_HUNT_PASS bounded owned roster and card swaps, active deck hand, unchanged progression, scaled veteran legend');
+// All 20 chapter topologies and landmark routes differ; old saved cells stay valid.
+const oldPath=[[1,5],[2,5],[3,5],[4,5],[5,5],[5,4],[5,3],[3,4],[3,3],[4,3],[6,3],[7,3],[7,2],[7,1],[1,4],[2,4],[2,3],[3,2],[4,2],[5,2],[6,2],[6,1],[7,4],[7,5],[6,5]];
+const topology=new Set(),landmarks=new Set();
+for(let z=0;z<20;z++){
+ const map=createMap(z);topology.add(map.tiles.map(t=>openTile(map,t.x,t.y)?1:0).join(''));landmarks.add(JSON.stringify(map.sites));
+ for(let y=0;y<7;y++)for(let x=0;x<9;x++){
+  const old=oldPath.some(([a,b])=>x===(z%2?8-a:a)&&y===(z%4>=2?6-b:b))||(x>=1&&x<=7&&y>=1&&y<=5&&(x*73+y*47+z*113+x*y*13)%13<4);
+  if(old)assert.ok(openTile(map,x,y),'legacy saved cell remains legal');
+  if(openTile(map,x,y)&&!(x===map.sites.camp.x&&y===map.sites.camp.y))assert.ok(pathTo(map,map.sites.camp,{x,y}).length,'walkable destination connected');
+ }
+}
+assert.equal(topology.size,20);assert.equal(landmarks.size,20);
+console.log('HERO_CHAPTER_LAYOUTS_PASS all 20 chapters have unique connected routes, every legacy cell preserved');
+const recoveryBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-recovery.ts'],bundle:true,write:false,format:'esm'});
+const {newBattleJournal,recoverBattle}=await import('data:text/javascript;base64,'+Buffer.from(recoveryBundle.outputFiles[0].text).toString('base64'));
+const recoverProgress=e.chooseStarter('pyre-drake'),recoverWorld={version:1,records:{}};
+let match=e.createBattle(recoverProgress,0),journal=newBattleJournal(recoverProgress,recoverWorld,0,null);
+for(const cmd of ['guard','signature','strike']){assert.ok(e.canAct(match,cmd));match=e.resolveTurn(match,cmd);journal.commands.push(cmd);}
+journal.paused=true;assert.deepEqual(recoverBattle(JSON.parse(JSON.stringify(journal)),recoverProgress,recoverWorld).battle,match);
+assert.equal(recoverBattle({...journal,commands:['master:3']},recoverProgress,recoverWorld),null);
+assert.equal(recoverBattle(journal,{...recoverProgress,wins:1},recoverWorld),null);
+const q={...initialQuest(createMap(0)),...createMap(0).sites.wild,accepted:true,wild:true};const inWorld={version:1,records:{0:q}},origin={zone:0,kind:'wild',rank:1};
+let huntJournal=newBattleJournal(recoverProgress,inWorld,0,origin);huntJournal.commands.push('guard');
+const expected=e.resolveTurn(habitatBattle(recoverProgress,createMap(0),q,1),'guard');assert.deepEqual(recoverBattle(huntJournal,recoverProgress,inWorld).battle,expected);
+console.log('HERO_BATTLE_RECOVERY_PASS exact turn replay, pause, rank, focus and stale/illegal journal rejection');
+let terminal=e.createBattle(recoverProgress,0),terminalJournal=newBattleJournal(recoverProgress,recoverWorld,0,null);
+while(terminal.outcome==='playing'){const cmd=e.canAct(terminal,'signature')?'signature':'strike';terminalJournal.commands.push(cmd);terminal=e.resolveTurn(terminal,cmd);}
+assert.equal(terminal.outcome,'won');
+const terminalRestored=recoverBattle(terminalJournal,recoverProgress,recoverWorld);assert.equal(terminalRestored.battle.outcome,'won');
+const rewarded=e.settle(recoverProgress,terminalRestored.battle).progress;assert.equal(rewarded.wins,recoverProgress.wins+1);assert.equal(recoverBattle(terminalJournal,rewarded,recoverWorld),null,'the same terminated fight cannot give rewards twice');
+console.log('HERO_TERMINAL_RECOVERY_PASS terminal move recovered before settlement; completed reward invalidates journal');

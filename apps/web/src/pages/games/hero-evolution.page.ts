@@ -1,3 +1,4 @@
+import {newBattleJournal,recoverBattle,type BattleOrigin,type BattleJournal} from './hero-evolution-recovery';
 import {getAuthSnapshot,subscribeAuth} from '../../core/auth/auth-store';
 import {createEvolutionCloud,type EvolutionCloudStatus} from './hero-evolution-cloud';
 import {syncEvolutionAccount} from './hero-evolution-cloud-api';
@@ -23,16 +24,20 @@ try{const stored=localStorage.getItem(key),raw=JSON.parse(stored||'null');if(raw
 const recommendedZone=(p:Progress)=>p.party.length===1?Math.min(p.zone,Math.floor((p.xp[p.party[0]!]??0)/2)):p.zone;
 let battle:Battle|null=null,phase:'lobby'|'battle'|'paused'|'result'|'adventure'='lobby',busy=false,epoch=0,settled=false,zone=recommendedZone(progress),slot=0,deckSlot=2,filter='all',query='',page=0,preview=0,focusId=STARTERS[0] as string;
 const worldKey=key.replace('hero-evolution-v1','hero-expedition-v1');
+const battleKey=key.replace('hero-evolution-v1','hero-battle-v1');
+let journal:BattleJournal|null=null;
  let expedition:ExpeditionSave={version:1,records:{}};
  try{expedition=readExpedition(JSON.parse(localStorage.getItem(worldKey)||'null'),progress.zone);}catch{}
  let onlineActive=false,pageClosing=false,onlineMode:'duel'|'trained'|'trade'|null=null;
  let campSlotIndex=0,campDeckIndex=0;
- let worldMap:MapData|null=null,walkTimer=0,battleOrigin:{zone:number;kind:Encounter}|null=null;
+ let worldMap:MapData|null=null,walkTimer=0,battleOrigin:BattleOrigin|null=null;
  const $=<T extends HTMLElement=HTMLElement>(s:string)=>app.querySelector<T>(s)!;
 const button=(s:string)=>$<HTMLButtonElement>(s);
 const safe=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const realm=(z:number)=>['Dawn Citadel','Tidal Expanse','Ember Archives','Verdant Bastion','Astral Dominion'][Math.floor(z/4)]!;
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(progress));cloud.note();return true;}catch{$('#evoNotice').textContent='Device storage unavailable. Progress stays in this session.';return false;}};
+function persistBattle(){if(!journal)return;try{localStorage.setItem(battleKey,JSON.stringify(journal));}catch{say('Battle recovery unavailable: device storage is full.');}}
+function clearBattle(){journal=null;try{localStorage.removeItem(battleKey);}catch{}}
 function say(text:string){$('#evoNotice').textContent=text;}
 app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.html">‹ GAMING</a><div><small>RICH BIZNESS / GAME 09</small><h1>HERO VILLAIN SHOWDOWN</h1></div><a class="evo-legacy" href="/hero-villain-showdown.html?mode=skyline">ACTION ARENA ↗</a></header><section id="evoHeading" class="evo-heading"><div><small>EVOLUTION CHRONICLES</small><h2>CONQUER THE REALMS.</h2></div><div class="evo-rank"><b id="evoCollection">3/60</b><small>RECRUITED</small></div></section>
 <section id="evoArena" class="evo-arena" data-phase="lobby"><div id="evoWorld"></div><div class="evo-arena-label"><span id="evoZoneName">DAWN CITADEL</span><b id="evoTurn">MISSION 01</b></div><div class="evo-duel">
@@ -45,7 +50,7 @@ app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.
 <section class="evo-result" id="evoResult" hidden><h3 id="evoResultTitle"></h3><div id="evoRewards"></div><button id="evoContinue">RETURN TO PARTY</button></section>
 <section id="evoLobby"><div id="evoCampaign"><section id="evoCloud" class="evo-cloud" aria-label="Account save"><div><small>RICH ID • ADVENTURE SAVE</small><p id="evoCloudStatus" role="status"></p></div><div class="evo-cloud-actions"><button id="evoCloudSync">SYNC</button><button id="evoCloudRestore" hidden>RESTORE RICH ID</button><button id="evoCloudBackup" hidden>DOWNLOAD DEVICE BACKUP</button></div></section><section id="evoStarter" class="evo-starter" hidden></section><div id="evoJourneyContent"><section id="evoGrowth" class="evo-growth"></section><div class="evo-entry"><label>CAMPAIGN REALM<select id="evoZone"></select></label><button id="expOpen" class="exp-open">CONTINUE YOUR ADVENTURE <span>✦</span></button><button id="start">TRAINING BATTLE</button><p class="evo-progression-hint">Explore, meet the guide, weaken wild creatures and use RECRUIT before knocking them out. Win battles and quests to evolve your partners.</p></div>
 <div class="evo-section-title"><h3>YOUR PARTY</h3><small>Select a slot, then assign an earned recruit</small></div><div id="evoParty" class="evo-party"></div><div class="evo-section-title"><h3>POWER DECK</h3><small>Equip 4–5 cards · three drawn into hand</small></div><div id="evoDeck" class="evo-deck"></div>
-<div class="evo-section-title"><h3>THE CODEX</h3><small id="evoCodexCount">60 ORIGINAL RECRUITS • 240 FORMS + MASTERY</small></div><div class="evo-filters"><select id="evoFilter" aria-label="Filter recruits"><option value="all">All 60</option><option value="owned">Recruited</option><option value="Hero">Heroes</option><option value="Monster">Monsters</option></select><input id="evoSearch" placeholder="Search name or element" aria-label="Search recruits"><select id="evoPreviewStage" aria-label="Preview evolution stage">${STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select></div><div id="evoCodex" class="evo-codex"></div><div class="evo-pages"><button id="evoPrev">‹ PREV</button><span id="evoPage"></span><button id="evoNext">NEXT ›</button></div><div id="evoDetail" class="evo-detail"></div></div></div><section id="evoOnline" aria-label="Trainer duels and trading"></section></section>
+<div class="evo-section-title"><h3>THE CODEX</h3><small id="evoCodexCount">60 ORIGINAL RECRUITS • 300 FORMS + 9 GUARDIAN ALTERNATES</small></div><div class="evo-filters"><select id="evoFilter" aria-label="Filter recruits"><option value="all">All 60</option><option value="owned">Recruited</option><option value="Hero">Heroes</option><option value="Monster">Monsters</option></select><input id="evoSearch" placeholder="Search name or element" aria-label="Search recruits"><select id="evoPreviewStage" aria-label="Preview evolution stage">${STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select></div><div id="evoCodex" class="evo-codex"></div><div class="evo-pages"><button id="evoPrev">‹ PREV</button><span id="evoPage"></span><button id="evoNext">NEXT ›</button></div><div id="evoDetail" class="evo-detail"></div></div></div><section id="evoOnline" aria-label="Trainer duels and trading"></section></section>
 <footer>EVOLUTION CHRONICLES • Original heroes and monsters • Rich ID checkpoint sync • Non-cash adventure and trainer practice</footer></main>`;
 const earnedMoves=(id:string,xp:number,path?:EvolutionPath)=>stageFor(xp)===4?9+masteryArts(id,path).filter(a=>xp>=a.xp).length:moveCount(stageFor(xp));
 function activeName(id:string,stage:number){return formName(id,stage,evolutionPath(progress,id));}
@@ -122,16 +127,16 @@ function renderParty(){
  $('#evoDeck').innerHTML=CARDS.map(c=>{const own=progress.cards.includes(c.id),equipped=progress.deck.includes(c.id);return `<button data-card-id="${c.id}" ${own?'':'disabled'} class="${equipped?'selected':''} ${equipped&&progress.deck[deckSlot]===c.id?'deck-slot':''}"><b>${safe(c.name)}</b><small>${own?(equipped?'EQUIPPED':'AVAILABLE'):'LOCKED'} · ${c.cost} focus</small></button>`;}).join('');
 }
 function renderCodex(){
- const list=ROSTER.filter(s=>(filter==='all'||filter==='owned'&&Object.hasOwn(progress.xp,s.id)||s.kind===filter)&&(!query||(s.name+' '+s.element+' '+s.role).toLowerCase().includes(query)));
+ const list=ROSTER.filter(s=>(filter==='all'||filter==='owned'&&Object.hasOwn(progress.xp,s.id)||s.kind===filter)&&(!query||(s.name+' '+s.element+' '+s.role).toLowerCase().includes(query)||STAGES.some((_,i)=>(' '+formName(s.id,i,evolutionPath(progress,s.id)).toLowerCase()).includes(' '+query))));
  const count=Math.max(1,Math.ceil(list.length/9));page=Math.min(page,count-1);if(list.length&&!list.some(s=>s.id===focusId))focusId=list[0]!.id;
  $('#evoPage').textContent=(page+1)+' / '+count;
  button('#evoPrev').disabled=page===0;button('#evoNext').disabled=page>=count-1;
- $('#evoCodex').innerHTML=list.slice(page*9,page*9+9).map((s,i)=>{const owned=Object.hasOwn(progress.xp,s.id);return `<button class="evo-species ${owned?'owned':''}" data-species="${s.id}">${evolutionArt(s,preview,'codex'+i,owned?evolutionPath(progress,s.id):undefined)}<b>${safe(s.name)}</b><small>${s.kind} · ${s.element}</small><span>${owned?'RECRUITED':'LOCKED'}</span></button>`;}).join('')||'<p>No matching recruits.</p>';
+ $('#evoCodex').innerHTML=list.slice(page*9,page*9+9).map((s,i)=>{const owned=Object.hasOwn(progress.xp,s.id);return `<button class="evo-species ${owned?'owned':''}" data-species="${s.id}">${evolutionArt(s,preview,'codex'+i,owned?evolutionPath(progress,s.id):undefined)}<b>${safe(formName(s.id,preview,owned?evolutionPath(progress,s.id):undefined))}</b><small>${s.kind} · ${s.element}</small><span>${owned?'RECRUITED':'LOCKED'}</span></button>`;}).join('')||'<p>No matching recruits.</p>';
  renderDetail();
 }
 function renderDetail(){
  const s=species(focusId)??ROSTER[0]!,owned=Object.hasOwn(progress.xp,s.id),xp=progress.xp[s.id]??0,st=stageFor(xp),path=owned?evolutionPath(progress,s.id):undefined,u=owned?makePartnerUnit({...progress,xp:{...progress.xp,[s.id]:preview===st?xp:THRESHOLDS[preview]!}},s.id):makeUnit(s.id,preview);
- $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail',path)}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(formName(s.id,preview,path))}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>LV ${THRESHOLDS[i]!+1}–${THRESHOLDS[i+1]??100}</small></span>`).join('')}</div><div class="evo-arts-guide"><p><b>${STAGES[preview]} arsenal: ${moveCount(preview)} moves</b></p><p><b>Rookie:</b> Strike · +1 Focus / ${safe(s.signature)} · 3 Focus</p>${TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(s,slot,path);return `<p data-codex-move="${slot}"><b>${STAGES[m.stage]}:</b> ${safe(m.shortName)} · ${m.cost} Focus <small>${safe(m.description)}</small></p>`;}).join('')}${([1,2,3] as const).map(t=>{const a=artFor(s,t,path);return `<p><b>${STAGES[t]}:</b> ${safe(a.name.split(' · ')[1]!)} · ${a.cost} Focus <small>${safe(a.description)}</small></p>`;}).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
+ $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail',path)}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(formName(s.id,preview,path))}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>LV ${THRESHOLDS[i]!+1}–${THRESHOLDS[i+1]??100}</small><small>${safe(formName(s.id,i,path))}</small></span>`).join('')}</div><div class="evo-arts-guide"><p><b>${STAGES[preview]} arsenal: ${moveCount(preview)} moves</b></p><p><b>Rookie:</b> Strike · +1 Focus / ${safe(s.signature)} · 3 Focus</p>${TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(s,slot,path);return `<p data-codex-move="${slot}"><b>${STAGES[m.stage]}:</b> ${safe(m.shortName)} · ${m.cost} Focus <small>${safe(m.description)}</small></p>`;}).join('')}${([1,2,3] as const).map(t=>{const a=artFor(s,t,path);return `<p><b>${STAGES[t]}:</b> ${safe(a.name.split(' · ')[1]!)} · ${a.cost} Focus <small>${safe(a.description)}</small></p>`;}).join('')}${masteryArts(s.id,path).map(m=>`<p data-codex-mastery="${m.tier}"><b>Mastery · Lv ${m.xp+1}:</b> ${safe(m.name)} · ${3+m.tier} Focus <small>${safe(m.description)} · ${owned&&xp>=m.xp?'EARNED':'LOCKED'}</small></p>`).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
 }
 function lobby(){
  clearTransformation();stopWalk();battleOrigin=null;setPhase('lobby');delete $('#evoArena').dataset.effect;delete $('#evoArena').dataset.action;battle=null;busy=false;settled=false;$('#evoArenaBanner').textContent='CHOOSE YOUR DESTINY';world(zone);
@@ -139,7 +144,7 @@ function lobby(){
  paintUnit(makePartnerUnit(progress,a),'Ally');paintUnit(makeUnit(r.id,Math.min(3,Math.floor(zone/6))),'Rival');$('#evoTurn').textContent='MISSION '+String(zone+1).padStart(2,'0');focusMeter(3);renderParty();renderCodex();renderStarter();if(needsStarter||starterReplay){$('#evoArena').hidden=true;$('#evoHeading').hidden=true;say('Choose your first Rookie creature to begin.');}paintCloud(cloud.status());if(!needsStarter&&cloud.status().phase==='pending')void cloud.sync();
 }
 function start(){
- if(phase!=='lobby'||onlineActive||needsStarter||starterReplay)return;epoch++;battleOrigin=null;battle=createBattle(progress,zone);settled=false;busy=false;setPhase('battle');renderBattle();say('Choose your move. Elemental advantage and speed change each turn.');$('#evoArena').scrollIntoView({block:'start',behavior:'instant'});
+ if(phase!=='lobby'||onlineActive||needsStarter||starterReplay)return;epoch++;battleOrigin=null;battle=createBattle(progress,zone);journal=newBattleJournal(progress,expedition,zone,null);persistBattle();settled=false;busy=false;setPhase('battle');renderBattle();say('Choose your move. Elemental advantage and speed change each turn.');$('#evoArena').scrollIntoView({block:'start',behavior:'instant'});
 }
 function end(){
  if(!battle||settled)return;settled=true;
@@ -150,6 +155,7 @@ function end(){
   progress=result.progress;save();
   if(battleOrigin){const map=createMap(battleOrigin.zone),q=expedition.records[map.zone]??initialQuest(map);expedition.records[map.zone]=completeEncounter(map,q,battleOrigin.kind,true);saveExpedition();}
  }
+ clearBattle();
  $('#evoResultTitle').textContent=won?(battleOrigin?.kind==='wild'?'WILD ENCOUNTER WON':battleOrigin?.kind==='dungeon'?'DUNGEON CLEARED':'REALM CONQUERED'):'BATTLE LOST';
  $('#evoArenaBanner').textContent=won?'VICTORY':'DEFEAT';
  $('#evoRewards').innerHTML=won?`<p>+2 evolution XP for each party member.</p>${progress.zone>previousZone?`<p class="exp-reward" data-mission-unlocked="${progress.zone}">Mission ${String(progress.zone+1).padStart(2,'0')} unlocked.</p>`:''}${result.evolved.map(id=>`<p class="evo-evolved">✧ ${safe(species(id)!.name)} evolved to ${STAGES[stageFor(progress.xp[id]!)]}!</p>`).join('')}${result.recruited.map(id=>`<div class="evo-caught"><p>New partner: ${safe(formName(id,0))}</p><button data-add-recruit="${id}" ${progress.party.length>=3?'disabled':''}>ADD TO TEAM</button></div>`).join('')}${result.card?`<p>Card unlocked: ${safe(result.card)}</p>`:''}`:'<p>No progression was spent. Revise your party and cards, then retry.</p>';
@@ -168,6 +174,7 @@ function command(c:Command){
  if(phase!=='battle'||busy||!battle||!canAct(battle,c))return;
  if(c==='bind'&&cloud.blockedSpecies().includes(battle.rival[battle.enemy]!.id)){say('This traded creature can only return through another trade.');return;}
  const old=battle,next=resolveTurn(old,c);if(next===old)return;
+ if(journal){journal.commands.push(c);persistBattle();}
  playResolvedTurn(old,next);
 }
 function playResolvedTurn(old:Battle,next:Battle,complete?:()=>void){
@@ -248,7 +255,7 @@ app.addEventListener('click',e=>{
   const rank=Number(b.dataset.hunt) as HuntRank;if(![1,2,3].includes(rank))return;
   const target=habitatTargets(progress,worldMap.zone,quest()).find(t=>t.rank===rank);if(!target||cloud.blockedSpecies().includes(target.id))return;
   const encounter=habitatBattle(progress,worldMap,quest(),rank);if(!encounter)return;
-  stopWalk();beginExpeditionBattle(encounter,'wild');return;
+  stopWalk();beginExpeditionBattle(encounter,'wild',rank);return;
  }
  const c=b.dataset.command as Command|undefined;if(c){command(c);return;}
  if(phase==='lobby'){
@@ -280,7 +287,7 @@ function paintAdventure(){
  for(const name of ['quest','relic','wild','dungeon','boss'] as const){
   const done=name==='quest'?q.claimed:q[name];const marker=app.querySelector('[data-site-icon="'+name+'"]');marker?.querySelectorAll('.exp-site-done').forEach(el=>el.setAttribute('visibility',done?'visible':'hidden'));marker?.setAttribute('data-cleared',String(done));
  }
- $('#expTitle').textContent=map.name+' · '+String(map.zone+1).padStart(2,'0');
+ $('#expTitle').textContent=map.name+' · '+String(map.zone+1).padStart(2,'0')+' · '+CHAPTERS[map.zone];
  const habitat=$('#expHabitat'),camp=$('#expCamp');
  habitat.hidden=site!=='wild';camp.hidden=site!=='camp';
  if(!habitat.hidden){
@@ -330,9 +337,9 @@ function interactAdventure(){
  if(r.state!==q){expedition.records[worldMap.zone]=r.state;paintAdventure();saveExpedition();}
  if(r.encounter)beginExpeditionBattle(expeditionBattle(progress,worldMap.zone,r.encounter),r.encounter);
 }
-function beginExpeditionBattle(encounter:Battle,kind:Encounter){
+function beginExpeditionBattle(encounter:Battle,kind:Encounter,rank?:HuntRank){
  if(!worldMap||phase!=='adventure')return;
- battleOrigin={zone:worldMap.zone,kind};battle=encounter;settled=false;busy=false;epoch++;setPhase('battle');renderBattle();say(battle.messages.join(' '));$('#evoArena').scrollIntoView({block:'start',behavior:'instant'});
+ battleOrigin={zone:worldMap.zone,kind,...(rank===undefined?{}:{rank})};battle=encounter;journal=newBattleJournal(progress,expedition,worldMap.zone,battleOrigin);persistBattle();settled=false;busy=false;epoch++;setPhase('battle');renderBattle();say(battle.messages.join(' '));$('#evoArena').scrollIntoView({block:'start',behavior:'instant'});
 }
 button('#expOpen').onclick=()=>openAdventure();
 button('#expExit').onclick=()=>{stopWalk();lobby();say('Returned to your party. Realm progress saved.');};
@@ -342,8 +349,8 @@ app.querySelectorAll<HTMLButtonElement>('[data-world-move]').forEach(b=>b.onclic
 $('#expMap').addEventListener('click',e=>{const tile=(e.target as Element).closest<SVGRectElement>('[data-world-x]');if(tile)walkAdventure(Number(tile.dataset.worldX),Number(tile.dataset.worldY));});
 window.addEventListener('keydown',e=>{if(phase!=='adventure'||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof Element&&e.target.closest('input,select,textarea')))return;const d:Record<string,Direction>={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};if(d[e.key]){e.preventDefault();stopWalk();stepAdventure(d[e.key]!);}else if(e.key==='e'&&!e.repeat){e.preventDefault();interactAdventure();}});
 button('#start').onclick=start;
-button('#rpgPause').onclick=()=>{if(busy)return;if(phase==='battle'){setPhase('paused');$('#evoArenaBanner').textContent='PAUSED';renderBattle();say('Paused. Resume to continue.');}else if(phase==='paused'){setPhase('battle');renderBattle();say('Battle resumed.');}};
-button('#rpgExit').onclick=()=>{if(phase!=='battle'&&phase!=='paused')return;epoch++;$('#evoFx').replaceChildren();if(battleOrigin){const z=battleOrigin.zone;openAdventure(z);say('Encounter abandoned. Nothing earned or spent.');}else{lobby();say('Battle abandoned. Nothing earned or spent.');}};
+button('#rpgPause').onclick=()=>{if(busy)return;if(phase==='battle'){if(journal){journal.paused=true;persistBattle();}setPhase('paused');$('#evoArenaBanner').textContent='PAUSED';renderBattle();say('Paused. Resume to continue.');}else if(phase==='paused'){if(journal){journal.paused=false;persistBattle();}setPhase('battle');renderBattle();say('Battle resumed.');}};
+button('#rpgExit').onclick=()=>{if(phase!=='battle'&&phase!=='paused')return;epoch++;clearBattle();$('#evoFx').replaceChildren();if(battleOrigin){const z=battleOrigin.zone;openAdventure(z);say('Encounter abandoned. Nothing earned or spent.');}else{lobby();say('Battle abandoned. Nothing earned or spent.');}};
 $('#evoRewards').addEventListener('click',e=>{const add=(e.target as Element).closest<HTMLButtonElement>('[data-add-recruit]');const id=add?.dataset.addRecruit;if(!add||!id||phase!=='result'||battle?.outcome!=='won'||!battle.captured.includes(id)||!Object.hasOwn(progress.xp,id)||progress.party.includes(id)||progress.party.length>=3)return;progress={...progress,party:[...progress.party,id]};save();add.textContent='ON YOUR TEAM';add.disabled=true;if(progress.party.length>=3)$('#evoRewards').querySelectorAll<HTMLButtonElement>('[data-add-recruit]').forEach(b=>b.disabled=true);say(formName(id,0)+' joined your active team.');});
 button('#evoContinue').onclick=()=>{if(battleOrigin){const z=battleOrigin.zone;openAdventure(z);say('Returned to the realm. Explore your next objective.');}else{zone=recommendedZone(progress);lobby();say('Your legend continues.');}};
 button('#evoPrev').onclick=()=>{page=Math.max(0,page-1);renderCodex();};button('#evoNext').onclick=()=>{page++;renderCodex();};
@@ -361,7 +368,7 @@ const cloud=createEvolutionCloud({account,owner:verifiedAccount,storage:localSto
   previous=localStorage.getItem(key);previousWorld=localStorage.getItem(worldKey);
   localStorage.setItem(key,JSON.stringify(migrated));localStorage.setItem(worldKey,JSON.stringify(s.expedition));
  }catch{try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous);if(previousWorld===null)localStorage.removeItem(worldKey);else localStorage.setItem(worldKey,previousWorld);}catch{}return false;}
- progress=migrated;needsStarter=false;expedition=s.expedition;zone=recommendedZone(progress);if(onlineActive){renderParty();renderCodex();}else lobby();return true;},
+ progress=migrated;needsStarter=false;expedition=s.expedition;zone=recommendedZone(progress);if(onlineActive){renderParty();renderCodex();}else {clearBattle();lobby();}return true;},
  send:syncEvolutionAccount,changed:paintCloud});
 button('#evoCloudSync').onclick=()=>void cloud.sync();
 button('#evoCloudRestore').onclick=()=>{if(confirm('Restore your Rich ID cloud adventure? Your current device copy will be backed up.'))void cloud.restore();};
@@ -372,8 +379,20 @@ window.addEventListener('pagehide',()=>{pageClosing=true;epoch++;stopWalk();clou
 const online=mountEvolutionOnline($('#evoOnline'),{getProgress:()=>progress,onEnter:kind=>{
  onlineActive=true;onlineMode=kind;$('#evoArena').hidden=true;$('#evoHeading').hidden=true;$('#evoCampaign').hidden=true;
  app.dataset.gameplayActive=String(kind!=='trade');$('#evoOnline').scrollIntoView({block:'start',behavior:'instant'});
-},onExit:()=>{if(!onlineActive)return;onlineActive=false;onlineMode=null;if(pageClosing)return;$('#evoCampaign').hidden=false;lobby();paintCloud(cloud.status());},
+},onExit:()=>{if(!onlineActive)return;onlineActive=false;onlineMode=null;if(pageClosing)return;$('#evoCampaign').hidden=false;lobby();restoreJournal();paintCloud(cloud.status());},
  beforeTrade:async()=>{await cloud.sync();return cloud.status().phase==='saved';},
  onTradeComplete:async()=>{await cloud.sync();return cloud.status().phase==='saved';}});
 window.addEventListener('pagehide',()=>online.destroy(),{once:true});
-lobby();paintCloud(cloud.status());void cloud.sync();
+function restoreJournal(){
+ if(needsStarter||onlineActive)return false;
+ let raw:unknown;try{raw=JSON.parse(localStorage.getItem(battleKey)||'null');}catch{return false;}
+ if(!raw)return false;
+ const resumed=recoverBattle(raw,progress,expedition,cloud.blockedSpecies());
+ if(!resumed){clearBattle();say('An older battle could not be resumed; saved creature progress is safe.');return false;}
+ journal=resumed.journal;battle=resumed.battle;battleOrigin=journal.origin;zone=journal.zone;busy=false;settled=false;if(battleOrigin)worldMap=createMap(battleOrigin.zone);epoch++;
+ if(battle.outcome!=='playing'){end();return true;}
+ setPhase(journal.paused?'paused':'battle');renderBattle();if(journal.paused)$('#evoArenaBanner').textContent='PAUSED';
+ say('Battle recovered at turn '+battle.turn+'. '+(journal.paused?'Tap Resume to continue.':'Choose your next move.'));
+ $('#evoArena').scrollIntoView({block:'start',behavior:'instant'});return true;
+}
+lobby();if(!new URLSearchParams(location.search).has('evo-online'))restoreJournal();paintCloud(cloud.status());void cloud.sync();

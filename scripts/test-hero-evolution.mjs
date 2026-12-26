@@ -174,3 +174,25 @@ for(const s of ROSTER){let prior=e.makePartnerUnit({...starterProgress(),xp:{[s.
 for(const xp of [0,1,2,3,7,8,14,15,40,41,89,90,99,500,100000]){const old={...starterProgress(),xp:{'pyre-drake':xp},party:['pyre-drake']};delete old.levelCurve;const newP=e.upgradeLevelCurve(old);assert.equal(newP.levelCurve,2);assert.ok(newP.xp['pyre-drake']>=xp);assert.ok(e.stageFor(newP.xp['pyre-drake'])>=e.legacyStageFor(xp));assert.equal(e.upgradeLevelCurve(newP),newP);assert.deepEqual(e.readProgress(old),old);assert.deepEqual(e.readProgress(newP),newP);}
 assert.equal(e.stageFor(e.legacyCurveXP(41)),3,'old high Mega does not automatically receive Mastery before level 91');
 console.log('HERO_EXACT_LEVEL_CURVE_PASS 1–17 Rookie, 18–36 Champion, 37–64 Ultimate, 65–90 Mega, 91–100 Mastery Mega; one-way migration and nonregressing stats');
+// Mastery must not be a reused Mega atlas. Each species has an individual
+// five-stage lineage with a real new cell at Mastery, including Guardian lines.
+const {formName}=await import('data:text/javascript;base64,'+Buffer.from(artBundle.outputFiles[0].text).toString('base64'));
+const masterCells=new Set();
+for(const s of ROSTER){
+ const names=STAGES.map((_,i)=>formName(s.id,i));
+ assert.equal(new Set(names).size,5,s.id+' must have five distinct form names');
+ const mega=spriteFor(s,3),master=spriteFor(s,4);assert.ok(master.url.includes('/mastery-'));
+ assert.notEqual(master.url,mega.url,s.id+' mastery art must be independent');
+ masterCells.add(master.url+':'+master.row+','+master.col);
+ assert.match(evolutionArt(s,4,'test'),/data-evolution="4"/);
+}
+assert.equal(masterCells.size,60);
+for(const id of MONSTER_STARTERS){
+ const normal=spriteFor(e.species(id),4),guardian=spriteFor(e.species(id),4,'guardian');assert.notEqual(normal.row,guardian.row);assert.notEqual(formName(id,4),formName(id,4,'guardian'));
+}
+for(const [file,cols,rows,cell] of [['mastery-heroes.webp',5,6,192],['mastery-monsters.webp',5,6,192],['mastery-starters.webp',3,2,320]]){
+ const path='apps/web/public/images/hero-evolution/'+file,m=await sharp(path).metadata();assert.equal(m.width,cols*cell);assert.equal(m.height,rows*cell);assert.ok(m.hasAlpha);
+ const raw=await sharp(path).ensureAlpha().raw().toBuffer();
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let opaque=0,clear=0;for(let y=r*cell;y<(r+1)*cell;y++)for(let x=c*cell;x<(c+1)*cell;x++){const a=raw[(y*m.width+x)*4+3];if(a>96)opaque++;if(a<8)clear++;}assert.ok(opaque>cell*cell*.20&&clear>cell*cell*.08,file+' '+r+':'+c);}
+}
+console.log('HERO_MASTERY_LINEAGES_PASS 60 distinct five-stage names; 60 new Mastery sprites plus three Guardian variants');
