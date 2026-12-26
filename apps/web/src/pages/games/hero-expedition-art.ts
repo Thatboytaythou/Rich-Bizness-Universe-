@@ -1,6 +1,6 @@
 import type {MapData,Tile,Site,Terrain} from './hero-expedition-engine';
 import type {Species} from './hero-evolution-engine';
-import {palette,spriteFor,SPRITE_CELL} from './hero-evolution-art';
+import {palette,spriteFor} from './hero-evolution-art';
 const TILE=128;
 export const REALM_TERRAIN='/images/hero-evolution/realm-terrain.webp';
 export const REALM_LANDMARKS='/images/hero-evolution/realm-landmarks.webp';
@@ -18,6 +18,6 @@ function tileArt(tile:Tile,map:MapData){
 }
 export function expeditionArt(map:MapData,hero:Species,stage:number){
  const [deep]=realms[map.realm]!,accent=palette[hero.element][0],sprite=spriteFor(hero,stage);
- const avatar=sprite?`<svg x="-24" y="-38" width="48" height="48" viewBox="${sprite.col*SPRITE_CELL} ${sprite.row*SPRITE_CELL} ${SPRITE_CELL} ${SPRITE_CELL}" overflow="hidden"><image href="${sprite.url}" width="${SPRITE_CELL*5}" height="${SPRITE_CELL*6}" preserveAspectRatio="none"/></svg>`:`<circle cy="-5" r="12" fill="${accent}"/>`;
+ const avatar=sprite?`<svg x="-24" y="-38" width="48" height="48" viewBox="${sprite.col*sprite.cell} ${sprite.row*sprite.cell} ${sprite.cell} ${sprite.cell}" overflow="hidden"><image href="${sprite.url}" width="${sprite.cell*sprite.cols}" height="${sprite.cell*sprite.rows}" preserveAspectRatio="none"/></svg>`:`<circle cy="-5" r="12" fill="${accent}"/>`;
  return `<svg class="exp-map-svg" viewBox="0 0 450 350" role="img" aria-label="${map.name} mission ${map.zone+1} explorable map"><defs><image id="expTiles" href="${REALM_TERRAIN}" width="${5*TILE}" height="${6*TILE}" preserveAspectRatio="none"/><image id="expLandmarks" href="${REALM_LANDMARKS}" width="${5*TILE}" height="${6*TILE}" preserveAspectRatio="none"/></defs><rect width="450" height="350" fill="${deep}"/>${map.tiles.map(t=>tileArt(t,map)).join('')}<g id="expeditionPlayer" class="exp-player" pointer-events="none"><ellipse cy="11" rx="16" ry="5" fill="#030813a0"/><ellipse cy="10" rx="20" ry="9" fill="${accent}" opacity=".28" stroke="#fff2bf" stroke-width="1.5"/>${avatar}</g></svg>`;
 }

@@ -7,7 +7,7 @@ export type EvolutionCheckpoint={progress:Progress;expedition:ExpeditionSave};
 export type EvolutionCloudReply={owner:string;state:EvolutionCheckpoint|null;revision:number;accepted:boolean;reason:string;blocked_species:string[]};
 export type EvolutionCloudStatus={phase:'guest'|'pending'|'syncing'|'saved'|'conflict'|'unavailable';reason:string;revision:number;canRestore:boolean;hasBackup:boolean};
 type Meta={revision:number;base:EvolutionCheckpoint;blocked:string[]};
-type Config={account:string;owner:()=>string;storage:Pick<Storage,'getItem'|'setItem'>;current:()=>EvolutionCheckpoint;canApply:()=>boolean;apply:(checkpoint:EvolutionCheckpoint)=>boolean;send:(owner:string,revision:number|null,state:EvolutionCheckpoint|null)=>Promise<EvolutionCloudReply>;changed:(status:EvolutionCloudStatus)=>void};
+type Config={account:string;owner:()=>string;storage:Pick<Storage,'getItem'|'setItem'>;current:()=>EvolutionCheckpoint;canApply:()=>boolean;canSave?:()=>boolean;apply:(checkpoint:EvolutionCheckpoint)=>boolean;send:(owner:string,revision:number|null,state:EvolutionCheckpoint|null)=>Promise<EvolutionCloudReply>;changed:(status:EvolutionCloudStatus)=>void};
 const empty=():EvolutionCheckpoint=>({progress:starterProgress(),expedition:{version:1,records:{}}});
 function canonical(value:unknown):string{return JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);}
 export const sameEvolutionCheckpoint=(a:EvolutionCheckpoint,b:EvolutionCheckpoint)=>canonical(a)===canonical(b);
@@ -55,7 +55,7 @@ export function createEvolutionCloud(config:Config){
  }
  function restoreClean(reply:EvolutionCloudReply){
   if(!reply.state||!inScope())return false;
-  if(!sameEvolutionCheckpoint(snapshot(),reply.state)){
+  if(config.canSave?.()===false||!sameEvolutionCheckpoint(snapshot(),reply.state)){
    if(!config.canApply()){notify('pending','Return to your party to restore Rich ID progress.');return false;}
    if(!config.apply(cleanEvolutionCheckpoint(reply.state))){notify('unavailable','Cloud save exists, but this device could not store it.');return false;}
   }
@@ -80,6 +80,7 @@ export function createEvolutionCloud(config:Config){
      notify('conflict','Another device or trade changed Rich ID while this device had unsaved progress. Neither copy was overwritten.');return;
     }
    }else if(meta&&meta.revision>0){notify('conflict','Cloud copy was not found. Your existing device progress is safe.');return;}
+   if(config.canSave?.()===false){notify('pending','Choose your first Rookie to start a Rich ID adventure.');return;}
    const baseRevision=reply.revision;
    // Check again before serializing: a trade may have blocked a captured creature.
    if(blocked.some(id=>Object.hasOwn(local.progress.xp,id))){notify('conflict','A traded-away creature must be traded back before it can be saved. Device progress retained.');return;}

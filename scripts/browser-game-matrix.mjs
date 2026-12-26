@@ -1304,6 +1304,7 @@ try{
        'rich-color-clash':['#draw'],'rich-spades-royale':['[data-bid="2"]'],
        // Smoke Burst now opens the RPS arena; continue to assert real gameplay.
        'smoke-burst-arena':['#rpsStart'],
+       'hero-villain-showdown':['[data-starter=pyre-drake]','#start'],
        // The dedicated Rush flow already starts a mission and leaves it running.
        // Still assert the Mini Omni lifecycle and active gameplay below.
        'market-flip':[],'portal-room-rush':[],'rich-samurais-son-ninja':[]

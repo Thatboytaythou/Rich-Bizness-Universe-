@@ -134,3 +134,53 @@
 @keyframes chFighterRecoil{0%{translate:0}24%{translate:calc(var(--combat-dir) * -13px) -3px;rotate:calc(var(--combat-dir) * -8deg);filter:brightness(1.75)}70%{translate:calc(var(--combat-dir) * -4px) 0}100%{translate:0;rotate:0}}
 @media(prefers-reduced-motion:reduce){#evoFx .evo-beat{animation:chStatic var(--duration) steps(1,end) var(--start) both}.evo-beat svg *,.evo-beat .evo-damage,.evo-beat .ch-impact,.evo-combatant[data-motion] .evo-art{animation:none!important}.evo-beat svg{filter:none}.evo-beat .evo-damage{opacity:1}}
 @keyframes chStatic{0%{opacity:.85}100%{opacity:0}}
+/* Rookie journey and battle-earned transformation stage. */
+.evo-starter,.evo-growth{border:1px solid #8ad9c775;background:radial-gradient(ellipse at 50% 0,#294760,#111a32 65%);border-radius:16px;padding:12px;margin:10px 0;box-shadow:inset 0 1px #ffdba533}
+.evo-starter>small,.evo-growth header small{color:#b9f5df;letter-spacing:.11em;font-size:10px;font-weight:800}
+.evo-starter h2,.evo-growth h2{color:#ffe8ae;margin:4px 0;font-size:clamp(20px,5vw,28px);letter-spacing:.025em;line-height:1.1}
+.evo-starter p,.evo-growth p{margin:6px 0;color:#d6e6ef;font-size:12px;line-height:1.4}
+.evo-starter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.evo-starter-grid button{position:relative;min-width:0;padding:4px 3px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;background:linear-gradient(155deg,#352e4b,#101b2e);border:1px solid #d7b27388;min-height:150px}
+.evo-starter-grid button > svg.evo-unit-art{width:100%;height:clamp(80px,25vw,180px)}
+.evo-starter-grid b{font-size:12px;line-height:1.1;overflow-wrap:anywhere;color:#ffe5af}
+.evo-starter-grid small{font-size:9px;color:#b7dadc}
+.evo-starter-grid span{margin-top:auto;background:#e8c67e;color:#141d28;font-size:10px;font-weight:900;border-radius:6px;padding:5px 8px}
+.evo-starter-path{color:#e5d49c;text-align:center;font-size:10px;letter-spacing:.04em;font-weight:800}
+.evo-growth header{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:5px}
+.evo-growth header > svg.evo-unit-art{width:100%;height:100px}
+.evo-growth-meter{height:8px;background:#071427;border:1px solid #65868d66;border-radius:16px;overflow:hidden;margin:6px 0}
+.evo-growth-meter span{display:block;height:100%;background:linear-gradient(90deg,#4ec4be,#f8df90);border-radius:16px}
+.evo-growth>small{color:#a9d9cc;font-size:10px}
+.evo-growth-line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+.evo-growth-line>div{min-width:0;display:grid;justify-items:center;text-align:center;border:1px solid #55748c55;border-radius:9px;padding:5px 1px;background:#0b1728}
+.evo-growth-line>div[data-current=true]{border-color:#ebd295;box-shadow:0 0 8px #eedba14c}
+.evo-growth-line > div > svg.evo-unit-art,.evo-locked-form{width:100%;height:58px;display:grid;place-items:center}
+.evo-locked-form{color:#8092ad;font-size:26px;background:radial-gradient(ellipse,#253951,transparent 70%)}
+.evo-growth-line b{font-size:9px;color:#d5e3ed;overflow-wrap:anywhere}
+.evo-growth-line small{font-size:9px;color:#8fb4bd}
+.evo-empty-slot span{display:grid;place-items:center;height:75px;font-size:32px;color:#7ab5ae}
+.evo-empty-slot{border-style:dashed!important}
+.evo-transformation{position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 46%,#20294c,#080d1de9 65%);display:grid;place-content:center;padding:6px;overflow:hidden}
+.evo-transformation[hidden]{display:none!important}
+.evo-transform-card{position:relative;text-align:center;isolation:isolate;overflow:hidden;padding:7px 4px;border-radius:12px;background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--evolution-color) 22%,transparent),transparent 64%)}
+.evo-transform-card>small{font-size:10px;font-weight:900;letter-spacing:.18em;color:#fff3bb}
+.evo-transform-forms{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 25px minmax(0,1fr);gap:3px}
+.evo-transform-forms>div{display:grid;justify-items:center;min-width:0}
+.evo-transform-forms > div > svg.evo-unit-art{width:100%;height:clamp(80px,20dvh,155px)}
+.evo-transform-forms b{font-size:10px;color:#e7f6ff;line-height:1.15}
+.evo-transform-arrow{font-size:22px;color:var(--evolution-color)}
+.evo-transform-card h3{margin:3px 0;color:#fff2bd;font-size:clamp(17px,5vw,26px);line-height:1.08}
+.evo-transform-card p{font-size:10px;margin:5px 0 0;color:#c9ede8}
+.evo-transform-new > svg.evo-unit-art{animation:evoAscend 1.65s cubic-bezier(.15,.7,.25,1) both;filter:drop-shadow(0 0 11px var(--evolution-color))}
+.evo-transform-old > svg.evo-unit-art{animation:evoOldForm 1.65s ease both}
+.evo-transform-card:before{content:'';position:absolute;z-index:-1;inset:12% 4%;border:3px double var(--evolution-color);border-radius:50%;animation:evoRingAscend 1.65s ease-out both;pointer-events:none}
+@keyframes evoAscend{0%,28%{opacity:0;transform:scale(.55)}50%{opacity:1;filter:brightness(2.2) drop-shadow(0 0 12px var(--evolution-color));transform:scale(1.12)}100%{opacity:1;transform:none}}
+@keyframes evoOldForm{0%{filter:brightness(1)}33%{filter:brightness(2) drop-shadow(0 0 12px var(--evolution-color))}100%{filter:brightness(.75)}}
+@keyframes evoRingAscend{0%{scale:.15;opacity:0}40%{scale:1;opacity:.85}100%{scale:1.25;opacity:0}}
+#evoQuestTransform{border:1px solid #e7c486;background:#141f30;border-radius:12px;margin:8px 0;padding:8px}
+#evoQuestDone{width:100%}
+@media(prefers-reduced-motion:reduce){.evo-transform-new > svg.evo-unit-art,.evo-transform-old > svg.evo-unit-art,.evo-transform-card:before{animation:none!important}.evo-transform-card:before{display:none}}
+#evoRaiseRookie,#evoCancelStarter{width:100%;margin-top:8px;font-size:11px;font-weight:800}
+
+.exp-partner{padding:10px 12px;border:1px solid #a9d9b13b;border-radius:12px;background:#0a221e;display:grid;gap:4px;color:#e6f6e8}.exp-partner small{color:#afcbbd}.evo-caught{margin:8px 0;padding:10px;border-radius:12px;background:#0a312d;border:1px solid #6bcf9a80}.evo-caught button{min-height:44px;width:100%;border-radius:9px;border:1px solid #d4b678;background:#133b2c;color:#f4e7b6;font-weight:800}.evo-caught button:disabled{opacity:.6}
+.evo-entry .exp-open{grid-row:1}.evo-entry>label{grid-row:2;grid-column:1}.evo-entry>#start{grid-row:2;grid-column:2}.evo-entry>.evo-progression-hint{grid-row:3}

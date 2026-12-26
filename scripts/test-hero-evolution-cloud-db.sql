@@ -9,6 +9,7 @@ grant usage on schema auth to authenticated,anon;
 grant execute on function auth.uid() to authenticated,anon;
 grant execute on function auth.jwt() to authenticated,anon;
 \ir ../supabase/migrations/20261226034900_v1_evolution_cloud_saves.sql
+\ir ../supabase/migrations/20261226151000_v1_evolution_single_starter.sql
 -- A disposable fixture, never applied to live accounts.
 create function public.rb_evolution_fixture() returns jsonb language sql immutable as $$ select '{"progress":{"version":1,"xp":{"gold-sentinel":0,"storm-heir":0,"pyre-drake":0},"party":["gold-sentinel","storm-heir","pyre-drake"],"wins":0,"zone":0,"cards":["arc","aegis","mend","rupture"],"deck":["arc","aegis","mend","rupture"],"questAwards":[]},"expedition":{"version":1,"records":{}}}'::jsonb $$;
 do $$ begin
@@ -50,7 +51,7 @@ do $$ declare r jsonb;begin
  begin perform public.rb_evolution_cloud_sync('00000000-0000-4000-8000-000000000001');raise exception 'Cross-account read';exception when insufficient_privilege then null;end;
  begin perform public.rb_evolution_cloud_sync('00000000-0000-4000-8000-000000000001',3,public.rb_evolution_fixture());raise exception 'Cross-account write';exception when insufficient_privilege then null;end;
  r:=public.rb_evolution_cloud_sync(auth.uid());if r->>'revision'<>'0' or r->'blocked_species'<>'[]'::jsonb then raise exception 'Owner isolation';end if;
- r:=public.rb_evolution_cloud_sync(auth.uid(),0,public.rb_evolution_fixture());if not (r->>'accepted')::boolean then raise exception 'Separate account';end if;
+ r:=public.rb_evolution_cloud_sync(auth.uid(),0,jsonb_set(jsonb_set(public.rb_evolution_fixture(),'{progress,xp}','{"aqua-wyvern":0}'),'{progress,party}','["aqua-wyvern"]'));if not (r->>'accepted')::boolean or r#>'{state,progress,party}'<>'["aqua-wyvern"]'::jsonb then raise exception 'Single Rookie account';end if;
 end $$;
 select set_config('request.jwt.claims','{"is_anonymous":true}',false);
 do $$ begin

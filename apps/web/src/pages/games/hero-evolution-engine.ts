@@ -42,6 +42,7 @@ export function advantage(a:Element,b:Element){return strong[a]===b?1.35:strong[
 export function stageFor(xp:number){return xp>=15?3:xp>=8?2:xp>=3?1:0;}
 export const species=(id:string)=>ROSTER.find(s=>s.id===id);
 export const STARTERS=['gold-sentinel','storm-heir','pyre-drake'] as const;
+export const MONSTER_STARTERS=['pyre-drake','aqua-wyvern','dune-fang'] as const;
 export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[]};
 export const CARDS=[
  {id:'arc',name:'Arc Burst',cost:2,kind:'attack',value:25,desc:'A second attack with elemental affinity.'},
@@ -54,13 +55,17 @@ export const CARDS=[
  {id:'nova',name:'Celestial Nova',cost:4,kind:'attack',value:48,desc:'A mighty elemental strike.'}
 ] as const;
 export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]});
+export function chooseStarter(id:string):Progress{
+ if(!MONSTER_STARTERS.some(x=>x===id))throw Error('Invalid Rookie starter');
+ return {...starterProgress(),xp:{[id]:0},party:[id]};
+}
 const bounded=(value:unknown,max:number)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
 export function readProgress(raw:unknown):Progress{
  const empty=starterProgress();if(!raw||typeof raw!=='object'||(raw as Progress).version!==1)return empty;
- const src=raw as Partial<Progress>,xp={...empty.xp};
+ const src=raw as Partial<Progress>,xp:Record<string,number>={};
  if(src.xp&&typeof src.xp==='object')for(const s of ROSTER){if(Object.prototype.hasOwnProperty.call(src.xp,s.id))xp[s.id]=bounded(src.xp[s.id],100000);}
  const party=Array.isArray(src.party)?[...new Set(src.party.filter(id=>typeof id==='string'&&Object.hasOwn(xp,id)))].slice(0,3):[];
- for(const id of STARTERS)if(party.length<3&&!party.includes(id))party.push(id);
+ if(!party.length){const first=Object.keys(xp)[0];if(first)party.push(first);else return empty;}
  const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,4+Math.floor(wins/2))).map(c=>c.id);
  const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,5):[];
  for(const c of cards)if(deck.length<4&&!deck.includes(c))deck.push(c);
@@ -84,7 +89,7 @@ export function createBattle(p:Progress,zone:number):Battle{
  const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
  // Every species appears across the 20 missions; bosses evolve as the world opens.
  const tier=Math.min(3,Math.floor(n/6));
- return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,.78+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
+ return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
@@ -208,8 +213,6 @@ export function settle(p:Progress,b:Battle,blockedSpecies:readonly string[]=[]):
  const evolved:string[]=[],recruited:string[]=[];
  for(const u of b.ally){const before=stageFor(next.xp[u.id]??0);next.xp[u.id]=(next.xp[u.id]??0)+2;if(stageFor(next.xp[u.id]!)>before)evolved.push(u.id);}
  for(const id of b.captured){if(!blockedSpecies.includes(id)&&!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
- const newRecruit=b.rival.find(u=>!blockedSpecies.includes(u.id)&&!Object.hasOwn(next.xp,u.id));
- if(newRecruit){next.xp[newRecruit.id]=0;recruited.push(newRecruit.id);}
  const unlocked=CARDS[Math.min(CARDS.length,4+Math.floor(next.wins/2))-1];
  let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;if(next.wins>=4&&next.deck.length<5)next.deck.push(unlocked.id);}
  return {progress:next,evolved,recruited,card};

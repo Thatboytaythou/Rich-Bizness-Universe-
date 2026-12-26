@@ -25,7 +25,8 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
    if(q.p_state!==null){if(q.p_expected_revision!==row.revision){accepted=false;reason='Another device updated your save';}else if(canonical(q.p_state)!==canonical(row.state)){row={...row,state:structuredClone(q.p_state),revision:row.revision+1};rows.set(uid,row);}}
    return reply({owner:uid,...row,accepted,reason});
   });
-  await p.goto(origin+'/hero-villain-showdown.html');await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted');await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='saved');return p;
+  await p.goto(origin+'/hero-villain-showdown.html');await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted');if(uid===b){await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='pending');assert.equal(rows.has(b),false,'no account checkpoint before starter selection');await p.locator('[data-starter=aqua-wyvern]').click();}
+  await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='saved');return p;
  }
  const click=(p,id)=>p.locator(id).click();
  const sync=async p=>{await click(p,'#evoCloudSync');await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='saved');};
@@ -34,7 +35,7 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
  try{
   const phone=await connect(a,true,'phone',true),pc=await connect(a,false,'desktop'),other=await connect(b,true,'other');
   assert.equal(rows.get(a).state.progress.wins,2,'old account checkpoint imports');assert.equal((await state(pc,a)).wins,2,'fresh signed-in PC restores');
-  assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Champion/);assert.match(await other.locator('[data-party-slot="0"]').textContent(),/Rookie/);assert.equal(rows.get(b).state.progress.wins,0);
+  assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Champion/);assert.match(await other.locator('[data-party-slot="0"]').textContent(),/Rookie/);assert.equal(rows.get(b).state.progress.wins,0);assert.deepEqual(rows.get(b).state.progress.party,['aqua-wyvern']);
   assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')).wins),9,'guest save remains separate');
   await phone.locator('#evoZone').selectOption('0');await click(phone,'#expOpen');assert.deepEqual(await position(phone),[1,5]);
   await click(phone,'[data-world-move=right]');await click(phone,'#expInteract');await click(phone,'#expExit');await sync(phone);

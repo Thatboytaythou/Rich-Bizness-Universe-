@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 const bundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-engine.ts'],bundle:true,write:false,format:'esm'});
 const e=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const {ROSTER,STAGES,CARDS,ELEMENTS,THRESHOLDS,starterProgress,readProgress,stageFor,makeUnit,createBattle,resolveTurn,canAct,settle,advantage}=e;
+const {ROSTER,STAGES,CARDS,ELEMENTS,THRESHOLDS,starterProgress,chooseStarter,MONSTER_STARTERS,readProgress,stageFor,makeUnit,createBattle,resolveTurn,canAct,settle,advantage}=e;
 assert.equal(ROSTER.length,60);assert.equal(new Set(ROSTER.map(s=>s.id)).size,60);assert.equal(new Set(ROSTER.map(s=>s.signature)).size,60);
 assert.equal(ROSTER.filter(s=>s.kind==='Hero').length,30);assert.equal(ROSTER.filter(s=>s.kind==='Monster').length,30);assert.equal(new Set(ROSTER.map(s=>s.shape)).size,12);
 assert.equal(STAGES.length,4);assert.equal(ROSTER.length*STAGES.length,240);
@@ -10,7 +10,7 @@ for(const s of ROSTER){let preceding=makeUnit(s.id,0);for(let st=1;st<4;st++){co
  const b=createBattle(progress,0);b.enemyFocus=0;const n=resolveTurn(b,'signature');assert.notEqual(n,b);assert.ok(n.messages.join(' ').includes(s.signature));assert.ok(n.focus<3);assert.equal(b.turn,1,'turn resolution is immutable');}
 for(const a of ELEMENTS)for(const b of ELEMENTS){const n=advantage(a,b);assert.ok([.78,1,1.35].includes(n));}
 const all=new Set();for(let i=0;i<20;i++)for(const u of createBattle(starterProgress(),i).rival)all.add(u.id);assert.equal(all.size,60);
-const bad=readProgress({version:1,party:['fake','gold-sentinel','gold-sentinel'],xp:{fake:99999,'gold-sentinel':Infinity},zone:999,cards:['fake'],deck:['fake'],wins:-100});assert.equal(bad.party.length,3);assert.equal(bad.xp['gold-sentinel'],0);assert.ok(!Object.hasOwn(bad.xp,'fake'));assert.deepEqual(bad.deck,['arc','aegis','mend','rupture']);assert.equal(bad.zone,19);
+const bad=readProgress({version:1,party:['fake','gold-sentinel','gold-sentinel'],xp:{fake:99999,'gold-sentinel':Infinity},zone:999,cards:['fake'],deck:['fake'],wins:-100});assert.equal(bad.party.length,1);assert.equal(bad.xp['gold-sentinel'],0);assert.ok(!Object.hasOwn(bad.xp,'fake'));assert.deepEqual(bad.deck,['arc','aegis','mend','rupture']);assert.equal(bad.zone,19);
 let b=createBattle(starterProgress(),0);assert.ok(!canAct(b,'bind'));b.focus=0;assert.equal(resolveTurn(b,'signature'),b);assert.equal(resolveTurn(b,'card:nova'),b);
 b.focus=3;const guards=resolveTurn(b,'guard');assert.ok(guards.focus>=5);assert.ok(guards.ally[0].hp<=b.ally[0].hp);
 const swap=resolveTurn(guards,'swap:1');assert.equal(swap.active,1);
@@ -30,9 +30,9 @@ for(const [zone,party] of [[18,['umbra-coil','verdant-keeper','coral-seer']],[19
 const artBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-art.ts'],bundle:true,write:false,format:'esm'});const {evolutionArt,spriteFor,SPRITE_CELL}=await import('data:text/javascript;base64,'+Buffer.from(artBundle.outputFiles[0].text).toString('base64'));
 const arts=new Set();for(const s of ROSTER)for(let stage=0;stage<4;stage++){const art=evolutionArt(s,stage,'test');assert.match(art,/<svg/);assert.match(art,/<image href="\/images\/hero-evolution\//);assert.ok(spriteFor(s,stage));arts.add(art.replace(/aria-label="[^"]+"|data-art-id="[^"]+"|data-evolution="[^"]+"/g,""));}
 assert.equal(arts.size,240);
-const sharp=(await import('sharp')).default;const paths=new Set();for(const s of ROSTER)for(let stage=0;stage<4;stage++)paths.add(spriteFor(s,stage).url);assert.equal(paths.size,8);
-for(const url of paths){const file='apps/web/public'+url,meta=await sharp(file).metadata();assert.equal(meta.width,SPRITE_CELL*5);assert.equal(meta.height,SPRITE_CELL*6);assert.ok(meta.hasAlpha);const raw=await sharp(file).ensureAlpha().raw().toBuffer();for(let row=0;row<6;row++)for(let col=0;col<5;col++){let visible=0;for(let y=row*SPRITE_CELL;y<(row+1)*SPRITE_CELL;y++)for(let x=col*SPRITE_CELL;x<(col+1)*SPRITE_CELL;x++)if(raw[(y*meta.width+x)*4+3]>96)visible++;assert.ok(visible>1800,'sprite cell contains actual image '+url+' '+row+','+col);}}
-console.log('HERO_EVOLUTION_ART_PASS 240 illustrated form sprites across eight transparent atlases; final realms beatable by trained parties');
+const sharp=(await import('sharp')).default;const paths=new Set();for(const s of ROSTER)for(let stage=0;stage<4;stage++)paths.add(spriteFor(s,stage).url);assert.equal(paths.size,9);
+for(const url of paths){const file='apps/web/public'+url,meta=await sharp(file).metadata(),starter=url.includes('starter-lineages'),cell=starter?320:SPRITE_CELL,cols=starter?3:5,rows=starter?4:6;assert.equal(meta.width,cell*cols);assert.equal(meta.height,cell*rows);assert.ok(meta.hasAlpha);const raw=await sharp(file).ensureAlpha().raw().toBuffer();for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){let visible=0;for(let y=row*cell;y<(row+1)*cell;y++)for(let x=col*cell;x<(col+1)*cell;x++)if(raw[(y*meta.width+x)*4+3]>96)visible++;assert.ok(visible>1800,'sprite cell contains actual image '+url+' '+row+','+col);}}
+console.log('HERO_EVOLUTION_ART_PASS 240 illustrated form sprites across nine transparent atlases; final realms beatable by trained parties');
 const artRulesBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-arts.ts'],bundle:true,write:false,format:'esm'});const {artFor,techniqueFor,moveCount,TECHNIQUE_SLOTS}=await import('data:text/javascript;base64,'+Buffer.from(artRulesBundle.outputFiles[0].text).toString('base64'));
 const activeArts=new Set(ROSTER.map(s=>s.signature));
 for(const s of ROSTER)for(const tier of [1,2,3]){
@@ -111,5 +111,19 @@ const noCounter=createBattle(starterProgress(),0);noCounter.rival[0].hp=1;noCoun
 assert.equal(resolveTurn(noCounter,'strike').visualBeats.filter(v=>v.actor==='rival').length,0);
 console.log('HERO_EVOLUTION_CHOREOGRAPHY_PASS all 480 species/tier techniques resolve into ordered snapshots; 56 distinct school-tier combinations, '+recipes.size+' motion families; counters, guard, stagger, and defeated-actor exclusion verified');
 // A completed trade must not be undone by capturing a tombstoned creature again.
-{const prior=starterProgress(),won=createBattle(prior,0),blocked=won.rival[0].id;won.outcome='won';won.captured=[blocked];const result=settle(prior,won,[blocked]);assert.ok(!Object.hasOwn(result.progress.xp,blocked));assert.ok(!result.recruited.includes(blocked));assert.ok(result.recruited.some(id=>id!==blocked));}
+{const prior=starterProgress(),won=createBattle(prior,0),blocked=won.rival[0].id;won.outcome='won';won.captured=[blocked];const result=settle(prior,won,[blocked]);assert.ok(!Object.hasOwn(result.progress.xp,blocked));assert.ok(!result.recruited.includes(blocked));assert.equal(result.recruited.length,0);}
 console.log('HERO_EVOLUTION_TRADE_CAPTURE_GUARD_PASS traded-away species cannot be recaptured by campaign settlement');
+
+for(const id of MONSTER_STARTERS){
+ let p=chooseStarter(id);assert.deepEqual(Object.keys(p.xp),[id]);assert.deepEqual(p.party,[id]);assert.deepEqual(readProgress(p),p);
+ let seen=[0];
+ for(let wins=0;wins<8;wins++){
+  let b=createBattle(p,0);assert.equal(b.ally.length,1);assert.equal(b.rival.length,1);let turns=80;
+  while(b.outcome==='playing'&&turns-->0){const a=b.ally[b.active];const c=canAct(b,'bind')?'bind':a.hp<a.maxHp*.58&&canAct(b,'card:mend')?'card:mend':canAct(b,'signature')?'signature':'strike';b=resolveTurn(b,c);}
+  assert.equal(b.outcome,'won',id+' solo encounter '+wins);const r=settle(p,b);p=readProgress(r.progress);assert.equal(p.xp[id],(wins+1)*2);assert.deepEqual(p.party,[id]);if(r.evolved.includes(id))seen.push(stageFor(p.xp[id]));
+ }
+ assert.deepEqual(seen,[0,1,2,3]);assert.equal(stageFor(p.xp[id]),3);
+}
+console.log('HERO_ROOKIE_JOURNEY_PASS all three single-start lineages, 24 actual solo wins, no auto-fill, three earned transformations each');
+
+{const p=chooseStarter("pyre-drake"), b=createBattle(p,0), id=b.rival[0].id; const knocked={...b,outcome:"won",captured:[]};assert.equal(settle(p,knocked).recruited.length,0);assert.deepEqual(settle(p,{...knocked,captured:[id]}).recruited,[id]);}

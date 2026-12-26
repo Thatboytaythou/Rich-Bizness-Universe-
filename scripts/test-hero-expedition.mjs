@@ -49,3 +49,12 @@ console.log('HERO_EXPEDITION_ENGINE_PASS 20 explorable maps, walkable paths, ter
 const sharp=(await import('sharp')).default;
 for(const file of ['realm-terrain.webp','realm-landmarks.webp']){const asset='apps/web/public/images/hero-evolution/'+file,meta=await sharp(asset).metadata();assert.equal(meta.width,640);assert.equal(meta.height,768);if(file==='realm-landmarks.webp'){assert.ok(meta.hasAlpha);const raw=await sharp(asset).ensureAlpha().raw().toBuffer();for(let r=0;r<6;r++)for(let c=0;c<5;c++){let ink=0;for(let y=r*128;y<(r+1)*128;y++)for(let x=c*128;x<(c+1)*128;x++)if(raw[(y*640+x)*4+3]>96)ink++;assert.ok(ink>600,'every landmark is illustrated');}}}
 console.log('HERO_EXPEDITION_ART_PASS five illustrated terrain sets and 30 unique landmarks');
+for(const starter of e.MONSTER_STARTERS){
+ const p=e.chooseStarter(starter),wild=expeditionBattle(p,0,'wild'),id=wild.rival[0].id;assert.notEqual(starter,id);
+ let capture=wild;for(let turns=0;turns<30&&capture.outcome==='playing';turns++)capture=e.resolveTurn(capture,e.canAct(capture,'bind')?'bind':'strike');
+ assert.equal(capture.outcome,'won');assert.deepEqual(e.settle(p,capture).recruited,[id]);
+ let defeat=wild;for(let turns=0;turns<30&&defeat.outcome==='playing';turns++){const a=defeat.ally[defeat.active];defeat=e.resolveTurn(defeat,a.hp<a.maxHp*.58&&e.canAct(defeat,'card:mend')?'card:mend':e.canAct(defeat,'signature')?'signature':'strike');}
+ assert.equal(defeat.outcome,'won');assert.deepEqual(e.settle(p,defeat).recruited,[]);
+ const map=createMap(0),q={...initialQuest(map),...map.sites.wild,accepted:true,wild:true};assert.equal(interact(map,q).encounter,'wild');assert.equal(completeEncounter(map,q,'wild',true),q);
+}
+console.log('HERO_WILD_RECRUITMENT_PASS all three starters can deliberately capture a new creature, knockouts award no recruit, wild encounter remains available');

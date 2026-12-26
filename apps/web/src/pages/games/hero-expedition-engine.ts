@@ -52,7 +52,7 @@ export function currentSite(map:MapData,state:QuestState):Site|undefined{return 
 export function eligible(site:Site|undefined,q:QuestState){
  if(site==='quest')return !q.accepted||q.boss&&!q.claimed;
  if(site==='relic')return q.accepted&&!q.relic;
- if(site==='wild')return q.accepted&&!q.wild;
+ if(site==='wild')return q.accepted;
  if(site==='dungeon')return q.wild&&!q.dungeon;
  if(site==='boss')return q.relic&&q.wild&&q.dungeon&&!q.boss;
  return false;
@@ -70,16 +70,16 @@ export function interact(map:MapData,q:QuestState):Interaction{
  return {state:q,message:'Move to a quest, relic, wild creature or dungeon. Tap INTERACT when there.'};
 }
 export function completeEncounter(map:MapData,q:QuestState,kind:Encounter,won:boolean):QuestState{
- if(!won||currentSite(map,q)!==kind||!eligible(kind,q))return q;
+ if(!won||currentSite(map,q)!==kind||!eligible(kind,q)||q[kind])return q;
  return {...q,[kind]:true};
 }
 export function expeditionBattle(p:Progress,z:number,kind:Encounter):Battle{
  const zone=clampZone(z),b=createBattle(p,zone),tier=Math.min(3,Math.floor(zone/6));
  if(kind==='wild'){
-  const count=zone>=8?2:1;
-  b.rival=Array.from({length:count},(_,i)=>{const s=ROSTER[30+(zone*7+i*11)%30]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*.72);u.hp=u.maxHp;u.attack=Math.round(u.attack*.83);return u;});
+  const count=zone>=8&&p.party.length>=2?2:1;
+  b.rival=Array.from({length:count},(_,i)=>{const s=ROSTER[30+((zone===0?2:zone*7)+i*11)%30]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*(zone===0&&p.party.length===1?.9:.72));u.hp=u.maxHp;u.attack=Math.round(u.attack*(zone===0&&p.party.length===1?.45:.83));return u;});
  }else if(kind==='dungeon'){
-  b.rival=[0,1].map(i=>{const s=ROSTER[(zone*5+17+i*29)%60]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*.92);u.hp=u.maxHp;return u;});
+  b.rival=[0,1].slice(0,p.party.length).map(i=>{const s=ROSTER[(zone*5+17+i*29)%60]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*(p.party.length===1?.62:.92));u.hp=u.maxHp;if(p.party.length===1)u.attack=Math.round(u.attack*.82);return u;});
  }else{
   b.rival=b.rival.map((u,i)=>{if(i===2){u.maxHp=Math.round(u.maxHp*1.12);u.hp=u.maxHp;u.attack=Math.round(u.attack*1.06);}return u;});
  }

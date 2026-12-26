@@ -6,14 +6,41 @@ export async function testHeroEvolution(p){
  const phase=()=>p.locator('#evoArena').getAttribute('data-phase');
  const save=()=>p.evaluate(()=>localStorage.getItem('rb-hero-evolution-v1:guest'));
  const advance=()=>p.clock.runFor(1600);
+ // Verify the complete fresh-player journey before legacy interoperability checks.
+ await p.evaluate(()=>localStorage.removeItem('rb-hero-evolution-v1:guest'));
  await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});assert.equal(await mini.count(),1);
+ assert.equal(await p.locator('[data-starter]').count(),3);assert.equal(await p.locator('#start').isVisible(),false);
+ await tap('[data-starter=pyre-drake]');assert.deepEqual(JSON.parse(await save()).party,['pyre-drake']);assert.deepEqual(JSON.parse(await save()).xp,{'pyre-drake':0});
+ assert.match(await p.locator('#evoGrowth').textContent(),/Ember Hatchling/);
+ for(let w=0;w<8;w++){
+  await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
+  assert.equal(await p.locator('#evoReserve button').count(),1);
+  for(let t=0;t<80&&await phase()==='battle';t++){
+   const [hp,max]=(await p.locator('#evoAllyValues').textContent()).match(/^(\d+)\/(\d+)/).slice(1).map(Number);
+   const can=async sel=>await p.locator(sel).count()===1&&await p.locator(sel).isEnabled();
+   const action=await can('[data-command=bind]')?'[data-command=bind]':hp<max*.58&&await can('[data-command="card:mend"]')?'[data-command="card:mend"]':await can('[data-command=signature]')?'[data-command=signature]':'[data-command=strike]';
+   await click(action);await advance();
+  }
+  assert.equal(await phase(),'result');assert.equal(JSON.parse(await save()).xp['pyre-drake'],(w+1)*2);
+  const evolved={1:[0,1],3:[1,2],7:[2,3]}[w];
+  if(evolved){const scene=p.locator('#evoTransformation .evo-transform-card');assert.ok(await scene.isVisible());assert.equal(await scene.getAttribute('data-from'),String(evolved[0]));assert.equal(await scene.getAttribute('data-to'),String(evolved[1]));assert.notEqual(await scene.locator('.evo-transform-old > svg.evo-unit-art').getAttribute('data-sprite-cell'),await scene.locator('.evo-transform-new > svg.evo-unit-art').getAttribute('data-sprite-cell'));if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoArena').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-'+evolved[1]+'.png'});}
+  else assert.equal(await p.locator('#evoTransformation').isVisible(),false);
+  await click('#evoContinue');await p.clock.resume();
+ }
+ await p.reload({waitUntil:'domcontentloaded'});assert.match(await p.locator('#evoGrowth').textContent(),/Solfire Sovereign/);assert.deepEqual(JSON.parse(await save()).party,['pyre-drake']);
+ assert.equal(await p.locator('#evoStarter').isVisible(),false);
+ const savedMega=JSON.parse(await save());await tap('#evoRaiseRookie');assert.ok(await p.locator('[data-starter=pyre-drake]').isDisabled());await tap('[data-starter=aqua-wyvern]');const renewed=JSON.parse(await save());assert.deepEqual(renewed.party,['aqua-wyvern']);assert.equal(renewed.xp['pyre-drake'],savedMega.xp['pyre-drake']);assert.equal(renewed.wins,savedMega.wins);assert.equal(renewed.zone,savedMega.zone);
+ console.log('HERO_ROOKIE_BROWSER_PASS actual Rookie selection, eight solo battles, visible earned transformations, Mega reload');
+ // Existing three-member legacy saves stay playable with the exact prior tests.
+ await p.evaluate(()=>localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify({version:1,xp:{'gold-sentinel':0,'storm-heir':0,'pyre-drake':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]})));
+ await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  assert.match(await p.locator('#evoCodexCount').textContent(),/60 ORIGINAL RECRUITS.*240 FORMS/);
  assert.match(await p.locator('#evoCloudStatus').textContent(),/Guest adventure stays on this device/);
  assert.equal(await p.locator('#evoCloudSync').isVisible(),false);
  await tap('#evoTrainerDuel');await p.locator('#eoStatus').filter({hasText:'Tap In with Rich ID'}).waitFor({state:'visible'});assert.equal(await p.locator('#evoCampaign').isVisible(),false);assert.ok(await p.locator('#eoCreate').isDisabled());await tap('#eoBack');assert.ok(await p.locator('#evoCampaign').isVisible());
  await tap('#evoTrainerTrade');await p.locator('#eoStatus').filter({hasText:'Tap In with Rich ID'}).waitFor({state:'visible'});assert.ok(await p.locator('#eoCreate').isDisabled());await tap('#eoBack');await mini.waitFor({state:'visible'});
 
- const sprite=async(sel,stage)=>{const node=p.locator(sel);const href=await node.getAttribute('data-sprite-atlas');assert.ok(href?.includes('/'+stage+'-'));assert.ok(await node.locator('image').count());const dims=await p.evaluate(async url=>{const image=new Image();image.src=url;await image.decode();return [image.naturalWidth,image.naturalHeight];},href);assert.deepEqual(dims,[960,1152]);};
+ const sprite=async(sel,stage)=>{const node=p.locator(sel);const href=await node.getAttribute('data-sprite-atlas');assert.ok(href?.includes('/'+stage+'-')||href?.includes('starter-lineages')&&await node.getAttribute('data-evolution')===String(['rookie','champion','ultimate','mega'].indexOf(stage)));assert.ok(await node.locator('image').count());const dims=await p.evaluate(async url=>{const image=new Image();image.src=url;await image.decode();return [image.naturalWidth,image.naturalHeight];},href);assert.deepEqual(dims,href.includes('starter-lineages')?[960,1280]:[960,1152]);};
  await sprite('#evoAllyArt .evo-unit-art','rookie');
  const all=new Set();for(let i=0;i<7;i++){for(const id of await p.locator('#evoCodex [data-species]').evaluateAll(nodes=>nodes.map(n=>n.dataset.species)))all.add(id);if(i<6)await tap('#evoNext');}
  assert.equal(all.size,60,'every character is reachable in the codex');
