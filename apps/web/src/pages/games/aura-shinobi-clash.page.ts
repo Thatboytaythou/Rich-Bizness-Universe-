@@ -58,7 +58,7 @@ function syncClash(){const c=duel.clash,panel=$('#clashPanel');if(!c){if(observe
  const p1=$<HTMLButtonElement>('#clashTap'),p2=$<HTMLButtonElement>('#clashTap2');p1.disabled=!ready;p2.disabled=!ready;p2.hidden=mode!=='local';set('#clashTap',mode==='local'?'P1 TAP!':'TAP!');panel.dataset.clashId=String(c.id);panel.dataset.phase=now<c.readyAt?'ready':now<c.deadline?'tapping':'settling';panel.dataset.own=String(own);panel.dataset.rival=String(other);
 }
 function flushClashTaps(){clearTimeout(clashSendTimer);clashSendTimer=0;if(room?.seat!==1||!active||!guestClashId)return;void publish('clash-taps',{clashId:guestClashId,total:guestClashTaps});}
-function clashTap(seat:Seat){const c=duel.clash;if(!active||paused||!c)return false;const t=clashTime();if(t<c.readyAt||t>=c.deadline)return false;
+function clashTap(seat:Seat){if(mode==='online'&&room?.seat===0)advanceOnlineHost();const c=duel.clash;if(!active||paused||!c)return false;const t=clashTime();if(t<c.readyAt||t>=c.deadline)return false;
  if(mode==='online'&&room?.seat===1){const now=performance.now();if(guestClashId!==c.id||now-guestClashLast<CLASH_TAP_GAP||guestClashTaps>=CLASH_MAX_TAPS)return false;guestClashLast=now;guestClashTaps++;if(!clashSendTimer)clashSendTimer=window.setTimeout(flushClashTaps,115);}
  else if(!duel.tapClash(seat,c.id))return false;
  hud();flashTap(seat);return true;
@@ -70,21 +70,35 @@ $('#clashPanel').onpointerdown=e=>{if(e.target instanceof HTMLElement&&e.target.
 function sealDisplay(id:string,n:number){const node=$(id);if(node.dataset.count===String(n))return;node.dataset.count=String(n);node.innerHTML=Array.from({length:SEALS_TO_WIN},(_,i)=>'<i class="'+(i<n?'earned':'empty')+'" aria-hidden="true"></i>').join('');}
 function hud(){const seat=room?.seat??0,other=(1-seat) as Seat,a=duel.actors[seat],b=duel.actors[other];set('#pName',a.fighter.name);set('#eName',b.fighter.name);sealDisplay('#pSeals',duel.seals[seat]);sealDisplay('#eSeals',duel.seals[other]);set('#pSealCount',duel.seals[seat]+' / 3 SEALS');set('#eSealCount',duel.seals[other]+' / 3 SEALS');set('#clock',String(duel.seconds));set('#fightCue',duel.cue);set('#clashRound','POWER LOCK '+Math.max(1,duel.clashSerial));set('#signatureName',a.fighter.technique);set('#worldName',realmFor(duel.stage,duel.clashSerial,duel.phase).realm.name);set('#powerReadout',duel.phase==='approach'?'RUSH TO CONTACT':duel.phase==='recoil'?'RESET · NEXT CLASH':duel.phase==='clash'?'OVERPOWER YOUR RIVAL':'DUEL COMPLETE');const live=duel.clash?.taps;set('#yourTaps',String(duel.totalTaps[seat]+(live?(mode==='online'&&seat===1?Math.max(live[1],guestClashTaps):live[seat]):0)));set('#rivalTaps',String(duel.totalTaps[other]+(live?.[other]??0)));
  const arena=$('#arena');arena.dataset.playerX=a.x.toFixed(2);arena.dataset.enemyX=b.x.toFixed(2);arena.dataset.phase=duel.phase;arena.dataset.ownSeals=String(duel.seals[seat]);arena.dataset.rivalSeals=String(duel.seals[other]);arena.dataset.clashRound=String(duel.clashSerial);syncClash();}
+// Online host time must not depend on rendering cadence. Slow frames used to
+// discard elapsed time and could leave a five-second lock running indefinitely.
+let onlineClock=0,onlineLast=0,onlineDebt=0;
+function stopOnlineClock(){clearInterval(onlineClock);onlineClock=0;onlineLast=0;onlineDebt=0;}
+function advanceOnlineHost(now=performance.now()){
+ if(disposed||!active||paused||mode!=='online'||room?.seat!==0)return;
+ onlineDebt+=Math.max(0,now-onlineLast);onlineLast=now;
+ const prior=duel.phase;
+ // Bounded batches preserve fixed-step rules without dropping clock debt.
+ for(let n=0;onlineDebt>=STEP&&n<120&&!duel.end;n++){duel.tick();onlineDebt-=STEP;}
+ if(duel.end){finish(false);return;}
+ if(prior!==duel.phase){hud();void sendSnapshot(true);}else void sendSnapshot(false);
+}
+function startOnlineClock(){stopOnlineClock();if(mode!=='online'||room?.seat!==0)return;onlineLast=performance.now();onlineClock=window.setInterval(advanceOnlineHost,40);}
 let resultFrame=0;function stopResult(){if(resultFrame)cancelAnimationFrame(resultFrame);resultFrame=0;}
 function animateResult(){stopResult();if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const began=performance.now(),start=duel.time,current=duel;let lastFrame=0;const tick=(t:number)=>{if(disposed||active||duel!==current||$('#fight').hidden)return;const elapsed=Math.min(1100,t-began);if(t-lastFrame>=16||elapsed>=1100){renderer.draw(current,start+elapsed);lastFrame=t;}if(elapsed<1100)resultFrame=requestAnimationFrame(tick);else resultFrame=0;};resultFrame=requestAnimationFrame(tick);}
-function showFight(){stopResult();clearClashInput();app.dataset.gameplayActive='true';$('#lobby').hidden=true;$('#fight').hidden=false;$('#roundScreen').hidden=true;$('#pause').hidden=mode==='online';active=true;paused=false;ended=false;document.body.classList.add('asc-playing');window.scrollTo(0,0);last=0;accumulator=0;lastPaint=0;lastHud=0;set('#fightMode',mode==='local'?'LOCAL POWER DUEL':mode.toUpperCase());set('#stageLabel',mode==='campaign'||mode==='boss'?'STAGE '+stage:'FIRST TO 3');set('#log','Win three power locks to claim the duel.');hud();renderer.resize();renderer.draw(duel);schedule();}
+function showFight(){stopResult();clearClashInput();app.dataset.gameplayActive='true';$('#lobby').hidden=true;$('#fight').hidden=false;$('#roundScreen').hidden=true;$('#pause').hidden=mode==='online';active=true;paused=false;ended=false;document.body.classList.add('asc-playing');window.scrollTo(0,0);last=0;accumulator=0;lastPaint=0;lastHud=0;set('#fightMode',mode==='local'?'LOCAL POWER DUEL':mode.toUpperCase());set('#stageLabel',mode==='campaign'||mode==='boss'?'STAGE '+stage:'FIRST TO 3');set('#log','Win three power locks to claim the duel.');hud();renderer.resize();renderer.draw(duel);startOnlineClock();schedule();}
 function start(){if(disposed||active||modeSelect.value==='online'||room){if(modeSelect.value==='online'){set('#roomState','Create or join an invite room below.');$('#dojo').scrollIntoView({block:'center'});}return;}
  mode=modeSelect.value as Mode;difficulty=Number(difficultySelect.value);rival=mode==='local'?fighterFor(rivalSelect.value):SHINOBI[(SHINOBI.indexOf(player)+stage)%SHINOBI.length]!;duel=new ShinobiDuel(player,rival,mode,difficulty,stage,unlocked);
  epoch++;startAt=Date.now();if(mode==='campaign'||mode==='boss')cloudGame.begin(uid,{mode,stage,contract:'aura-tap-only-v4'});showFight();}
 function schedule(){if(!frame&&!disposed&&active&&!paused)frame=requestAnimationFrame(loop);}
 function loop(now:number){frame=0;if(disposed||!active||paused)return;const delta=last?Math.min(100,now-last):0;last=now;
- pollGamepad();if(mode!=='online'||room?.seat===0){accumulator+=delta;let count=0;while(accumulator>=STEP&&count++<6){duel.tick();accumulator-=STEP;}if(mode==='online')void sendSnapshot(false);}
+ pollGamepad();if(mode!=='online'){accumulator+=delta;let count=0;while(accumulator>=STEP&&count++<6){duel.tick();accumulator-=STEP;}}
  if(now-lastPaint>=16||!lastPaint){const presentation=duel.clash&&mode==='online'&&room?.seat===1?[duel.clash.taps[0],Math.max(duel.clash.taps[1],guestClashTaps)] as const:undefined;renderer.draw(duel,duel.clash?clashTime():duel.time,presentation);lastPaint=now;}
  if(now-lastHud>=48||!lastHud){hud();lastHud=now;}
  if(duel.end){finish(false);return;}schedule();}
 function clearInputs(){previousPad=[[],[]];}
-function lobby(){stopResult();clearClashInput();clearInputs();active=false;paused=false;ended=true;app.dataset.gameplayActive='false';document.body.classList.remove('asc-playing');cancelAnimationFrame(frame);frame=0;$('#fight').hidden=true;$('#lobby').hidden=false;$('#roundScreen').hidden=true;renderLobby();window.scrollTo(0,0);}
-function finish(forfeit:boolean){if(ended||!active)return;duel.clash=null;clearClashInput();ended=true;paused=false;clearInputs();active=false;app.dataset.gameplayActive='false';cancelAnimationFrame(frame);frame=0;
+function lobby(){stopOnlineClock();stopResult();clearClashInput();clearInputs();active=false;paused=false;ended=true;app.dataset.gameplayActive='false';document.body.classList.remove('asc-playing');cancelAnimationFrame(frame);frame=0;$('#fight').hidden=true;$('#lobby').hidden=false;$('#roundScreen').hidden=true;renderLobby();window.scrollTo(0,0);}
+function finish(forfeit:boolean){if(ended||!active)return;stopOnlineClock();duel.clash=null;clearClashInput();ended=true;paused=false;clearInputs();active=false;app.dataset.gameplayActive='false';cancelAnimationFrame(frame);frame=0;
  if(mode==='online'){if(room?.seat===0){if(forfeit){duel.end=true;duel.winner=1;duel.phase='complete';duel.cue='FORFEIT';}void sendSnapshot(true);}else if(forfeit)void publish('forfeit',{});}
  const seat=room?.seat??0,won=!forfeit&&duel.winner===seat,progress=mode==='campaign'||mode==='boss';
  const points=forfeit?0:duel.seals[0]*300+duel.totalTaps[0]*5+(won?900:0);
@@ -162,7 +176,7 @@ async function pollRoom(current:Room){if(room!==current||current.polling||dispos
   for(const row of data??[]){if(room!==current)break;await receive(row,current);}
  }catch{}finally{current.polling=false;}
 }
-async function closeRoom(){clearClashInput();const current=room;room=null;roomEpoch++;roomBusy=false;clearInterval(watchdog);if(channel){const old=channel;channel=null;void releaseGameRealtimeChannel(old).catch(()=>undefined);}roomControls();if(current)try{await leaveGameRoom(GAME_SLUG);}catch{}message(uid?'Choose Create or Join to enter a invite dojo.':'Tap In required.');}
+async function closeRoom(){stopOnlineClock();clearClashInput();const current=room;room=null;roomEpoch++;roomBusy=false;clearInterval(watchdog);if(channel){const old=channel;channel=null;void releaseGameRealtimeChannel(old).catch(()=>undefined);}roomControls();if(current)try{await leaveGameRoom(GAME_SLUG);}catch{}message(uid?'Choose Create or Join to enter a invite dojo.':'Tap In required.');}
 $('#createRoom').onclick=()=>void openRoom('create');$('#joinRoom').onclick=()=>void openRoom('join');$('#leaveRoom').onclick=()=>void closeRoom();
 async function stats(owner:string|null,generation:number){try{const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME_SLUG).order('score',{ascending:false}).limit(8);if(disposed||uid!==owner||generation!==epoch)return;$('#leaders').innerHTML=(s??[]).map((x:any,i:number)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Fighter')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="asc-log">No scores yet.</p>';
  if(!owner)return;const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',GAME_ID).eq('user_id',owner).maybeSingle();if(disposed||uid!==owner||generation!==epoch||active||!p)return;
@@ -171,4 +185,4 @@ async function stats(owner:string|null,generation:number){try{const {data:s}=awa
  }catch{if(uid===owner&&!disposed)set('#leaders','Scores unavailable offline.');}}
 restore();roomControls();
 const unsubscribe=subscribeAuth(state=>{if(!state.ready)return;const owner=state.user?.id??null;if(authReady&&owner===uid)return;const changed=authReady&&uid!==owner;authReady=true;uid=owner;epoch++;if(changed){clearInputs();if(active)lobby();void closeRoom();}if(!active)restore();set('#net',owner?'SIGNED IN':'OFFLINE');message(owner?'Create or join a invite dojo.':'Tap In required for invite play.');void stats(owner,epoch);});
-window.addEventListener('pagehide',()=>{disposed=true;epoch++;roomEpoch++;cancelAnimationFrame(frame);stopResult();clearInterval(watchdog);clearClashInput();clearInputs();unsubscribe();renderer.dispose();if(channel)void releaseGameRealtimeChannel(channel).catch(()=>undefined);},{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+window.addEventListener('pagehide',()=>{disposed=true;epoch++;roomEpoch++;cancelAnimationFrame(frame);stopOnlineClock();stopResult();clearInterval(watchdog);clearClashInput();clearInputs();unsubscribe();renderer.dispose();if(channel)void releaseGameRealtimeChannel(channel).catch(()=>undefined);},{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

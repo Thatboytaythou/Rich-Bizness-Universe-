@@ -8,6 +8,9 @@ export async function testAuraShinobiInvite(browser,origin){
   const user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600;
   const token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.Zml4dHVyZQ';
   await p.addInitScript(({user,token,exp})=>localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600})),{user,token,exp});
+  // Exercise a real slow-render host without slowing the gameplay clock.
+  // Old RAF-based timing discarded most elapsed time at this frame rate.
+  if(uid===host)await p.addInitScript(()=>{const raf=window.requestAnimationFrame.bind(window),cancel=window.cancelAnimationFrame.bind(window),pending=new Map();let seq=0;window.requestAnimationFrame=cb=>{const id=++seq;const timer=setTimeout(()=>{pending.set(id,{frame:raf(t=>{pending.delete(id);cb(t)})})},210);pending.set(id,{timer});return id;};window.cancelAnimationFrame=id=>{const p=pending.get(id);if(p?.timer)clearTimeout(p.timer);if(p?.frame)cancel(p.frame);pending.delete(id);};});
   // Disable websocket deliberately: the actual REST fallback must recover the shared state.
   await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.route('**/*',async route=>{
