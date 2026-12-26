@@ -1447,6 +1447,7 @@ try{
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','water'],action:'physical-contact',phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','air'],action:'technique',slots:[7,8],phoneWidth:390,verifyContact:true});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','water'],action:'mobility',phoneWidth:320});
+ await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','water'],action:'mobility',phoneWidth:320,reactionDelay:250});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['necromancer','necromancer'],action:'puppets',slots:[1,9],phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','dark'],action:'tide',slots:[6,1],phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','dark'],action:'precision-footwork',phoneWidth:390});

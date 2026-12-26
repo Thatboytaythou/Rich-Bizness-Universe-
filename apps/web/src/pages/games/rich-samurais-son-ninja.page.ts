@@ -2037,6 +2037,9 @@ function matchActor(f:Body):NetFrame['actors'][number]{
   reverse:f.pose==='dash'&&f.slide*f.face<0,contact:c&&tick-c.at<240?{stamp:Math.round(c.at),kind:c.kind,power:c.power,...(c.physical?{physical:c.physical}:{})}:null};
 }
 const fixedStep=1000/60;
+// Budget for a displayed confirmation, human input and an ordered peer round trip.
+// Both seats get the same timing; hit checks, aura costs and cancel rules are unchanged.
+const MATCH_CONFIRM_MS=390,MATCH_CHASE_MS=680,MATCH_CHASE_STRIKE_MS=450;
 function pixelText(value:string){if($('#pixelStatus').textContent!==value)$('#pixelStatus').textContent=value;}
 function pixelControls(){
  competitive.update();if(mode!=='match')return;
@@ -2313,7 +2316,7 @@ function sendPixel(now:number,force=false){
  const val=rt.seat==='guest'?{type:'input' as const,...(guestLink?{link:[guestLink[0],guestLink[1],guestLink[2],localAway||!lastPeer||now-lastPeer>=PIXEL_HEARTBEAT_MS?1:0] as PixelLink}:{}),...(guestRematch&&!active?{rematch:true as const}:{}),fighter:pixelPick,build:pixelBuild,axis:inputReady&&active?localAxis():0,crouch:inputReady&&active&&crouching(0),actions:inputReady&&active?localNetActions.splice(0,2):[]}:
   {type:'frame' as const,link:[hostLink[0],hostLink[1],hostLink[2],inputReady?0:1] as PixelLink,...(peerRematch&&!active?{rematch:true as const}:{}),frame:{actors:fighters.map(matchActor) as NetFrame['actors'],p1:clamp(p1,0,100),p2:clamp(p2,0,100),a1:energy1,a2:energy2,remaining:Math.max(0,timer),...(active&&puppetSquads.length?{puppets:puppetWire(puppetSquads,tick)}:{}),...(active&&tides.some(t=>t.until>tick||t.burst&&tick-t.burst.at<520)?{tides:tideWire(tides,tick)}:{}),...(active?{terrain:terrainWire(havocGates,tick)}:{}),...(active&&cinematicFinishers.some(f=>f.hits>0&&tick-f.at<960)?{finishers:finisherWire(cinematicFinishers,tick)}:{}),fx:matchFx.filter(x=>tick-x.at<400).map(({at,...fx})=>fx),phase:active?'live' as const:matchFinished?'done' as const:'ready' as const}};
  netWriting=true;const ticket=++sendTicket;
- void rt.send(encodePixel(rt.id,++pixelSequence,val),val.type==='input').catch(()=>{if(pixel===rt&&ticket===sendTicket){pauseMatchFence();pixelText('Connection interrupted. Recovering round…');}}).finally(()=>{if(pixel===rt&&ticket===sendTicket)netWriting=false;});
+ void rt.send(encodePixel(rt.id,++pixelSequence,val),val.type==='input').catch(()=>{if(pixel===rt&&ticket===sendTicket){pauseMatchFence();pixelText('Connection interrupted. Recovering round…');}}).finally(()=>{if(pixel===rt&&ticket===sendTicket){netWriting=false;if(rt.seat==='guest'&&active&&localNetActions.length&&matchInputReady())sendPixel(performance.now(),true);}});
 }
 function localAxis(){
  const arrows=mode!=='local';
@@ -2706,7 +2709,14 @@ function command(side:0|1,kind:string){
   return;
  }
  if(mode==='match'&&!matchInputReady())return;
- if(mode==='match'&&pixel?.seat==='guest'){if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.some(x=>x.action===kind))localNetActions.push({action:kind as PixelAction,axis:localAxis(),crouch:crouching(0)});return;}
+ if(mode==='match'&&pixel?.seat==='guest'){
+  if((PIXEL_ACTIONS as readonly string[]).includes(kind)&&localNetActions.length<2&&!localNetActions.some(x=>x.action===kind)){
+   localNetActions.push({action:kind as PixelAction,axis:localAxis(),crouch:crouching(0)});
+   // A discrete combo command must not wait behind the next graphics frame.
+   sendPixel(performance.now(),true);
+  }
+  return;
+ }
  if(mode==='online'){classicAction(side===0?1:2,kind);return}
  if(bufferPowerIntent(side,kind))return;
  if((kind==='heavy'||kind==='low-kick')&&(mode==='match'||side===0)&&castFusionFinisher(side,kind==='heavy'?'sky':'ground'))return;
@@ -2769,7 +2779,7 @@ function command(side:0|1,kind:string){
  if(depthSide&&kind==='dash'&&crosswindChaseReady(f)&&combatAxis(side)*toward>.4){
   f.face=toward;f.guard=0;f.queue=null;f.dash=tick+670;dashStrikeUntil=0;
   f.busy=tick+145;f.pose='dash';f.slide=toward*52/.12;f.slideUntil=tick+120;f.dashCurve=true;
-  f.chainFrom='chase-strike';f.chainAt=tick+32;f.chainUntil=tick+150;
+  f.chainFrom='chase-strike';f.chainAt=tick+32;f.chainUntil=tick+(mode==='match'?MATCH_CHASE_STRIKE_MS:150);
   fightAudio.play('dash');cue('Crosswind Chase');return;
  }
  if(depthSide&&kind==='dash'&&playerRushReady(f)&&combatAxis(side)*toward>.4){
@@ -3173,27 +3183,27 @@ function resolve(side:0|1){
   const chainable=isArcadeCombat()&&variant!=='dragon-upper'&&variant!=='flash-return'&&variant!=='crescent'&&variant!=='sky-chase-strike'&&variant!=='chase-strike'&&variant!=='vault-cut'&&(kind==='quick'||kind==='low-strike'||side===0&&variant==='falling-fang');
   // Online inputs traverse a 50ms snapshot plus a 50ms command cadence.
   // Preserve a genuine confirmed branch without widening contact/range.
-  if(chainable){f.chainFrom=palmStrike?palmStrike.link:variant==='twin-palm'?'palm-double':(side===0||mode==='match')&&variant==='normal'&&bareGrounded(f,g)?(kind==='quick'?'palm-open':'palm-low'):(side===0||mode==='match')&&variant==='normal'&&kind==='quick'&&flashGrounded(f,g)?'flash-link':variant==='rush-entry'?'rush-low':variant==='rush-low'?'rush-finish':variant==='falling-fang'?'fang-link':variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+(fastMelee()?26:38);f.chainUntil=tick+(f.chainFrom==='palm-open'||f.chainFrom==='palm-double'||f.chainFrom==='palm-low'?220:rushMove?235:mode==='match'?265:178);}
+  if(chainable){f.chainFrom=palmStrike?palmStrike.link:variant==='twin-palm'?'palm-double':(side===0||mode==='match')&&variant==='normal'&&bareGrounded(f,g)?(kind==='quick'?'palm-open':'palm-low'):(side===0||mode==='match')&&variant==='normal'&&kind==='quick'&&flashGrounded(f,g)?'flash-link':variant==='rush-entry'?'rush-low':variant==='rush-low'?'rush-finish':variant==='falling-fang'?'fang-link':variant==='dash-strike'&&f.y<2&&g.y<2?'dash-link':variant==='moon-link'&&f.y<2&&g.y<2?'moon-link':kind;f.chainAt=tick+(fastMelee()?26:38);f.chainUntil=tick+(f.chainFrom==='palm-open'||f.chainFrom==='palm-double'||f.chainFrom==='palm-low'?220:rushMove?(mode==='match'?MATCH_CONFIRM_MS:235):mode==='match'?MATCH_CONFIRM_MS:178);}
   if(variant==='rift-elbow'){
-   f.chainFrom='elbow-link';f.chainAt=tick+(fastMelee()?26:38);f.chainUntil=tick+(mode==='match'?300:230);
+   f.chainFrom='elbow-link';f.chainAt=tick+(fastMelee()?26:38);f.chainUntil=tick+(mode==='match'?MATCH_CONFIRM_MS:230);
   }else if(variant==='air-volley'){
-   f.chainFrom='air-close';f.chainAt=tick+35;f.chainUntil=tick+(mode==='match'?265:200);
+   f.chainFrom='air-close';f.chainAt=tick+35;f.chainUntil=tick+(mode==='match'?MATCH_CONFIRM_MS:200);
   }else if(variant==='sky-rift'){
    // One optional extension, never a new launcher. Both remaining branches end.
-   f.chainFrom=pending.familyRift?'family-air-extended':'air-rift';f.chainAt=tick+35;f.chainUntil=tick+(mode==='match'?265:205);
+   f.chainFrom=pending.familyRift?'family-air-extended':'air-rift';f.chainAt=tick+35;f.chainUntil=tick+(mode==='match'?MATCH_CONFIRM_MS:205);
   }
   if(palmStrike){g.openUntil=0;rivalReadUntil=0;roundRead();}
   delete g.backstep;g.matchCounterUntil=0;g.stun=tick+(chainable?240:kind==='quick'?140:230)+(punished?28:0);g.pending=null;g.queue=null;g.slideUntil=0;g.chainFrom=null;g.phantomUntil=0;g.chainUntil=0;g.pose='hit';if(cleanPhysical)g.face=-f.face;
   g.x=clamp(g.x+f.face*(variant==='vault-cut'?20:variant==='falling-fang'||kind==='quick'||kind==='low-strike'&&isArcadeCombat()?5:havocSolo()&&kind==='heavy'&&variant==='normal'&&groundedAtContact?WALL_PUSH:12),16,ARENA_W-16);
   if((variant==='sky-chase-strike'||variant==='air-follow')&&(side===0||mode==='match'||laterHavocRival())&&airFinishMode()){
-   f.chainFrom='skyfall';f.chainAt=tick+48;f.chainUntil=tick+(mode==='match'?265:184);
-   f.vy=Math.max(f.vy,35);g.vy=Math.max(g.vy,25);if(variant==='sky-chase-strike')g.stun=Math.max(g.stun,tick+250);
+   f.chainFrom='skyfall';f.chainAt=tick+48;f.chainUntil=tick+(mode==='match'?MATCH_CONFIRM_MS:184);
+   f.vy=Math.max(f.vy,mode==='match'?112:35);g.vy=Math.max(g.vy,mode==='match'?108:25);if(variant==='sky-chase-strike')g.stun=Math.max(g.stun,tick+250);
   }
   if(variant==='rift-elbow')g.stun=Math.max(g.stun,tick+330);
   if(variant==='air-volley'){
-   f.vy=Math.max(f.vy,78);g.vy=Math.max(g.vy,65);g.stun=Math.max(g.stun,tick+320);
+   f.vy=Math.max(f.vy,mode==='match'?112:78);g.vy=Math.max(g.vy,mode==='match'?108:65);g.stun=Math.max(g.stun,tick+320);
   }else if(variant==='sky-rift'){
-   f.vy=Math.max(f.vy,69);g.vy=Math.max(g.vy,60);g.stun=Math.max(g.stun,tick+320);
+   f.vy=Math.max(f.vy,mode==='match'?112:69);g.vy=Math.max(g.vy,mode==='match'?108:60);g.stun=Math.max(g.stun,tick+320);
   }
   if(variant==='comet-crash'){
    f.airUntil=g.airUntil=0;f.vy=-220;g.vy=-310;g.stun=tick+550;f.busy=tick+470;
@@ -3203,12 +3213,12 @@ function resolve(side:0|1){
    g.x=clamp(g.x+f.face*26,16,ARENA_W-16);
    f.x=clamp(f.x-f.face*9,16,ARENA_W-16);
    g.vy=Math.max(g.vy,30);g.stun=tick+260;
-   if(side===0||mode==='match'){f.chainFrom='chase-ready';f.chainAt=tick;f.chainUntil=tick+290;}
+   if(side===0||mode==='match'){f.chainFrom='chase-ready';f.chainAt=tick;f.chainUntil=tick+(mode==='match'?MATCH_CHASE_MS:290);}
   }
   if(variant==='dragon-upper'||variant==='comet-rise'||variant==='spring-kick'||variant==='crescent'||variant==='rift-lift'||variant==='launcher'||variant==='guard-launch'){
-   g.y=5;g.vy=variant==='comet-rise'?205:variant==='dragon-upper'?177:150;g.stun=tick+(variant==='dragon-upper'?390:360);
+   g.y=5;g.vy=variant==='comet-rise'?205:variant==='dragon-upper'?177:mode==='match'?170:150;g.stun=tick+(variant==='dragon-upper'?390:360);
    if(variant==='guard-launch'||variant==='crescent'){g.openUntil=0;rivalReadUntil=0;roundRead();}
-  f.y=3;f.vy=variant==='comet-rise'?190:variant==='dragon-upper'?170:135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+(variant==='comet-rise'||variant==='dragon-upper'?275:mode==='match'?265:180);
+  f.y=3;f.vy=variant==='comet-rise'?190:variant==='dragon-upper'?170:mode==='match'?164:135;f.chainFrom='launch';f.chainAt=tick+45;f.chainUntil=tick+(variant==='comet-rise'||variant==='dragon-upper'?275:mode==='match'?MATCH_CONFIRM_MS:180);
    if(side===1&&masterRival()){
     rivalLaunchUntil=tick+RIVAL_LAUNCH_BREAK_MS;
     rivalReadUntil=rivalLaunchUntil;

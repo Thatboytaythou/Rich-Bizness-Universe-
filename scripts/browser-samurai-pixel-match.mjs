@@ -50,7 +50,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      if(elementTest?.action==='forge'){const json=Buffer.from(body).toString('utf8');assert.ok(!json.includes('DEVICE ONLY HOST')&&!json.includes('DEVICE ONLY GUEST'),'Private fighter names never travel in transport');}
      assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
-     if(elementTest?.action==='family'){const packet=JSON.parse(Buffer.from(body).toString('utf8'));if(seat==='host')latestHostFrame=packet;else for(const a of packet.actions??[])familyInputs.set(a.action,(familyInputs.get(a.action)??0)+1);}
+     if(['family','mobility','chain'].includes(elementTest?.action)){const packet=JSON.parse(Buffer.from(body).toString('utf8'));if(seat==='host')latestHostFrame=packet;else for(const a of packet.actions??[])familyInputs.set(a.action,(familyInputs.get(a.action)??0)+1);}
      if(elementTest?.action==='reconnect'||elementTest?.action==='public-recovery'){
       const packet=JSON.parse(Buffer.from(body).toString('utf8'));
       if(seat==='host')latestHostFrame=packet;
@@ -62,7 +62,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
    });
   }
   const [host,guest]=await Promise.all([ctxA.newPage(),ctxB.newPage()]);
-  if(elementTest?.action==='family')await host.clock.install();
+  if(['family','mobility','chain'].includes(elementTest?.action))await host.clock.install();
   for(const [i,page] of [host,guest].entries()){
    if(ranking)await ranking.seed(page,i);
    await page.addInitScript(i=>{Math.random=()=>.5;sessionStorage.setItem('rb-fixture-role',i===0?'host':'guest');},i);
@@ -566,7 +566,17 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      console.log('MATCH_FAMILY_PASS',school,'seat',side,'both screens show signature windup, impact and identical damage');continue;
     }
     if(action==='mobility'){
-     const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('MOBILITY_WAIT_FAILURE',side,kind,label,'actual',await page.locator('[data-action='+kind+'] span').textContent(),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
+     // Drive the real authoritative simulation in 60Hz increments rather than
+     // spending the combo window on the test runner's remote CDP round trips.
+     // The inputs, guest WebSocket packets, both HUDs and contact damage are real.
+     const stepUntil=async(predicate,description,limit=100)=>{
+      for(let n=0;n<limit;n++){if(await predicate())return;await host.clock.runFor(16);await new Promise(r=>setTimeout(r,10));}
+      assert.ok(await predicate(),description);
+     };
+     const waitLabel=(kind,label)=>stepUntil(async()=>await page.locator('[data-action='+kind+'] span').textContent()===label,'Visible '+label+' for seat '+side);
+     const react=async()=>{for(let n=0;n<(elementTest.reactionDelay??0);n+=16){await host.clock.runFor(16);await new Promise(r=>setTimeout(r,10));}};
+     const waitPacket=async(kind,prior)=>{for(let n=0;n<120&&(familyInputs.get(kind)??0)===prior;n++)await new Promise(r=>setTimeout(r,10));assert.ok((familyInputs.get(kind)??0)>prior,'Guest '+kind+' reaches ordered transport');};
+     const input=async(kind)=>{const prior=familyInputs.get(kind)??0;await press(page,kind);if(page===guest)await waitPacket(kind,prior);};
      const dashToward=async()=>{
       const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);const forward=pos[side-1]<pos[other-1],key=forward?'d':'a';
       if(page===host){
@@ -575,20 +585,31 @@ export async function testPixelMatch(browser,origin,styleTest=false){
        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb]});
        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[thumb,button]});
        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      }else{await page.keyboard.down(key);await page.keyboard.press('Shift');await page.keyboard.up(key);}
+      }else{const prior=familyInputs.get('dash')??0;await page.keyboard.down(key);await page.keyboard.press('Shift');await waitPacket('dash',prior);await page.keyboard.up(key);}
      };
-     await press(page,'low-strike');if(page===host)await page.locator('[data-action=low-strike]').evaluate(el=>el.click());await waitLabel('quick','Rift Elbow');await press(page,'heavy');await waitLabel('quick','Air Strike');await press(page,'quick');
-     await waitLabel('low-kick','Crosswind');await press(page,'low-kick');await waitLabel('dash','Crosswind Chase');
-     await dashToward();await waitLabel('quick','Chase Strike');await press(page,'quick');
-     try{await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='chase-strike'&&h===beforeHp-46;},{side,other,beforeHp});}catch(e){console.log('CHASE_HIT_FAILURE',side,beforeHp,await hp(host,other),await host.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})));throw e;}
-     assert.equal(await page.locator('#combo').textContent(),'5');
-     assert.match(await page.locator('#playerRushMeter').textContent(),/RUSH (CHARGED|READY)/);
-     await host.waitForTimeout(1250);await close(page,side);await waitLabel('dash','Phantom Rush');const prior=await hp(host,other);
-     await dashToward();await waitLabel('low-strike','Phantom Low');await press(page,'low-strike');await waitLabel('heavy','Phantom Kick');await press(page,'heavy');
-     await both(({side,other,prior})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rush-finish'&&d['p'+other+'Pose']==='knockdown'&&h===prior-38;},{side,other,prior});
-     assert.equal(await page.locator('#playerRushMeter').textContent(),'RUSH 0/3');
-     assert.equal(await page.locator('#combo').textContent(),'3');
-     console.log('MATCH_MOBILITY_PARITY_PASS',school,'seat',side,'46-damage chase and 38-damage charged rush, synchronized poses and charge');continue;
+     const contact=async(pose,life,knockdown=false)=>stepUntil(async()=>(await Promise.all([host,guest].map(p=>p.evaluate(({side,other,pose,life,knockdown})=>{
+      const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));
+      return d['p'+side+'Pose']===pose&&h===life&&(!knockdown||d['p'+other+'Pose']==='knockdown');
+     },{side,other,pose,life,knockdown})))).every(Boolean),'Both screens confirm '+pose+' and exact damage');
+     await host.clock.pauseAt(new Date(await host.evaluate(()=>Date.now()+150)));
+     try{
+      await input('low-strike');await waitLabel('quick','Rift Elbow');await input('heavy');await waitLabel('quick','Air Strike');await react();await input('quick');
+      await waitLabel('low-kick','Crosswind');await react();await input('low-kick');await waitLabel('dash','Crosswind Chase');await react();
+      await dashToward();await waitLabel('quick','Chase Strike');await react();await input('quick');
+      await contact('chase-strike',beforeHp-46);
+      assert.equal(await page.locator('#combo').textContent(),'5');
+      assert.match(await page.locator('#playerRushMeter').textContent(),/RUSH (CHARGED|READY)/);
+     }finally{await host.clock.resume();}
+     await host.waitForTimeout(1250);await close(page,side);
+     await host.clock.pauseAt(new Date(await host.evaluate(()=>Date.now()+150)));
+     try{
+      await waitLabel('dash','Phantom Rush');const prior=await hp(host,other);
+      await dashToward();await waitLabel('low-strike','Phantom Low');await input('low-strike');await waitLabel('heavy','Phantom Kick');await input('heavy');
+      await contact('rush-finish',prior-38,true);
+      assert.equal(await page.locator('#playerRushMeter').textContent(),'RUSH 0/3');
+      assert.equal(await page.locator('#combo').textContent(),'3');
+     }finally{await host.clock.resume();}
+     console.log('MATCH_MOBILITY_PARITY_PASS',school,'seat',side,'46-damage chase and 38-damage charged rush, synchronized poses and charge; reaction delay',elementTest.reactionDelay??0);continue;
     }
     if(action==='power-chain'){
      const waitLabel=(kind,label)=>page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});
@@ -605,36 +626,46 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      console.log('MATCH_POWER_CHAIN_PASS',school,art.name,'seat',side,'four real hits and spend');continue;
     }
     if(action==='chain'){
-     const waitLabel=async(kind,label)=>{try{await page.waitForFunction(({kind,label})=>document.querySelector('[data-action='+kind+'] span').textContent===label,{kind,label},{timeout:2800});}catch(e){console.log('CHAIN_WAIT_FAILURE',side,kind,label,await page.locator('[data-action='+kind+'] span').textContent(),await page.locator('#fightCue').textContent(),await host.locator('#fightCanvas').evaluate(e=>({...e.dataset})),await hp(host,other));throw e;}};
-     await press(page,'low-strike');await waitLabel('quick','Rift Elbow');await press(page,'quick');
-     // Launch is also offered after the first low strike. Wait for the actual
-     // elbow contact on the attacking screen, not the already-present label.
-     await page.waitForFunction(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-15;},{side,other,beforeHp},{timeout:2800});
-     await waitLabel('heavy','Launch');
-     await press(page,'heavy');await waitLabel('quick','Air Strike');await press(page,'quick');await waitLabel('quick','Rift Volley');
-     await press(page,'quick');await waitLabel('quick','High strike');
-     if(elementTest.extend){
-      await waitLabel('low-strike','Sky Rift Elbow');
-      await both(side=>document.querySelector('#fightCanvas').dataset['p'+side+'AirExtend']==='true',side);
-      await press(page,'low-strike');
-      await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-53&&d['p'+side+'AirExtend']==='false';},{side,other,beforeHp});
-     }
-     const end=i===0?'skyfall':'crosswind';await press(page,i===0?'heavy':'low-kick');
-     await both(({side,other,beforeHp,end,extra})=>{
-      const d=document.querySelector('#fightCanvas').dataset,hp=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));
-      return d['p'+side+'Pose']===end&&hp===beforeHp-(end==='skyfall'?57:52)-extra;
-     },{side,other,beforeHp,end,extra:elementTest.extend?10:0});
-     assert.equal(await page.locator('#combo').textContent(),elementTest.extend?'7':'6');
-     console.log(elementTest.extend?'MATCH_SKY_RIFT_PASS':'MATCH_CHAIN_EXPANSION_PASS',school,'seat',side,end,elementTest.extend?'seven actual hits on both screens':'six actual hits on both screens');
-     if(elementTest.extend&&i===1){
-      await waitLabel('dash','Crosswind Chase');
-      const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);const key=pos[side-1]<pos[other-1]?'d':'a';
-      await page.keyboard.down(key);await page.keyboard.press('Shift');await page.keyboard.up(key);
-      await waitLabel('quick','Chase Strike');await press(page,'quick');
-      await both(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='chase-strike'&&h===beforeHp-73;},{side,other,beforeHp});
-      assert.equal(await page.locator('#combo').textContent(),'8');
-      console.log('MATCH_SKY_RIFT_CHASE_PASS',school,'seat',side,'eight actual hits and identical damage on both screens');
-     }continue;
+     const stepUntil=async(predicate,description,limit=100)=>{
+      for(let n=0;n<limit;n++){if(await predicate())return;await host.clock.runFor(16);await new Promise(r=>setTimeout(r,10));}
+      assert.ok(await predicate(),description);
+     };
+     const waitLabel=(kind,label)=>stepUntil(async()=>await page.locator('[data-action='+kind+'] span').textContent()===label,'Visible '+label+' for seat '+side);
+     const waitPacket=async(kind,prior)=>{for(let n=0;n<120&&(familyInputs.get(kind)??0)===prior;n++)await new Promise(r=>setTimeout(r,10));assert.ok((familyInputs.get(kind)??0)>prior,'Guest '+kind+' reaches ordered transport');};
+     const input=async(kind)=>{const prior=familyInputs.get(kind)??0;await press(page,kind);if(page===guest)await waitPacket(kind,prior);};
+     const bothFrames=(fn,arg,description)=>stepUntil(async()=>(await Promise.all([host,guest].map(p=>p.evaluate(fn,arg)))).every(Boolean),description);
+     await host.clock.pauseAt(new Date(await host.evaluate(()=>Date.now()+150)));
+     try{
+      await input('low-strike');await waitLabel('quick','Rift Elbow');await input('quick');
+      // Launch is also offered after the first low strike. Require the actual elbow contact.
+      await stepUntil(()=>page.evaluate(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-15;},{side,other,beforeHp}),'Confirmed elbow and exact damage');
+      await waitLabel('heavy','Launch');
+      await input('heavy');await waitLabel('quick','Air Strike');await input('quick');await waitLabel('quick','Rift Volley');
+      await input('quick');await waitLabel('quick','High strike');
+      if(elementTest.extend){
+       await waitLabel('low-strike','Sky Rift Elbow');
+       await bothFrames(side=>document.querySelector('#fightCanvas').dataset['p'+side+'AirExtend']==='true',side,'Both players see aerial extension');
+       await input('low-strike');
+       await bothFrames(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='rift-elbow'&&h===beforeHp-53&&d['p'+side+'AirExtend']==='false';},{side,other,beforeHp},'Both confirm extension hit and exact damage');
+      }
+      const end=i===0?'skyfall':'crosswind';await input(i===0?'heavy':'low-kick');
+      await bothFrames(({side,other,beforeHp,end,extra})=>{
+       const d=document.querySelector('#fightCanvas').dataset,hp=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));
+       return d['p'+side+'Pose']===end&&hp===beforeHp-(end==='skyfall'?57:52)-extra;
+      },{side,other,beforeHp,end,extra:elementTest.extend?10:0},'Both confirm actual finisher and exact damage');
+      assert.equal(await page.locator('#combo').textContent(),elementTest.extend?'7':'6');
+      console.log(elementTest.extend?'MATCH_SKY_RIFT_PASS':'MATCH_CHAIN_EXPANSION_PASS',school,'seat',side,end,elementTest.extend?'seven actual hits on both screens':'six actual hits on both screens');
+      if(elementTest.extend&&i===1){
+       await waitLabel('dash','Crosswind Chase');
+       const pos=await host.locator('#fightCanvas').evaluate(e=>[+e.dataset.p1X,+e.dataset.p2X]);const key=pos[side-1]<pos[other-1]?'d':'a';
+       const prior=familyInputs.get('dash')??0;await page.keyboard.down(key);await page.keyboard.press('Shift');await waitPacket('dash',prior);await page.keyboard.up(key);
+       await waitLabel('quick','Chase Strike');await input('quick');
+       await bothFrames(({side,other,beforeHp})=>{const d=document.querySelector('#fightCanvas').dataset,h=Number(document.querySelector('#p'+other+'Life').parentElement.getAttribute('aria-valuenow'));return d['p'+side+'Pose']==='chase-strike'&&h===beforeHp-73;},{side,other,beforeHp},'Both confirm chase finisher and exact damage');
+       assert.equal(await page.locator('#combo').textContent(),'8');
+       console.log('MATCH_SKY_RIFT_CHASE_PASS',school,'seat',side,'eight actual hits and identical damage on both screens');
+      }
+     }finally{await host.clock.resume();}
+     continue;
     }
     if(action==='directional'){
      const art=elementTest.arts[i],kind=art==='dragon-upper'?'quick':art==='cyclone-heel'?'heavy':'low-strike',amount=art==='dragon-upper'?10:art==='cyclone-heel'?16:9;
