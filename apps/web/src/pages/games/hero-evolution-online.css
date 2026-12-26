@@ -7,3 +7,8 @@
 .eo-fx .eo-beat{position:absolute;inset:0;display:block;opacity:0;animation:chBeat var(--duration) linear var(--start) both;isolation:isolate}
 @media(prefers-reduced-motion:reduce){.eo-fx .eo-beat{animation:none;opacity:1}}
 .eo-trade-pending{height:100px;display:grid;place-items:center;padding:8px;color:#c5bedf;background:#25344a70;border-radius:7px;font-size:10px}
+/* Earned powers are visually distinct without changing the shared button controller. */
+.evo-online-entry #evoTrainedDuel{background:linear-gradient(145deg,#573c79,#272044);border-color:#ebcd7b;color:#fff0ba}
+.eo-moves button[data-eo-move^="master:"]{background:linear-gradient(145deg,#563f7a,#24203f);border-color:#dbbd79;color:#fff0ba}
+.eo-moves button[data-eo-move^="master:"]:disabled{opacity:.48}
+.eo-moves button[data-eo-move^="master:"] small{color:#f2d994}

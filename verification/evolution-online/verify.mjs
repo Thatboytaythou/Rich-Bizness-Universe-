@@ -27,7 +27,7 @@ try{
  grant usage on schema auth to authenticated,anon;grant execute on all functions in schema auth to authenticated,anon;`);
  await db.exec(readFileSync('supabase/migrations/20261226034900_v1_evolution_cloud_saves.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql','utf8'));
- for(const migration of ['20261226151000_v1_evolution_single_starter.sql','20261226192000_v1_evolution_guardian_paths.sql','20261226202926_v1_evolution_level_curve.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+ for(const migration of ['20261226151000_v1_evolution_single_starter.sql','20261226192000_v1_evolution_guardian_paths.sql','20261226202926_v1_evolution_level_curve.sql','20261226215251_v1_evolution_trained_duels.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
  // Exact SQL catalog parity to full 60-character Mega arsenals.
  const js=await build({stdin:{contents:'export * from "./apps/web/src/pages/games/hero-evolution-engine.ts"; export * from "./apps/web/src/pages/games/hero-evolution-arts.ts";',resolveDir:process.cwd()},bundle:true,write:false,format:'esm'});
  const e=await import('data:text/javascript;base64,'+Buffer.from(js.outputFiles[0].text).toString('base64'));
@@ -118,13 +118,73 @@ try{
  assert.equal(back.status,'complete');assert.deepEqual((await save(alice)).blocked_species,['azure-oath']);assert.equal((await save(alice)).state.progress.xp['iron-vesper'],36);
  assert.equal((await save(alice)).state.progress.xp['gold-sentinel'],2);
  const cancelled=await trade(alice,'create',null,'iron-vesper','azure-oath');assert.equal((await trade(alice,'cancel',cancelled.code)).status,'cancelled');
+ // Earned modes use only own saved roster and server-derived stats.
+ const trained=(id,op,code=null,team=null,move=null,rev=null)=>duel(id,'trained-'+op,code,team,move,rev);
+ const trainedPayload=(id,xp,path=false)=>{const progress=e.chooseStarter(id);progress.xp[id]=xp;if(path)progress.paths={[id]:'guardian'};return {progress,expedition:{version:1,records:{}}};};
+ const allLevels=[1,17,18,36,37,64,65,90,91,95,100];
+ for(const level of allLevels){
+  const p={...e.starterProgress(),xp:Object.fromEntries(e.ROSTER.map(s=>[s.id,level-1])),paths:level>=37?Object.fromEntries(e.MONSTER_STARTERS.map(id=>[id,'guardian'])):undefined};
+  await db.query("insert into rb_evolution_cloud.progress(user_id,revision,state) values($1,1,$2) on conflict(user_id) do update set state=excluded.state",[outsider,{progress:p,expedition:{version:1,records:{}}}]);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider]);
+  const units=(await db.query("with roster as (select id,meta,rb_evolution_online.trained_team(array[id],$1::uuid)->0 as unit from rb_evolution_online.catalog) select id,unit,(select jsonb_object_agg(cmd,move) from (select cmd,rb_evolution_online.trained_move(unit,meta,cmd) as move from unnest(array['strike','guard','signature','move:1','move:2','move:3','move:4','art:1','art:2','art:3','master:1','master:2','master:3']) cmd) a where move is not null) moves from roster",[outsider])).rows;
+  assert.equal(units.length,60);
+  for(const row of units){
+   const u=e.makePartnerUnit(p,row.id),spec=e.species(row.id);assert.deepEqual(row.unit,u,row.id+' level '+level+' exact earned stats');
+   const expected=['strike','guard','signature'];
+   for(const slot of e.TECHNIQUE_SLOTS){const m=e.techniqueFor(spec,slot,u.path);if(u.stage>=m.stage){expected.push('move:'+slot);const move=row.moves['move:'+slot];for(const k of ['cost','power','pierce','effects'])assert.deepEqual(move[k],m[k]);assert.equal(move.name,m.shortName);}}
+   for(const tier of [1,2,3])if(u.stage>=tier){expected.push('art:'+tier);const m=e.artFor(spec,tier,u.path),move=row.moves['art:'+tier];for(const k of ['cost','power','pierce','effects'])assert.deepEqual(move[k],m[k]);assert.equal(move.name.split(' · ').at(-1),m.name.split(' · ').at(-1));}
+   for(const a of e.masteryArts(row.id,u.path))if(level>=a.xp+1)expected.push('master:'+a.tier);
+   assert.deepEqual(Object.keys(row.moves).sort(),expected.sort(),row.id+' level '+level+' exact unlocked arsenal');
+  }
+ }
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[alice]);
+ assert.equal((await db.query("select rb_evolution_online.trained_team(array['pyre-drake'],$1::uuid) team",[outsider])).rows[0].team,null,'cross-owner snapshot denied');
+ // Independent executor: every species can use each of the 3 eligible mastery arts,
+ // with exact unlock, one-use and focus enforcement; guard/swap/normal practice retained.
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider]);
+ const masteryUnits=(await db.query("select id,meta,rb_evolution_online.trained_team(array[id],$1::uuid)->0 unit from rb_evolution_online.catalog",[outsider])).rows;
+ for(const row of masteryUnits){
+  const target=masteryUnits.find(x=>x.id==='gold-sentinel').unit;
+  const makeState=(own,focus=6)=>({format:'trained',status:'playing',rev:1,turn:0,teams:[[own],[target]],focus:[focus,6],active:[0,0],deadline:999999,winner:null,last:null});
+  for(const tier of [1,2,3]){
+   const command='master:'+tier,state=makeState(row.unit);
+   const apply=async s=>(await db.query('select rb_evolution_online.act($1,0,$2,123456) x',[s,command])).rows[0].x;
+   const out=await apply(state);
+   assert.equal(out.rev,2,row.id+' '+command);assert.equal(out.focus[0],6-(3+tier));assert.equal(out.teams[0][0].masterUsed[0],tier);assert.ok(out.teams[1][0].hp<target.hp);assert.match(out.last.label,/Mastery/);
+   assert.deepEqual(await apply({...out,turn:0,focus:[6,6]}),{...out,turn:0,focus:[6,6]},'mastery cannot repeat');
+   const low=makeState({...row.unit,level:[90,94,99][tier-1]},6);assert.deepEqual(await apply(low),low,'level gate');
+   const noFocus=makeState(row.unit,2);assert.deepEqual(await apply(noFocus),noFocus,'focus gate');
+  }
+ }
+ // Actual authenticated requests: new one-creature party, real levels, no arbitrary roster.
+ const one=trainedPayload('pyre-drake',99,true),two=trainedPayload('aqua-wyvern',16);
+ const trainSave=async(id,payload)=>{const prior=await save(id);const n=structuredClone(prior.state);Object.assign(n.progress.xp,payload.progress.xp);n.progress.party=payload.progress.party;n.progress.paths=payload.progress.paths??{};if(!Object.keys(n.progress.paths).length)delete n.progress.paths;return await save(id,prior.revision,n);};
+ assert.equal((await trainSave(alice,one)).accepted,true);assert.equal((await trainSave(bob,two)).accepted,true);
+ const checkpointA=await save(alice),checkpointB=await save(bob);
+ assert.equal((await trained(alice,'create',null,['unknown'])).reason,'invalid-trained-team');
+ assert.equal((await trained(alice,'create',null,['pyre-drake','pyre-drake'])).reason,'invalid-trained-team');
+ assert.equal((await trained(bob,'create',null,['dune-fang'])).reason,'invalid-trained-team');
+ let td=await trained(alice,'create',null,['pyre-drake']);assert.equal(td.format,'trained');assert.equal(td.teams[0].length,1);assert.equal(td.teams[0][0].level,100);assert.equal(td.teams[0][0].path,'guardian');
+ assert.equal((await duel(bob,'join',td.code,other)).reason,'wrong-format');assert.equal((await duel(alice,'resume')).reason,'active-other-mode');assert.equal((await trained(outsider,'state',td.code)).reason,'unavailable');
+ td=await trained(bob,'join',td.code,['aqua-wyvern']);assert.equal(td.status,'playing');assert.equal(td.teams[1][0].stage,0);assert.equal(td.teams[1][0].level,17);
+ if(td.turn===0)td=await trained(alice,'move',td.code,null,'guard',td.rev);
+ assert.equal((await trained(bob,'move',td.code,null,'art:1',td.rev)).rev,td.rev,'rookie art gate');
+ assert.equal((await trained(bob,'move',td.code,null,'swap:2',td.rev)).rev,td.rev,'no phantom reserve');
+ td=await trained(bob,'move',td.code,null,'guard',td.rev);
+ if(td.focus[0]<4){td=await trained(alice,'move',td.code,null,'guard',td.rev);td=await trained(bob,'move',td.code,null,'guard',td.rev);}
+ const priorHp=td.teams[1][0].hp;
+ td=await trained(alice,'move',td.code,null,'master:1',td.rev);assert.equal(td.teams[0][0].masterUsed[0],1);assert.ok(td.teams[0][0].shield>0);assert.ok(td.teams[1][0].hp<priorHp);
+ assert.deepEqual((await trained(alice,'resume')).teams,td.teams);
+ await trained(bob,'leave',td.code);
+ assert.deepEqual((await save(alice)).state,checkpointA.state);assert.deepEqual((await save(bob)).state,checkpointB.state);
+ console.log('EVOLUTION_TRAINED_DB_PASS 660 exact server level stats, 180 mastery abilities, all unlock/focus/reuse gates, Guardian bonds, one-creature roster, ownership, format isolation, actual authenticated turns and untouched checkpoints');
  console.log('EVOLUTION_ONLINE_DB_PASS: 60 exact Mega rosters, 420 technique/art definitions and 600 executed attacks/guards, private RLS/ACL, two accounts, invalid moves, server-owned turns and HP, stale replay, reconnect, timeout, forfeit, mutual cloud trade, revision conflict, tombstones and trade-back');
  if(process.env.RB_EVO_ONLINE_DB_ONLY==='1')process.exitCode=0;
  else {
   // Real mobile module through two distinct browser contexts. HTTP routes
   // translate the existing Supabase contract to the same isolated DB.
   const {chromium}=require('playwright');
-  const harness=`import {mountEvolutionOnline} from './apps/web/src/pages/games/hero-evolution-online.ts';import {starterProgress} from './apps/web/src/pages/games/hero-evolution-engine.ts';import './apps/web/src/pages/games/hero-evolution.css';let progress=starterProgress();const actor=window.fixtureActor;progress.xp[actor==='${mobileA}'?'iron-vesper':'azure-oath']=actor==='${mobileA}'?36:64;const host=document.querySelector('#evoOnline');mountEvolutionOnline(host,{getProgress:()=>progress,onEnter:()=>{},onExit:()=>{},beforeTrade:async()=>true,onTradeComplete:async()=>{const x=await fetch('/fixture-save',{method:'POST'}).then(r=>r.json());progress=x.state.progress;document.body.dataset.received=Object.keys(progress.xp).join(',');return true;}});`;
+  const harness=`import {mountEvolutionOnline} from './apps/web/src/pages/games/hero-evolution-online.ts';import {starterProgress} from './apps/web/src/pages/games/hero-evolution-engine.ts';import './apps/web/src/pages/games/hero-evolution.css';let progress=starterProgress();const actor=window.fixtureActor;progress.xp[actor==='${mobileA}'?'iron-vesper':'azure-oath']=actor==='${mobileA}'?36:64;const host=document.querySelector('#evoOnline');mountEvolutionOnline(host,{getProgress:()=>progress,onEnter:()=>{},onExit:()=>{},beforeTrade:async()=>{const x=await fetch('/fixture-save',{method:'POST'}).then(r=>r.json());progress=x.state.progress;return true;},onTradeComplete:async()=>{const x=await fetch('/fixture-save',{method:'POST'}).then(r=>r.json());progress=x.state.progress;document.body.dataset.received=Object.keys(progress.xp).join(',');return true;}});`;
   const bundle=await build({stdin:{contents:harness,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'evo-rpc-fixture',setup(p){
    p.onResolve({filter:/supabase\/client$/},()=>({path:'fixture',namespace:'fixture'}));p.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`
    export const supabase={auth:{getUser:async()=>{await new Promise(resolve=>setTimeout(resolve,120));return {data:{user:window.fixtureActor?{id:window.fixtureActor}:null}}},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc(name,payload){return{async abortSignal(signal){const r=await fetch('/fixture-rpc',{method:'POST',body:JSON.stringify({name,payload}),signal});return r.ok?{data:await r.json(),error:null}:{data:null,error:true}}}}};`}));
@@ -165,6 +225,28 @@ try{
   try{await x.page.locator('#eoConfirm').tap();}catch(e){console.error('TRADE JOIN DIAGNOSTIC',await x.page.locator('#eoStatus').textContent(),await y.page.locator('#eoStatus').textContent(),await trade(mobileA,'state',tc),await x.page.locator('#eoBody').textContent(),await y.page.locator('#eoBody').textContent());throw e;}await y.page.waitForFunction(()=>document.querySelector('#eoBody')?.textContent?.includes('Friend confirmed ✓'));await y.page.locator('#eoConfirm').tap();
   await x.page.waitForFunction(()=>document.body.dataset.received?.includes('azure-oath'));await y.page.waitForFunction(()=>document.body.dataset.received?.includes('iron-vesper'));
   assert.equal(await x.page.locator('.eo-panel h4').textContent(),'Exchange committed');assert.equal(await y.page.locator('.eo-panel h4').textContent(),'Exchange committed');assert.deepEqual(errors,[]);
+  await x.page.locator('#eoBack').tap();await y.page.locator('#eoBack').tap();
+  assert.equal((await trainSave(mobileA,trainedPayload('pyre-drake',99,true))).accepted,true);
+  assert.equal((await trainSave(mobileB,trainedPayload('aqua-wyvern',99))).accepted,true);
+  await x.page.locator('#evoTrainedDuel').tap();await x.page.locator('#eoCreate').waitFor();await x.page.locator('#eoTeam0').selectOption('pyre-drake');await x.page.locator('#eoTeam1').selectOption('');await x.page.locator('#eoTeam2').selectOption('');await x.page.locator('#eoCreate').tap();
+  const tc2=await x.page.locator('#eoShareCode').inputValue();assert.match(tc2,/^[A-F0-9]{16}$/);
+  await y.page.locator('#evoTrainedDuel').tap();await y.page.locator('#eoTeam0').selectOption('aqua-wyvern');await y.page.locator('#eoTeam1').selectOption('');await y.page.locator('#eoTeam2').selectOption('');await y.page.locator('#eoCode').fill(tc2);await y.page.locator('#eoJoin').tap();
+  await x.page.locator('.eo-moves').waitFor();await y.page.locator('.eo-moves').waitFor();
+  assert.match(await x.page.locator('.evo-combatant.ally .evo-name').innerText(),/LV 100.*MASTERY MEGA.*GUARDIAN/s);
+  assert.equal(await x.page.locator('[data-eo-move^=master]').count(),3);
+  assert.equal(await x.page.locator('.evo-combatant.ally [data-evolution="4"]').count(),1);
+  let mstate=await trained(mobileA,'state',tc2);const lead=mstate.turn===0?x:y,second=mstate.turn===0?y:x;
+  await lead.page.locator('[data-eo-move=guard]').tap();
+  await second.page.waitForFunction(()=>document.querySelector('.eo-battle-header b')?.textContent==='YOUR TURN');
+  await second.page.locator('[data-eo-move=guard]').tap();
+  await lead.page.waitForFunction(()=>document.querySelector('.eo-battle-header b')?.textContent==='YOUR TURN');
+  await lead.page.locator('[data-eo-move="master:1"]').tap();await lead.page.locator('.eo-fx [data-effect=mega]').waitFor({state:'attached'});
+  await second.page.waitForFunction(()=>document.querySelector('.eo-event')?.textContent?.includes('Mastery'));
+  const post=await trained(mobileA,'state',tc2);assert.equal(post.teams[mstate.turn][0].masterUsed[0],1);assert.ok(post.teams[1-mstate.turn][0].hp<post.teams[1-mstate.turn][0].maxHp);
+  await second.page.reload();await second.page.locator('#evoTrainedDuel').tap();await second.page.locator('.eo-moves').waitFor();assert.match(await second.page.locator('.eo-event').innerText(),/Mastery/);
+  await second.page.locator('#eoLeave').tap();await lead.page.locator('#eoNew').waitFor();
+  assert.ok(await x.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.ok(await y.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.deepEqual(errors,[]);
+  console.log('EVOLUTION_TRAINED_BROWSER_PASS actual 320/390px accounts, owned roster, level 100 Guardian and Mastery graphics, guard, real cast and hit, reconnect and forfeit');
   await x.ctx.close();await y.ctx.close();
   console.log('EVOLUTION_ONLINE_BROWSER_PASS: two mobile identities create/join/play/guard/reload/resume/forfeit, then mutually confirm and receive their account creatures; 320/390px no overflow');
  }

@@ -1,4 +1,4 @@
-import {ROSTER,MONSTER_STARTERS,type Species,type Element,type EvolutionPath} from './hero-evolution-engine';
+import {ROSTER,MONSTER_STARTERS,species,type Species,type Element,type EvolutionPath} from './hero-evolution-engine';
 export const palette:Record<Element,readonly [string,string,string]>={fire:['#f89639','#743021','#fff1a0'],water:['#4eaff5','#133b74','#a5f8ff'],earth:['#a1bf62','#3e5b2d','#efffb7'],air:['#77d9d5','#23596c','#e8fffc'],light:['#e7c668','#65502a','#fff7bb'],dark:['#ac77e6','#402557','#f0c1ff'],volt:['#9cd7ff','#3844a2','#fcf6ae'],spirit:['#e58ec6','#6b3168','#ffe0f7']};
 import {polishedPortrait} from './hero-evolution-portrait';
 // Each atlas contains 30 independently illustrated, transparent production
@@ -30,3 +30,11 @@ export function evolutionWorld(zone:number,wild=false){
  const towers=Array.from({length:12},(_,i)=>`<path d="M${i*62-15} 184v-${35+(i*47+zone*13)%108}h35v${35+(i*47+zone*13)%108}Z" fill="#10162c" opacity=".6" stroke="${mid}"/>`).join('');
  return `<svg class="evo-world" viewBox="0 0 720 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="evoSky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${sky}"/><stop offset=".65" stop-color="${mid}"/><stop offset="1" stop-color="${light}"/></linearGradient><linearGradient id="evoFloor" x2="0" y2="1"><stop stop-color="${mid}"/><stop offset="1" stop-color="#091326"/></linearGradient></defs><path d="M0 0h720v300H0Z" fill="url(#evoSky)"/><circle cx="518" cy="65" r="42" fill="${light}" opacity=".84"/><path fill="#080f25" opacity=".6" d="M0 114 98 58 155 126 240 52 310 131 407 61 475 118 572 42 720 122 720 220H0Z"/>${towers}<path d="M0 181h720v119H0Z" fill="url(#evoFloor)"/><path d="M0 185h720M0 220h720M0 264h720M360 181 0 300M360 181l180 119M360 181l-180 119M360 181l360 119" stroke="${light}" opacity=".35" fill="none"/><ellipse cx="185" cy="236" rx="112" ry="24" fill="#080f25" opacity=".55" stroke="${light}"/><ellipse cx="535" cy="236" rx="112" ry="24" fill="#080f25" opacity=".55" stroke="${light}"/><image href="/images/hero-evolution/arena-${backdrop}.webp" width="720" height="300" preserveAspectRatio="xMidYMid slice"/><rect width="720" height="300" fill="#050b15" opacity=".20"/></svg>`;
 }
+
+const starterNames:Record<string,readonly string[]>={
+ 'pyre-drake':['Ember Hatchling','Pyre Drake','Inferno Wyvern','Solfire Sovereign'],
+ 'aqua-wyvern':['Ripple Hatchling','Aqua Wyvern','Glacier Tidewyrm','Ocean Celestial'],
+ 'dune-fang':['Sandstone Cub','Dune Fang','Crystal Ravager','Desert Colossus']
+};
+const guardianNames:Record<string,readonly [string,string]>={'pyre-drake':['Obsidian Warden','Magma Citadel'], 'aqua-wyvern':['Pearl Leviathan','Abyssal Sovereign'], 'dune-fang':['Geode Guardian','Amber Titan']};
+export const formName=(id:string,stage:number,path?:EvolutionPath)=>{const tier=Math.min(stage,3),name=path==='guardian'&&tier>=2&&guardianNames[id]?guardianNames[id]![tier-2]!:starterNames[id]?.[tier]??species(id)!.name;return stage===4?name+' · Mastery':name;};

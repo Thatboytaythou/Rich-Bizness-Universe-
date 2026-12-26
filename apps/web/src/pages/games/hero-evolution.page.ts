@@ -6,7 +6,7 @@ import './hero-evolution-account.css';
 import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,MONSTER_STARTERS,chooseStarter,starterProgress,readProgress,upgradeLevelCurve,species,stageFor,makeUnit,makePartnerUnit,creatureLevel,evolutionPath,canAwaken,awakenGuardian,createBattle,resolveTurn,canAct,settle,advantage,masteryArts,masteryFor,masteryRole,type Progress,type Battle,type Unit,type Command,type EvolutionPath} from './hero-evolution-engine';
 import {artFor,techniqueFor,TECHNIQUE_SLOTS,moveCount} from './hero-evolution-arts';
 import {choreographyFor,choreographedFx,echoSprite} from './hero-evolution-fx';
-import {evolutionArt,evolutionWorld,palette} from './hero-evolution-art';
+import {evolutionArt,evolutionWorld,formName,palette} from './hero-evolution-art';
 import './hero-evolution.css';
 import {createMap,initialQuest,readExpedition,moveWorld,pathTo,currentSite,interact,eligible,completeEncounter,expeditionBattle,claimQuestXP,habitatTargets,habitatBattle,chooseLead,changePartySlot,removePartySlot,changeDeckSlot,removeDeckSlot,CHAPTERS,REALMS,type HuntRank,type Direction,type Encounter,type ExpeditionSave,type MapData,type QuestState} from './hero-expedition-engine';
 import {expeditionArt} from './hero-expedition-art';
@@ -25,7 +25,7 @@ let battle:Battle|null=null,phase:'lobby'|'battle'|'paused'|'result'|'adventure'
 const worldKey=key.replace('hero-evolution-v1','hero-expedition-v1');
  let expedition:ExpeditionSave={version:1,records:{}};
  try{expedition=readExpedition(JSON.parse(localStorage.getItem(worldKey)||'null'),progress.zone);}catch{}
- let onlineActive=false,pageClosing=false,onlineMode:'duel'|'trade'|null=null;
+ let onlineActive=false,pageClosing=false,onlineMode:'duel'|'trained'|'trade'|null=null;
  let campSlotIndex=0,campDeckIndex=0;
  let worldMap:MapData|null=null,walkTimer=0,battleOrigin:{zone:number;kind:Encounter}|null=null;
  const $=<T extends HTMLElement=HTMLElement>(s:string)=>app.querySelector<T>(s)!;
@@ -47,22 +47,15 @@ app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.
 <div class="evo-section-title"><h3>YOUR PARTY</h3><small>Select a slot, then assign an earned recruit</small></div><div id="evoParty" class="evo-party"></div><div class="evo-section-title"><h3>POWER DECK</h3><small>Equip 4–5 cards · three drawn into hand</small></div><div id="evoDeck" class="evo-deck"></div>
 <div class="evo-section-title"><h3>THE CODEX</h3><small id="evoCodexCount">60 ORIGINAL RECRUITS • 240 FORMS + MASTERY</small></div><div class="evo-filters"><select id="evoFilter" aria-label="Filter recruits"><option value="all">All 60</option><option value="owned">Recruited</option><option value="Hero">Heroes</option><option value="Monster">Monsters</option></select><input id="evoSearch" placeholder="Search name or element" aria-label="Search recruits"><select id="evoPreviewStage" aria-label="Preview evolution stage">${STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select></div><div id="evoCodex" class="evo-codex"></div><div class="evo-pages"><button id="evoPrev">‹ PREV</button><span id="evoPage"></span><button id="evoNext">NEXT ›</button></div><div id="evoDetail" class="evo-detail"></div></div></div><section id="evoOnline" aria-label="Trainer duels and trading"></section></section>
 <footer>EVOLUTION CHRONICLES • Original heroes and monsters • Rich ID checkpoint sync • Non-cash adventure and trainer practice</footer></main>`;
-const starterNames:Record<string,readonly string[]>={
- 'pyre-drake':['Ember Hatchling','Pyre Drake','Inferno Wyvern','Solfire Sovereign'],
- 'aqua-wyvern':['Ripple Hatchling','Aqua Wyvern','Glacier Tidewyrm','Ocean Celestial'],
- 'dune-fang':['Sandstone Cub','Dune Fang','Crystal Ravager','Desert Colossus']
-};
-const guardianNames:Record<string,readonly [string,string]>={'pyre-drake':['Obsidian Warden','Magma Citadel'], 'aqua-wyvern':['Pearl Leviathan','Abyssal Sovereign'], 'dune-fang':['Geode Guardian','Amber Titan']};
-const formName=(id:string,stage:number,path?:EvolutionPath)=>{const tier=Math.min(stage,3),name=path==='guardian'&&tier>=2&&guardianNames[id]?guardianNames[id]![tier-2]!:starterNames[id]?.[tier]??species(id)!.name;return stage===4?name+' · Mastery':name;};
 const earnedMoves=(id:string,xp:number,path?:EvolutionPath)=>stageFor(xp)===4?9+masteryArts(id,path).filter(a=>xp>=a.xp).length:moveCount(stageFor(xp));
 function activeName(id:string,stage:number){return formName(id,stage,evolutionPath(progress,id));}
 function growthArt(id:string,stage:number,uid:string){return evolutionArt(species(id)!,stage,uid,evolutionPath(progress,id));}
 function branchPanel(id:string){
- if(!guardianNames[id])return '';const stage=stageFor(progress.xp[id]??0);
- if(evolutionPath(progress,id))return '<div class="evo-branch-bond"><b>GUARDIAN PATH BONDED</b><small>Earned form and abilities stay with this partner. Bonded partners cannot be traded. Online practice uses normalized original stats.</small></div>';
+ if(!MONSTER_STARTERS.some(starter=>starter===id))return '';const stage=stageFor(progress.xp[id]??0);
+ if(evolutionPath(progress,id))return '<div class="evo-branch-bond"><b>GUARDIAN PATH BONDED</b><small>Earned form and abilities stay with this partner. Bonded partners cannot be traded. Trained duels preserve this bond; Mega practice uses normalized stats.</small></div>';
  if(!canAwaken(progress,id))return '<div class="evo-branch-bond"><b>GUARDIAN EVOLUTION PATH</b><small>Reach Ultimate at level 37 to choose an armored alternative.</small></div>';
  const base=makePartnerUnit(progress,id),alt=makePartnerUnit(awakenGuardian(progress,id),id);
- return `<section class="evo-branch" data-branch-id="${id}"><h3>CHOOSE YOUR EVOLUTION</h3><p>Keep your original form or bond permanently with a defensive Guardian. Both paths keep earned XP and all moves.</p><div class="evo-branch-choices"><article>${evolutionArt(species(id)!,stage,'branchOriginal'+id)}<b>${safe(formName(id,stage))}</b><small>ORIGINAL • ATK ${base.attack} · DEF ${base.defense} · SPD ${base.speed}</small><small>HP ${base.maxHp}</small><span>Current form</span></article><article>${evolutionArt(species(id)!,stage,'branchGuardian'+id,'guardian')}<b>${safe(formName(id,stage,'guardian'))}</b><small>GUARDIAN • ATK ${alt.attack} · DEF ${alt.defense} · SPD ${alt.speed}</small><small>HP ${alt.maxHp} · shield and cleanse arts</small><button data-awaken="${id}">AWAKEN GUARDIAN</button></article></div><small>Guardian bonding is permanent; the creature cannot be traded. Practice duels stay normalized.</small></section>`;
+ return `<section class="evo-branch" data-branch-id="${id}"><h3>CHOOSE YOUR EVOLUTION</h3><p>Keep your original form or bond permanently with a defensive Guardian. Both paths keep earned XP and all moves.</p><div class="evo-branch-choices"><article>${evolutionArt(species(id)!,stage,'branchOriginal'+id)}<b>${safe(formName(id,stage))}</b><small>ORIGINAL • ATK ${base.attack} · DEF ${base.defense} · SPD ${base.speed}</small><small>HP ${base.maxHp}</small><span>Current form</span></article><article>${evolutionArt(species(id)!,stage,'branchGuardian'+id,'guardian')}<b>${safe(formName(id,stage,'guardian'))}</b><small>GUARDIAN • ATK ${alt.attack} · DEF ${alt.defense} · SPD ${alt.speed}</small><small>HP ${alt.maxHp} · shield and cleanse arts</small><button data-awaken="${id}">AWAKEN GUARDIAN</button></article></div><small>Guardian bonding is permanent; the creature cannot be traded. Trained duels use earned stats; practice stays normalized.</small></section>`;
 }
 
 function growthBar(id:string){
@@ -363,7 +356,7 @@ function paintCloud(status:EvolutionCloudStatus){
  button('#evoCloudSync').hidden=account==='guest';button('#evoCloudSync').disabled=status.phase==='syncing';
  button('#evoCloudRestore').hidden=!status.canRestore||status.phase!=='conflict';button('#evoCloudBackup').hidden=!status.hasBackup;
 }
-const cloud=createEvolutionCloud({account,owner:verifiedAccount,storage:localStorage,current:()=>({progress,expedition}),canApply:()=>phase==='lobby'&&(!onlineActive||onlineMode==='trade'),canSave:()=>!needsStarter,
+const cloud=createEvolutionCloud({account,owner:verifiedAccount,storage:localStorage,current:()=>({progress,expedition}),canApply:()=>phase==='lobby'&&(!onlineActive||(onlineMode==='trade'||onlineMode==='trained')),canSave:()=>!needsStarter,
  apply:s=>{const migrated=upgradeLevelCurve(s.progress);let previous:string|null=null,previousWorld:string|null=null;try{
   previous=localStorage.getItem(key);previousWorld=localStorage.getItem(worldKey);
   localStorage.setItem(key,JSON.stringify(migrated));localStorage.setItem(worldKey,JSON.stringify(s.expedition));
@@ -378,7 +371,7 @@ window.addEventListener('online',()=>{if(phase==='lobby')void cloud.sync();});
 window.addEventListener('pagehide',()=>{pageClosing=true;epoch++;stopWalk();cloud.dispose();unsubscribe();},{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 const online=mountEvolutionOnline($('#evoOnline'),{getProgress:()=>progress,onEnter:kind=>{
  onlineActive=true;onlineMode=kind;$('#evoArena').hidden=true;$('#evoHeading').hidden=true;$('#evoCampaign').hidden=true;
- app.dataset.gameplayActive=String(kind==='duel');$('#evoOnline').scrollIntoView({block:'start',behavior:'instant'});
+ app.dataset.gameplayActive=String(kind!=='trade');$('#evoOnline').scrollIntoView({block:'start',behavior:'instant'});
 },onExit:()=>{if(!onlineActive)return;onlineActive=false;onlineMode=null;if(pageClosing)return;$('#evoCampaign').hidden=false;lobby();paintCloud(cloud.status());},
  beforeTrade:async()=>{await cloud.sync();return cloud.status().phase==='saved';},
  onTradeComplete:async()=>{await cloud.sync();return cloud.status().phase==='saved';}});

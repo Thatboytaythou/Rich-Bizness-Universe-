@@ -3,7 +3,7 @@ const fixture='https://rb-browser-fixture.invalid',a='95111111-1111-4111-8111-11
 const start={version:1,xp:{'gold-sentinel':7,'storm-heir':7,'pyre-drake':7,'iron-vesper':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:2,zone:1,cards:['arc','aegis','mend','rupture','drain'],deck:['arc','aegis','mend','rupture'],questAwards:[]};
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 export async function testHeroEvolutionCloudBrowser(browser,origin){
- const contexts=[],rows=new Map(),offline=new Set(),errors=[];
+ const contexts=[],rows=new Map(),offline=new Set(),errors=[],trainedOps=[];
  async function connect(uid,mobile,device,legacy=false){
   const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:768},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
   const user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600;
@@ -18,6 +18,12 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
    const reply=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}});
    if(req.method()==='OPTIONS')return reply({});if(u.pathname==='/auth/v1/user')return reply(user);
    const fn=u.pathname.split('/').pop();if(fn==='profiles')return reply({id:uid,username:'fixture',display_name:'Fixture'});
+   if(fn==='rb_evolution_duel_v1'){
+    const q=req.postDataJSON();trainedOps.push([uid,q.p_op]);
+    if(q.p_op==='trained-health')return reply({ok:true,ready:true});
+    if(q.p_op==='trained-resume')return reply({ok:false,reason:'unavailable'});
+    errors.push('unexpected trained duel operation '+q.p_op);return reply({ok:false,reason:'invalid'});
+   }
    if(fn!=='rb_evolution_cloud_sync'){if(req.method()!=='GET')errors.push('unexpected write '+fn);return reply([]);}
    const q=req.postDataJSON();assert.equal(q.p_owner,uid);assert.equal(req.headers().authorization,'Bearer '+token);
    if(offline.has(device))return reply({message:'offline fixture'},503);
@@ -67,6 +73,19 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
   await click(phone,'#expExit');await sync(phone);
   await sync(pc);assert.equal((await state(pc,a)).party[0],'pyre-drake');assert.equal((await state(pc,a)).party[1],'iron-vesper');assert.equal((await state(pc,a)).deck[0],'drain');assert.equal((await state(pc,a)).paths['pyre-drake'],'guardian');assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Obsidian Warden/);
   console.log('HERO_CAMP_FORMATION_ACCOUNT_PASS phone camp lead restored on desktop without altering evolved form');
+  // Actual compiled page, not the isolated online module: roster and
+  // preview are restored through the signed-in cloud checkpoint on desktop.
+  const before=canonical(rows.get(a));
+  await click(pc,'#evoTrainedDuel');await pc.locator('#eoCreate').waitFor();
+  await pc.waitForFunction(()=>!document.querySelector('#eoCreate')?.disabled);
+  assert.equal(await pc.locator('#eoTeam0').inputValue(),'pyre-drake');
+  assert.match(await pc.locator('#eoTeam0 option:checked').textContent(),/Obsidian Warden.*Lv/);
+  assert.equal(await pc.locator('#eoTeam1').inputValue(),'iron-vesper');
+  assert.ok(trainedOps.some(([uid,op])=>uid===a&&op==='trained-health'));
+  assert.ok(trainedOps.some(([uid,op])=>uid===a&&op==='trained-resume'));
+  assert.equal(await pc.locator('#app').getAttribute('data-gameplay-active'),'true');
+  await click(pc,'#eoBack');assert.ok(await pc.locator('#evoCampaign').isVisible());assert.equal(canonical(rows.get(a)),before);
+  console.log('HERO_TRAINED_ENTRY_BROWSER_PASS actual compiled Rich ID cloud roster, Guardian name, mode RPC and restored campaign');
   assert.deepEqual(errors,[]);console.log('HERO_EVOLUTION_ACCOUNT_BROWSER_PASS legacy account import, phone expedition actions, PC checkpoint restore, separate owner and guest isolated, offline conflict, downloadable backup and earned Guardian phone-to-PC restore');
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
