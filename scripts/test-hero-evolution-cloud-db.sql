@@ -12,6 +12,7 @@ grant execute on function auth.jwt() to authenticated,anon;
 \ir ../supabase/migrations/20261226151000_v1_evolution_single_starter.sql
 \ir ../supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql
 \ir ../supabase/migrations/20261226192000_v1_evolution_guardian_paths.sql
+\ir ../supabase/migrations/20261226202926_v1_evolution_level_curve.sql
 -- A disposable fixture, never applied to live accounts.
 create function public.rb_evolution_fixture() returns jsonb language sql immutable as $$ select '{"progress":{"version":1,"xp":{"gold-sentinel":0,"storm-heir":0,"pyre-drake":0},"party":["gold-sentinel","storm-heir","pyre-drake"],"wins":0,"zone":0,"cards":["arc","aegis","mend","rupture"],"deck":["arc","aegis","mend","rupture"],"questAwards":[]},"expedition":{"version":1,"records":{}}}'::jsonb $$;
 do $$ begin
@@ -77,3 +78,61 @@ do $$ declare base jsonb:=public.rb_evolution_fixture();trained jsonb;bonded jso
  if has_function_privilege('anon','rb_evolution_cloud.valid_state(jsonb)','EXECUTE') or has_function_privilege('authenticated','rb_evolution_cloud.valid_state(jsonb)','EXECUTE') then raise exception 'Validator exposed';end if;
 end $$;
 select 'HERO_GUARDIAN_PATH_DB_PASS optional old save, earned path, monotonic bond and trade exclusion' as result;
+
+do $$ declare old jsonb:=public.rb_evolution_fixture();converted jsonb; x integer; expected integer;begin
+ for x in 0..100 loop
+  expected:=case when x>=90 then x when x>=15 then least(89,x+49) when x>=8 then 36+(x-8)*4 when x>=3 then 17+((x-3)*19)/5 else x*6 end;
+  if rb_evolution_cloud.legacy_curve_xp(x)<>expected then raise exception 'Level scale mismatch at %',x;end if;
+ end loop;
+ old:=jsonb_set(old,'{progress,xp,pyre-drake}','8');old:=jsonb_set(old,'{progress,paths}','{"pyre-drake":"guardian"}');
+ converted:=jsonb_set(jsonb_set(old,'{progress,levelCurve}','2'),'{progress,xp,pyre-drake}','36');
+ if not rb_evolution_cloud.valid_state(old) or not rb_evolution_cloud.valid_state(converted) then raise exception 'Legacy/new checkpoint rejected';end if;
+ if not rb_evolution_cloud.monotonic(old,converted) or rb_evolution_cloud.monotonic(converted,old) then raise exception 'Curve transition not monotonic';end if;
+ if rb_evolution_cloud.valid_state(jsonb_set(converted,'{progress,xp,pyre-drake}','35')) or rb_evolution_cloud.valid_state(jsonb_set(converted,'{progress,levelCurve}','3')) then raise exception 'Invalid new curve';end if;
+ if rb_evolution_cloud.monotonic(old,jsonb_set(converted,'{progress,xp,pyre-drake}','35')) then raise exception 'Lost earned stage';end if;
+ if has_function_privilege('anon','rb_evolution_cloud.legacy_curve_xp(integer)','EXECUTE') or has_function_privilege('authenticated','rb_evolution_cloud.legacy_curve_xp(integer)','EXECUTE') then raise exception 'Internal converter exposed';end if;
+end $$;
+select 'HERO_LEVEL_CURVE_DB_PASS old checkpoint retained, exact one-way conversion, Guardian bond intact, lower XP and invalid curve denied' as result;
+-- Trade between different level scales must not transfer incompatible XP.
+do $$ declare h uuid:='00000000-0000-4000-8000-000000000001';g uuid:='00000000-0000-4000-8000-000000000002';r jsonb;c text;before_h jsonb;before_g jsonb;begin
+ update rb_evolution_cloud.progress set state=jsonb_set(state,'{progress,xp,dune-fang}','8'),revision=revision+1 where user_id=h;
+ update rb_evolution_cloud.progress set state=jsonb_set(jsonb_set(state,'{progress,levelCurve}','2'),'{progress,xp,zephyr-horn}','36'),revision=revision+1 where user_id=g;
+ select state into before_h from rb_evolution_cloud.progress where user_id=h;
+ select state into before_g from rb_evolution_cloud.progress where user_id=g;
+ perform set_config('request.jwt.claim.sub',h::text,false);
+ r:=public.rb_evolution_trade_v1('create',null,'dune-fang','zephyr-horn');c:=r->>'code';
+ if not coalesce((r->>'ok')::boolean,false) then raise exception 'Legacy trade creation %',r;end if;
+ perform set_config('request.jwt.claim.sub',g::text,false);
+ r:=public.rb_evolution_trade_v1('join',c);
+ if r->>'reason'<>'curve-mismatch' then raise exception 'Mixed curve trade permitted %',r;end if;
+ if (select state from rb_evolution_cloud.progress where user_id=h)<>before_h or (select state from rb_evolution_cloud.progress where user_id=g)<>before_g then raise exception 'Rejected trade modified checkpoint';end if;
+ perform set_config('request.jwt.claim.sub',h::text,false);perform public.rb_evolution_trade_v1('cancel',c);
+end $$;
+select 'HERO_LEVEL_CURVE_TRADE_PASS mixed-curve trade rejected without altering either checkpoint' as result;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+do $$ declare r jsonb;prior jsonb;converted jsonb;rev bigint;begin
+ r:=public.rb_evolution_cloud_sync(auth.uid());prior:=r->'state';rev:=(r->>'revision')::bigint;
+ if prior#>'{progress,levelCurve}' is not null then raise exception 'Migration unexpectedly rewrote old record';end if;
+ converted:=jsonb_set(jsonb_set(jsonb_set(prior,'{progress,levelCurve}','2'),'{progress,xp,gold-sentinel}','12'),'{progress,xp,dune-fang}','36');
+ r:=public.rb_evolution_cloud_sync(auth.uid(),rev,converted);
+ if not (r->>'accepted')::boolean or r->'state'<>converted or (r->>'revision')::bigint<>rev+1 then raise exception 'Owner curve conversion failed %',r;end if;
+ r:=public.rb_evolution_cloud_sync(auth.uid(),rev+1,prior);
+ if (r->>'accepted')::boolean or r->'state'<>converted then raise exception 'Curve downgrade accepted';end if;
+end $$;
+reset role;
+select 'HERO_LEVEL_CURVE_ACCOUNT_DB_PASS actual account CAS converts legacy checkpoint once, no migration rewrite, no downgrade' as result;
+do $$ declare h uuid:='00000000-0000-4000-8000-000000000001';g uuid:='00000000-0000-4000-8000-000000000002';r jsonb;c text;begin
+ perform set_config('request.jwt.claim.sub',h::text,false);
+ r:=public.rb_evolution_trade_v1('create',null,'dune-fang','zephyr-horn');c:=r->>'code';
+ perform set_config('request.jwt.claim.sub',g::text,false);r:=public.rb_evolution_trade_v1('join',c);
+ if r->>'status'<>'confirm' or r->>'offeredXp'<>'36' or r->>'requestedXp'<>'36' then raise exception 'Same-curve trade preview mismatch %',r;end if;
+ r:=public.rb_evolution_trade_v1('confirm',c,null,null,(r->>'rev')::int);
+ perform set_config('request.jwt.claim.sub',h::text,false);r:=public.rb_evolution_trade_v1('confirm',c,null,null,(r->>'rev')::int);
+ if r->>'status'<>'complete' then raise exception 'Same-curve trade failed %',r;end if;
+ if (select state#>>'{progress,xp,zephyr-horn}' from rb_evolution_cloud.progress where user_id=h)<>'36'
+ or (select state#>>'{progress,xp,dune-fang}' from rb_evolution_cloud.progress where user_id=g)<>'36'
+ or (select state#>'{progress,xp}' ? 'dune-fang' from rb_evolution_cloud.progress where user_id=h)
+ or (select state#>'{progress,xp}' ? 'zephyr-horn' from rb_evolution_cloud.progress where user_id=g) then raise exception 'Trade level mismatch';end if;
+end $$;
+select 'HERO_LEVEL_CURVE_SAME_TRADE_PASS two synchronized trainers exchange exact earned level without reset' as result;

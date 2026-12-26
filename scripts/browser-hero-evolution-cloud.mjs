@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const fixture='https://rb-browser-fixture.invalid',a='95111111-1111-4111-8111-111111111111',b='95222222-2222-4222-8222-222222222222';
-const start={version:1,xp:{'gold-sentinel':4,'storm-heir':4,'pyre-drake':4,'iron-vesper':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:2,zone:1,cards:['arc','aegis','mend','rupture','drain'],deck:['arc','aegis','mend','rupture'],questAwards:[]};
+const start={version:1,xp:{'gold-sentinel':7,'storm-heir':7,'pyre-drake':7,'iron-vesper':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:2,zone:1,cards:['arc','aegis','mend','rupture','drain'],deck:['arc','aegis','mend','rupture'],questAwards:[]};
 const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 export async function testHeroEvolutionCloudBrowser(browser,origin){
  const contexts=[],rows=new Map(),offline=new Set(),errors=[];
@@ -34,7 +34,7 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
  const state=(p,uid)=>p.evaluate(id=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:'+id)),uid);
  try{
   const phone=await connect(a,true,'phone',true),pc=await connect(a,false,'desktop'),other=await connect(b,true,'other');
-  assert.equal(rows.get(a).state.progress.wins,2,'old account checkpoint imports');assert.equal((await state(pc,a)).wins,2,'fresh signed-in PC restores');
+  assert.equal(rows.get(a).state.progress.wins,2,'old account checkpoint imports');assert.equal(rows.get(a).state.progress.levelCurve,2);assert.equal(rows.get(a).state.progress.xp['pyre-drake'],32,'legacy Champion retains earned form on new curve');assert.equal((await state(pc,a)).wins,2,'fresh signed-in PC restores');
   assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Champion/);assert.match(await other.locator('[data-party-slot="0"]').textContent(),/Rookie/);assert.equal(rows.get(b).state.progress.wins,0);assert.deepEqual(rows.get(b).state.progress.party,['aqua-wyvern']);
   assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')).wins),9,'guest save remains separate');
   await phone.locator('#evoZone').selectOption('0');await click(phone,'#expOpen');assert.deepEqual(await position(phone),[1,5]);
@@ -58,6 +58,15 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
    await phone.locator('#evoContinue').dispatchEvent('click');await phone.clock.resume();await sync(phone);
   }
   assert.equal(rows.get(a).state.progress.paths['pyre-drake'],'guardian');await sync(pc);await click(pc,'[data-party-slot="2"]');assert.match(await pc.locator('#evoGrowth').textContent(),/Obsidian Warden/);assert.equal((await state(pc,a)).paths['pyre-drake'],'guardian');
+  // Camp team formation uses the same account checkpoint (no separate save).
+  await phone.locator('#evoZone').selectOption('0');await click(phone,'#expOpen');assert.deepEqual(await position(phone),[3,5]);
+  await click(phone,'[data-world-move=left]');await click(phone,'[data-world-move=left]');assert.deepEqual(await position(phone),[1,5]);
+  await click(phone,'[data-camp-lead=pyre-drake]');
+  await phone.locator('#campPartySlot').selectOption('1');await phone.locator('#campReserveSelect').selectOption('iron-vesper');await click(phone,'#campAssign');assert.equal((await state(phone,a)).party[1],'iron-vesper');
+  await phone.locator('#campDeckSlot').selectOption('0');await phone.locator('#campCardSelect').selectOption('drain');await click(phone,'#campEquip');assert.equal((await state(phone,a)).deck[0],'drain');
+  await click(phone,'#expExit');await sync(phone);
+  await sync(pc);assert.equal((await state(pc,a)).party[0],'pyre-drake');assert.equal((await state(pc,a)).party[1],'iron-vesper');assert.equal((await state(pc,a)).deck[0],'drain');assert.equal((await state(pc,a)).paths['pyre-drake'],'guardian');assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Obsidian Warden/);
+  console.log('HERO_CAMP_FORMATION_ACCOUNT_PASS phone camp lead restored on desktop without altering evolved form');
   assert.deepEqual(errors,[]);console.log('HERO_EVOLUTION_ACCOUNT_BROWSER_PASS legacy account import, phone expedition actions, PC checkpoint restore, separate owner and guest isolated, offline conflict, downloadable backup and earned Guardian phone-to-PC restore');
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 }

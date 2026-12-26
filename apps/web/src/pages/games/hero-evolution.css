@@ -185,3 +185,30 @@
 .exp-partner{padding:10px 12px;border:1px solid #a9d9b13b;border-radius:12px;background:#0a221e;display:grid;gap:4px;color:#e6f6e8}.exp-partner small{color:#afcbbd}.evo-caught{margin:8px 0;padding:10px;border-radius:12px;background:#0a312d;border:1px solid #6bcf9a80}.evo-caught button{min-height:44px;width:100%;border-radius:9px;border:1px solid #d4b678;background:#133b2c;color:#f4e7b6;font-weight:800}.evo-caught button:disabled{opacity:.6}
 .evo-entry .exp-open{grid-row:1}.evo-entry>label{grid-row:2;grid-column:1}.evo-entry>#start{grid-row:2;grid-column:2}.evo-entry>.evo-progression-hint{grid-row:3}
 .evo-branch,.evo-branch-bond{border:1px solid #c5ae7270;border-radius:13px;background:linear-gradient(130deg,#162d32,#121b2e);padding:12px;margin:10px 0;text-align:left;color:#ecf8f1}.evo-branch h3{margin:0;color:#f8dfa0;letter-spacing:.04em;font-size:15px}.evo-branch p,.evo-branch>small,.evo-branch-bond small{font-size:12px;color:#d3e0df;line-height:1.4;display:block}.evo-branch-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.evo-branch-choices article{min-width:0;display:flex;flex-direction:column;gap:5px;border:1px solid #81b6a460;background:#102333;border-radius:12px;padding:7px}.evo-branch-choices article:last-child{border-color:#e9bb5c;background:linear-gradient(135deg,#26322e,#152331)}.evo-branch-choices svg{width:100%;height:auto;max-height:160px}.evo-branch-choices b{font-size:13px;color:#ffe3a5}.evo-branch-choices small,.evo-branch-choices span{font-size:10px;color:#c8dbd8;line-height:1.3}.evo-branch-choices button{margin-top:auto;min-height:46px;padding:5px;border:1px solid #d2b06f;background:linear-gradient(135deg,#f0bc6a,#ffe2a3);color:#1b2630;font-weight:900;font-size:11px;border-radius:8px}.evo-branch-bond b{font-size:12px;color:#f4d48f}
+
+.evo-tactics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:7px;margin:5px 0;border:1px solid #4a6458;border-radius:10px;background:linear-gradient(145deg,#16271f,#101718)}
+.evo-tactics>div{display:flex;min-width:0;flex-direction:column;gap:4px}
+.evo-tactics small{font-size:9px;color:#ddc88a;letter-spacing:.07em}
+.evo-tactics b{font-size:11px;color:#dedce1;overflow-wrap:anywhere}
+.evo-tactics b[data-matchup=STRONG]{color:#80ffad}.evo-tactics b[data-matchup=RESISTED]{color:#ffb69c}
+.evo-tactics span{font-size:10px;color:#c0cfc6;overflow-wrap:anywhere}
+.evo-rival-line{display:flex;flex-direction:column;gap:3px}.evo-rival-line span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;padding:3px 5px;border:1px solid #455d51;border-radius:5px}
+.evo-rival-line span[data-rival-active=true]{border-color:#dcbd73;color:#fff0c0}
+.evo-rival-line span[data-rival-defeated=true]{opacity:.5;text-decoration:line-through}
+
+.evo-mastery{margin:10px 0;padding:9px;border:1px solid #9e874b;border-radius:12px;background:radial-gradient(ellipse at top,#4a3827,#141b24 65%);color:#ffebbe}
+.evo-mastery header{display:block;margin:0 0 7px}
+.evo-mastery header small{font-size:9px;color:#d5bc7c;letter-spacing:.075em}
+.evo-mastery h3{font-size:16px;margin:3px 0}
+.evo-mastery header p{font-size:11px;color:#ded7c8;margin:3px 0}
+.evo-mastery>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.evo-mastery article{display:flex;flex-direction:column;gap:5px;min-width:0;padding:6px;border:1px solid #645f58;border-radius:7px;background:#1d2229;text-align:left}
+.evo-mastery article[data-earned=true]{border-color:#e6ca79;background:radial-gradient(ellipse at top,#5b532c,#1b2922 78%)}
+.evo-mastery article b{font-size:11px;overflow-wrap:anywhere}.evo-mastery article small,.evo-mastery article span{font-size:9px;overflow-wrap:anywhere;color:#ddd5bf}
+.evo-mastery article i{height:4px;border-radius:4px;background:linear-gradient(to right,#e4c674 var(--mastery),#394345 var(--mastery));margin-top:auto}
+[data-command][data-mastered=true]{border-color:#e7c66e!important;box-shadow:inset 0 0 12px #d7aa4738}
+/* Five exact level bands, including the final earned Mastery Mega form. */
+.evo-growth-line{grid-template-columns:repeat(5,minmax(0,1fr))}
+.evo-growth-line small{white-space:normal;line-height:1.1}
+.evo-tier-arts button.evo-tier-4{background:linear-gradient(145deg,#725b2c,#342c52);border-color:#efd18b;min-height:66px}
+.evo-art[data-stage="4"]>svg.evo-unit-art{filter:drop-shadow(0 2px 5px #ffda7970)}

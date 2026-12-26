@@ -1,4 +1,4 @@
-import {readProgress,starterProgress,species,type Progress} from './hero-evolution-engine.ts';
+import {readProgress,starterProgress,upgradeLevelCurve,species,type Progress} from './hero-evolution-engine.ts';
 import {readExpedition,type ExpeditionSave} from './hero-expedition-engine.ts';
 
 export const EVOLUTION_CLOUD_KEY='rb-hero-evolution-cloud-v1';
@@ -11,6 +11,8 @@ type Config={account:string;owner:()=>string;storage:Pick<Storage,'getItem'|'set
 const empty=():EvolutionCheckpoint=>({progress:starterProgress(),expedition:{version:1,records:{}}});
 function canonical(value:unknown):string{return JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);}
 export const sameEvolutionCheckpoint=(a:EvolutionCheckpoint,b:EvolutionCheckpoint)=>canonical(a)===canonical(b);
+const upgradedCheckpoint=(s:EvolutionCheckpoint):EvolutionCheckpoint=>({progress:upgradeLevelCurve(s.progress),expedition:s.expedition});
+const sameConverted=(a:EvolutionCheckpoint,b:EvolutionCheckpoint)=>sameEvolutionCheckpoint(upgradedCheckpoint(a),upgradedCheckpoint(b));
 export function cleanEvolutionCheckpoint(raw:unknown):EvolutionCheckpoint{
  const value=(raw&&typeof raw==='object'?raw:{}) as Partial<EvolutionCheckpoint>;
  const progress=readProgress(value.progress);return {progress,expedition:readExpedition(value.expedition,progress.zone)};
@@ -60,7 +62,7 @@ export function createEvolutionCloud(config:Config){
    if(!config.apply(cleanEvolutionCheckpoint(reply.state))){notify('unavailable','Cloud save exists, but this device could not store it.');return false;}
   }
   if(!remember(reply)){notify('unavailable','Cloud save confirmed, but device sync metadata could not be stored.');return false;}
-  notify('saved','Rich ID progress restored and saved across devices.');return true;
+  if(reply.state.progress.levelCurve!==2&&snapshot().progress.levelCurve===2&&sameConverted(snapshot(),reply.state)){queued=true;notify('pending','Existing evolution forms preserved; syncing the new level scale.');}else notify('saved','Rich ID progress restored and saved across devices.');return true;
  }
  async function run(){
   if(!inScope())return;
@@ -69,17 +71,18 @@ export function createEvolutionCloud(config:Config){
    const reply=await request(null,null);if(!reply.accepted)throw Error('Cloud read not confirmed');
    const local=snapshot();
    if(reply.state&&sameEvolutionCheckpoint(local,reply.state)){restoreClean(reply);return;}
-   if(reply.state){
-    if(meta&&reply.revision<meta.revision){notify('conflict','Cloud revision moved backwards. Device progress retained.');return;}
+   if(reply.state&&meta&&reply.revision<meta.revision){notify('conflict','Cloud revision moved backwards. Device progress retained.');return;}
+   const exactCurveUpgrade=!!reply.state&&reply.state.progress.levelCurve!==2&&local.progress.levelCurve===2&&sameConverted(local,reply.state);
+   if(reply.state&&!exactCurveUpgrade){
     if(!meta){
      if(sameEvolutionCheckpoint(local,empty())){restoreClean(reply);return;}
      notify('conflict','This device already has its own progress. Restore Rich ID only if you want its saved copy; your device copy will be backed up.');return;
     }
     if(reply.revision!==meta.revision||!sameEvolutionCheckpoint(reply.state,meta.base)){
-     if(sameEvolutionCheckpoint(local,meta.base)){restoreClean(reply);return;}
+     if(sameEvolutionCheckpoint(local,meta.base)||sameConverted(local,meta.base)){restoreClean(reply);return;}
      notify('conflict','Another device or trade changed Rich ID while this device had unsaved progress. Neither copy was overwritten.');return;
     }
-   }else if(meta&&meta.revision>0){notify('conflict','Cloud copy was not found. Your existing device progress is safe.');return;}
+   }else if(!reply.state&&meta&&meta.revision>0){notify('conflict','Cloud copy was not found. Your existing device progress is safe.');return;}
    if(config.canSave?.()===false){notify('pending','Choose your first Rookie to start a Rich ID adventure.');return;}
    const baseRevision=reply.revision;
    // Check again before serializing: a trade may have blocked a captured creature.
@@ -123,7 +126,7 @@ export function createEvolutionCloud(config:Config){
     }
     ok=restoreClean(reply);
    }catch{if(inScope())notify('unavailable','Could not restore Rich ID. Your current device copy is unchanged.');}
-  })().finally(()=>{active=null;});
+  })().finally(()=>{active=null;if(queued&&state.phase==='pending')note();});
   await active;return ok;
  }
  function backup():string|null{

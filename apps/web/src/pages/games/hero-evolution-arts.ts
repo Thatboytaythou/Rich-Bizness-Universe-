@@ -44,4 +44,4 @@ export function techniqueFor(s:Species,slot:TechniqueSlot,path?:EvolutionPath):E
  const pierce=slot>=3&&(s.role==='swift'||s.element==='dark');
  return {slot,name:s.name+' · '+shortName,shortName,stage,cost,power,effects,pierce,priority:slot===1?2:slot===2&&s.role==='guardian'?3:1,description:[...new Set(effects)].map(e=>words[e]).join(' • ')+(pierce?' • pierces shield':'')};
 }
-export function moveCount(stage:number){return [4,6,8,9][Math.max(0,Math.min(3,Math.floor(stage)))]!;}
+export function moveCount(stage:number){return [4,6,8,9,12][Math.max(0,Math.min(4,Math.floor(stage)))]!;}

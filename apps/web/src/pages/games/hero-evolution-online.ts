@@ -52,6 +52,7 @@ const labels:Record<string,string>={
  'rate-limit':'Too many recent invites. Try again in a few minutes.',
  'invalid-team':'Choose three distinct trainers for the practice roster.',
  'save-first':'Save your campaign to Rich ID cloud before trading.',
+ 'curve-mismatch':'Both trainers must update and sync their level progression before trading.',
  'ineligible':'Trade requires an owned spare creature; active party, bonded Guardian, starter, and duplicate creatures are excluded.',
  'save-changed':'A campaign save changed after confirmation. Review and confirm the trade again.'
 };

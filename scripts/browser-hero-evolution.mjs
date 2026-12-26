@@ -12,10 +12,11 @@ export async function testHeroEvolution(p){
  assert.equal(await p.locator('[data-starter]').count(),3);assert.equal(await p.locator('#start').isVisible(),false);
  await tap('[data-starter=pyre-drake]');assert.deepEqual(JSON.parse(await save()).party,['pyre-drake']);assert.deepEqual(JSON.parse(await save()).xp,{'pyre-drake':0});
  assert.match(await p.locator('#evoGrowth').textContent(),/Ember Hatchling/);
- for(let w=0;w<8;w++){
+ for(let w=0;w<12;w++){
+  if(w>=9){await p.evaluate(xp=>{const key="rb-hero-evolution-v1:guest",pr=JSON.parse(localStorage.getItem(key));pr.xp["pyre-drake"]=xp;localStorage.setItem(key,JSON.stringify(pr));},[34,62,88][w-9]);await p.reload({waitUntil:"domcontentloaded"});}
   await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
   assert.equal(await p.locator('#evoReserve button').count(),1);
-  if(w===4){assert.match(await p.locator('#evoAllyName').textContent(),/Obsidian Warden/);assert.match(await p.locator('[data-command="art:2"]').textContent(),/Magma Fortress/);await click('[data-command=guard]');await advance();assert.ok(await p.locator('[data-command="art:2"]').isEnabled());await click('[data-command="art:2"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Magma Fortress/);assert.match(await p.locator('#evoAllyValues').textContent(),/SHIELD/);}
+  if(w===10){assert.match(await p.locator('#evoAllyName').textContent(),/Obsidian Warden/);assert.match(await p.locator('[data-command="art:2"]').textContent(),/Magma Fortress/);await click('[data-command=guard]');await advance();assert.ok(await p.locator('[data-command="art:2"]').isEnabled());await click('[data-command="art:2"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Magma Fortress/);assert.match(await p.locator('#evoAllyValues').textContent(),/SHIELD/);}
 
   for(let t=0;t<80&&await phase()==='battle';t++){
    const [hp,max]=(await p.locator('#evoAllyValues').textContent()).match(/^(\d+)\/(\d+)/).slice(1).map(Number);
@@ -23,17 +24,17 @@ export async function testHeroEvolution(p){
    const action=await can('[data-command=bind]')?'[data-command=bind]':hp<max*.58&&await can('[data-command="card:mend"]')?'[data-command="card:mend"]':await can('[data-command=signature]')?'[data-command=signature]':'[data-command=strike]';
    await click(action);await advance();
   }
-  assert.equal(await phase(),'result');assert.equal(JSON.parse(await save()).xp['pyre-drake'],(w+1)*2);
-  const evolved={1:[0,1],3:[1,2],7:[2,3]}[w];
-  if(evolved){const scene=p.locator('#evoTransformation .evo-transform-card');assert.ok(await scene.isVisible());assert.equal(await scene.getAttribute('data-from'),String(evolved[0]));assert.equal(await scene.getAttribute('data-to'),String(evolved[1]));assert.notEqual(await scene.locator('.evo-transform-old > svg.evo-unit-art').getAttribute('data-sprite-cell'),await scene.locator('.evo-transform-new > svg.evo-unit-art').getAttribute('data-sprite-cell'));if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoArena').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-'+evolved[1]+'.png'});}
+  assert.equal(await phase(),'result');assert.equal(JSON.parse(await save()).xp['pyre-drake'],w<9?(w+1)*2:[36,64,90][w-9]);
+  const evolved={8:[0,1],9:[1,2],10:[2,3],11:[3,4]}[w];
+  if(evolved){const scene=p.locator('#evoTransformation .evo-transform-card');assert.ok(await scene.isVisible());assert.equal(await scene.getAttribute('data-from'),String(evolved[0]));assert.equal(await scene.getAttribute('data-to'),String(evolved[1]));if(evolved[1]!==4)assert.notEqual(await scene.locator('.evo-transform-old > svg.evo-unit-art').getAttribute('data-sprite-cell'),await scene.locator('.evo-transform-new > svg.evo-unit-art').getAttribute('data-sprite-cell'));else assert.equal(await scene.locator('.evo-transform-new > svg.evo-unit-art').getAttribute('data-evolution'),'4');if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoArena').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-'+evolved[1]+'.png'});}
   else assert.equal(await p.locator('#evoTransformation').isVisible(),false);
-  if(w===3){const branch=p.locator('#evoRewards [data-awaken=pyre-drake]');assert.ok(await branch.isVisible());const old=JSON.parse(await save());await branch.tap();assert.match(await branch.textContent(),/CONFIRM/);assert.equal(JSON.parse(await save()).paths,undefined);await branch.tap();const bonded=JSON.parse(await save());assert.equal(bonded.paths['pyre-drake'],'guardian');assert.deepEqual(bonded.xp,old.xp);assert.match(await p.locator('#evoTransformation').textContent(),/Obsidian Warden/);for(const side of ['old','new'])assert.equal(await p.locator('#evoTransformation .evo-transform-'+side+' .evo-unit-art').evaluate(el=>getComputedStyle(el).opacity),'1','both illustrated forms immediately visible');assert.match(await p.locator('#evoAllyArt .evo-unit-art').getAttribute('data-sprite-atlas'),/guardian-lineages/);if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoTransformation').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-guardian.png'});}
+  if(w===9){const branch=p.locator('#evoRewards [data-awaken=pyre-drake]');assert.ok(await branch.isVisible());const old=JSON.parse(await save());await branch.tap();assert.match(await branch.textContent(),/CONFIRM/);assert.equal(JSON.parse(await save()).paths,undefined);await branch.tap();const bonded=JSON.parse(await save());assert.equal(bonded.paths['pyre-drake'],'guardian');assert.deepEqual(bonded.xp,old.xp);assert.match(await p.locator('#evoTransformation').textContent(),/Obsidian Warden/);for(const side of ['old','new'])assert.equal(await p.locator('#evoTransformation .evo-transform-'+side+' .evo-unit-art').evaluate(el=>getComputedStyle(el).opacity),'1','both illustrated forms immediately visible');assert.match(await p.locator('#evoAllyArt .evo-unit-art').getAttribute('data-sprite-atlas'),/guardian-lineages/);if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoTransformation').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-guardian.png'});}
   await click('#evoContinue');await p.clock.resume();
  }
  await p.reload({waitUntil:'domcontentloaded'});assert.match(await p.locator('#evoGrowth').textContent(),/Magma Citadel/);assert.match(await p.locator('#evoGrowth').textContent(),/GUARDIAN PATH BONDED/);assert.equal(JSON.parse(await save()).paths['pyre-drake'],'guardian');assert.deepEqual(JSON.parse(await save()).party,['pyre-drake']);
  assert.equal(await p.locator('#evoStarter').isVisible(),false);
  const savedMega=JSON.parse(await save());await tap('#evoRaiseRookie');assert.ok(await p.locator('[data-starter=pyre-drake]').isDisabled());await tap('[data-starter=aqua-wyvern]');const renewed=JSON.parse(await save());assert.deepEqual(renewed.party,['aqua-wyvern']);assert.equal(renewed.xp['pyre-drake'],savedMega.xp['pyre-drake']);assert.equal(renewed.paths['pyre-drake'],'guardian');assert.equal(renewed.wins,savedMega.wins);assert.equal(renewed.zone,savedMega.zone);
- console.log('HERO_ROOKIE_BROWSER_PASS actual Rookie selection, eight solo battles, earned Guardian choice, real guarded art, Mega reload and saved bonded lineage');
+ console.log('HERO_ROOKIE_BROWSER_PASS actual Rookie selection, nine natural solo battles and exact boundary wins, earned Guardian choice, real guarded art, Mega reload and saved bonded lineage');
  // Existing three-member legacy saves stay playable with the exact prior tests.
  await p.evaluate(()=>localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify({version:1,xp:{'gold-sentinel':0,'storm-heir':0,'pyre-drake':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]})));
  await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
@@ -75,11 +76,11 @@ export async function testHeroEvolution(p){
   }
   assert.equal(await phase(),'result');assert.match(await p.locator('#evoResultTitle').textContent(),/CONQUERED/);
   const progress=JSON.parse(await save());assert.equal(progress.wins,win+1);assert.equal(progress.xp['gold-sentinel'],(win+1)*2);assert.ok(Object.keys(progress.xp).length>3);
-  if(win===1){assert.match(await p.locator('#evoRewards').textContent(),/Champion/);assert.match(await p.locator('#evoRewards').textContent(),/Card unlocked/);}
+  if(win===1){assert.equal(await p.locator('#evoTransformation').isVisible(),false);assert.match(await p.locator('#evoRewards').textContent(),/Card unlocked/);}
   await click('#evoContinue');await p.clock.resume();
  }
  const final=JSON.parse(await save());await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
- assert.equal(JSON.parse(await save()).wins,2);assert.match(await p.locator('[data-party-slot="0"]').textContent(),/Champion/);
+ assert.equal(JSON.parse(await save()).wins,2);assert.match(await p.locator('[data-party-slot="0"]').textContent(),/Rookie/);await p.evaluate(()=>{const key='rb-hero-evolution-v1:guest',s=JSON.parse(localStorage.getItem(key));s.xp['gold-sentinel']=17;localStorage.setItem(key,JSON.stringify(s));});await p.reload({waitUntil:'domcontentloaded'});
  await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
  await sprite('#evoAllyArt .evo-unit-art','champion');assert.match(await p.locator('#evoMovesTitle').textContent(),/Champion · 6 MOVES/);assert.ok(await p.locator('[data-command="move:3"]').isEnabled());assert.ok(await p.locator('[data-command="art:1"]').isDisabled(),'Champion art needs four focus');
  assert.ok(await p.locator('[data-command="art:2"]').isDisabled(),'Ultimate remains locked');
@@ -94,7 +95,7 @@ export async function testHeroEvolution(p){
  // Isolated earned-state fixture exercises the later UI without asking the
  // browser to grind eight additional campaign victories in every release run.
  const actual=await save();
- await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['moon-veil']=15;state.party[0]='moon-veil';localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['moon-veil']=64;state.party[0]='moon-veil';localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
  assert.match(await p.locator('#evoAllyStage').textContent(),/Mega/);await sprite('#evoAllyArt .evo-unit-art','mega');assert.match(await p.locator('#evoMovesTitle').textContent(),/Mega · 9 MOVES/);
  await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();
@@ -107,11 +108,23 @@ export async function testHeroEvolution(p){
  assert.match(await p.locator('[data-command="art:3"]').textContent(),/SPENT THIS BATTLE/);
  assert.ok(await p.locator('[data-command="art:2"]').isEnabled());await click('[data-command="art:2"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Astral Host/);
  await click('#rpgExit');await p.clock.resume();
- await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=8;state.party=['pyre-drake','gold-sentinel','storm-heir'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=36;state.party=['pyre-drake','gold-sentinel','storm-heir'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');assert.match(await p.locator('#evoMovesTitle').textContent(),/Ultimate · 8 MOVES/);
  await tap('[data-command="guard"]');await advance();
  const newBefore=Number(await hp());await tap('[data-command="move:4"]');assert.equal(await p.locator('#evoFx [data-technique="4"] [data-element-fx=fire]').count(),1);await advance();assert.match(await p.locator('#evoNotice').textContent(),/Phoenix Descent/);assert.ok(Number(await hp())<newBefore);
  await tap('#rpgExit');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
+ // Start two XP below mastery; earn it through a real victory and cast it.
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=88;state.party=['pyre-drake'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
+ await p.reload({waitUntil:'domcontentloaded'});assert.equal(await p.locator('#evoGrowth [data-mastery-tier="1"]').getAttribute('data-earned'),'false');await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');assert.equal(await p.locator('[data-command="master:1"]').count(),0);
+ for(let i=0;i<30&&await phase()==='battle';i++){await click(await p.locator('[data-command=signature]').isEnabled()?'[data-command=signature]':'[data-command=strike]');await advance();}
+ assert.equal(await phase(),'result');assert.equal(JSON.parse(await save()).xp['pyre-drake'],90);assert.match(await p.locator('[data-mastery-earned="1"]').textContent(),/Razor Edge/);
+ await click('#evoContinue');await p.clock.resume();await p.reload({waitUntil:'domcontentloaded'});assert.equal(await p.locator('#evoGrowth [data-mastery-tier="1"]').getAttribute('data-earned'),'true');await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
+ assert.match(await p.locator('[data-command="master:1"]').textContent(),/Razor Edge/);assert.equal(await p.locator('[data-command="master:1"]').getAttribute('data-mastered'),'true');assert.match(await p.locator('#evoMovesTitle').textContent(),/Mastery Mega · 10 MOVES/);assert.ok(await p.locator('[data-command="master:2"]').isDisabled());assert.ok(await p.locator('[data-command="master:3"]').isDisabled());await click('[data-command=guard]');await advance();
+ const targetHP=Number(await hp());await click('[data-command="master:1"]');assert.match(await p.locator('#evoFx .evo-beat[data-actor=ally] .evo-beat-label').textContent(),/Razor Edge/);await advance();assert.ok(Number(await hp())<targetHP);assert.match(await p.locator('#evoNotice').textContent(),/MASTERY · Razor Edge/);
+ if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#evoArena').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-mastery.png'});
+ if(await phase()==='battle')await click('#rpgExit');else await click('#evoContinue');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=99;state.party=['pyre-drake'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');assert.match(await p.locator('#evoMovesTitle').textContent(),/Mastery Mega · 12 MOVES/);await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();for(const t of [1,2,3])assert.ok(await p.locator('[data-command="master:'+t+'"]').isEnabled());await click('[data-command="master:3"]');assert.match(await p.locator('#evoFx .evo-beat[data-actor=ally] .evo-beat-label').textContent(),/Cataclysm Break/);await advance();assert.match(await p.locator('#evoNotice').textContent(),/Cataclysm Break/);if(await phase()==='battle')await click('#rpgExit');else await click('#evoContinue');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});
+ console.log('HERO_POST_MEGA_MASTERY_BROWSER_PASS earned level 91 through real win, actual separate mastery ability damage and FX, persistence and retained nine original moves');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait no horizontal overflow');
  console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, decoded illustrated Rookie/Champion/Mega sprites, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck, actual hand draw, unlocked Champion art, Mega/Ultimate and real spirit echo fixture');
 }

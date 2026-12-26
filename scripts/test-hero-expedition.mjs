@@ -31,7 +31,7 @@ for(const z of [0,1]){
  const expectedStart=z===0?0:9;assert.equal(earned.xp['gold-sentinel'],expectedStart);
  for(const [i,kind] of ['wild','dungeon','boss'].entries()){
   let b=expeditionBattle(earned,z,kind);
-  const chosen=z===0&&i===0?'move:1':z===0&&i===2?'move:3':z===1&&i===0?'move:4':null;
+  const chosen=z===0&&i===0?'move:1':null;
   if(chosen){if(!e.canAct(b,chosen))b=e.resolveTurn(b,'guard');assert.ok(e.canAct(b,chosen));const h=b.rival[b.enemy].hp;b=e.resolveTurn(b,chosen);assert.ok(b.rival[0].hp<h);}
   for(let turns=0;b.outcome==='playing'&&turns<100;turns++){
    const a=b.ally[b.active],cmd=e.canAct(b,'bind')?'bind':a.hp<a.maxHp*.58&&e.canAct(b,'card:mend')?'card:mend':e.canAct(b,'signature')?'signature':'strike';b=e.resolveTurn(b,cmd);
@@ -42,9 +42,11 @@ for(const z of [0,1]){
  }
  if(z===0)earned=claimQuestXP(earned,z).next;
 }
-assert.equal(earned.xp['gold-sentinel'],15);assert.equal(e.stageFor(earned.xp['gold-sentinel']),3);assert.deepEqual(earned.party,[...e.STARTERS]);assert.equal(earned.wins,6);
+assert.equal(earned.xp['gold-sentinel'],15);assert.equal(e.stageFor(earned.xp['gold-sentinel']),0);assert.deepEqual(earned.party,[...e.STARTERS]);assert.equal(earned.wins,6);
+// Earn the remaining stages through actual victories, never premature form unlock.
+for(let wins=0;earned.xp['gold-sentinel']<90&&wins<50;wins++){let b=e.createBattle(earned,0);for(let t=0;t<100&&b.outcome==='playing';t++)b=e.resolveTurn(b,e.canAct(b,'bind')?'bind':e.canAct(b,'signature')?'signature':'strike');assert.equal(b.outcome,'won');earned=e.settle(earned,b).progress;}assert.equal(e.stageFor(earned.xp['gold-sentinel']),4);
 let mega=e.createBattle(earned,0);for(let i=0;i<2;i++)mega=e.resolveTurn(mega,'guard');assert.ok(e.canAct(mega,'art:3'));mega=e.resolveTurn(mega,'art:3');assert.equal(mega.ally[0].megaUsed,true);assert.equal(e.canAct(mega,'art:3'),false);assert.deepEqual(e.readProgress(JSON.parse(JSON.stringify(earned))),earned);
-console.log('HERO_EVOLUTION_NATURAL_JOURNEY_PASS six played victories, one quest receipt, all four earned stages, Mega cast and save roundtrip');
+console.log('HERO_EVOLUTION_NATURAL_JOURNEY_PASS six initial victories, one quest receipt, continued natural training to all five stages, Mega cast and save roundtrip');
 console.log('HERO_EXPEDITION_ENGINE_PASS 20 explorable maps, walkable paths, terrain collision, quest/relic/wild/dungeon/boss gates, actual battles, save validation and one-time XP');
 const sharp=(await import('sharp')).default;
 for(const file of ['realm-terrain.webp','realm-landmarks.webp']){const asset='apps/web/public/images/hero-evolution/'+file,meta=await sharp(asset).metadata();assert.equal(meta.width,640);assert.equal(meta.height,768);if(file==='realm-landmarks.webp'){assert.ok(meta.hasAlpha);const raw=await sharp(asset).ensureAlpha().raw().toBuffer();for(let r=0;r<6;r++)for(let c=0;c<5;c++){let ink=0;for(let y=r*128;y<(r+1)*128;y++)for(let x=c*128;x<(c+1)*128;x++)if(raw[(y*640+x)*4+3]>96)ink++;assert.ok(ink>600,'every landmark is illustrated');}}}
@@ -58,3 +60,53 @@ for(const starter of e.MONSTER_STARTERS){
  const map=createMap(0),q={...initialQuest(map),...map.sites.wild,accepted:true,wild:true};assert.equal(interact(map,q).encounter,'wild');assert.equal(completeEncounter(map,q,'wild',true),q);
 }
 console.log('HERO_WILD_RECRUITMENT_PASS all three starters can deliberately capture a new creature, knockouts award no recruit, wild encounter remains available');
+
+// All 60 species are deliberately trackable in real wild habitats, no extra
+// account fields, no duplicate quest receipts, and no locked encounter bypass.
+const {habitatTargets,habitatBattle,chooseLead,CHAPTERS}=w;
+const discoveries=new Set();
+assert.equal(new Set(CHAPTERS).size,20);
+for(let z=0;z<20;z++){
+ const map=createMap(z),p=e.starterProgress();
+ const unvisited=initialQuest(map);
+ assert.ok(habitatTargets(p,z,unvisited).every(t=>!t.available));
+ assert.equal(habitatBattle(p,map,unvisited,1),null);
+ let q={...unvisited,...map.sites.wild,accepted:true,wild:true};
+ assert.deepEqual(habitatTargets(p,z,q).map(x=>x.available),[true,false,false]);
+ assert.equal(habitatBattle(p,map,q,2),null);
+ q={...q,relic:true,dungeon:true};
+ assert.deepEqual(habitatTargets(p,z,q).map(x=>x.available),[true,true,false]);
+ q={...q,boss:true};
+ for(const t of habitatTargets(p,z,q)){
+  discoveries.add(t.id);const b=habitatBattle(p,map,q,t.rank);
+  assert.equal(b.rival.length,1);assert.equal(b.rival[0].id,t.id);assert.equal(b.zone,z);
+  if(t.rank===1)assert.equal(b.focus,4);
+  if(t.rank===2)assert.ok(b.rival[0].shield>0);
+  if(t.rank===3){assert.equal(b.rival[0].echo,2);assert.equal(b.enemyFocus,4);}
+  assert.equal(completeEncounter(map,q,'wild',true),q);
+ }
+}
+assert.equal(discoveries.size,60);assert.deepEqual([...discoveries].sort(),e.ROSTER.map(s=>s.id).sort());
+const lead=e.starterProgress(),changed=chooseLead(lead,'storm-heir');assert.deepEqual(changed.party,['storm-heir','gold-sentinel','pyre-drake']);assert.deepEqual(changed.xp,lead.xp);assert.equal(chooseLead(lead,'not-owned'),lead);assert.equal(e.createBattle(changed,0).ally[0].id,'storm-heir');
+const hunter=e.chooseStarter('aqua-wyvern'),map0=createMap(0),q0={...initialQuest(map0),...map0.sites.wild,accepted:true,wild:true};let hunt=habitatBattle(hunter,map0,q0,1);
+for(let i=0;i<40&&hunt.outcome==='playing';i++){const a=hunt.ally[hunt.active];hunt=e.resolveTurn(hunt,e.canAct(hunt,'bind')?'bind':a.hp<a.maxHp*.58&&e.canAct(hunt,'card:mend')?'card:mend':'strike');}
+assert.equal(hunt.outcome,'won');assert.deepEqual(e.settle(hunter,hunt).recruited,['pyre-drake']);
+console.log('HERO_HABITAT_HUNT_PASS all 60 tracked species, quest gates, ranked battle modifiers, deliberate recruitment and field team order');
+for(const name of ['dawn','tidal','ember','verdant','astral','wild']){
+ const file='apps/web/public/images/hero-evolution/arena-'+name+'.webp';
+ const meta=await sharp(file).metadata();assert.ok(meta.width>=800&&meta.height>=280);
+ assert.ok((await import('node:fs')).statSync(file).size<160000,'mobile art stays within budget');
+}
+console.log('HERO_CINEMATIC_ARENA_ASSETS_PASS six illustrated backgrounds, bounded image payloads');
+const {changePartySlot,removePartySlot,changeDeckSlot,removeDeckSlot}=w;
+let roster={...e.starterProgress(),wins:6,cards:['arc','aegis','mend','rupture','drain','rush','ward'],xp:{'gold-sentinel':2,'storm-heir':2,'pyre-drake':2,'iron-vesper':27}};
+const initial=roster;roster=changePartySlot(roster,1,'iron-vesper');assert.equal(roster.party[1],'iron-vesper');assert.equal(roster.xp['iron-vesper'],27);assert.equal(changePartySlot(roster,1,'gold-sentinel'),roster);assert.equal(changePartySlot(roster,1,'storm-heir',['storm-heir']),roster);
+roster=removePartySlot(roster,2);assert.deepEqual(roster.party,['gold-sentinel','iron-vesper']);roster=changePartySlot(roster,2,'storm-heir');assert.deepEqual(roster.party,['gold-sentinel','iron-vesper','storm-heir']);
+const solo=e.chooseStarter('pyre-drake');assert.equal(removePartySlot(solo,0),solo);assert.equal(changePartySlot(solo,2,'gold-sentinel'),solo);
+roster=changeDeckSlot(roster,4,'drain');assert.equal(roster.deck.length,5);assert.equal(changeDeckSlot(roster,4,'nova'),roster);assert.equal(changeDeckSlot(roster,2,'arc'),roster);
+roster=changeDeckSlot(roster,0,'rush');const b5=e.createBattle(roster,0);assert.equal(b5.hand[0],'rush');assert.equal(b5.deck.length,5);roster=removeDeckSlot(roster,4);assert.equal(roster.deck.length,4);assert.equal(removeDeckSlot(roster,0),roster);
+assert.deepEqual(roster.xp,initial.xp);assert.deepEqual(e.readProgress(roster),roster);
+const high={...e.chooseStarter('aqua-wyvern'),xp:{'aqua-wyvern':99}},legendQ={...initialQuest(map0),...map0.sites.wild,accepted:true,wild:true,relic:true,dungeon:true,boss:true};
+const veteran=habitatBattle(high,map0,legendQ,3),less=habitatBattle({...high,xp:{'aqua-wyvern':64}},map0,legendQ,3);
+assert.ok(veteran.rival[0].maxHp>less.rival[0].maxHp&&veteran.rival[0].attack>less.rival[0].attack);assert.ok(e.masteryFor(veteran.rival[0],'master:3'));
+console.log('HERO_FIELD_LOADOUT_AND_VETERAN_HUNT_PASS bounded owned roster and card swaps, active deck hand, unchanged progression, scaled veteran legend');

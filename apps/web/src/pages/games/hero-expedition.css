@@ -12,3 +12,26 @@
 .exp-quest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:#121e32;border:1px solid #657ba75c;border-radius:10px;padding:8px}.exp-quest h3{grid-column:1/-1;margin:0 0 3px;color:#e9d5ad;font-size:12px}.exp-quest div{display:flex;align-items:center;gap:5px;font-size:10px;color:#b9c6dd;min-width:0}.exp-quest b{font-size:13px;color:#7c8fa9}.exp-quest div[data-task-complete=true]{color:#b2f0ce}.exp-quest div[data-task-complete=true] b{color:#8cedbd}.exp-tip{font-size:10px;color:#bed0e6;line-height:1.35;margin:8px 2px 0}.exp-reward{color:#a5f3cc;font-weight:800}
 @media(max-width:560px){.exp-panel{padding:7px}.exp-zone-label{font-size:8px}.exp-zone-label select{font-size:12px}.exp-map{border-radius:8px}.exp-location b{font-size:10px}.exp-location span{font-size:9px}.exp-quest div{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.exp-player{transition:none}}
+
+.exp-habitat,.exp-camp{padding:14px;margin:12px 0;background:linear-gradient(145deg,#152924,#07120f);border:1px solid #807548;border-radius:16px;color:#f3e7c7}
+.exp-habitat header,.exp-camp header{margin-bottom:12px}
+.exp-habitat header small,.exp-camp header small{color:#cfba76;font-size:10px;letter-spacing:.12em}
+.exp-habitat h3,.exp-camp h3{font-size:17px;margin:4px 0}
+.exp-habitat p,.exp-camp p{font-size:12px;color:#c6d6ca;margin:4px 0}
+.exp-hunt-grid,.exp-camp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.exp-hunt-grid article,.exp-camp-grid button{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:5px;padding:7px;background:radial-gradient(ellipse at 50% 15%,#36594d,#111a19 64%);border:1px solid #52675b;border-radius:10px;color:#f9f2d9;text-align:center}
+.exp-hunt-grid article svg,.exp-camp-grid button svg{width:100%;height:auto;max-height:110px}
+.exp-hunt-grid article b,.exp-camp-grid button b{font-size:12px;overflow-wrap:anywhere}
+.exp-hunt-grid article small,.exp-camp-grid button small,.exp-hunt-grid article span,.exp-camp-grid button span{font-size:9px;color:#b9cbbc;overflow-wrap:anywhere}
+.exp-hunt-grid button{margin-top:auto;min-height:44px;padding:5px;font-size:10px;color:#10180d;background:linear-gradient(135deg,#ecd08a,#b89c55);border:0;border-radius:8px;overflow-wrap:anywhere}
+.exp-hunt-grid button:disabled,.exp-camp-grid button:disabled{opacity:.72;color:#ede0b3;background:#26372f}
+.exp-hunt-grid button:focus-visible,.exp-camp-grid button:focus-visible{outline:2px solid #ffe296;outline-offset:2px}
+.exp-camp-grid button{min-height:100px;justify-content:space-between}
+
+.exp-camp-loadout{margin:12px 0;padding:10px;border:1px solid #617b66;background:#0f1d18;border-radius:10px}
+.exp-camp-loadout h4{margin:0 0 8px;font-size:12px;color:#f6dea1;letter-spacing:.06em}
+.exp-camp-loadout label{display:grid;gap:4px;color:#bdd0c4;font-size:10px;margin-bottom:8px}
+.exp-camp-loadout select{max-width:100%;width:100%;min-height:44px;padding:6px;background:#172c24;color:#f4ebd3;border:1px solid #526b61;border-radius:8px;font-size:12px}
+.exp-camp-loadout>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.exp-camp-loadout button{min-height:44px;padding:7px 5px;font-size:10px;border-radius:8px;border:1px solid #987d45;background:linear-gradient(145deg,#eed99c,#b39a58);color:#15251a;font-weight:800}
+.exp-camp-loadout button:disabled{background:#243b30;color:#b1b6ad;opacity:.65}

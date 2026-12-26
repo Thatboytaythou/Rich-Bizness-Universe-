@@ -20,7 +20,7 @@ export function echoSprite(element:Element){
 
 // The seven tier techniques have their own spatial choreography. A school
 // determines materials; the move determines motion, silhouette and timing.
-import {CARDS,species,type VisualBeat} from './hero-evolution-engine';
+import {CARDS,species,masteryFor,masteryRole,type VisualBeat} from './hero-evolution-engine';
 import {artFor,techniqueFor,type TechniqueSlot} from './hero-evolution-arts';
 type Motion='dash'|'slash'|'beam'|'wave'|'pillars'|'shield'|'heal'|'ripple'|'vortex'|'cage'|'chain'|'plunge'|'phoenix'|'leviathan'|'avalanche'|'sunburst'|'rift'|'summon'|'wisp'|'host'|'legion'|'drain'|'guard'|'bind'|'swap'|'stagger'|'burn'|'echo'|'nova';
 const schools:Record<Element,readonly [Motion,Motion,Motion,Motion,Motion,Motion,Motion]> = {
@@ -59,6 +59,13 @@ export function choreographyFor(beat:VisualBeat):Choreography{
   const tier=Number(cmd.slice(4)) as 1|2|3;motion=actor.path==='guardian'&&tier>=2?'shield':schools[s.element][tier+3]!;name=artFor(s,tier,actor.path).name.split(' · ')[1]!;mega=tier===3;
  }else if(cmd.startsWith('card:')){
   const card=CARDS.find(x=>x.id===cmd.slice(5));if(card){motion=cardMotions[card.kind];name=card.name;if(card.kind==='heal'||card.kind==='guard')target=beat.actor;}
+ }
+ const mastery=!beat.skipped&&cmd!=='burn-tick'&&cmd!=='echo-tick'?masteryFor(actor,cmd):undefined;
+ if(mastery){name=mastery.name;mega=true;const role=masteryRole(actor.id,actor.path);
+  if(role==='guardian'){motion='shield';target=beat.actor;}
+  else if(role==='mystic'){motion=mastery.tier===3?'legion':mastery.tier===2?'host':'drain';target=mastery.tier>=2?beat.actor:target;}
+  else if(role==='swift')motion=mastery.tier===3?'rift':'dash';
+  else motion=mastery.tier===3?'nova':mastery.tier===2?'plunge':'slash';
  }
  // Distinct duration and impact frame, not just a tint. Fast actions keep
  // the game snappy; heavy abilities get a readable anticipation and impact.

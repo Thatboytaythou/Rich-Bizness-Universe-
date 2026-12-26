@@ -34,20 +34,28 @@ const roleStats:Record<Role,readonly [number,number,number,number]>={striker:[10
 export const ROSTER:readonly Species[]=Object.freeze(names.flatMap(([shape,list],family)=>list.map(([name,element,role,signature,technique],variant)=>{
  const [hp,attack,defense,speed]=roleStats[role];return Object.freeze({id:name.toLowerCase().replace(/ /g,'-'),name,kind:family<6?'Hero':'Monster',shape,element,role,signature,technique,hp:hp+variant*3,attack:attack+(family+variant)%4,defense:defense+(variant*2+family)%5,speed:speed+(family+variant)%3,variant});
 })));
-export const STAGES=['Rookie','Champion','Ultimate','Mega'] as const;
-export const THRESHOLDS=[0,3,8,15] as const;
+export const STAGES=['Rookie','Champion','Ultimate','Mega','Mastery Mega'] as const;
+export const THRESHOLDS=[0,17,36,64,90] as const;
 export const ELEMENTS:readonly Element[]=['fire','water','earth','air','light','dark','volt','spirit'];
 const strong:Record<Element,Element>={fire:'earth',earth:'volt',volt:'water',water:'fire',air:'spirit',spirit:'dark',dark:'light',light:'air'};
 export function advantage(a:Element,b:Element){return strong[a]===b?1.35:strong[b]===a?.78:1;}
-export function stageFor(xp:number){return xp>=15?3:xp>=8?2:xp>=3?1:0;}
+export function stageFor(xp:number){return xp>=90?4:xp>=64?3:xp>=36?2:xp>=17?1:0;}
+export const legacyStageFor=(xp:number)=>xp>=15?3:xp>=8?2:xp>=3?1:0;
+// One-time exact monotone translation of each previous form into its new
+// band. Existing forms never regress; all new training uses one XP per level.
+export function legacyCurveXP(xp:number){return Math.min(100000,xp>=90?xp:xp>=15?Math.min(89,xp+49):xp>=8?36+(xp-8)*4:xp>=3?17+Math.floor((xp-3)*19/5):xp*6);}
+export function upgradeLevelCurve(p:Progress):Progress{
+ if(p.levelCurve===2)return p;
+ return {...p,levelCurve:2,xp:Object.fromEntries(Object.entries(p.xp).map(([id,xp])=>[id,legacyCurveXP(xp)]))};
+}
 export const species=(id:string)=>ROSTER.find(s=>s.id===id);
 export const STARTERS=['gold-sentinel','storm-heir','pyre-drake'] as const;
 export const MONSTER_STARTERS=['pyre-drake','aqua-wyvern','dune-fang'] as const;
 export type EvolutionPath='guardian';
-export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[];paths?:Record<string,EvolutionPath>};
+export type Progress={version:1;levelCurve?:2;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[];paths?:Record<string,EvolutionPath>};
 export const creatureLevel=(xp:number)=>1+Math.max(0,Math.min(99,Math.floor(xp)));
 export const evolutionPath=(p:Progress,id:string)=>p.paths?.[id];
-export function canAwaken(p:Progress,id:string){return MONSTER_STARTERS.some(s=>s===id)&&Object.hasOwn(p.xp,id)&&stageFor(p.xp[id]!)>=2&&!evolutionPath(p,id);}
+export function canAwaken(p:Progress,id:string){return MONSTER_STARTERS.some(s=>s===id)&&Object.hasOwn(p.xp,id)&&(p.levelCurve===2?stageFor(p.xp[id]!):legacyStageFor(p.xp[id]!))>=2&&!evolutionPath(p,id);}
 export function awakenGuardian(p:Progress,id:string):Progress{if(!canAwaken(p,id))return p;return {...p,paths:{...p.paths,[id]:'guardian'}};}
 
 export const CARDS=[
@@ -60,7 +68,7 @@ export const CARDS=[
  {id:'ward',name:'Star Ward',cost:3,kind:'guard',value:44,desc:'A stronger barrier, then guard.'},
  {id:'nova',name:'Celestial Nova',cost:4,kind:'attack',value:48,desc:'A mighty elemental strike.'}
 ] as const;
-export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]});
+export const starterProgress=():Progress=>({version:1,levelCurve:2,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]});
 export function chooseStarter(id:string):Progress{
  if(!MONSTER_STARTERS.some(x=>x===id))throw Error('Invalid Rookie starter');
  return {...starterProgress(),xp:{[id]:0},party:[id]};
@@ -68,31 +76,59 @@ export function chooseStarter(id:string):Progress{
 const bounded=(value:unknown,max:number)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
 export function readProgress(raw:unknown):Progress{
  const empty=starterProgress();if(!raw||typeof raw!=='object'||(raw as Progress).version!==1)return empty;
- const src=raw as Partial<Progress>,xp:Record<string,number>={};
+ const src=raw as Partial<Progress>,curve=src.levelCurve===2,xp:Record<string,number>={};
  if(src.xp&&typeof src.xp==='object')for(const s of ROSTER){if(Object.prototype.hasOwnProperty.call(src.xp,s.id))xp[s.id]=bounded(src.xp[s.id],100000);}
  const party=Array.isArray(src.party)?[...new Set(src.party.filter(id=>typeof id==='string'&&Object.hasOwn(xp,id)))].slice(0,3):[];
  if(!party.length){const first=Object.keys(xp)[0];if(first)party.push(first);else return empty;}
  const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,4+Math.floor(wins/2))).map(c=>c.id);
  const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,5):[];
  for(const c of cards)if(deck.length<4&&!deck.includes(c))deck.push(c);
- const questAwards=Array.isArray(src.questAwards)?[...new Set(src.questAwards.filter(n=>Number.isInteger(n)&&n>=0&&n<=19))]:[];const paths:Record<string,EvolutionPath>={};if(src.paths&&typeof src.paths==='object')for(const id of MONSTER_STARTERS)if(src.paths[id]==='guardian'&&Object.hasOwn(xp,id)&&stageFor(xp[id]!)>=2)paths[id]='guardian';
- return {version:1,xp,party,wins,zone,cards,deck,questAwards,...(Object.keys(paths).length?{paths}:{})};
+ const questAwards=Array.isArray(src.questAwards)?[...new Set(src.questAwards.filter(n=>Number.isInteger(n)&&n>=0&&n<=19))]:[];const paths:Record<string,EvolutionPath>={};if(src.paths&&typeof src.paths==='object')for(const id of MONSTER_STARTERS)if(src.paths[id]==='guardian'&&Object.hasOwn(xp,id)&&(curve?stageFor(xp[id]!):legacyStageFor(xp[id]!))>=2)paths[id]='guardian';
+ return {version:1,...(curve?{levelCurve:2 as const}:{}),xp,party,wins,zone,cards,deck,questAwards,...(Object.keys(paths).length?{paths}:{})};
 }
-export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean;path?:EvolutionPath;level?:number};
+export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean;masterUsed?:number[];path?:EvolutionPath;level?:number};
 export function makeUnit(id:string,stage:number):Unit{
- const s=species(id)??ROSTER[0]!,growth=Math.min(3,Math.max(0,Math.floor(stage)));
+ const s=species(id)??ROSTER[0]!,growth=Math.min(4,Math.max(0,Math.floor(stage)));
  const maxHp=s.hp+growth*32;
- return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false};
+ return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false,masterUsed:[]};
 }
 // Small earned gains between transformations; base rival/online practice
 // stats remain canonical. Guardian branches trade offense and speed for defense.
 export function makePartnerUnit(p:Progress,id:string):Unit{
- const xp=p.xp[id]??0,stage=stageFor(xp),u=makeUnit(id,stage),growth=Math.min(stage===3?84:20,Math.max(0,Math.floor(xp-THRESHOLDS[stage]!)));
- u.level=creatureLevel(xp);u.maxHp+=growth*(stage===3?1:2);u.hp=u.maxHp;u.attack+=Math.floor(growth/3);u.defense+=Math.floor(growth/4);
+ const xp=p.levelCurve===2?(p.xp[id]??0):legacyCurveXP(p.xp[id]??0),stage=stageFor(xp),u=makeUnit(id,stage),growth=Math.min(Math.max(0,99-THRESHOLDS[stage]!),Math.max(0,Math.floor(xp-THRESHOLDS[stage]!)));
+ u.level=creatureLevel(xp);u.maxHp+=growth;u.hp=u.maxHp;u.attack+=Math.min(6,Math.floor(growth/4));u.defense+=Math.min(4,Math.floor(growth/6));
  if(stage>=2&&evolutionPath(p,id)==='guardian'){u.path='guardian';u.maxHp+=stage===2?22:35;u.hp=u.maxHp;u.defense+=stage===2?9:14;u.attack-=stage===2?4:5;u.speed-=stage===2?2:3;}
  return u;
 }
-export type Command='strike'|'guard'|'signature'|'bind'|'art:1'|'art:2'|'art:3'|`move:${TechniqueSlot}`|`card:${string}`|`swap:${number}`;
+export type Command='strike'|'guard'|'signature'|'bind'|'art:1'|'art:2'|'art:3'|`move:${TechniqueSlot}`|`master:${1|2|3}`|`card:${string}`|`swap:${number}`;
+// Post-Mega mastery is earned from the existing creature XP; no parallel
+// currency or extra unlock flags. Mastery Mega adds three independent moves
+// with their own focus costs and one-use gates, retaining the original nine.
+export const MASTERY_XP=[90,94,99] as const;
+export const MASTERY_COMMANDS=['master:1','master:2','master:3'] as const;
+export type MasteryArt={tier:number;name:string;description:string;xp:number};
+const masteryNames:Record<Role,readonly string[]>={
+ striker:['Razor Edge','Rend Armor','Cataclysm Break'],
+ guardian:['Iron Will','Citadel Guard','Immortal Aegis'],
+ mystic:['Soul Renewal','Astral Pact','Celestial Rebirth'],
+ swift:['Flash Impact','Phantom Step','Eclipse Rush']
+};
+const masteryDescriptions:Record<Role,readonly string[]>={
+ striker:['+8 power and mark the rival','+13 power and pierce shields','+20 power, pierce shields and stagger'],
+ guardian:['+18 shield, cleanse burn and mark','+30 shield and cleanse','+48 shield, cleanse and recover 20 HP'],
+ mystic:['Recover +16 HP and drain','Recover +24 HP, drain and summon 2 echo turns','Recover +35 HP, drain and summon 3 echo turns'],
+ swift:['Priority attack and evade next hit','Higher priority, evade and stagger','Highest priority, evade and +12 power']
+};
+export const masteryRole=(id:string,path?:EvolutionPath):Role|undefined=>path==='guardian'?'guardian':species(id)?.role;
+export function masteryArts(id:string,path?:EvolutionPath):MasteryArt[]{
+ const role=masteryRole(id,path);if(!role)return [];
+ return MASTERY_XP.map((threshold,i)=>({tier:i+1,name:masteryNames[role][i]!,description:masteryDescriptions[role][i]!,xp:threshold}));
+}
+export function masteryFor(u:Unit,cmd:Command):MasteryArt|undefined{
+ // Normalized online units and ordinary rivals have no campaign level.
+ const idx=MASTERY_COMMANDS.indexOf(cmd as typeof MASTERY_COMMANDS[number]);if(idx<0||u.stage!==4||!u.level)return undefined;
+ const art=masteryArts(u.id,u.path)[idx];return art&&u.level-1>=art.xp?art:undefined;
+}
 export type Outcome='playing'|'won'|'lost';
 // Read-only action snapshots drive the battle presentation in the same order the rules resolve.
 // Not persisted, used to grant rewards, or considered a second source of combat truth.
@@ -107,12 +143,13 @@ export function createBattle(p:Progress,zone:number):Battle{
  return {ally:p.party.map(id=>makePartnerUnit(p,id)),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
+const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u,masterUsed:[...(u.masterUsed??[])]})),rival:b.rival.map(u=>({...u,masterUsed:[...(u.masterUsed??[])]})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
 export function canAct(b:Battle,c:Command):boolean{
  if(b.outcome!=='playing')return false;
  const a=b.ally[b.active],r=b.rival[b.enemy];if(!a||!r||a.hp<=0||r.hp<=0)return false;
  if(c==='strike'||c==='guard')return true;
  if(c==='signature')return b.focus>=3;
+ if(c.startsWith('master:')){const m=masteryFor(a,c);return !!m&&b.focus>=4+m.tier-1&&!(a.masterUsed??[]).includes(m.tier);}
  if(c.startsWith('art:')){const tier=Number(c.slice(4));return tier>=1&&tier<=3&&Number.isInteger(tier)&&a.stage>=tier&&b.focus>=3+tier&&(tier!==3||!a.megaUsed);}
  if(c.startsWith('move:')){const slot=Number(c.slice(5)) as TechniqueSlot;if(![1,2,3,4].includes(slot))return false;const m=techniqueFor(species(a.id)!,slot,a.path);return a.stage>=m.stage&&b.focus>=m.cost;}
  if(c==='bind')return b.focus>=2&&r.hp<=r.maxHp*.35&&!b.captured.includes(r.id);
@@ -128,6 +165,7 @@ function hit(attacker:Unit,defender:Unit,power:number,pierce:boolean){
 }
 function chooseRival(b:Battle):Command{
  const a=b.rival[b.enemy]!,p=b.ally[b.active]!,s=species(a.id)!;
+ if(a.stage===4&&b.turn%4===0){for(const cmd of [...MASTERY_COMMANDS].reverse()){const m=masteryFor(a,cmd);if(m&&b.enemyFocus>=3+m.tier&&!(a.masterUsed??[]).includes(m.tier))return cmd;}}
  // Higher evolutions use the same costs and tier gates as the player.
  if(a.stage>=3&&!a.megaUsed&&b.enemyFocus>=6&&b.turn%5===0)return 'art:3';
  if(a.stage>=2&&b.enemyFocus>=5&&b.turn%4===0)return 'art:2';
@@ -175,6 +213,9 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
    if(effect==='echo')a.echo=Math.max(a.echo,m.stage>=2?3:2);
   }
   b.messages.push(s.name+' uses '+m.shortName+'!');
+ }else if(cmd.startsWith('master:')){
+  const m=masteryFor(a,cmd);if(!m||b[focus]<3+m.tier||(a.masterUsed??[]).includes(m.tier))return;
+  a.masterUsed=[...(a.masterUsed??[]),m.tier];power=38+m.tier*12;cost=3+m.tier;kind=s.element;
  }else if(cmd.startsWith('card:')){
   const card=CARDS.find(x=>'card:'+x.id===cmd);if(!card)return;
   kind=card.kind;cost=card.cost;power=card.value;
@@ -184,6 +225,15 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
   b.messages.push(s.name+' plays '+card.name+'.');
   if(!enemy){b.hand=b.hand.filter(id=>id!==card.id);b.discard.push(card.id);if(!b.pile.length){b.pile=[...b.discard];b.discard=[];}const drawn=b.pile.shift();if(drawn)b.hand.push(drawn);}
  }else b[focus]=Math.min(6,b[focus]+1);
+ const mastery=masteryFor(a,cmd);
+ if(mastery){
+  const tier=mastery.tier,role=masteryRole(a.id,a.path);
+  if(role==='striker'){power+=[8,13,20][tier-1]!;if(tier===1)mark=true;else pierce=true;if(tier===3)stagger=true;}
+  else if(role==='guardian'){a.shield=Math.min(100,a.shield+[18,30,48][tier-1]!);a.burn=0;a.mark=0;a.stagger=false;if(tier===3)heal+=20;}
+  else if(role==='mystic'){heal+=[16,24,35][tier-1]!;drain=true;if(tier>=2)a.echo=Math.max(a.echo,tier);}
+  else if(role==='swift'){a.evade=1;if(tier===2)stagger=true;if(tier===3)power+=12;}
+  b.messages.push('MASTERY · '+mastery.name+': '+mastery.description+'.');
+ }
  b[focus]=Math.max(0,b[focus]-cost);
  if(heal){const old=a.hp;a.hp=Math.min(a.maxHp,a.hp+heal);b.messages.push('Restored '+(a.hp-old)+' HP.');}
  if(power>0){
@@ -193,9 +243,9 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
   if(burn&&damage>0&&!d.guard){d.burn=Math.max(d.burn,2);b.messages.push(n+' is burning.');}
   if(mark&&damage>0&&!d.guard){d.mark=Math.max(d.mark,2);b.messages.push(n+' is marked.');}
  }
- if(!enemy){b.effect=cmd==='strike'?'strike':cmd==='art:3'?'mega':s.element;b.target=power>0?'rival':'ally';}
+ if(!enemy){b.effect=cmd==='strike'?'strike':cmd==='art:3'||cmd.startsWith('master:')?'mega':s.element;b.target=power>0?'rival':'ally';}
 }
-function priority(cmd:Command,unit:Unit){if(cmd.startsWith('move:'))return techniqueFor(species(unit.id)!,Number(cmd.slice(5)) as TechniqueSlot,unit.path).priority;if(cmd.startsWith('art:'))return artFor(species(unit.id)!,Number(cmd.slice(4)) as 1|2|3,unit.path).priority;if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
+function priority(cmd:Command,unit:Unit){const mastery=masteryFor(unit,cmd);if(mastery&&masteryRole(unit.id,unit.path)==='swift')return 2+mastery.tier;if(cmd.startsWith('move:'))return techniqueFor(species(unit.id)!,Number(cmd.slice(5)) as TechniqueSlot,unit.path).priority;if(cmd.startsWith('art:'))return artFor(species(unit.id)!,Number(cmd.slice(4)) as 1|2|3,unit.path).priority;if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
 export function resolveTurn(current:Battle,command:Command):Battle{
  if(!canAct(current,command))return current;
  const b=copy(current),rival=chooseRival(b);const a=b.ally[b.active]!,e=b.rival[b.enemy]!;
@@ -224,9 +274,9 @@ export function resolveTurn(current:Battle,command:Command):Battle{
 }
 export function settle(p:Progress,b:Battle,blockedSpecies:readonly string[]=[]):{progress:Progress;evolved:string[];recruited:string[];card:string|null}{
  if(b.outcome!=='won')return {progress:p,evolved:[],recruited:[],card:null};
- const next:Progress={...p,xp:{...p.xp},party:[...p.party],wins:p.wins+1,zone:Math.max(p.zone,Math.min(19,b.zone+1)),cards:[...p.cards],deck:[...p.deck]};
+ const migrated=upgradeLevelCurve(p),next:Progress={...migrated,xp:{...migrated.xp},party:[...p.party],wins:p.wins+1,zone:Math.max(p.zone,Math.min(19,b.zone+1)),cards:[...p.cards],deck:[...p.deck]};
  const evolved:string[]=[],recruited:string[]=[];
- for(const u of b.ally){const before=stageFor(next.xp[u.id]??0);next.xp[u.id]=(next.xp[u.id]??0)+2;if(stageFor(next.xp[u.id]!)>before)evolved.push(u.id);}
+ for(const u of b.ally){const before=stageFor(next.xp[u.id]??0);next.xp[u.id]=Math.min(100000,(next.xp[u.id]??0)+2);if(stageFor(next.xp[u.id]!)>before)evolved.push(u.id);}
  for(const id of b.captured){if(!blockedSpecies.includes(id)&&!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
  const unlocked=CARDS[Math.min(CARDS.length,4+Math.floor(next.wins/2))-1];
  let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;if(next.wins>=4&&next.deck.length<5)next.deck.push(unlocked.id);}

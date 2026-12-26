@@ -1,4 +1,4 @@
-import {ROSTER,createBattle,makeUnit,stageFor,type Battle,type Progress} from './hero-evolution-engine';
+import {ROSTER,createBattle,makeUnit,stageFor,creatureLevel,upgradeLevelCurve,CARDS,type Battle,type Progress} from './hero-evolution-engine';
 export const MAP_WIDTH=9,MAP_HEIGHT=7;
 export type Direction='up'|'down'|'left'|'right';
 export type Site='camp'|'quest'|'relic'|'wild'|'dungeon'|'boss';
@@ -88,8 +88,8 @@ export function expeditionBattle(p:Progress,z:number,kind:Encounter):Battle{
 }
 export function claimQuestXP(p:Progress,zone:number){
  const z=clampZone(zone);if(p.questAwards.includes(z))return {next:p,evolved:[] as string[],already:true};
- const next:Progress={...p,xp:{...p.xp},questAwards:[...p.questAwards,z]},evolved:string[]=[];
- for(const id of p.party){const prev=stageFor(next.xp[id]??0);next.xp[id]=(next.xp[id]??0)+3;if(stageFor(next.xp[id]!)>prev)evolved.push(id);}
+ const migrated=upgradeLevelCurve(p),next:Progress={...migrated,xp:{...migrated.xp},questAwards:[...migrated.questAwards,z]},evolved:string[]=[];
+ for(const id of p.party){const prev=stageFor(next.xp[id]??0);next.xp[id]=Math.min(100000,(next.xp[id]??0)+3);if(stageFor(next.xp[id]!)>prev)evolved.push(id);}
  return {next,evolved,already:false};
 }
 export function pathTo(map:MapData,start:Point,target:Point):Direction[]{
@@ -100,4 +100,68 @@ export function pathTo(map:MapData,start:Point,target:Point):Direction[]{
   for(const [d,dx,dy] of dirs){const x=node.p.x+dx,y=node.p.y+dy,id=key(x,y);if(seen.has(id)||!openTile(map,x,y))continue;seen.add(id);queue.push({p:{x,y},path:[...node.path,d]});}
  }
  return [];
+}
+
+// A region's three tracked targets are fixed, never randomly rerolled. Across
+// twenty regions every original species is discoverable, including the heroes.
+// The public save remains the same: victories/recruitment use canonical rules.
+export type HuntRank=1|2|3;
+export type HabitatTarget={rank:HuntRank;id:string;label:string;condition:string;available:boolean;owned:boolean};
+export const CHAPTERS=[
+ 'Sunrise Hamlet','Sentinel Grove','Golden Causeway','Citadel Sanctum',
+ 'Pearl Harbor','Coral Passage','Glacier Shelf','Abyssal Shrine',
+ 'Ashfall Outpost','Obsidian Ridge','Forge Cavern','Solar Caldera',
+ 'Rootwood Village','Thorn Maze','Emerald Canopy','Ancient Heart',
+ 'Moonlit Station','Starlight Crossing','Void Observatory','Celestial Throne'
+] as const;
+export function habitatTargets(p:Progress,z:number,q:QuestState):HabitatTarget[]{
+ const zone=clampZone(z);
+ return ([1,2,3] as const).map(rank=>{
+  const id=ROSTER[(zone*3+rank-1+30)%ROSTER.length]!.id;
+  return {rank,id,label:['Tracker trail','Elite den','Legend trail'][rank-1]!,
+   condition:['Clear the wild encounter','Recover relic and clear dungeon','Defeat the realm guardian'][rank-1]!,
+   available:q.accepted&&(rank===1?q.wild:rank===2?q.relic&&q.dungeon:q.boss),
+   owned:Object.hasOwn(p.xp,id)};
+ });
+}
+export function habitatBattle(p:Progress,map:MapData,q:QuestState,rank:HuntRank):Battle|null{
+ if(currentSite(map,q)!=='wild')return null;
+ const target=habitatTargets(p,map.zone,q).find(t=>t.rank===rank&&t.available);if(!target)return null;
+ const b=createBattle(p,map.zone),leadStage=Math.max(...p.party.map(id=>stageFor(p.xp[id]??0)));
+ const tier=Math.min(rank===3?4:3,Math.max(Math.floor(map.zone/6),leadStage-(rank===1?1:0)));
+ const u=makeUnit(target.id,tier);
+ // Distinct ranks trade approachability for power. Even a solo Rookie can
+ // track a recruit, while a Mega trainer meets an appropriately evolved rival.
+ const scale=rank===1?.75:rank===2?.93:1.10;
+ u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*(rank===1?.65:rank===2?.85:1.03));
+ // Higher rare hunts scale with trained partners, rather than becoming
+ // identical one-hit encounters after Mega. Elite and legend threats differ.
+ const trained=Math.min(35,Math.max(0,...p.party.map(id=>(p.xp[id]??0)-64)));
+ if(rank>=2&&trained>0){u.maxHp+=Math.floor(trained*(rank===3?1.5:1));u.hp=u.maxHp;u.attack+=Math.floor(trained*(rank===3?.27:.20));u.defense+=Math.floor(trained/7);}
+ if(rank===3&&tier===4)u.level=creatureLevel(trained+64);
+ if(rank===1)b.focus=4;
+ if(rank===2)u.shield=20+tier*7;
+ if(rank===3){u.shield=16+tier*6;u.echo=2;b.enemyFocus=4;}
+ b.rival=[u];b.messages=[target.label+': '+ROSTER.find(s=>s.id===target.id)!.name+' appears. '+(rank===1?'Tracker focus boost.':rank===2?'Break the elite barrier.':'Survive the rival’s opening echo and barrier.')+' Win or weaken to recruit.'];return b;
+}
+export function chooseLead(p:Progress,id:string):Progress{
+ if(!p.party.includes(id)||p.party[0]===id)return p;
+ return {...p,party:[id,...p.party.filter(x=>x!==id)]};
+}
+
+export function changePartySlot(p:Progress,slot:number,id:string,blocked:readonly string[]=[]):Progress{
+ if(!Number.isInteger(slot)||slot<0||slot>p.party.length||slot>=3||!Object.hasOwn(p.xp,id)||p.party.includes(id)||blocked.includes(id))return p;
+ const party=[...p.party];party[slot]=id;return {...p,party};
+}
+export function removePartySlot(p:Progress,slot:number):Progress{
+ if(!Number.isInteger(slot)||slot<0||slot>=p.party.length||p.party.length<=1)return p;
+ return {...p,party:p.party.filter((_,i)=>slot!==i)};
+}
+export function changeDeckSlot(p:Progress,slot:number,id:string):Progress{
+ if(!Number.isInteger(slot)||slot<0||slot>p.deck.length||slot>=5||!p.cards.includes(id)||!CARDS.some(c=>c.id===id)||p.deck.includes(id))return p;
+ const deck=[...p.deck];deck[slot]=id;return {...p,deck};
+}
+export function removeDeckSlot(p:Progress,slot:number):Progress{
+ if(!Number.isInteger(slot)||slot<0||slot>=p.deck.length||p.deck.length<=4)return p;
+ return {...p,deck:p.deck.filter((_,i)=>slot!==i)};
 }
