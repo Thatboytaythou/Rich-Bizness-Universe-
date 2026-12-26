@@ -25,6 +25,26 @@ let p=e.starterProgress();for(const kind of ['wild','dungeon','boss']){
  assert.equal(b.outcome,'won','starter expedition '+kind+' is winnable');p=e.settle(p,b).progress;
 }
 const reward=claimQuestXP(p,0);assert.equal(reward.next.xp['gold-sentinel'],p.xp['gold-sentinel']+3);assert.equal(claimQuestXP(reward.next,0).next,reward.next,'quest receipt prevents duplicate XP');
+// Play both maps from the untouched starter save, without assigning XP.
+let earned=e.starterProgress();
+for(const z of [0,1]){
+ const expectedStart=z===0?0:9;assert.equal(earned.xp['gold-sentinel'],expectedStart);
+ for(const [i,kind] of ['wild','dungeon','boss'].entries()){
+  let b=expeditionBattle(earned,z,kind);
+  const chosen=z===0&&i===0?'move:1':z===0&&i===2?'move:3':z===1&&i===0?'move:4':null;
+  if(chosen){if(!e.canAct(b,chosen))b=e.resolveTurn(b,'guard');assert.ok(e.canAct(b,chosen));const h=b.rival[b.enemy].hp;b=e.resolveTurn(b,chosen);assert.ok(b.rival[0].hp<h);}
+  for(let turns=0;b.outcome==='playing'&&turns<100;turns++){
+   const a=b.ally[b.active],cmd=e.canAct(b,'bind')?'bind':a.hp<a.maxHp*.58&&e.canAct(b,'card:mend')?'card:mend':e.canAct(b,'signature')?'signature':'strike';b=e.resolveTurn(b,cmd);
+  }
+  assert.equal(b.outcome,'won',kind+' naturally won in mission '+(z+1));
+  const settled=e.settle(earned,b);if(kind!=='boss')settled.progress.zone=earned.zone;earned=settled.progress;
+  assert.equal(earned.xp['gold-sentinel'],expectedStart+(i+1)*2);assert.equal(earned.zone,kind==='boss'?z+1:z);
+ }
+ if(z===0)earned=claimQuestXP(earned,z).next;
+}
+assert.equal(earned.xp['gold-sentinel'],15);assert.equal(e.stageFor(earned.xp['gold-sentinel']),3);assert.deepEqual(earned.party,[...e.STARTERS]);assert.equal(earned.wins,6);
+let mega=e.createBattle(earned,0);for(let i=0;i<2;i++)mega=e.resolveTurn(mega,'guard');assert.ok(e.canAct(mega,'art:3'));mega=e.resolveTurn(mega,'art:3');assert.equal(mega.ally[0].megaUsed,true);assert.equal(e.canAct(mega,'art:3'),false);assert.deepEqual(e.readProgress(JSON.parse(JSON.stringify(earned))),earned);
+console.log('HERO_EVOLUTION_NATURAL_JOURNEY_PASS six played victories, one quest receipt, all four earned stages, Mega cast and save roundtrip');
 console.log('HERO_EXPEDITION_ENGINE_PASS 20 explorable maps, walkable paths, terrain collision, quest/relic/wild/dungeon/boss gates, actual battles, save validation and one-time XP');
 const sharp=(await import('sharp')).default;
 for(const file of ['realm-terrain.webp','realm-landmarks.webp']){const asset='apps/web/public/images/hero-evolution/'+file,meta=await sharp(asset).metadata();assert.equal(meta.width,640);assert.equal(meta.height,768);if(file==='realm-landmarks.webp'){assert.ok(meta.hasAlpha);const raw=await sharp(asset).ensureAlpha().raw().toBuffer();for(let r=0;r<6;r++)for(let c=0;c<5;c++){let ink=0;for(let y=r*128;y<(r+1)*128;y++)for(let x=c*128;x<(c+1)*128;x++)if(raw[(y*640+x)*4+3]>96)ink++;assert.ok(ink>600,'every landmark is illustrated');}}}

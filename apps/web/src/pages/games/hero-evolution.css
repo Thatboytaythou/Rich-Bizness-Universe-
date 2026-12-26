@@ -78,3 +78,59 @@
 .evo-flare[data-technique="2"]{filter:drop-shadow(0 0 10px #c6ffef);scale:.9}
 .evo-flare[data-technique="3"]{scale:1.08;filter:drop-shadow(0 0 13px var(--fx))}
 .evo-flare[data-technique="4"]{scale:1.2;filter:drop-shadow(0 0 16px var(--fx))}
+
+/* Engine-resolved choreography: anticipation, travel, contact and recovery.
+   All transient layers are non-interactive and removed at the end of a turn. */
+.evo-progression-hint{grid-column:1/-1;margin:0;font-size:11px;color:#cbd6ee;line-height:1.35}
+#evoFx .evo-beat{position:absolute;inset:0;display:block;opacity:0;animation:chBeat var(--duration) linear var(--start) both;isolation:isolate}
+.evo-choreography{position:absolute;inset:4% 0 2%;width:100%;height:94%;overflow:hidden;pointer-events:none;filter:drop-shadow(0 0 5px var(--metal))}
+.ch-trace,.ch-ring,.ch-ray{fill:none;stroke:var(--light);stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round;opacity:.95}
+.ch-ring{stroke-width:2.2;stroke-dasharray:10 3;opacity:.78}.ch-ray{stroke-width:2.4}
+.ch-wide{fill:none;stroke:var(--metal);stroke-width:18;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.ch-body{fill:var(--shadow);stroke:var(--metal);stroke-width:4;stroke-linejoin:round;opacity:.9}
+.ch-hole{fill:#131425;stroke:var(--light);stroke-width:2}
+.ch-spark{fill:var(--light);stroke:var(--metal);stroke-width:.8;transform-box:fill-box;transform-origin:center;animation:chParticle var(--duration) ease-out var(--start) both}
+.ch-travel,.ch-drain,.ch-swing,.ch-beam,.ch-rise,.ch-pulse,.ch-spin,.ch-fall,.ch-chain,.ch-element-art{transform-box:fill-box;transform-origin:center}
+.ch-travel{animation:chTravel var(--duration) cubic-bezier(.18,.78,.25,1) var(--start) both}
+.ch-drain{animation:chDrain var(--duration) ease-out var(--start) both}
+.ch-swing{animation:chSwing var(--duration) cubic-bezier(.16,.75,.25,1) var(--start) both}
+.ch-beam,.ch-chain{animation:chBeam var(--duration) cubic-bezier(.2,.72,.25,1) var(--start) both;transform-origin:left center}
+.ch-rise{animation:chRise var(--duration) ease-out var(--start) both;transform-origin:center bottom}
+.ch-pulse{animation:chPulse var(--duration) cubic-bezier(.2,.65,.25,1) var(--start) both}
+.ch-spin{animation:chSpin var(--duration) ease-out var(--start) both}
+.ch-fall{animation:chFall var(--duration) cubic-bezier(.2,.75,.35,1) var(--start) both}
+.ch-element-art{animation:chPulse var(--duration) ease-out var(--start) both;opacity:.8}
+.evo-beat[data-effect=mega] .evo-choreography{filter:drop-shadow(0 0 10px var(--metal))}
+.evo-beat-label{position:absolute;top:25%;left:50%;transform:translateX(-50%);display:grid;justify-items:center;max-width:88%;text-align:center;white-space:normal;border-radius:8px;border:1px solid #e7d4a6bb;background:#0b1024e8;padding:3px 10px;box-shadow:0 6px 16px #06071180;color:#fff2ce;font-size:clamp(10px,2.5vw,17px);font-weight:900;letter-spacing:.03em;line-height:1.15;z-index:2}
+.evo-beat-label small{font-size:8px;color:#b9d2e7;text-transform:uppercase;letter-spacing:.13em}
+.evo-beat[data-effect=mega] .evo-beat-label{background:linear-gradient(135deg,#34244d,#10192c);border-color:#ffdf95;box-shadow:0 0 14px #ffdc9b64}
+.evo-beat .evo-damage{animation:chDamage calc(var(--duration) - var(--impact)) ease-out calc(var(--start) + var(--impact)) both;left:73%;top:43%;color:#ffe7ac}
+.evo-beat .evo-damage[data-target=ally]{left:27%}.evo-beat .evo-damage.heal{color:#adffd6}
+.evo-beat .ch-impact{position:absolute;left:73%;top:62%;width:19%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--beat-color);box-shadow:0 0 12px var(--beat-color);animation:chImpact calc(var(--duration) - var(--impact)) ease-out calc(var(--start) + var(--impact)) both}
+.evo-beat .ch-impact[data-target=ally]{left:27%}.evo-beat .ch-impact[data-kind=heal]{border-style:double;background:#7fffc31b}.evo-beat .ch-impact[data-kind=shield]{border-radius:34%;border-style:double;background:#64c9f622}
+.evo-combatant{--combat-dir:1;--combat-reach:clamp(38px,13vw,82px)}.evo-combatant.rival{--combat-dir:-1}
+.evo-combatant[data-motion] .evo-art{animation-duration:var(--beat-duration,340ms);animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.65,.3,1)}
+.evo-combatant[data-motion=dash] .evo-art,.evo-combatant[data-motion=slash] .evo-art{animation-name:chFighterDash}
+.evo-combatant[data-motion=plunge] .evo-art,.evo-combatant[data-motion=phoenix] .evo-art{animation-name:chFighterLeap}
+.evo-combatant[data-motion=guard] .evo-art,.evo-combatant[data-motion=shield] .evo-art,.evo-combatant[data-motion=heal] .evo-art,.evo-combatant[data-motion=swap] .evo-art{animation-name:chFighterBrace}
+.evo-combatant[data-motion=beam] .evo-art,.evo-combatant[data-motion=wave] .evo-art,.evo-combatant[data-motion=chain] .evo-art,.evo-combatant[data-motion=vortex] .evo-art,.evo-combatant[data-motion=nova] .evo-art,.evo-combatant[data-motion=summon] .evo-art,.evo-combatant[data-motion=wisp] .evo-art,.evo-combatant[data-motion=host] .evo-art,.evo-combatant[data-motion=legion] .evo-art,.evo-combatant[data-motion=drain] .evo-art,.evo-combatant[data-motion=bind] .evo-art,.evo-combatant[data-motion=cage] .evo-art,.evo-combatant[data-motion=rift] .evo-art,.evo-combatant[data-motion=sunburst] .evo-art,.evo-combatant[data-motion=pillars] .evo-art,.evo-combatant[data-motion=avalanche] .evo-art,.evo-combatant[data-motion=leviathan] .evo-art,.evo-combatant[data-motion=ripple] .evo-art,.evo-combatant[data-motion=echo] .evo-art{animation-name:chFighterCast}
+.evo-combatant[data-motion=stagger] .evo-art,.evo-combatant[data-motion=burn] .evo-art,.evo-combatant[data-motion=recoil] .evo-art{animation-name:chFighterRecoil}
+@keyframes chBeat{0%{opacity:0}12%{opacity:1}79%{opacity:1}100%{opacity:0}}
+@keyframes chTravel{0%{transform:translateX(-122px) scale(.36);opacity:0}20%{opacity:.88}57%{transform:translateX(0) scale(1)}100%{transform:translateX(12px) scale(1.12);opacity:0}}
+@keyframes chDrain{0%{scale:.3;opacity:0}35%{scale:1;opacity:.94}100%{transform:translateX(-35px) scale(.5);opacity:0}}
+@keyframes chSwing{0%{rotate:-42deg;scale:.45;opacity:0}48%{rotate:0deg;scale:1.03;opacity:1}100%{rotate:25deg;scale:1.2;opacity:0}}
+@keyframes chBeam{0%{scale:0 1;opacity:.3}60%{scale:1 1;opacity:1}100%{scale:1 .25;opacity:0}}
+@keyframes chRise{0%{scale:1 .08;opacity:0}59%{scale:1 1;opacity:1}100%{scale:1.1 1.08;opacity:.2}}
+@keyframes chPulse{0%{scale:.15;opacity:0}54%{scale:1;opacity:1}100%{scale:1.28;opacity:0}}
+@keyframes chSpin{0%{rotate:-80deg;scale:.25;opacity:0}58%{rotate:0deg;scale:1;opacity:1}100%{rotate:55deg;scale:1.12;opacity:0}}
+@keyframes chFall{0%{transform:translateY(-140px) scale(.55);opacity:.1}32%{opacity:1}62%{transform:translateY(0) scale(1)}100%{transform:translateY(18px) scale(1.04);opacity:0}}
+@keyframes chParticle{0%,32%{scale:.1;opacity:0}61%{scale:1;opacity:1}100%{scale:1.8;opacity:0}}
+@keyframes chImpact{0%{scale:.15;opacity:0}28%{scale:.7;opacity:.9}100%{scale:1.65;opacity:0}}
+@keyframes chDamage{from{translate:0 7px;opacity:1}to{translate:0 -18px;opacity:0}}
+@keyframes chFighterDash{0%{translate:0}20%{translate:calc(var(--combat-dir) * -8px) 0;scale:.97 1}48%{translate:calc(var(--combat-dir) * var(--combat-reach)) 0;scale:1.04 .98}67%{translate:calc(var(--combat-dir) * 14px) 0}100%{translate:0}}
+@keyframes chFighterLeap{0%{translate:0}27%{translate:calc(var(--combat-dir) * 12px) -31px;rotate:calc(var(--combat-dir) * -6deg)}63%{translate:calc(var(--combat-dir) * 26px) 2px;rotate:calc(var(--combat-dir) * 6deg)}100%{translate:0}}
+@keyframes chFighterBrace{0%{scale:1}49%{scale:.95 1.05;filter:brightness(1.32)}100%{scale:1}}
+@keyframes chFighterCast{0%{translate:0;scale:1}30%{translate:calc(var(--combat-dir) * -4px) -8px;scale:1.02;filter:brightness(1.26)}60%{translate:calc(var(--combat-dir) * 10px) 0;scale:1.055}100%{translate:0;scale:1}}
+@keyframes chFighterRecoil{0%{translate:0}24%{translate:calc(var(--combat-dir) * -13px) -3px;rotate:calc(var(--combat-dir) * -8deg);filter:brightness(1.75)}70%{translate:calc(var(--combat-dir) * -4px) 0}100%{translate:0;rotate:0}}
+@media(prefers-reduced-motion:reduce){#evoFx .evo-beat{animation:chStatic var(--duration) steps(1,end) var(--start) both}.evo-beat svg *,.evo-beat .evo-damage,.evo-beat .ch-impact,.evo-combatant[data-motion] .evo-art{animation:none!important}.evo-beat svg{filter:none}.evo-beat .evo-damage{opacity:1}}
+@keyframes chStatic{0%{opacity:.85}100%{opacity:0}}

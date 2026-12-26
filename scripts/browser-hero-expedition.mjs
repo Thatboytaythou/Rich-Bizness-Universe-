@@ -7,7 +7,7 @@ export async function testHeroExpedition(p){
  const position=()=>p.locator('#expeditionPlayer').evaluate(el=>[Number(el.dataset.x),Number(el.dataset.y)]);
  const world=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-expedition-v1:guest')));
  const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')||'null'));
- await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#expOpen');await mini.waitFor({state:'hidden'});assert.equal(await p.locator('#expeditionPanel').isVisible(),true);assert.equal(await p.locator('#expMap [data-world-x]').count(),63);assert.equal(await p.locator('#expMap [data-site-icon]').count(),6);assert.equal(await p.locator('#expMap #expeditionPlayer image').count(),1);const textures=await p.evaluate(async()=>{const sources=[...document.querySelectorAll('#expMap defs image')].map(el=>el.getAttribute('href'));return await Promise.all(sources.map(async src=>{const im=new Image();im.src=src;await im.decode();return [im.naturalWidth,im.naturalHeight];}));});assert.deepEqual(textures,[[640,768],[640,768]]);
+ await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#expOpen');await mini.waitFor({state:'hidden'});assert.equal(await p.locator('#expeditionPanel').isVisible(),true);assert.equal(await p.locator('#expMap [data-world-x]').count(),63);assert.equal(await p.locator('#expMap [data-site-icon]').count(),6);assert.equal(await p.locator('#expMap #expeditionPlayer image').count(),1);const textures=await p.evaluate(async()=>{const sources=[...document.querySelectorAll('#expMap defs image')].map(el=>el.getAttribute('href'));return await Promise.all(sources.map(async src=>{const im=new Image();im.src=src;await im.decode();return [im.naturalWidth,im.naturalHeight];}));});assert.deepEqual(textures,[[640,768],[640,768]]);
  assert.deepEqual(await position(),[1,5]);await tap('[data-world-move=up]');assert.deepEqual(await position(),[1,4]);await tap('[data-world-move=down]');assert.deepEqual(await position(),[1,5]);
  async function walk(site){
   const point=await p.locator('[data-site-icon="'+site+'"]').evaluate(el=>{const cell=el.parentElement.querySelector('[data-world-x]');return [Number(cell.dataset.worldX),Number(cell.dataset.worldY)];});
@@ -16,25 +16,38 @@ export async function testHeroExpedition(p){
  await walk('boss');await tap('#expInteract');assert.match(await p.locator('#evoNotice').textContent(),/earlier quest/);assert.equal(await p.locator('#expeditionPanel').isVisible(),true,'locked gate cannot start battle');
  await walk('quest');await tap('#expInteract');assert.equal((await world()).records['0'].accepted,true);
  await walk('relic');await tap('#expInteract');assert.equal((await world()).records['0'].relic,true);await tap('#expInteract');assert.match(await p.locator('#evoNotice').textContent(),/already collected/);
- async function win(kind,count){
+ async function win(kind,count,z,expectedXP,expectedStage,unlocked){
   await walk(kind);await tap('#expInteract');assert.equal(await p.locator('#expeditionPanel').isVisible(),false);assert.equal(await p.locator('#evoArena').getAttribute('data-phase'),'battle');
+  assert.match(await p.locator('#evoMovesTitle').textContent(),new RegExp(expectedStage));
+  if(unlocked){const move=p.locator('[data-command="'+unlocked+'"]');if(await move.isDisabled()){await click('[data-command=guard]');await p.clock.runFor(1600);}assert.ok(await move.isEnabled(),'newly earned technique is available');const previous=Number(await p.locator('#evoRivalHP').getAttribute('data-hp'));await click('[data-command="'+unlocked+'"]');await p.clock.runFor(1600);assert.ok(Number(await p.locator('#evoRivalHP').getAttribute('data-hp'))<previous||await p.locator('#evoArena').getAttribute('data-phase')==='result','earned technique resolves in actual battle');}
   for(let i=0;i<100&&(await p.locator('#evoArena').getAttribute('data-phase'))==='battle';i++){const [hp,max]=(await p.locator('#evoAllyValues').textContent()).match(/^(\d+)\/(\d+)/).slice(1).map(Number);
    const can=async s=>await p.locator(s).count()===1&&await p.locator(s).isEnabled();
    const c=await can('[data-command=bind]')?'[data-command=bind]':hp<max*.58&&await can('[data-command="card:mend"]')?'[data-command="card:mend"]':await can('[data-command=signature]')?'[data-command=signature]':'[data-command=strike]';
-   await click(c);await p.clock.runFor(450);
+   await click(c);await p.clock.runFor(1600);
   }
   assert.equal(await p.locator('#evoArena').getAttribute('data-phase'),'result');
-  assert.match(await p.locator('#evoResultTitle').textContent(),/CONQUERED/);
-  assert.equal((await world()).records['0'][kind],true);
-  assert.equal((await save()).wins,count);assert.equal((await save()).zone,kind==='boss'?1:0,'only boss opens the next realm');
+  assert.equal(await p.locator('#evoResultTitle').textContent(),kind==='wild'?'WILD ENCOUNTER WON':kind==='dungeon'?'DUNGEON CLEARED':'REALM CONQUERED');
+  assert.equal((await world()).records[String(z)][kind],true);
+  assert.equal((await save()).wins,count);assert.equal((await save()).zone,kind==='boss'?z+1:z,'only boss opens the next realm');assert.equal((await save()).xp['gold-sentinel'],expectedXP);assert.equal(await p.locator('#evoRewards [data-mission-unlocked]').count(),kind==='boss'?1:0,'win feedback reflects actual mission unlock');
   await click('#evoContinue');assert.equal(await p.locator('#expeditionPanel').isVisible(),true);await mini.waitFor({state:'hidden'});
  }
- await win('wild',1);await win('dungeon',2);await win('boss',3);
+ await win('wild',1,0,2,'Rookie · 4 MOVES','move:1');await win('dungeon',2,0,4,'Rookie · 4 MOVES');await win('boss',3,0,6,'Champion · 6 MOVES','move:3');
  await walk('quest');const before=(await save()).xp['gold-sentinel'];await tap('#expInteract');assert.equal((await save()).xp['gold-sentinel'],before+3);assert.deepEqual((await save()).questAwards,[0]);assert.ok((await world()).records['0'].claimed);
  await tap('#expInteract');assert.equal((await save()).xp['gold-sentinel'],before+3,'quest reward cannot be duplicated');
- await p.locator('#expZone').selectOption('1');assert.match(await p.locator('#expTitle').textContent(),/02/);assert.deepEqual(await position(),[7,5]);await tap('#expExit');await mini.waitFor({state:'visible'});
- await p.clock.resume();await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});await p.locator('#evoZone').selectOption('0');await tap('#expOpen');assert.ok((await world()).records['0'].claimed);assert.equal((await save()).xp['gold-sentinel'],before+3);
+ await p.locator('#expZone').selectOption('1');assert.match(await p.locator('#expTitle').textContent(),/02/);assert.deepEqual(await position(),[7,5]);
+ assert.equal((await save()).xp['gold-sentinel'],9);
+ await walk('quest');await tap('#expInteract');await walk('relic');await tap('#expInteract');
+ await win('wild',4,1,11,'Ultimate · 8 MOVES','move:4');
+ await win('dungeon',5,1,13,'Ultimate · 8 MOVES');await win('boss',6,1,15,'Ultimate · 8 MOVES');
+ assert.deepEqual((await save()).party,['gold-sentinel','storm-heir','pyre-drake']);
+ await tap('#expExit');await mini.waitFor({state:'visible'});await p.locator('#evoZone').selectOption('0');await tap('#start');
+ assert.match(await p.locator('#evoMovesTitle').textContent(),/Mega · 9 MOVES/);
+ await click('[data-command=guard]');await p.clock.runFor(1600);await click('[data-command=guard]');await p.clock.runFor(1600);
+ assert.ok(await p.locator('[data-command="art:3"]').isEnabled());await click('[data-command="art:3"]');await p.clock.runFor(1600);
+ assert.match(await p.locator('#evoNotice').textContent(),/unleashes/);
+ await click('#rpgExit');await mini.waitFor({state:'visible'});assert.equal((await save()).xp['gold-sentinel'],15);
+ await p.clock.resume();await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});await p.locator('#evoZone').selectOption('0');await tap('#expOpen');assert.ok((await world()).records['0'].claimed);assert.equal((await save()).xp['gold-sentinel'],15);assert.equal((await save()).wins,6);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'adventure portrait fits');
  await tap('#expExit');await p.evaluate(([progress,world])=>{for(const [k,v] of [['rb-hero-evolution-v1:guest',progress],['rb-hero-expedition-v1:guest',world]]){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}},original);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
- console.log('HERO_EXPEDITION_BROWSER_PASS movement, illustrated 63-tile realm, locked guardian, quest, relic, actual wild/dungeon/boss victories, return to guide, duplicate XP rejection, realm travel and saved position');
+ console.log('HERO_EXPEDITION_BROWSER_PASS movement, illustrated 63-tile realm, locked guardian, quest, relic, actual wild/dungeon/boss victories, return to guide, duplicate XP rejection, natural Rookie → Champion → Ultimate → Mega through six wins, four arsenals, actual newly earned moves, correct mission announcements and persisted progress');
 }

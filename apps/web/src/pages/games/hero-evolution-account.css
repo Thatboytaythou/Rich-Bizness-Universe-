@@ -1,0 +1,6 @@
+.evo-cloud{display:grid;gap:8px;padding:12px;margin-bottom:10px;border:1px solid #79c9b866;border-radius:13px;background:linear-gradient(140deg,#182a39,#141b2d)}
+.evo-cloud small{font-size:10px;color:#9ce9d5;letter-spacing:.12em;font-weight:850}.evo-cloud p{color:#dee8f9;line-height:1.4;font-size:12px;margin:5px 0 0}
+.evo-cloud-actions{display:flex;flex-wrap:wrap;gap:6px}.evo-cloud-actions button{min-height:40px;flex:1;font-size:11px;font-weight:800}
+.evo-cloud[data-state=saved]{border-color:#70d9aa}.evo-cloud[data-state=conflict],.evo-cloud[data-state=unavailable]{border-color:#e3a962}
+.evo-cloud-actions button[hidden]{display:none}
+.evo-progression-hint{grid-column:1/-1;margin:0;font-size:11px;color:#cbd6ee;line-height:1.35}

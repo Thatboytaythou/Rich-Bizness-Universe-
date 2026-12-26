@@ -74,7 +74,12 @@ export function makeUnit(id:string,stage:number):Unit{
 }
 export type Command='strike'|'guard'|'signature'|'bind'|'art:1'|'art:2'|'art:3'|`move:${TechniqueSlot}`|`card:${string}`|`swap:${number}`;
 export type Outcome='playing'|'won'|'lost';
-export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];hand:string[];pile:string[];discard:string[];messages:string[];effect:string;target:'ally'|'rival'|'none'};
+// Read-only action snapshots drive the battle presentation in the same order the rules resolve.
+// Not persisted, used to grant rewards, or considered a second source of combat truth.
+export type VisualSnapshot={ally:Unit;rival:Unit;focus:number};
+export type VisualBeat={actor:'ally'|'rival';command:Command|'burn-tick'|'echo-tick';before:VisualSnapshot;after:VisualSnapshot;skipped:boolean;messages:string[]};
+const visualSnapshot=(b:Battle):VisualSnapshot=>({ally:{...b.ally[b.active]!},rival:{...b.rival[b.enemy]!},focus:b.focus});
+export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];hand:string[];pile:string[];discard:string[];messages:string[];visualBeats?:VisualBeat[];effect:string;target:'ally'|'rival'|'none'};
 export function createBattle(p:Progress,zone:number):Battle{
  const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
  // Every species appears across the 20 missions; bosses evolve as the world opens.
@@ -82,7 +87,7 @@ export function createBattle(p:Progress,zone:number):Battle{
  return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,.78+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[]});
+const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
 export function canAct(b:Battle,c:Command):boolean{
  if(b.outcome!=='playing')return false;
  const a=b.ally[b.active],r=b.rival[b.enemy];if(!a||!r||a.hp<=0||r.hp<=0)return false;
@@ -176,13 +181,20 @@ export function resolveTurn(current:Battle,command:Command):Battle{
  const b=copy(current),rival=chooseRival(b);const a=b.ally[b.active]!,e=b.rival[b.enemy]!;
  a.guard=false;e.guard=false;b.effect='none';b.target='none';
  const first=priority(command,a)>priority(rival,e)||priority(command,a)===priority(rival,e)&&a.speed>=e.speed;
- if(first){execute(b,command,false);execute(b,rival,true);}else{execute(b,rival,true);execute(b,command,false);}
+ const beat=(actor:VisualBeat['actor'],cmd:VisualBeat['command'],action:()=>void,skipped=false)=>{
+  const before=visualSnapshot(b),start=b.messages.length;
+  action();
+  // Defeated actors do not receive an invented attack animation.
+  if(b.messages.length>start)b.visualBeats!.push({actor,command:cmd,before,after:visualSnapshot(b),skipped,messages:b.messages.slice(start)});
+ };
+ const perform=(cmd:Command,enemy:boolean)=>beat(enemy?'rival':'ally',cmd,()=>execute(b,cmd,enemy),Boolean((enemy?b.rival[b.enemy]:b.ally[b.active])?.stagger&&cmd!=='guard'));
+ if(first){perform(command,false);perform(rival,true);}else{perform(rival,true);perform(command,false);}
  // Resolve bounded status effects only for living active combatants.
  const activeAlly=b.ally[b.active]!,activeRival=b.rival[b.enemy]!;
- for(const [actor,target] of [[activeAlly,activeRival],[activeRival,activeAlly]] as const){
+ for(const [actor,target,side] of [[activeAlly,activeRival,'ally'],[activeRival,activeAlly,'rival']] as const){
   if(actor.hp<=0)continue;
-  if(actor.burn>0){const loss=Math.min(actor.hp,8);actor.hp-=loss;actor.burn--;b.messages.push(species(actor.id)!.name+' burns for '+loss+' HP.');}
-  if(actor.hp>0&&actor.echo>0){if(target.hp>0){const loss=Math.min(target.hp,10+actor.stage*2);target.hp-=loss;b.messages.push('Astral echo strikes for '+loss+'.');}actor.echo--;}
+  if(actor.burn>0)beat(side,'burn-tick',()=>{const loss=Math.min(actor.hp,8);actor.hp-=loss;actor.burn--;b.messages.push(species(actor.id)!.name+' burns for '+loss+' HP.');});
+  if(actor.hp>0&&actor.echo>0)beat(side,'echo-tick',()=>{if(target.hp>0){const loss=Math.min(target.hp,10+actor.stage*2);target.hp-=loss;b.messages.push('Astral echo strikes for '+loss+'.');}actor.echo--;});
  }
  if(b.rival[b.enemy]!.hp===0){const next=b.rival.findIndex(u=>u.hp>0);if(next<0)b.outcome='won';else{b.enemy=next;b.messages.push(species(b.rival[next]!.id)!.name+' enters.');}}
  if(b.ally[b.active]!.hp===0){const next=b.ally.findIndex(u=>u.hp>0);if(next<0)b.outcome='lost';else{b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');}}
@@ -190,13 +202,13 @@ export function resolveTurn(current:Battle,command:Command):Battle{
  if(b.outcome!=='playing')b.messages.push(b.outcome==='won'?'Victory!':'Defeat. Return stronger.');
  return b;
 }
-export function settle(p:Progress,b:Battle):{progress:Progress;evolved:string[];recruited:string[];card:string|null}{
+export function settle(p:Progress,b:Battle,blockedSpecies:readonly string[]=[]):{progress:Progress;evolved:string[];recruited:string[];card:string|null}{
  if(b.outcome!=='won')return {progress:p,evolved:[],recruited:[],card:null};
  const next:Progress={...p,xp:{...p.xp},party:[...p.party],wins:p.wins+1,zone:Math.max(p.zone,Math.min(19,b.zone+1)),cards:[...p.cards],deck:[...p.deck]};
  const evolved:string[]=[],recruited:string[]=[];
  for(const u of b.ally){const before=stageFor(next.xp[u.id]??0);next.xp[u.id]=(next.xp[u.id]??0)+2;if(stageFor(next.xp[u.id]!)>before)evolved.push(u.id);}
- for(const id of b.captured){if(!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
- const newRecruit=b.rival.find(u=>!Object.hasOwn(next.xp,u.id));
+ for(const id of b.captured){if(!blockedSpecies.includes(id)&&!Object.hasOwn(next.xp,id)){next.xp[id]=0;recruited.push(id);}}
+ const newRecruit=b.rival.find(u=>!blockedSpecies.includes(u.id)&&!Object.hasOwn(next.xp,u.id));
  if(newRecruit){next.xp[newRecruit.id]=0;recruited.push(newRecruit.id);}
  const unlocked=CARDS[Math.min(CARDS.length,4+Math.floor(next.wins/2))-1];
  let card:string|null=null;if(unlocked&&!next.cards.includes(unlocked.id)){next.cards.push(unlocked.id);card=unlocked.name;if(next.wins>=4&&next.deck.length<5)next.deck.push(unlocked.id);}

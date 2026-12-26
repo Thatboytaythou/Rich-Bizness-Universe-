@@ -82,6 +82,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_havoc_career_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_havoc_career_fixture -v ON_ERROR_STOP=1 -f scripts/test-samurai-career-db.sql
           node scripts/test-samurai-career-race.mjs
+      - name: Verify Evolution RPG cloud saves in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_evolution_cloud_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_evolution_cloud_fixture -v ON_ERROR_STOP=1 -f scripts/test-hero-evolution-cloud-db.sql
+          node scripts/test-hero-evolution-cloud-race.mjs
   integrated-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

@@ -97,6 +97,9 @@ export type Database = {
       rb_gallery_action: { Args: { p_action: string; p_payload?: Json }; Returns: Json };
       rb_gallery_snapshot: { Args: { p_active_id?: string | null; p_limit?: number }; Returns: Json };
       rb_game_action: { Args: { p_action: string; p_game_slug: string; p_payload?: Json }; Returns: Json };
+      rb_evolution_cloud_sync: { Args: { p_owner: string; p_expected_revision?: number | null; p_state?: Json | null }; Returns: Json };
+      rb_evolution_duel_v1: { Args: { p_op: string; p_code?: string | null; p_team?: string[] | null; p_move?: string | null; p_revision?: number | null }; Returns: Json };
+      rb_evolution_trade_v1: { Args: { p_op: string; p_code?: string | null; p_offer?: string | null; p_request?: string | null; p_revision?: number | null }; Returns: Json };
       rb_smoke_rps_invite_v1: { Args: { p_op: string; p_code?: string | null; p_move?: string | null; p_round?: number | null }; Returns: Json };
       rb_smoke_duel_invite_v1: { Args: { p_op: string; p_code?: string | null; p_fighter?: string | null; p_action?: string | null; p_seq?: number | null }; Returns: Json };
       rb_color_clash_invite_v1: { Args: { p_action: string; p_code?: string | null; p_card?: number | null; p_color?: number | null; p_revision?: number | null }; Returns: Json };

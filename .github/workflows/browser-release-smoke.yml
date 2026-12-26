@@ -82,6 +82,7 @@ jobs:
           node verification/color-clash-invites/verify.mjs
           node verification/smoke-burst-invites/verify.mjs
           node verification/smoke-rps-invites/verify.mjs
+          node verification/evolution-online/verify.mjs
   # Both trusted development and release pushes require exact hosted verification.
   hosted-browser:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development/omni-domain-adaptive' || github.ref == 'refs/heads/release/v1-foundation'

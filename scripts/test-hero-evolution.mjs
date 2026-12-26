@@ -77,3 +77,39 @@ for(const s of ROSTER) for(let stage=0;stage<4;stage++){
  }
 }
 assert.equal(allMoves.size,240);console.log('HERO_EVOLUTION_MOVES_PASS all 60 species have 4/6/8/9 real tier-gated moves, 240 additional named techniques, focus and damage verified');
+
+// The renderer consumes engine-confirmed beats in initiative order, not a
+// guessed player effect or net HP delta. Every school/tier has a unique
+// silhouette and motion recipe irrespective of the palette.
+const {choreographyFor,choreographedFx}=await import('data:text/javascript;base64,'+Buffer.from(fxBundle.outputFiles[0].text).toString('base64'));
+const recipes=new Set(),schoolsSeen=new Map();
+for(const s of ROSTER){
+ const progress=starterProgress();progress.party=[s.id,...progress.party.filter(id=>id!==s.id)].slice(0,3);progress.xp[s.id]=15;
+ for(const cmd of ['signature','move:1','move:2','move:3','move:4','art:1','art:2','art:3']){
+  const battle=createBattle(progress,0);battle.focus=6;battle.enemyFocus=0;battle.rival[0].hp=battle.rival[0].maxHp=1000;
+  const after=resolveTurn(battle,cmd),player=after.visualBeats.find(v=>v.actor==='ally'&&v.command===cmd);
+  assert.ok(player&&!player.skipped);const recipe=choreographyFor(player);
+  assert.ok(recipe.impact>0&&recipe.impact<recipe.duration);
+  const svg=choreographedFx(recipe,'ally');assert.match(svg,/data-motion=/);assert.match(svg,/data-element-fx=/);
+  const mirrored=choreographedFx(recipe,'rival');assert.match(mirrored,/translate\(360 0\) scale\(-1 1\)/);
+  if(cmd!=='signature'){
+   if(!schoolsSeen.has(s.element))schoolsSeen.set(s.element,new Map());
+   schoolsSeen.get(s.element).set(cmd,recipe.motion);
+  }
+  recipes.add(recipe.motion);
+  assert.equal(after.visualBeats[0].before.ally.hp,battle.ally[0].hp);
+  for(let i=1;i<after.visualBeats.length;i++)assert.deepEqual(after.visualBeats[i-1].after,after.visualBeats[i].before);
+ }
+}
+assert.ok(recipes.size>=20);assert.equal(schoolsSeen.size,8);for(const [school,moves] of schoolsSeen)assert.equal(new Set(moves.values()).size,7,school+' has 7 distinct tier motions');
+const initiative=createBattle(starterProgress(),0);initiative.ally[0].speed=1;initiative.rival[0].speed=100;initiative.enemyFocus=0;
+const exchange=resolveTurn(initiative,'strike');assert.equal(exchange.visualBeats[0].actor,'rival');assert.equal(exchange.visualBeats[1].actor,'ally');
+assert.equal(exchange.visualBeats[1].before.ally.hp,exchange.visualBeats[0].after.ally.hp);
+const guarded=resolveTurn(initiative,'guard');assert.equal(guarded.visualBeats[0].actor,'ally');assert.equal(choreographyFor(guarded.visualBeats[0]).motion,'guard');
+const staggered=createBattle(starterProgress(),0);staggered.ally[0].stagger=true;const miss=resolveTurn(staggered,'strike').visualBeats.find(b=>b.actor==='ally');assert.ok(miss.skipped);assert.equal(choreographyFor(miss).motion,'stagger');assert.equal(miss.before.rival.hp,miss.after.rival.hp);
+const noCounter=createBattle(starterProgress(),0);noCounter.rival[0].hp=1;noCounter.ally[0].speed=100;noCounter.rival[0].speed=1;
+assert.equal(resolveTurn(noCounter,'strike').visualBeats.filter(v=>v.actor==='rival').length,0);
+console.log('HERO_EVOLUTION_CHOREOGRAPHY_PASS all 480 species/tier techniques resolve into ordered snapshots; 56 distinct school-tier combinations, '+recipes.size+' motion families; counters, guard, stagger, and defeated-actor exclusion verified');
+// A completed trade must not be undone by capturing a tombstoned creature again.
+{const prior=starterProgress(),won=createBattle(prior,0),blocked=won.rival[0].id;won.outcome='won';won.captured=[blocked];const result=settle(prior,won,[blocked]);assert.ok(!Object.hasOwn(result.progress.xp,blocked));assert.ok(!result.recruited.includes(blocked));assert.ok(result.recruited.some(id=>id!==blocked));}
+console.log('HERO_EVOLUTION_TRADE_CAPTURE_GUARD_PASS traded-away species cannot be recaptured by campaign settlement');
