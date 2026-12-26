@@ -36,7 +36,7 @@ export async function testAuraShinobiInvite(browser,origin){
   await p.goto(origin+'/'+slug+'.html');await p.waitForFunction(()=>document.querySelector('#net')?.textContent==='SIGNED IN');return p;
  }
  try{
-  const [a,b]=await Promise.all([connect(host,390),connect(guest,1024)]);
+  const [a,b]=await Promise.all([connect(host,390),connect(guest,1024)]);if(process.env.RB_AURA_CPU){for(const p of [a,b]){const cdp=await p.context().newCDPSession(p);await cdp.send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.RB_AURA_CPU)});}}
   await a.locator('#createRoom').click();await a.waitForFunction(()=>document.querySelector('#roomCode')?.value==='AURA12');assert.ok(await a.locator('#fight').isHidden(),'host cannot fight a nonexistent rival');
   await b.locator('#roomCode').fill('AURA12');await b.locator('#joinRoom').click();
   await Promise.all([a.locator('#fight').waitFor({state:'visible'}),b.locator('#fight').waitFor({state:'visible'})]);
@@ -45,15 +45,20 @@ export async function testAuraShinobiInvite(browser,origin){
   await Promise.all([a,b].map(p=>p.locator('#clashPanel').waitFor({state:'visible',timeout:8000})));
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#clashPanel')?.dataset.phase==='tapping',undefined,{timeout:5000})));
   const preClash=await a.locator('#arena').getAttribute('data-rival-seals').then(Number);
-  // Actual pointer taps, not fabricated score or command requests.
+  // Record the exact first lock, not whatever lock the UI has reached after
+  // a slow browser driver returns. This checks real trusted pointer feedback
+  // and the host's authoritative result even if the short recoil is missed.
+  const lock=Number(await a.locator('#clashPanel').getAttribute('data-clash-id'));
+  for(const p of [a,b])await p.evaluate(id=>{const panel=document.querySelector('#clashPanel');window.__auraFirstLock={max:0,taps:0};document.addEventListener('pointerdown',e=>{if(e.isTrusted&&Number(panel.dataset.clashId)===id&&panel.dataset.phase==='tapping'&&e.target.closest('#clashPanel')){window.__auraFirstLock.taps++;window.__auraFirstLock.max=Math.max(window.__auraFirstLock.max,Number(panel.dataset.own));}});const observer=new MutationObserver(()=>{if(Number(panel.dataset.clashId)===id)window.__auraFirstLock.max=Math.max(window.__auraFirstLock.max,Number(panel.dataset.own));});observer.observe(panel,{attributes:true,attributeFilter:['data-own']});},lock);
   const [aPad,bPad]=await Promise.all([a.locator('#clashTap').boundingBox(),b.locator('#clashTap').boundingBox()]);assert.ok(aPad&&bPad);
-  const taps=async(page,box,count)=>{for(let i=0;i<count;i++){await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);await page.waitForTimeout(95);}};
+  const taps=async(page,box,count)=>{for(let i=0;i<count;i++){const l=await page.evaluate(()=>{const p=document.querySelector('#clashPanel');return [Number(p.dataset.clashId),p.dataset.phase,window.__auraFirstLock.max];});if(l[0]!==lock||l[1]!=='tapping'||l[2]>=6)break;await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);await page.waitForTimeout(95);}};
   await Promise.all([taps(a,aPad,2),taps(b,bPad,10)]);
-  assert.ok(Number(await b.locator('#clashPanel').getAttribute('data-own'))>=6,'guest must get immediate tap feedback: '+await b.locator('#clashPanel').getAttribute('data-own'));
-  await Promise.all([a,b].map(p=>p.locator('#clashPanel').waitFor({state:'hidden',timeout:8000})));
-  const final=await a.locator('#arena').getAttribute('data-rival-seals');assert.equal(Number(final),preClash+1,'guest tap victory awards one host-adjudicated seal');
-  await b.waitForFunction(h=>document.querySelector('#arena')?.dataset.ownSeals===h,final,{timeout:5000});
-  assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.kind==='clash-taps'&&r.move_data.total>=6));assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.clash?.taps[1]>r.move_data.state?.clash?.taps[0]));
+  const own=await b.evaluate(()=>window.__auraFirstLock);assert.ok(own.taps>=6&&own.max>=6,'guest must get immediate feedback for at least six genuine taps in first lock: '+JSON.stringify(own));
+  await a.waitForFunction(n=>Number(document.querySelector('#arena')?.dataset.rivalSeals)===n,preClash+1,{timeout:8000});
+  await b.waitForFunction(n=>Number(document.querySelector('#arena')?.dataset.ownSeals)===n,preClash+1,{timeout:5000});
+  assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.kind==='clash-taps'&&r.move_data.clashId===lock&&r.move_data.total>=6));
+  assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.clash?.id===lock&&r.move_data.state.clash.taps[1]>r.move_data.state.clash.taps[0]));
+  assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.clashSerial===lock&&r.move_data.state?.seals[1]===preClash+1),'host resolved this lock once even if recoil was not sampled');
   console.log('AURA_SHINOBI_ONLINE_CLASH_FIXTURE_PASS: both screens auto-collide, rapid guest taps batch, host-adjudicated seal synced, no ranked writes');
   await b.locator('#resign').click();await a.locator('#roundScreen').waitFor({state:'visible',timeout:5000});assert.match(await a.locator('#roundTitle').textContent(),/VICTORY/);
   assert.ok(rows.every(r=>!['axis','command'].includes(r.move_data.kind)),'no legacy movement or attack transport');assert.ok(rows.every(r=>!r.move_data.state?.actors?.some(a=>'hp' in a||'attack' in a)),'no hidden damage state');assert.ok(rows.some(r=>r.user_id===host&&r.move_data.state?.end));
