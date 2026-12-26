@@ -43,3 +43,29 @@
 @keyframes evoMega{from{scale:.12;opacity:1}to{scale:1.2;opacity:0}}@keyframes evoEcho{from{translate:0 -1px}to{translate:0 -7px}}
 @media(max-width:560px){.evo-tier-arts button{min-height:54px;padding:4px 5px}.evo-tier-arts button b{font-size:9px}.evo-tier-arts button span{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.evo-art[data-echo=true]:after,.evo-flare[data-effect=mega]{animation:none}}
+/* Element-specific vector effects: crisp at any pixel density, no external textures. */
+.evo-art>svg.evo-unit-art{filter:drop-shadow(0 4px 4px #050816b0)}
+.evo-element-fx{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 7px var(--metal))}
+.evo-flare:has(.evo-element-fx){width:79%;height:54%;aspect-ratio:auto;background:none;border:0;box-shadow:none;clip-path:none;transform:translate(-50%,-50%);opacity:.94;animation:fxTravel .39s cubic-bezier(.18,.8,.25,1) both}
+.evo-flare[data-target=rival]:has(.evo-element-fx){left:64%;top:56%}
+.evo-flare[data-target=ally]:has(.evo-element-fx){left:37%;top:56%}
+.evo-flare.evo-rival-fx{z-index:0;opacity:.62;width:58%}
+.evo-flare[data-effect=mega]:has(.evo-element-fx){width:110%;height:82%;left:50%;top:48%;animation:fxMegaV2 .39s ease-out both;filter:drop-shadow(0 0 14px #fff7)}
+.evo-flare[data-effect=bind]:has(.evo-element-fx){width:52%;height:59%;border:3px dashed #e5d796;background:#e2d89718;border-radius:50%}
+.fx-wide{fill:var(--shadow);stroke:var(--metal);stroke-width:7;opacity:.72;stroke-linejoin:round}
+.fx-core{fill:var(--metal);stroke:var(--light);stroke-width:3.8;stroke-linejoin:round;opacity:.95}
+.fx-hole{fill:#08101f;stroke:var(--metal);stroke-width:3}
+.fx-detail{fill:none;stroke:var(--light);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:.94}
+.fx-spark{fill:var(--light);stroke:var(--metal);stroke-width:1.1;transform-box:fill-box;transform-origin:center;animation:fxSpark .38s linear both;animation-delay:var(--delay,0ms)}
+.evo-element-fx[data-element-fx=dark] .fx-core{fill:var(--shadow)}
+.evo-element-fx[data-element-fx=water] .fx-wide{fill:var(--metal);opacity:.5}
+.evo-element-fx[data-element-fx=volt] .fx-core{fill:var(--light);stroke:var(--metal)}
+.evo-element-fx[data-element-fx=light] .fx-core{fill:var(--light);stroke:var(--metal);opacity:.85}
+.evo-element-fx[data-tier-fx=mega] .fx-wide{stroke-width:10}
+.evo-art[data-echo=true]:after{display:none}
+.evo-art>svg.evo-echo-creature{position:absolute;right:4%;bottom:19%;max-height:none;width:45px;height:45px;transform:none;scale:1!important;filter:drop-shadow(0 0 8px #e4a1e8);animation:fxEchoHover 1.15s ease-in-out infinite alternate}
+@keyframes fxTravel{0%{scale:.45;opacity:.5}43%{scale:1.06;opacity:1}100%{scale:1.2;opacity:0}}
+@keyframes fxMegaV2{0%{scale:.36;opacity:.5}35%{scale:1.08;opacity:1}100%{scale:1.28;opacity:0}}
+@keyframes fxSpark{from{scale:.4;opacity:.9}to{scale:1.8;opacity:.08}}
+@keyframes fxEchoHover{from{translate:0 2px}to{translate:0 -8px}}
+@media(prefers-reduced-motion:reduce){.evo-flare:has(.evo-element-fx),.fx-spark,.evo-art>.evo-echo-creature{animation:none;opacity:.86}.evo-element-fx{filter:none}}

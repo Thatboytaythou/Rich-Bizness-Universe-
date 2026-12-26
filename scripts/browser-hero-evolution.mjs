@@ -17,7 +17,7 @@ export async function testHeroEvolution(p){
  const before=await save();await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));
  await tap('#start');await mini.waitFor({state:'hidden'});assert.equal(await phase(),'battle');
  const hp=()=>p.locator('#evoRivalHP').getAttribute('data-hp');
- const first=await hp();await tap('[data-command=signature]');await advance();assert.ok(Number(await hp())<Number(first));
+ const first=await hp();await tap('[data-command=signature]');assert.ok(await p.locator('#evoFx [data-element-fx=light]').count(),'actual elemental cast renders authored effect');await advance();assert.ok(Number(await hp())<Number(first));
  await tap('[data-command=guard]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/guards/);
  await tap('[data-command="card:aegis"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Aegis/);assert.equal(await p.locator('[data-command="card:aegis"]').count(),0);assert.ok(await p.locator('[data-command="card:rupture"]').count(),'played card is discarded and next card drawn');
  await tap('[data-command="swap:1"]');await advance();assert.match(await p.locator('#evoAllyName').textContent(),/Storm Heir/);
@@ -60,9 +60,9 @@ export async function testHeroEvolution(p){
  assert.match(await p.locator('#evoAllyStage').textContent(),/Mega/);
  await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();
  assert.ok(await p.locator('[data-command="art:3"]').isEnabled());await tap('[data-command="art:3"]');
- assert.equal(await p.locator('#evoFx [data-effect=mega]').count(),1,'real Mega cast renders arena effect');await advance();
+ assert.equal(await p.locator('#evoFx [data-effect=mega] [data-element-fx=spirit]').count(),1,'real Mega cast renders its spirit effect');await advance();
  assert.match(await p.locator('#evoNotice').textContent(),/Cosmic Legion/);
- assert.equal(await p.locator('#evoAllyArt').getAttribute('data-echo'),'true','spirit art summons an active echo');
+ assert.equal(await p.locator('#evoAllyArt').getAttribute('data-echo'),'true','spirit art summons an active echo');assert.equal(await p.locator('#evoAllyArt .evo-echo-creature').count(),1,'summon has its own creature artwork');
  for(let i=0;i<3;i++){await click('[data-command=guard]');await advance();}
  assert.ok(await p.locator('[data-command="art:3"]').isDisabled(),'Mega cannot repeat even with restored focus');
  assert.match(await p.locator('[data-command="art:3"]').textContent(),/SPENT THIS BATTLE/);

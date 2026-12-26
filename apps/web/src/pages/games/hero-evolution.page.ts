@@ -1,6 +1,7 @@
 import {getAuthSnapshot} from '../../core/auth/auth-store';
 import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,starterProgress,readProgress,species,stageFor,makeUnit,createBattle,resolveTurn,canAct,settle,advantage,type Progress,type Battle,type Unit,type Command} from './hero-evolution-engine';
 import {artFor} from './hero-evolution-arts';
+import {elementalFx,echoSprite} from './hero-evolution-fx';
 import {evolutionArt,evolutionWorld,palette} from './hero-evolution-art';
 import './hero-evolution.css';
 const root=document.querySelector<HTMLElement>('#app');if(!root)throw Error('Missing app');
@@ -34,7 +35,7 @@ function paintUnit(u:Unit,side:'Ally'|'Rival'){
  $('#evo'+side+'Name').textContent=s.name;
  $('#evo'+side+'Stage').textContent=STAGES[u.stage]+' · '+s.element.toUpperCase();
  const bar=$('#evo'+side+'HP');bar.style.width=(100*u.hp/u.maxHp)+'%';bar.style.background='linear-gradient(90deg,'+palette[s.element][1]+','+palette[s.element][0]+')';
- bar.dataset.hp=String(u.hp);art.dataset.echo=String(u.echo>0);art.dataset.burn=String(u.burn>0);
+ bar.dataset.hp=String(u.hp);art.dataset.echo=String(u.echo>0);art.dataset.burn=String(u.burn>0);if(u.echo>0&&!art.querySelector('.evo-echo-creature'))art.insertAdjacentHTML('beforeend',echoSprite(s.element));if(u.echo<=0)art.querySelector('.evo-echo-creature')?.remove();
  $('#evo'+side+'Values').textContent=u.hp+'/'+u.maxHp+' HP'+(u.shield?' · SHIELD '+u.shield:'')+(u.stagger?' · STAGGER':'')+(u.burn?' · BURN '+u.burn:'')+(u.mark?' · MARK '+u.mark:'')+(u.evade?' · EVADE':'')+(u.echo?' · ECHO '+u.echo:'');
 }
 function world(z:number){const el=$('#evoWorld');if(el.dataset.zone!==String(z)){el.dataset.zone=String(z);el.innerHTML=evolutionWorld(z);}$('#evoZoneName').textContent=realm(z).toUpperCase()+' • '+String(z+1).padStart(2,'0');}
@@ -100,7 +101,9 @@ function command(c:Command){
   if(damage<0){const num=document.createElement('b');num.className='evo-damage heal';num.dataset.target=side;num.textContent='+'+(-damage);fx.append(num);}
  }
  if(next.effect!=='none'){
- const flare=document.createElement('i');flare.className='evo-flare';flare.dataset.effect=next.effect;flare.dataset.target=next.target;flare.style.setProperty('--fx',next.effect==='mega'?palette[species(old.ally[old.active]!.id)!.element][0]:next.effect in palette?palette[next.effect as keyof typeof palette][0]:'#ecdd9d');fx.append(flare);}
+ const flare=document.createElement('i');flare.className='evo-flare';flare.dataset.effect=next.effect;flare.dataset.target=next.target;flare.style.setProperty('--fx',next.effect==='mega'?palette[species(old.ally[old.active]!.id)!.element][0]:next.effect in palette?palette[next.effect as keyof typeof palette][0]:'#ecdd9d');const element=next.effect in palette?next.effect as keyof typeof palette:species(old.ally[old.active]!.id)!.element;
+ flare.innerHTML=elementalFx(element,next.effect==='mega',next.target);fx.append(flare);}
+ if(old.ally[old.active]!.hp>next.ally[old.active]!.hp){const counter=document.createElement('i');counter.className='evo-flare evo-rival-fx';counter.dataset.effect='enemy-hit';counter.dataset.target='ally';counter.innerHTML=elementalFx(species(old.rival[old.enemy]!.id)!.element,false,'ally');fx.prepend(counter);}
  say(next.messages.join(' '));const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  setTimeout(()=>{if(current!==epoch)return;busy=false;fx.replaceChildren();delete arena.dataset.action;if(next.outcome!=='playing')end();else renderBattle();},reduced?100:390);
 }
