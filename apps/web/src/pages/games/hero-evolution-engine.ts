@@ -90,7 +90,7 @@ export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;de
 export function makeUnit(id:string,stage:number):Unit{
  const s=species(id)??ROSTER[0]!,growth=Math.min(4,Math.max(0,Math.floor(stage)));
  const maxHp=s.hp+growth*32;
- return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false,masterUsed:[]};
+ return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false,...(growth===4?{masterUsed:[]}: {})};
 }
 // Small earned gains between transformations; base rival/online practice
 // stats remain canonical. Guardian branches trade offense and speed for defense.
@@ -143,7 +143,8 @@ export function createBattle(p:Progress,zone:number):Battle{
  return {ally:p.party.map(id=>makePartnerUnit(p,id)),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u,masterUsed:[...(u.masterUsed??[])]})),rival:b.rival.map(u=>({...u,masterUsed:[...(u.masterUsed??[])]})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
+const copyUnit=(u:Unit):Unit=>({...u,...(u.masterUsed?{masterUsed:[...u.masterUsed]}:{})});
+const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(copyUnit),rival:b.rival.map(copyUnit),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
 export function canAct(b:Battle,c:Command):boolean{
  if(b.outcome!=='playing')return false;
  const a=b.ally[b.active],r=b.rival[b.enemy];if(!a||!r||a.hp<=0||r.hp<=0)return false;

@@ -27,6 +27,7 @@ try{
  grant usage on schema auth to authenticated,anon;grant execute on all functions in schema auth to authenticated,anon;`);
  await db.exec(readFileSync('supabase/migrations/20261226034900_v1_evolution_cloud_saves.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql','utf8'));
+ for(const migration of ['20261226151000_v1_evolution_single_starter.sql','20261226192000_v1_evolution_guardian_paths.sql','20261226202926_v1_evolution_level_curve.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
  // Exact SQL catalog parity to full 60-character Mega arsenals.
  const js=await build({stdin:{contents:'export * from "./apps/web/src/pages/games/hero-evolution-engine.ts"; export * from "./apps/web/src/pages/games/hero-evolution-arts.ts";',resolveDir:process.cwd()},bundle:true,write:false,format:'esm'});
  const e=await import('data:text/javascript;base64,'+Buffer.from(js.outputFiles[0].text).toString('base64'));
@@ -70,6 +71,7 @@ try{
  const unchanged=await duel(waiting,'move',code,null,'strike',b.rev);assert.equal(unchanged.rev,b.rev);
  assert.equal((await duel(actor,'move',code,null,'art:3',b.rev)).rev,b.rev,'insufficient focus cannot use mega');
  assert.equal((await duel(actor,'move',code,null,'move:99',b.rev)).rev,b.rev,'forged move denied');
+ assert.equal((await duel(actor,'move',code,null,'master:1',b.rev)).rev,b.rev,'campaign mastery unavailable in normalized duel');
  const first=await duel(actor,'move',code,null,'strike',b.rev);assert.equal(first.rev,b.rev+1);assert.equal(first.focus[b.turn],4);assert.equal(first.last.move,'strike');
  assert.equal(first.last.events[0].kind,'hit');assert.ok(first.last.events[0].damage>0);
  assert.equal((await duel(actor,'move',code,null,'strike',b.rev)).rev,first.rev,'stale/idempotent submission');
@@ -86,26 +88,26 @@ try{
  await assert.rejects(privateRead(),/permission denied/);
  // Real cloud RPC and two independent authenticated account checkpoints.
  const payload=(id,xp)=>{const p=e.starterProgress();p.xp[id]=xp;return {progress:p,expedition:{version:1,records:{}}};};
- const originalA=payload('iron-vesper',8),originalB=payload('azure-oath',15);
+ const originalA=payload('iron-vesper',36),originalB=payload('azure-oath',64);
  assert.equal((await save(alice,0,originalA)).revision,1);assert.equal((await save(bob,0,originalB)).revision,1);
  assert.deepEqual(await trade(alice,'create',null,'gold-sentinel','azure-oath'),{ok:false,reason:'ineligible'});
  assert.deepEqual(await trade(alice,'create',null,'azure-oath','iron-vesper'),{ok:false,reason:'ineligible'});
  let t=await trade(alice,'create',null,'iron-vesper','azure-oath');
- assert.equal(t.status,'waiting');assert.equal(t.offeredXp,8);assert.equal(t.requestedXp,null);assert.equal((await trade(alice,'confirm',t.code,null,null,t.rev)).status,'waiting');
+ assert.equal(t.status,'waiting');assert.equal(t.offeredXp,36);assert.equal(t.requestedXp,null);assert.equal((await trade(alice,'confirm',t.code,null,null,t.rev)).status,'waiting');
  assert.deepEqual(await trade(outsider,'state',t.code),{ok:false,reason:'unavailable'});
  assert.deepEqual(await trade(outsider,'join',t.code),{ok:false,reason:'save-first'});
- t=await trade(bob,'join',t.code);assert.equal(t.status,'confirm');assert.equal(t.offeredXp,8);assert.equal(t.requestedXp,15);assert.deepEqual(t.confirmed,[false,false]);
+ t=await trade(bob,'join',t.code);assert.equal(t.status,'confirm');assert.equal(t.offeredXp,36);assert.equal(t.requestedXp,64);assert.deepEqual(t.confirmed,[false,false]);
  assert.equal((await trade(alice,'confirm',t.code,null,null,t.rev-1)).rev,t.rev,'stale confirmation');
  t=await trade(alice,'confirm',t.code,null,null,t.rev);assert.deepEqual(t.confirmed,[true,false]);
  assert.deepEqual((await save(alice)).state,originalA,'single confirmation must not transfer');
  t=await trade(bob,'confirm',t.code,null,null,t.rev);assert.equal(t.status,'complete');
  const afterA=await save(alice),afterB=await save(bob);assert.equal(afterA.revision,2);assert.equal(afterB.revision,2);
- assert.equal(afterA.state.progress.xp['azure-oath'],15);assert.equal(afterB.state.progress.xp['iron-vesper'],8);
+ assert.equal(afterA.state.progress.xp['azure-oath'],64);assert.equal(afterB.state.progress.xp['iron-vesper'],36);
  assert.equal(afterA.state.progress.xp['iron-vesper'],undefined);assert.equal(afterB.state.progress.xp['azure-oath'],undefined);
  assert.deepEqual(afterA.blocked_species,['iron-vesper']);assert.deepEqual(afterB.blocked_species,['azure-oath']);
  assert.equal((await trade(bob,'confirm',t.code,null,null,t.rev)).rev,t.rev);assert.equal((await save(bob)).revision,2);
  assert.equal((await save(alice,1,originalA)).accepted,false,'stale prior revision');
- const forged=structuredClone(afterA.state);forged.progress.xp['iron-vesper']=8;
+ const forged=structuredClone(afterA.state);forged.progress.xp['iron-vesper']=36;
  assert.equal((await save(alice,2,forged)).accepted,false,'fresh revision cannot resurrect traded creature');
  // A changed revision after first confirmation forces fresh mutual consent.
  let back=await trade(alice,'create',null,'azure-oath','iron-vesper');back=await trade(bob,'join',back.code);
@@ -113,7 +115,7 @@ try{
  const updated=structuredClone(afterA.state);updated.progress.xp['gold-sentinel']=2;assert.equal((await save(alice,2,updated)).revision,3);
  const reset=await trade(bob,'confirm',back.code,null,null,back.rev);assert.equal(reset.reason,'save-changed');assert.deepEqual(reset.confirmed,[false,false]);
  back=await trade(bob,'confirm',back.code,null,null,reset.rev);back=await trade(alice,'confirm',back.code,null,null,back.rev);
- assert.equal(back.status,'complete');assert.deepEqual((await save(alice)).blocked_species,['azure-oath']);assert.equal((await save(alice)).state.progress.xp['iron-vesper'],8);
+ assert.equal(back.status,'complete');assert.deepEqual((await save(alice)).blocked_species,['azure-oath']);assert.equal((await save(alice)).state.progress.xp['iron-vesper'],36);
  assert.equal((await save(alice)).state.progress.xp['gold-sentinel'],2);
  const cancelled=await trade(alice,'create',null,'iron-vesper','azure-oath');assert.equal((await trade(alice,'cancel',cancelled.code)).status,'cancelled');
  console.log('EVOLUTION_ONLINE_DB_PASS: 60 exact Mega rosters, 420 technique/art definitions and 600 executed attacks/guards, private RLS/ACL, two accounts, invalid moves, server-owned turns and HP, stale replay, reconnect, timeout, forfeit, mutual cloud trade, revision conflict, tombstones and trade-back');
@@ -122,7 +124,7 @@ try{
   // Real mobile module through two distinct browser contexts. HTTP routes
   // translate the existing Supabase contract to the same isolated DB.
   const {chromium}=require('playwright');
-  const harness=`import {mountEvolutionOnline} from './apps/web/src/pages/games/hero-evolution-online.ts';import {starterProgress} from './apps/web/src/pages/games/hero-evolution-engine.ts';import './apps/web/src/pages/games/hero-evolution.css';let progress=starterProgress();const actor=window.fixtureActor;progress.xp[actor==='${mobileA}'?'iron-vesper':'azure-oath']=actor==='${mobileA}'?8:15;const host=document.querySelector('#evoOnline');mountEvolutionOnline(host,{getProgress:()=>progress,onEnter:()=>{},onExit:()=>{},beforeTrade:async()=>true,onTradeComplete:async()=>{const x=await fetch('/fixture-save',{method:'POST'}).then(r=>r.json());progress=x.state.progress;document.body.dataset.received=Object.keys(progress.xp).join(',');return true;}});`;
+  const harness=`import {mountEvolutionOnline} from './apps/web/src/pages/games/hero-evolution-online.ts';import {starterProgress} from './apps/web/src/pages/games/hero-evolution-engine.ts';import './apps/web/src/pages/games/hero-evolution.css';let progress=starterProgress();const actor=window.fixtureActor;progress.xp[actor==='${mobileA}'?'iron-vesper':'azure-oath']=actor==='${mobileA}'?36:64;const host=document.querySelector('#evoOnline');mountEvolutionOnline(host,{getProgress:()=>progress,onEnter:()=>{},onExit:()=>{},beforeTrade:async()=>true,onTradeComplete:async()=>{const x=await fetch('/fixture-save',{method:'POST'}).then(r=>r.json());progress=x.state.progress;document.body.dataset.received=Object.keys(progress.xp).join(',');return true;}});`;
   const bundle=await build({stdin:{contents:harness,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',loader:{'.css':'empty'},plugins:[{name:'evo-rpc-fixture',setup(p){
    p.onResolve({filter:/supabase\/client$/},()=>({path:'fixture',namespace:'fixture'}));p.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`
    export const supabase={auth:{getUser:async()=>{await new Promise(resolve=>setTimeout(resolve,120));return {data:{user:window.fixtureActor?{id:window.fixtureActor}:null}}},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc(name,payload){return{async abortSignal(signal){const r=await fetch('/fixture-rpc',{method:'POST',body:JSON.stringify({name,payload}),signal});return r.ok?{data:await r.json(),error:null}:{data:null,error:true}}}}};`}));
@@ -159,7 +161,7 @@ try{
   await active.page.locator('#eoLeave').tap();await passive.page.locator('#eoNew').waitFor();await active.page.locator('#eoBack').tap();await passive.page.locator('#eoBack').tap();
   await x.page.locator('#evoTrainerTrade').tap();await x.page.locator('#eoOffer').selectOption('iron-vesper');await x.page.locator('#eoRequest').selectOption('azure-oath');await x.page.locator('#eoCreate').tap();const tc=await x.page.locator('#eoShareCode').inputValue();
   await y.page.locator('#evoTrainerTrade').tap();await y.page.locator('#eoCode').fill(tc);await y.page.locator('#eoJoin').tap();
-  await x.page.waitForFunction(()=>document.querySelector('#eoBody')?.textContent?.includes('Mega · 15 evolution XP'));
+  await x.page.waitForFunction(()=>document.querySelector('#eoBody')?.textContent?.includes('Mega · 64 evolution XP'));
   try{await x.page.locator('#eoConfirm').tap();}catch(e){console.error('TRADE JOIN DIAGNOSTIC',await x.page.locator('#eoStatus').textContent(),await y.page.locator('#eoStatus').textContent(),await trade(mobileA,'state',tc),await x.page.locator('#eoBody').textContent(),await y.page.locator('#eoBody').textContent());throw e;}await y.page.waitForFunction(()=>document.querySelector('#eoBody')?.textContent?.includes('Friend confirmed ✓'));await y.page.locator('#eoConfirm').tap();
   await x.page.waitForFunction(()=>document.body.dataset.received?.includes('azure-oath'));await y.page.waitForFunction(()=>document.body.dataset.received?.includes('iron-vesper'));
   assert.equal(await x.page.locator('.eo-panel h4').textContent(),'Exchange committed');assert.equal(await y.page.locator('.eo-panel h4').textContent(),'Exchange committed');assert.deepEqual(errors,[]);
