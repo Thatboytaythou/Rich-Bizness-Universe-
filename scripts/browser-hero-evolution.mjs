@@ -8,11 +8,13 @@ export async function testHeroEvolution(p){
  const advance=()=>p.clock.runFor(450);
  await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});assert.equal(await mini.count(),1);
  assert.match(await p.locator('#evoCodexCount').textContent(),/60 ORIGINAL RECRUITS.*240 FORMS/);
+ const sprite=async(sel,stage)=>{const node=p.locator(sel);const href=await node.getAttribute('data-sprite-atlas');assert.ok(href?.includes('/'+stage+'-'));assert.ok(await node.locator('image').count());const dims=await p.evaluate(async url=>{const image=new Image();image.src=url;await image.decode();return [image.naturalWidth,image.naturalHeight];},href);assert.deepEqual(dims,[960,1152]);};
+ await sprite('#evoAllyArt .evo-unit-art','rookie');
  const all=new Set();for(let i=0;i<7;i++){for(const id of await p.locator('#evoCodex [data-species]').evaluateAll(nodes=>nodes.map(n=>n.dataset.species)))all.add(id);if(i<6)await tap('#evoNext');}
  assert.equal(all.size,60,'every character is reachable in the codex');
  await p.locator('#evoSearch').fill('pyre');assert.equal(await p.locator('#evoCodex [data-species]').count(),1);await tap('[data-species=pyre-drake]');
- const rookie=await p.locator('#evoDetail svg').innerHTML();
- await p.locator('#evoPreviewStage').selectOption('3');assert.equal(await p.locator('#evoDetail svg').getAttribute('data-evolution'),'3');assert.notEqual(await p.locator('#evoDetail svg').innerHTML(),rookie);assert.match(await p.locator('#evoDetail').textContent(),/Mega PREVIEW/);
+ const rookie=await p.locator('#evoDetail .evo-unit-art').innerHTML();
+ await p.locator('#evoPreviewStage').selectOption('3');assert.equal(await p.locator('#evoDetail .evo-unit-art').getAttribute('data-evolution'),'3');assert.notEqual(await p.locator('#evoDetail .evo-unit-art').innerHTML(),rookie);assert.match(await p.locator('#evoDetail').textContent(),/Mega PREVIEW/);await sprite('#evoDetail .evo-unit-art','mega');
  await p.locator('#evoSearch').fill('');
  const before=await save();await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));
  await tap('#start');await mini.waitFor({state:'hidden'});assert.equal(await phase(),'battle');
@@ -42,7 +44,7 @@ export async function testHeroEvolution(p){
  const final=JSON.parse(await save());await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  assert.equal(JSON.parse(await save()).wins,2);assert.match(await p.locator('[data-party-slot="0"]').textContent(),/Champion/);
  await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
- assert.ok(await p.locator('[data-command="art:1"]').isDisabled(),'Champion art needs four focus');
+ await sprite('#evoAllyArt .evo-unit-art','champion');assert.ok(await p.locator('[data-command="art:1"]').isDisabled(),'Champion art needs four focus');
  assert.ok(await p.locator('[data-command="art:2"]').isDisabled(),'Ultimate remains locked');
  await tap('[data-command=guard]');await advance();assert.ok(await p.locator('[data-command="art:1"]').isEnabled());
  const beforeArt=Number(await p.locator('#evoRivalHP').getAttribute('data-hp'));await tap('[data-command="art:1"]');await advance();
@@ -57,7 +59,7 @@ export async function testHeroEvolution(p){
  const actual=await save();
  await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['moon-veil']=15;state.party[0]='moon-veil';localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+150));await tap('#start');
- assert.match(await p.locator('#evoAllyStage').textContent(),/Mega/);
+ assert.match(await p.locator('#evoAllyStage').textContent(),/Mega/);await sprite('#evoAllyArt .evo-unit-art','mega');
  await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();
  assert.ok(await p.locator('[data-command="art:3"]').isEnabled());await tap('[data-command="art:3"]');
  assert.equal(await p.locator('#evoFx [data-effect=mega] [data-element-fx=spirit]').count(),1,'real Mega cast renders its spirit effect');await advance();
@@ -69,5 +71,5 @@ export async function testHeroEvolution(p){
  assert.ok(await p.locator('[data-command="art:2"]').isEnabled());await click('[data-command="art:2"]');await advance();assert.match(await p.locator('#evoNotice').textContent(),/Astral Host/);
  await click('#rpgExit');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait no horizontal overflow');
- console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, actual Mega preview, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck, actual hand draw, unlocked Champion art, Mega/Ultimate and real spirit echo fixture');
+ console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, decoded illustrated Rookie/Champion/Mega sprites, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck, actual hand draw, unlocked Champion art, Mega/Ultimate and real spirit echo fixture');
 }

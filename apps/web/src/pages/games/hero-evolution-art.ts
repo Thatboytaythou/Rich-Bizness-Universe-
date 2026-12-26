@@ -1,7 +1,24 @@
-import type {Species,Element} from './hero-evolution-engine';
+import {ROSTER,type Species,type Element} from './hero-evolution-engine';
 export const palette:Record<Element,readonly [string,string,string]>={fire:['#f89639','#743021','#fff1a0'],water:['#4eaff5','#133b74','#a5f8ff'],earth:['#a1bf62','#3e5b2d','#efffb7'],air:['#77d9d5','#23596c','#e8fffc'],light:['#e7c668','#65502a','#fff7bb'],dark:['#ac77e6','#402557','#f0c1ff'],volt:['#9cd7ff','#3844a2','#fcf6ae'],spirit:['#e58ec6','#6b3168','#ffe0f7']};
 import {polishedPortrait} from './hero-evolution-portrait';
-export function evolutionArt(s:Species,stage:number,uid:string){return polishedPortrait(s,stage,uid,palette[s.element]);}
+// Each atlas contains 30 independently illustrated, transparent production
+// sprites. A 192px cell is clipped in SVG so a browser fetches each shared
+// atlas once, rather than 240 separate requests. Stages use distinct artwork.
+export const SPRITE_CELL=192;
+export const SPRITE_STAGES=['rookie','champion','ultimate','mega'] as const;
+export function spriteFor(s:Species,stage:number){
+ const index=ROSTER.findIndex(x=>x.id===s.id),tier=Math.max(0,Math.min(3,Math.floor(stage)));
+ if(index<0)return null;
+ const local=index%30,col=local%5,row=Math.floor(local/5);
+ return {url:'/images/hero-evolution/'+SPRITE_STAGES[tier]+'-'+(s.kind==='Hero'?'heroes':'monsters')+'.webp',col,row,tier};
+}
+export function evolutionArt(s:Species,stage:number,uid:string){
+ const sprite=spriteFor(s,stage);if(!sprite)return polishedPortrait(s,stage,uid,palette[s.element]);
+ const [metal,shade,light]=palette[s.element],id=uid.replace(/[^A-Za-z0-9_-]/g,''),tier=sprite.tier;
+ const ring=tier>=2?`<ellipse cx="120" cy="122" rx="91" ry="106" fill="none" stroke="${light}" stroke-width="1.8" opacity=".38" stroke-dasharray="4 10"/>`:'';
+ const sparks=tier>=1?Array.from({length:tier*4},(_,i)=>{const a=i*Math.PI*2/(tier*4);return `<circle cx="${Math.round(120+Math.cos(a)*104)}" cy="${Math.round(120+Math.sin(a)*102)}" r="${i%3===0?2:1.3}" fill="${light}" opacity=".62"/>`;}).join(''):'';
+ return `<svg class="evo-unit-art evo-illustrated" viewBox="0 0 240 250" role="img" aria-label="${s.name}, evolution stage ${tier+1}" data-art-id="${s.id}" data-evolution="${tier}" data-sprite-atlas="${sprite.url}" data-sprite-cell="${sprite.col},${sprite.row}"><defs><radialGradient id="${id}spriteAura"><stop stop-color="${metal}" stop-opacity=".43"/><stop offset="1" stop-color="${shade}" stop-opacity="0"/></radialGradient></defs><ellipse cx="120" cy="132" rx="113" ry="111" fill="url(#${id}spriteAura)" opacity="${tier===0?.32:tier===1?.58:.95}"/><ellipse cx="120" cy="236" rx="85" ry="8" fill="#02040c" opacity=".65"/>${ring}${sparks}<svg x="0" y="0" width="240" height="240" viewBox="${sprite.col*SPRITE_CELL} ${sprite.row*SPRITE_CELL} ${SPRITE_CELL} ${SPRITE_CELL}" overflow="hidden" preserveAspectRatio="xMidYMid meet"><image href="${sprite.url}" x="0" y="0" width="${SPRITE_CELL*5}" height="${SPRITE_CELL*6}" preserveAspectRatio="none"/></svg></svg>`;
+}
 export function evolutionWorld(zone:number){
  const worlds=[['#101e42','#7d5d96','#efd4c0'],['#0b2541','#4898a4','#ccf3e9'],['#392030','#b26b4f','#ffdf9a'],['#101f34','#3d7b59','#b7e9a7'],['#180d3e','#774fbd','#f5bcff']];
  const [sky,mid,light]=worlds[Math.floor(zone/4)%worlds.length]!;

@@ -1,3 +1,4 @@
+import './test-hero-expedition.mjs';
 import './test-hero-evolution.mjs';
 import './test-smoke-rps.mjs';
 import './test-boss-walk-engine.mjs';

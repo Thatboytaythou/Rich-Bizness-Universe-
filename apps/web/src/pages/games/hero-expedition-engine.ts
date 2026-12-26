@@ -1,0 +1,103 @@
+import {ROSTER,createBattle,makeUnit,stageFor,type Battle,type Progress} from './hero-evolution-engine';
+export const MAP_WIDTH=9,MAP_HEIGHT=7;
+export type Direction='up'|'down'|'left'|'right';
+export type Site='camp'|'quest'|'relic'|'wild'|'dungeon'|'boss';
+export type Encounter='wild'|'dungeon'|'boss';
+export type Terrain='path'|'grass'|'water'|'rock'|'forest'|'crystal';
+export type Point={x:number;y:number};
+export type Tile=Point&{terrain:Terrain;site?:Site};
+export type MapData={zone:number;realm:number;name:string;tiles:Tile[];sites:Record<Site,Point>};
+export type QuestState=Point&{accepted:boolean;relic:boolean;wild:boolean;dungeon:boolean;boss:boolean;claimed:boolean};
+export type ExpeditionSave={version:1;records:Record<number,QuestState>};
+export const REALMS=['Dawn Citadel','Tidal Expanse','Ember Archives','Verdant Bastion','Astral Dominion'] as const;
+const siteBase:Record<Site,Point>={camp:{x:1,y:5},quest:{x:2,y:5},relic:{x:5,y:5},wild:{x:3,y:3},dungeon:{x:6,y:3},boss:{x:7,y:1}};
+const paths:readonly (readonly [number,number])[]=[[1,5],[2,5],[3,5],[4,5],[5,5],[5,4],[5,3],[3,4],[3,3],[4,3],[6,3],[7,3],[7,2],[7,1],[1,4],[2,4],[2,3],[3,2],[4,2],[5,2],[6,2],[6,1],[7,4],[7,5],[6,5]];
+const key=(x:number,y:number)=>x+','+y;
+const clampZone=(z:number)=>Number.isFinite(z)?Math.min(19,Math.max(0,Math.floor(z))):0;
+export function createMap(z:number):MapData{
+ const zone=clampZone(z),realm=Math.floor(zone/4),flipX=zone%2===1,flipY=zone%4>=2;
+ const transform=(p:Point):Point=>({x:flipX?MAP_WIDTH-1-p.x:p.x,y:flipY?MAP_HEIGHT-1-p.y:p.y});
+ const sites=Object.fromEntries(Object.entries(siteBase).map(([name,p])=>[name,transform(p)])) as Record<Site,Point>;
+ const walk=new Set(paths.map(([x,y])=>{const p=transform({x,y});return key(p.x,p.y);}));
+ const tiles:Tile[]=[];
+ for(let y=0;y<MAP_HEIGHT;y++)for(let x=0;x<MAP_WIDTH;x++){
+  const site=(Object.keys(sites) as Site[]).find(k=>sites[k].x===x&&sites[k].y===y);
+  const seed=(x*73+y*47+zone*113+x*y*13)%13;
+  const edge=x===0||y===0||x===8||y===6;
+  const terrain:Terrain=site||walk.has(key(x,y))?'path':!edge&&seed<4?'grass':realm===1?'water':realm===2?'rock':realm===3?'forest':realm===4?'crystal':seed%2?'forest':'rock';
+  tiles.push({x,y,terrain,...(site?{site}:{})});
+ }
+ return {zone,realm,name:REALMS[realm]!,tiles,sites};
+}
+export function openTile(map:MapData,x:number,y:number){return map.tiles.find(t=>t.x===x&&t.y===y&&['path','grass'].includes(t.terrain));}
+export function initialQuest(map:MapData):QuestState{return {...map.sites.camp,accepted:false,relic:false,wild:false,dungeon:false,boss:false,claimed:false};}
+export function readExpedition(raw:unknown,unlocked:number):ExpeditionSave{
+ const out:ExpeditionSave={version:1,records:{}};if(!raw||typeof raw!=='object'||(raw as ExpeditionSave).version!==1)return out;
+ const src=(raw as ExpeditionSave).records;if(!src||typeof src!=='object')return out;
+ for(let i=0;i<=clampZone(unlocked);i++){
+  const q=src[i];if(!q||typeof q!=='object')continue;const map=createMap(i),base=initialQuest(map);
+  if(Number.isInteger(q.x)&&Number.isInteger(q.y)&&openTile(map,q.x,q.y)){base.x=q.x;base.y=q.y;}
+  base.accepted=q.accepted===true;base.relic=base.accepted&&q.relic===true;base.wild=base.accepted&&q.wild===true;base.dungeon=base.wild&&q.dungeon===true;base.boss=base.dungeon&&base.relic&&q.boss===true;base.claimed=base.boss&&q.claimed===true;
+  out.records[i]=base;
+ }
+ return out;
+}
+export function moveWorld(map:MapData,state:QuestState,d:Direction):QuestState{
+ const dirs:Record<Direction,readonly [number,number]>={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+ const delta=dirs[d];if(!delta)return state;
+ const x=state.x+delta[0],y=state.y+delta[1];
+ return openTile(map,x,y)?{...state,x,y}:state;
+}
+export function currentSite(map:MapData,state:QuestState):Site|undefined{return map.tiles.find(t=>t.x===state.x&&t.y===state.y)?.site;}
+export function eligible(site:Site|undefined,q:QuestState){
+ if(site==='quest')return !q.accepted||q.boss&&!q.claimed;
+ if(site==='relic')return q.accepted&&!q.relic;
+ if(site==='wild')return q.accepted&&!q.wild;
+ if(site==='dungeon')return q.wild&&!q.dungeon;
+ if(site==='boss')return q.relic&&q.wild&&q.dungeon&&!q.boss;
+ return false;
+}
+export type Interaction={state:QuestState;message:string;encounter?:Encounter;claim?:boolean};
+export function interact(map:MapData,q:QuestState):Interaction{
+ const site=currentSite(map,q);
+ if(site==='quest'){
+  if(q.boss&&!q.claimed)return {state:{...q,claimed:true},message:'Quest complete! Each party member receives 3 evolution XP.',claim:true};
+  if(!q.accepted)return {state:{...q,accepted:true},message:'Quest accepted: find the relic, defeat the wild pack and clear the dungeon. The realm guardian awaits.'};
+  return {state:q,message:q.claimed?'The realm is secure. Travel to the next mission.':'The guardian gate opens after the relic, wild pack and dungeon.'};
+ }
+ if(site==='relic')return eligible(site,q)?{state:{...q,relic:true},message:'Ancient relic recovered. The guardian gate is one step closer.'}:{state:q,message:q.relic?'Relic already collected.':'Speak to the realm guide first.'};
+ if(site==='wild'||site==='dungeon'||site==='boss')return eligible(site,q)?{state:q,encounter:site,message:'Encounter begins!'}:{state:q,message:q[site]?'Encounter cleared.':'Complete the earlier quest tasks to open this encounter.'};
+ return {state:q,message:'Move to a quest, relic, wild creature or dungeon. Tap INTERACT when there.'};
+}
+export function completeEncounter(map:MapData,q:QuestState,kind:Encounter,won:boolean):QuestState{
+ if(!won||currentSite(map,q)!==kind||!eligible(kind,q))return q;
+ return {...q,[kind]:true};
+}
+export function expeditionBattle(p:Progress,z:number,kind:Encounter):Battle{
+ const zone=clampZone(z),b=createBattle(p,zone),tier=Math.min(3,Math.floor(zone/6));
+ if(kind==='wild'){
+  const count=zone>=8?2:1;
+  b.rival=Array.from({length:count},(_,i)=>{const s=ROSTER[30+(zone*7+i*11)%30]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*.72);u.hp=u.maxHp;u.attack=Math.round(u.attack*.83);return u;});
+ }else if(kind==='dungeon'){
+  b.rival=[0,1].map(i=>{const s=ROSTER[(zone*5+17+i*29)%60]!,u=makeUnit(s.id,tier);u.maxHp=Math.round(u.maxHp*.92);u.hp=u.maxHp;return u;});
+ }else{
+  b.rival=b.rival.map((u,i)=>{if(i===2){u.maxHp=Math.round(u.maxHp*1.12);u.hp=u.maxHp;u.attack=Math.round(u.attack*1.06);}return u;});
+ }
+ b.messages=[kind==='wild'?'A wild creature approaches!':kind==='dungeon'?'Dungeon guardians block the path.':'The realm guardian challenges your party.'];
+ return b;
+}
+export function claimQuestXP(p:Progress,zone:number){
+ const z=clampZone(zone);if(p.questAwards.includes(z))return {next:p,evolved:[] as string[],already:true};
+ const next:Progress={...p,xp:{...p.xp},questAwards:[...p.questAwards,z]},evolved:string[]=[];
+ for(const id of p.party){const prev=stageFor(next.xp[id]??0);next.xp[id]=(next.xp[id]??0)+3;if(stageFor(next.xp[id]!)>prev)evolved.push(id);}
+ return {next,evolved,already:false};
+}
+export function pathTo(map:MapData,start:Point,target:Point):Direction[]{
+ if(!openTile(map,target.x,target.y))return [];
+ const seen=new Set([key(start.x,start.y)]),queue:Array<{p:Point;path:Direction[]}>= [{p:start,path:[]}];
+ const dirs:readonly [Direction,number,number][]=[['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]];
+ for(let i=0;i<queue.length;i++){const node=queue[i]!;if(node.p.x===target.x&&node.p.y===target.y)return node.path;
+  for(const [d,dx,dy] of dirs){const x=node.p.x+dx,y=node.p.y+dy,id=key(x,y);if(seen.has(id)||!openTile(map,x,y))continue;seen.add(id);queue.push({p:{x,y},path:[...node.path,d]});}
+ }
+ return [];
+}

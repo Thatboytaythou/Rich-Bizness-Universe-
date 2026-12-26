@@ -42,7 +42,7 @@ export function advantage(a:Element,b:Element){return strong[a]===b?1.35:strong[
 export function stageFor(xp:number){return xp>=15?3:xp>=8?2:xp>=3?1:0;}
 export const species=(id:string)=>ROSTER.find(s=>s.id===id);
 export const STARTERS=['gold-sentinel','storm-heir','pyre-drake'] as const;
-export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[]};
+export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[]};
 export const CARDS=[
  {id:'arc',name:'Arc Burst',cost:2,kind:'attack',value:25,desc:'A second attack with elemental affinity.'},
  {id:'aegis',name:'Aegis',cost:2,kind:'guard',value:22,desc:'Guard and grant a shield.'},
@@ -53,7 +53,7 @@ export const CARDS=[
  {id:'ward',name:'Star Ward',cost:3,kind:'guard',value:44,desc:'A stronger barrier, then guard.'},
  {id:'nova',name:'Celestial Nova',cost:4,kind:'attack',value:48,desc:'A mighty elemental strike.'}
 ] as const;
-export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture']});
+export const starterProgress=():Progress=>({version:1,xp:Object.fromEntries(STARTERS.map(id=>[id,0])),party:[...STARTERS],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]});
 const bounded=(value:unknown,max:number)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(max,Math.floor(value))):0;
 export function readProgress(raw:unknown):Progress{
  const empty=starterProgress();if(!raw||typeof raw!=='object'||(raw as Progress).version!==1)return empty;
@@ -64,7 +64,7 @@ export function readProgress(raw:unknown):Progress{
  const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,4+Math.floor(wins/2))).map(c=>c.id);
  const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,5):[];
  for(const c of cards)if(deck.length<4&&!deck.includes(c))deck.push(c);
- return {version:1,xp,party,wins,zone,cards,deck};
+ const questAwards=Array.isArray(src.questAwards)?[...new Set(src.questAwards.filter(n=>Number.isInteger(n)&&n>=0&&n<=19))]:[];return {version:1,xp,party,wins,zone,cards,deck,questAwards};
 }
 export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean};
 export function makeUnit(id:string,stage:number):Unit{

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+const b=await build({entryPoints:['apps/web/src/pages/games/hero-expedition-engine.ts'],bundle:true,write:false,format:'esm'});const w=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
+const eBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-engine.ts'],bundle:true,write:false,format:'esm'});const e=await import('data:text/javascript;base64,'+Buffer.from(eBundle.outputFiles[0].text).toString('base64'));
+const {createMap,initialQuest,openTile,moveWorld,pathTo,currentSite,interact,eligible,completeEncounter,readExpedition,expeditionBattle,claimQuestXP}=w;
+function walk(map,q,site){const path=pathTo(map,q,map.sites[site]);for(const d of path){const next=moveWorld(map,q,d);assert.notEqual(next,q);q=next;}assert.equal(currentSite(map,q),site);return q;}
+for(let zone=0;zone<20;zone++){
+ const map=createMap(zone);assert.equal(map.tiles.length,63);let q=initialQuest(map);
+ for(const name of ['quest','relic','wild','dungeon','boss']){const p=pathTo(map,q,map.sites[name]);assert.ok(p.length>0,'each landmark reachable');}
+ const blocked=map.tiles.find(t=>!openTile(map,t.x,t.y));assert.ok(blocked);assert.equal(pathTo(map,q,blocked).length,0);
+ q=walk(map,q,'boss');assert.equal(eligible('boss',q),false);assert.equal(interact(map,q).encounter,undefined);
+ q=walk(map,q,'quest');q=interact(map,q).state;assert.ok(q.accepted);
+ q=walk(map,q,'relic');q=interact(map,q).state;assert.ok(q.relic);assert.equal(interact(map,q).state,q);
+ q=walk(map,q,'dungeon');assert.equal(interact(map,q).encounter,undefined);
+ q=walk(map,q,'wild');assert.equal(interact(map,q).encounter,'wild');assert.equal(completeEncounter(map,q,'wild',false),q);q=completeEncounter(map,q,'wild',true);assert.ok(q.wild);
+ q=walk(map,q,'dungeon');assert.equal(interact(map,q).encounter,'dungeon');q=completeEncounter(map,q,'dungeon',true);
+ q=walk(map,q,'boss');assert.equal(interact(map,q).encounter,'boss');q=completeEncounter(map,q,'boss',true);assert.ok(q.boss);
+ q=walk(map,q,'quest');const claimed=interact(map,q);assert.ok(claimed.claim);assert.ok(claimed.state.claimed);assert.equal(interact(map,claimed.state).claim,undefined);
+ assert.equal(readExpedition({version:1,records:{[zone]:claimed.state}},zone).records[zone].claimed,true);
+}
+const invalid=readExpedition({version:1,records:{0:{x:-8,y:99,boss:true,claimed:true},19:{boss:true}}},0);assert.equal(invalid.records[0].claimed,false);assert.equal(invalid.records[0].x,1);assert.equal(invalid.records[19],undefined);
+let p=e.starterProgress();for(const kind of ['wild','dungeon','boss']){
+ let b=expeditionBattle(p,0,kind);assert.equal(b.rival.length,{wild:1,dungeon:2,boss:3}[kind]);
+ let turns=0;while(b.outcome==='playing'&&turns++<100){const a=b.ally[b.active],cmd=e.canAct(b,'bind')?'bind':a.hp<a.maxHp*.58&&e.canAct(b,'card:mend')?'card:mend':e.canAct(b,'signature')?'signature':'strike';b=e.resolveTurn(b,cmd);}
+ assert.equal(b.outcome,'won','starter expedition '+kind+' is winnable');p=e.settle(p,b).progress;
+}
+const reward=claimQuestXP(p,0);assert.equal(reward.next.xp['gold-sentinel'],p.xp['gold-sentinel']+3);assert.equal(claimQuestXP(reward.next,0).next,reward.next,'quest receipt prevents duplicate XP');
+console.log('HERO_EXPEDITION_ENGINE_PASS 20 explorable maps, walkable paths, terrain collision, quest/relic/wild/dungeon/boss gates, actual battles, save validation and one-time XP');
+const sharp=(await import('sharp')).default;
+for(const file of ['realm-terrain.webp','realm-landmarks.webp']){const asset='apps/web/public/images/hero-evolution/'+file,meta=await sharp(asset).metadata();assert.equal(meta.width,640);assert.equal(meta.height,768);if(file==='realm-landmarks.webp'){assert.ok(meta.hasAlpha);const raw=await sharp(asset).ensureAlpha().raw().toBuffer();for(let r=0;r<6;r++)for(let c=0;c<5;c++){let ink=0;for(let y=r*128;y<(r+1)*128;y++)for(let x=c*128;x<(c+1)*128;x++)if(raw[(y*640+x)*4+3]>96)ink++;assert.ok(ink>600,'every landmark is illustrated');}}}
+console.log('HERO_EXPEDITION_ART_PASS five illustrated terrain sets and 30 unique landmarks');

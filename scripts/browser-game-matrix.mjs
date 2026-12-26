@@ -127,6 +127,7 @@ import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
 import {testHeroSkyline} from './browser-hero-skyline.mjs';
 import {testHeroEvolution} from './browser-hero-evolution.mjs';
+import {testHeroExpedition} from './browser-hero-expedition.mjs';
 import {testSmokeRps,testSmokeRpsTechniques} from './browser-smoke-rps.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
@@ -1360,6 +1361,7 @@ try{
    if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
    if(game.slug==='hero-villain-showdown'){
      await testHeroEvolution(p);
+     await testHeroExpedition(p);
      await p.goto(origin+'/hero-villain-showdown.html?mode=skyline',{waitUntil:'domcontentloaded'});
      await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted');
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
