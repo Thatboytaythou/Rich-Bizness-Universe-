@@ -17,3 +17,26 @@ export function artFor(s:Species,tier:1|2|3):EvolutionArt{
  return {name:s.signature+' · '+names[tier-1],tier,cost:3+tier,power:25+tier*8+(s.role==='striker'?5:s.role==='guardian'?-4:0),effects:list,pierce:tier>=2&&(s.element==='dark'||s.element==='air'),priority:s.role==='swift'&&tier>=2?2:1,description:list.map(e=>words[e]).join(' • ')};
 }
 export const STATUS_LABELS:Record<string,string>={burn:'BURN',mark:'MARKED',evade:'EVADE',echo:'ECHO'};
+export type TechniqueSlot=1|2|3|4;
+export type ElementTechnique={slot:TechniqueSlot;name:string;shortName:string;stage:0|1|2;cost:number;power:number;effects:readonly ArtEffect[];pierce:boolean;priority:number;description:string};
+const techniqueSchools:Record<Element,readonly [string,ArtEffect,string,ArtEffect,string,ArtEffect,string,ArtEffect]> = {
+ fire:['Ember Rush','mark','Flame Fang','burn','Wildfire Spiral','burn','Phoenix Descent','drain'],
+ water:['Torrent Lash','mark','Healing Current','heal','Tidal Prison','stagger','Leviathan Surge','shield'],
+ earth:['Quake Jab','stagger','Granite Skin','shield','Crystal Lance','mark','Titan Avalanche','shield'],
+ air:['Wind Cutter','mark','Slipstream','evade','Cyclone Lift','stagger','Hurricane Dive','evade'],
+ light:['Halo Strike','mark','Purifying Ray','cleanse','Prismatic Lance','heal','Sunburst Ascension','shield'],
+ dark:['Shadow Fang','drain','Void Brand','mark','Night Reaver','stagger','Blackstar Rift','burn'],
+ volt:['Spark Jab','mark','Static Net','stagger','Lightning Chain','burn','Thunderfall','stagger'],
+ spirit:['Soul Pulse','mark','Wisp Call','echo','Astral Needle','drain','Spectral Legion','echo']
+};
+export const TECHNIQUE_SLOTS=[1,2,3,4] as const;
+export function techniqueFor(s:Species,slot:TechniqueSlot):ElementTechnique{
+ const school=techniqueSchools[s.element],i=(slot-1)*2,shortName=school[i] as string,effect=school[i+1] as ArtEffect;
+ const stage=slot<=2?0:slot===3?1:2,cost=slot===1?1:slot===2?2:slot===3?3:4;
+ // Fast opening attack, utility counter, advanced strike, and an evolved specialty.
+ const power=[12,17,29,37][slot-1]!+(s.role==='striker'?3:s.role==='guardian'?-2:0);
+ const effects:ArtEffect[]=slot===4?[effect,school[3]]:[effect];
+ const pierce=slot>=3&&(s.role==='swift'||s.element==='dark');
+ return {slot,name:s.name+' · '+shortName,shortName,stage,cost,power,effects,pierce,priority:slot===1?2:slot===2&&s.role==='guardian'?3:1,description:[...new Set(effects)].map(e=>words[e]).join(' • ')+(pierce?' • pierces shield':'')};
+}
+export function moveCount(stage:number){return [4,6,8,9][Math.max(0,Math.min(3,Math.floor(stage)))]!;}

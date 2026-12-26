@@ -69,3 +69,12 @@
 @keyframes fxSpark{from{scale:.4;opacity:.9}to{scale:1.8;opacity:.08}}
 @keyframes fxEchoHover{from{translate:0 2px}to{translate:0 -8px}}
 @media(prefers-reduced-motion:reduce){.evo-flare:has(.evo-element-fx),.fx-spark,.evo-art>.evo-echo-creature{animation:none;opacity:.86}.evo-element-fx{filter:none}}
+/* Larger arsenals stay in the arena, with compact touch targets. */
+.evo-tier-arts{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.evo-tier-arts button{min-height:54px;padding:4px;overflow-wrap:anywhere}
+.evo-tier-arts button.evo-tier-0{background:linear-gradient(145deg,#294e54,#132c3b);border-color:#80d0c080}
+.evo-tier-arts button[data-command="art:3"]{grid-column:span 2}
+.evo-flare[data-technique="1"]{animation-duration:.24s;scale:.82}
+.evo-flare[data-technique="2"]{filter:drop-shadow(0 0 10px #c6ffef);scale:.9}
+.evo-flare[data-technique="3"]{scale:1.08;filter:drop-shadow(0 0 13px var(--fx))}
+.evo-flare[data-technique="4"]{scale:1.2;filter:drop-shadow(0 0 16px var(--fx))}

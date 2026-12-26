@@ -33,7 +33,7 @@ assert.equal(arts.size,240);
 const sharp=(await import('sharp')).default;const paths=new Set();for(const s of ROSTER)for(let stage=0;stage<4;stage++)paths.add(spriteFor(s,stage).url);assert.equal(paths.size,8);
 for(const url of paths){const file='apps/web/public'+url,meta=await sharp(file).metadata();assert.equal(meta.width,SPRITE_CELL*5);assert.equal(meta.height,SPRITE_CELL*6);assert.ok(meta.hasAlpha);const raw=await sharp(file).ensureAlpha().raw().toBuffer();for(let row=0;row<6;row++)for(let col=0;col<5;col++){let visible=0;for(let y=row*SPRITE_CELL;y<(row+1)*SPRITE_CELL;y++)for(let x=col*SPRITE_CELL;x<(col+1)*SPRITE_CELL;x++)if(raw[(y*meta.width+x)*4+3]>96)visible++;assert.ok(visible>1800,'sprite cell contains actual image '+url+' '+row+','+col);}}
 console.log('HERO_EVOLUTION_ART_PASS 240 illustrated form sprites across eight transparent atlases; final realms beatable by trained parties');
-const artRulesBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-arts.ts'],bundle:true,write:false,format:'esm'});const {artFor}=await import('data:text/javascript;base64,'+Buffer.from(artRulesBundle.outputFiles[0].text).toString('base64'));
+const artRulesBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-arts.ts'],bundle:true,write:false,format:'esm'});const {artFor,techniqueFor,moveCount,TECHNIQUE_SLOTS}=await import('data:text/javascript;base64,'+Buffer.from(artRulesBundle.outputFiles[0].text).toString('base64'));
 const activeArts=new Set(ROSTER.map(s=>s.signature));
 for(const s of ROSTER)for(const tier of [1,2,3]){
  const progress=starterProgress();progress.xp[s.id]=THRESHOLDS[tier];progress.party=[s.id,...progress.party.filter(id=>id!==s.id)].slice(0,3);
@@ -63,3 +63,17 @@ console.log('HERO_EVOLUTION_ARTS_PASS 240 named active arts, tier and focus gati
 const fxBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-fx.ts'],bundle:true,write:false,format:'esm'});const {elementalFx,echoSprite}=await import('data:text/javascript;base64,'+Buffer.from(fxBundle.outputFiles[0].text).toString('base64'));
 const fxShapes=new Set();for(const element of ELEMENTS){const normal=elementalFx(element,false,'rival'),mega=elementalFx(element,true,'ally');assert.match(normal,new RegExp('data-element-fx="'+element+'"'));assert.equal((normal.match(/class="fx-spark"/g)||[]).length,9);assert.equal((mega.match(/class="fx-spark"/g)||[]).length,20);assert.match(mega,/translate\(360 0\) scale\(-1 1\)/);fxShapes.add(normal.replace(/data-element-fx="[^"]+"|style="[^"]+"/g,''));assert.match(echoSprite(element),/evo-echo-creature/);}assert.equal(fxShapes.size,8);
 console.log('HERO_EVOLUTION_ELEMENTAL_FX_PASS eight distinct authored effects, bounded particles, mirrored Mega and visible summon artwork');
+
+const allMoves=new Set();
+for(const s of ROSTER) for(let stage=0;stage<4;stage++){
+ const pr=starterProgress();pr.party=[s.id,...pr.party.filter(id=>id!==s.id)].slice(0,3);pr.xp[s.id]=THRESHOLDS[stage];
+ const b=createBattle(pr,0);b.focus=6;b.enemyFocus=0;b.rival[0].hp=b.rival[0].maxHp=1000;b.rival[0].attack=0;b.rival[0].speed=100;b.ally[0].hp-=30;
+ const actions=['strike','signature','move:1','move:2','move:3','move:4','art:1','art:2','art:3'];
+ assert.equal(actions.filter(c=>canAct(b,c)).length,[4,6,8,9][stage]);assert.equal(moveCount(stage),[4,6,8,9][stage]);
+ for(const slot of TECHNIQUE_SLOTS){const m=techniqueFor(s,slot);allMoves.add(m.name);const cmd='move:'+slot;
+  if(stage<m.stage){assert.equal(resolveTurn(b,cmd),b);continue;}
+  const n=resolveTurn(b,cmd);assert.notEqual(n,b);assert.match(n.messages.join(' '),new RegExp(m.shortName));assert.equal(n.focus,6-m.cost);assert.ok(n.rival[0].hp<b.rival[0].hp);
+  const low={...b,focus:m.cost-1};assert.equal(resolveTurn(low,cmd),low);
+ }
+}
+assert.equal(allMoves.size,240);console.log('HERO_EVOLUTION_MOVES_PASS all 60 species have 4/6/8/9 real tier-gated moves, 240 additional named techniques, focus and damage verified');
