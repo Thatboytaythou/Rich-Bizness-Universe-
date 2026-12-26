@@ -1,5 +1,5 @@
 import type {MapData,Tile,Site,Terrain} from './hero-expedition-engine';
-import type {Species} from './hero-evolution-engine';
+import type {Species,EvolutionPath} from './hero-evolution-engine';
 import {palette,spriteFor} from './hero-evolution-art';
 const TILE=128;
 export const REALM_TERRAIN='/images/hero-evolution/realm-terrain.webp';
@@ -16,8 +16,8 @@ function tileArt(tile:Tile,map:MapData){
  const site=tile.site? `<g data-site-icon="${tile.site}" pointer-events="none"><ellipse cx="25" cy="44" rx="20" ry="4" fill="#08111c" opacity=".42"/>${crop('expLandmarks',map.realm,siteRow[tile.site],2,1,46,46)}<circle class="exp-site-done" cx="42" cy="8" r="6" fill="#206949" stroke="#baffcc" stroke-width="1.4" visibility="hidden"/><path class="exp-site-done" d="M39 8l2 2 4-4" fill="none" stroke="#e6fff0" stroke-width="1.8" visibility="hidden"/></g>`:'';
  return `<g transform="translate(${x} ${y})"><rect width="50" height="50" fill="${tile.terrain==='path'?road:deep}"/>${ground}<rect x=".5" y=".5" width="49" height="49" rx="1" fill="none" stroke="${deep}" stroke-opacity=".18" pointer-events="none"/>${site}<rect data-world-x="${tile.x}" data-world-y="${tile.y}" data-terrain="${tile.terrain}" width="50" height="50" fill="transparent" pointer-events="all"/></g>`;
 }
-export function expeditionArt(map:MapData,hero:Species,stage:number){
- const [deep]=realms[map.realm]!,accent=palette[hero.element][0],sprite=spriteFor(hero,stage);
+export function expeditionArt(map:MapData,hero:Species,stage:number,path?:EvolutionPath){
+ const [deep]=realms[map.realm]!,accent=palette[hero.element][0],sprite=spriteFor(hero,stage,path);
  const avatar=sprite?`<svg x="-24" y="-38" width="48" height="48" viewBox="${sprite.col*sprite.cell} ${sprite.row*sprite.cell} ${sprite.cell} ${sprite.cell}" overflow="hidden"><image href="${sprite.url}" width="${sprite.cell*sprite.cols}" height="${sprite.cell*sprite.rows}" preserveAspectRatio="none"/></svg>`:`<circle cy="-5" r="12" fill="${accent}"/>`;
  return `<svg class="exp-map-svg" viewBox="0 0 450 350" role="img" aria-label="${map.name} mission ${map.zone+1} explorable map"><defs><image id="expTiles" href="${REALM_TERRAIN}" width="${5*TILE}" height="${6*TILE}" preserveAspectRatio="none"/><image id="expLandmarks" href="${REALM_LANDMARKS}" width="${5*TILE}" height="${6*TILE}" preserveAspectRatio="none"/></defs><rect width="450" height="350" fill="${deep}"/>${map.tiles.map(t=>tileArt(t,map)).join('')}<g id="expeditionPlayer" class="exp-player" pointer-events="none"><ellipse cy="11" rx="16" ry="5" fill="#030813a0"/><ellipse cy="10" rx="20" ry="9" fill="${accent}" opacity=".28" stroke="#fff2bf" stroke-width="1.5"/>${avatar}</g></svg>`;
 }

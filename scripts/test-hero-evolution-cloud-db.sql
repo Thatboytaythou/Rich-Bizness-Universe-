@@ -10,6 +10,8 @@ grant execute on function auth.uid() to authenticated,anon;
 grant execute on function auth.jwt() to authenticated,anon;
 \ir ../supabase/migrations/20261226034900_v1_evolution_cloud_saves.sql
 \ir ../supabase/migrations/20261226151000_v1_evolution_single_starter.sql
+\ir ../supabase/migrations/20261226035000_v1_evolution_online_duels_trades.sql
+\ir ../supabase/migrations/20261226192000_v1_evolution_guardian_paths.sql
 -- A disposable fixture, never applied to live accounts.
 create function public.rb_evolution_fixture() returns jsonb language sql immutable as $$ select '{"progress":{"version":1,"xp":{"gold-sentinel":0,"storm-heir":0,"pyre-drake":0},"party":["gold-sentinel","storm-heir","pyre-drake"],"wins":0,"zone":0,"cards":["arc","aegis","mend","rupture"],"deck":["arc","aegis","mend","rupture"],"questAwards":[]},"expedition":{"version":1,"records":{}}}'::jsonb $$;
 do $$ begin
@@ -65,3 +67,13 @@ do $$ begin
 end $$;
 reset role;
 select 'HERO_EVOLUTION_CLOUD_DB_PASS ownership, CAS, validation, no downgrade, quest flags, trade tombstone and private grants' as result;
+
+do $$ declare base jsonb:=public.rb_evolution_fixture();trained jsonb;bonded jsonb;begin
+ trained:=jsonb_set(base,'{progress,xp,aqua-wyvern}','8');bonded:=jsonb_set(trained,'{progress,paths}','{"aqua-wyvern":"guardian"}');
+ if not rb_evolution_cloud.valid_state(base) or not rb_evolution_cloud.valid_state(bonded) then raise exception 'Old and Guardian checkpoints must remain valid';end if;
+ if rb_evolution_cloud.valid_state(jsonb_set(bonded,'{progress,xp,aqua-wyvern}','7')) or rb_evolution_cloud.valid_state(jsonb_set(bonded,'{progress,paths}','{"storm-heir":"guardian"}')) or rb_evolution_cloud.valid_state(jsonb_set(bonded,'{progress,paths}','{"aqua-wyvern":"unknown"}')) then raise exception 'Invalid Guardian path accepted';end if;
+ if not rb_evolution_cloud.monotonic(trained,bonded) or rb_evolution_cloud.monotonic(bonded,trained) then raise exception 'Bond monotonicity';end if;
+ if not rb_evolution_online.eligible(trained,'aqua-wyvern','dune-fang') or rb_evolution_online.eligible(bonded,'aqua-wyvern','dune-fang') then raise exception 'Bonded partner trade boundary';end if;
+ if has_function_privilege('anon','rb_evolution_cloud.valid_state(jsonb)','EXECUTE') or has_function_privilege('authenticated','rb_evolution_cloud.valid_state(jsonb)','EXECUTE') then raise exception 'Validator exposed';end if;
+end $$;
+select 'HERO_GUARDIAN_PATH_DB_PASS optional old save, earned path, monotonic bond and trade exclusion' as result;

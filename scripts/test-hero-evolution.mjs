@@ -127,3 +127,16 @@ for(const id of MONSTER_STARTERS){
 console.log('HERO_ROOKIE_JOURNEY_PASS all three single-start lineages, 24 actual solo wins, no auto-fill, three earned transformations each');
 
 {const p=chooseStarter("pyre-drake"), b=createBattle(p,0), id=b.rival[0].id; const knocked={...b,outcome:"won",captured:[]};assert.equal(settle(p,knocked).recruited.length,0);assert.deepEqual(settle(p,{...knocked,captured:[id]}).recruited,[id]);}
+
+for(const id of MONSTER_STARTERS){
+ let p=chooseStarter(id);assert.equal(e.canAwaken(p,id),false);assert.equal(e.awakenGuardian(p,id),p);const rookie=e.makePartnerUnit(p,id);
+ p.xp[id]=2;assert.ok(e.makePartnerUnit(p,id).maxHp>rookie.maxHp,'level growth between forms is real');
+ p.xp[id]=8;const original=e.makePartnerUnit(p,id);assert.ok(e.canAwaken(p,id));const alt=e.awakenGuardian(p,id);assert.equal(alt.xp[id],8);assert.equal(e.canAwaken(alt,id),false);const guardian=e.makePartnerUnit(alt,id);assert.ok(guardian.maxHp>original.maxHp&&guardian.defense>original.defense&&guardian.attack<original.attack&&guardian.speed<original.speed);
+ assert.deepEqual(readProgress(JSON.parse(JSON.stringify(alt))),alt);
+ let b=createBattle(alt,0);b.focus=6;b.ally[0].burn=2;const after=resolveTurn(b,'art:2');assert.ok(after.ally[0].shield>0);assert.equal(after.ally[0].burn,0);assert.ok(after.messages.some(m=>/unleashes/.test(m)));
+ alt.xp[id]=15;const mega=createBattle(alt,0);mega.focus=6;const resolved=resolveTurn(mega,'art:3');assert.equal(resolved.ally[0].megaUsed,true);assert.ok(resolved.ally[0].shield>0);assert.equal(canAct(resolved,'art:3'),false);
+ assert.equal(readProgress({...alt,xp:{[id]:0}}).paths,undefined,'early or invalid paths rejected');
+}
+console.log('HERO_GUARDIAN_PATH_ENGINE_PASS all three starters alternate forms, earned-level stats, real shield and cleanse, no early bonding, preserved XP and Mega gate');
+{const guardian=new Set();for(const id of MONSTER_STARTERS)for(const stage of [2,3]){const s=e.species(id),alt=spriteFor(s,stage,'guardian'),base=spriteFor(s,stage);assert.notEqual(alt.url,base.url);guardian.add(alt.col+','+alt.row);}assert.equal(guardian.size,6);const file='apps/web/public/images/hero-evolution/guardian-lineages.webp',m=await sharp(file).metadata();assert.equal(m.width,960);assert.equal(m.height,640);assert.ok(m.hasAlpha);const raw=await sharp(file).ensureAlpha().raw().toBuffer();for(let r=0;r<2;r++)for(let c=0;c<3;c++){let ink=0,clear=0;for(let y=r*320;y<(r+1)*320;y++)for(let x=c*320;x<(c+1)*320;x++){const a=raw[(y*960+x)*4+3];if(a>96)ink++;if(a<5)clear++;}assert.ok(ink>12000&&clear>20000,'each Guardian form has visible artwork and a truly transparent background');}}
+console.log('HERO_GUARDIAN_ART_PASS six distinct transparent Guardian forms');

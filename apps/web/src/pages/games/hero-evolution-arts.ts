@@ -1,4 +1,4 @@
-import type {Element,Species} from './hero-evolution-engine';
+import type {Element,Species,EvolutionPath} from './hero-evolution-engine';
 export type ArtEffect='burn'|'heal'|'shield'|'evade'|'cleanse'|'drain'|'stagger'|'echo'|'mark';
 export type EvolutionArt={name:string;tier:1|2|3;cost:number;power:number;effects:readonly ArtEffect[];pierce:boolean;priority:number;description:string};
 const schools:Record<Element,readonly [readonly [string,string,string],readonly [readonly ArtEffect[],readonly ArtEffect[],readonly ArtEffect[]]]>={
@@ -12,7 +12,10 @@ const schools:Record<Element,readonly [readonly [string,string,string],readonly 
  spirit:[['Echo Pact','Astral Host','Cosmic Legion'],[['echo'],['echo','heal'],['echo','heal','shield']]]
 };
 const words:Record<ArtEffect,string>={burn:'burns for 2 turns',heal:'restores health',shield:'adds shield',evade:'evades part of the next hit',cleanse:'clears debuffs',drain:'drains health',stagger:'staggers the rival',echo:'summons an astral echo',mark:'marks the rival'};
-export function artFor(s:Species,tier:1|2|3):EvolutionArt{
+const guardianArts:Record<string,readonly [string,string,string]>={'pyre-drake':['Magma Fortress','Volcanic Sovereign','Ember Rampart'],'aqua-wyvern':['Pearl Bastion','Abyssal Citadel','Tidal Bulwark'],'dune-fang':['Geode Sentinel','Desert Aegis','Amber Rampart']};
+export function artFor(s:Species,tier:1|2|3,path?:EvolutionPath):EvolutionArt{
+ if(path==='guardian'&&tier>=2&&guardianArts[s.id]){const effects:ArtEffect[]=tier===2?['shield','cleanse']:['shield','heal','cleanse'];return {name:s.signature+' · '+guardianArts[s.id]![tier-2],tier,cost:3+tier,power:tier===2?34:43,effects,pierce:false,priority:2,description:effects.map(e=>words[e]).join(' • ')};}
+
  const [names,effects]=schools[s.element],list=effects[tier-1]!;
  return {name:s.signature+' · '+names[tier-1],tier,cost:3+tier,power:25+tier*8+(s.role==='striker'?5:s.role==='guardian'?-4:0),effects:list,pierce:tier>=2&&(s.element==='dark'||s.element==='air'),priority:s.role==='swift'&&tier>=2?2:1,description:list.map(e=>words[e]).join(' • ')};
 }
@@ -30,7 +33,9 @@ const techniqueSchools:Record<Element,readonly [string,ArtEffect,string,ArtEffec
  spirit:['Soul Pulse','mark','Wisp Call','echo','Astral Needle','drain','Spectral Legion','echo']
 };
 export const TECHNIQUE_SLOTS=[1,2,3,4] as const;
-export function techniqueFor(s:Species,slot:TechniqueSlot):ElementTechnique{
+export function techniqueFor(s:Species,slot:TechniqueSlot,path?:EvolutionPath):ElementTechnique{
+ if(path==='guardian'&&slot===4&&guardianArts[s.id]){const shortName=guardianArts[s.id]![2];return {slot,name:s.name+' · '+shortName,shortName,stage:2,cost:4,power:29,effects:['shield','cleanse'],pierce:false,priority:2,description:'adds shield • clears debuffs'};}
+
  const school=techniqueSchools[s.element],i=(slot-1)*2,shortName=school[i] as string,effect=school[i+1] as ArtEffect;
  const stage=slot<=2?0:slot===3?1:2,cost=slot===1?1:slot===2?2:slot===3?3:4;
  // Fast opening attack, utility counter, advanced strike, and an evolved specialty.

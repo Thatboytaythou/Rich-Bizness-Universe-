@@ -3,7 +3,7 @@ import {createEvolutionCloud,type EvolutionCloudStatus} from './hero-evolution-c
 import {syncEvolutionAccount} from './hero-evolution-cloud-api';
 import {mountEvolutionOnline} from './hero-evolution-online';
 import './hero-evolution-account.css';
-import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,MONSTER_STARTERS,chooseStarter,starterProgress,readProgress,species,stageFor,makeUnit,createBattle,resolveTurn,canAct,settle,advantage,type Progress,type Battle,type Unit,type Command} from './hero-evolution-engine';
+import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,MONSTER_STARTERS,chooseStarter,starterProgress,readProgress,species,stageFor,makeUnit,makePartnerUnit,creatureLevel,evolutionPath,canAwaken,awakenGuardian,createBattle,resolveTurn,canAct,settle,advantage,type Progress,type Battle,type Unit,type Command,type EvolutionPath} from './hero-evolution-engine';
 import {artFor,techniqueFor,TECHNIQUE_SLOTS,moveCount} from './hero-evolution-arts';
 import {choreographyFor,choreographedFx,echoSprite} from './hero-evolution-fx';
 import {evolutionArt,evolutionWorld,palette} from './hero-evolution-art';
@@ -51,7 +51,18 @@ const starterNames:Record<string,readonly string[]>={
  'aqua-wyvern':['Ripple Hatchling','Aqua Wyvern','Glacier Tidewyrm','Ocean Celestial'],
  'dune-fang':['Sandstone Cub','Dune Fang','Crystal Ravager','Desert Colossus']
 };
-const formName=(id:string,stage:number)=>starterNames[id]?.[stage]??species(id)!.name;
+const guardianNames:Record<string,readonly [string,string]>={'pyre-drake':['Obsidian Warden','Magma Citadel'], 'aqua-wyvern':['Pearl Leviathan','Abyssal Sovereign'], 'dune-fang':['Geode Guardian','Amber Titan']};
+const formName=(id:string,stage:number,path?:EvolutionPath)=>path==='guardian'&&stage>=2&&guardianNames[id]?guardianNames[id]![stage-2]!:starterNames[id]?.[stage]??species(id)!.name;
+function activeName(id:string,stage:number){return formName(id,stage,evolutionPath(progress,id));}
+function growthArt(id:string,stage:number,uid:string){return evolutionArt(species(id)!,stage,uid,evolutionPath(progress,id));}
+function branchPanel(id:string){
+ if(!guardianNames[id])return '';const stage=stageFor(progress.xp[id]??0);
+ if(evolutionPath(progress,id))return '<div class="evo-branch-bond"><b>GUARDIAN PATH BONDED</b><small>Earned form and abilities stay with this partner. Bonded partners cannot be traded. Online practice uses normalized original stats.</small></div>';
+ if(!canAwaken(progress,id))return '<div class="evo-branch-bond"><b>GUARDIAN EVOLUTION PATH</b><small>Reach Ultimate at 8 XP to choose an armored alternative.</small></div>';
+ const base=makePartnerUnit(progress,id),alt=makePartnerUnit(awakenGuardian(progress,id),id);
+ return `<section class="evo-branch" data-branch-id="${id}"><h3>CHOOSE YOUR EVOLUTION</h3><p>Keep your original form or bond permanently with a defensive Guardian. Both paths keep earned XP and all moves.</p><div class="evo-branch-choices"><article>${evolutionArt(species(id)!,stage,'branchOriginal'+id)}<b>${safe(formName(id,stage))}</b><small>ORIGINAL • ATK ${base.attack} · DEF ${base.defense} · SPD ${base.speed}</small><small>HP ${base.maxHp}</small><span>Current form</span></article><article>${evolutionArt(species(id)!,stage,'branchGuardian'+id,'guardian')}<b>${safe(formName(id,stage,'guardian'))}</b><small>GUARDIAN • ATK ${alt.attack} · DEF ${alt.defense} · SPD ${alt.speed}</small><small>HP ${alt.maxHp} · shield and cleanse arts</small><button data-awaken="${id}">AWAKEN GUARDIAN</button></article></div><small>Guardian bonding is permanent; the creature cannot be traded. Practice duels stay normalized.</small></section>`;
+}
+
 function growthBar(id:string){
  const xp=progress.xp[id]??0,st=stageFor(xp),next=THRESHOLDS[st+1];
  const pct=next===undefined?100:Math.min(100,100*(xp-THRESHOLDS[st]!)/(next-THRESHOLDS[st]!));
@@ -64,18 +75,18 @@ function renderStarter(){
 }
 function paintGrowth(){
  const id=progress.party[Math.min(slot,progress.party.length-1)]!,s=species(id)!,xp=progress.xp[id]??0,st=stageFor(xp);
- $('#evoGrowth').innerHTML=`<header><div><small>PARTNER EVOLUTION · ${progress.wins} BATTLE WINS</small><h2>${safe(formName(id,st))}</h2><p>${STAGES[st]} · ${moveCount(st)} moves</p></div>${evolutionArt(s,st,'growthCurrent')}</header>${growthBar(id)}<div class="evo-growth-line">${STAGES.map((name,i)=>`<div data-earned="${i<=st}" data-current="${i===st}">${i<=st?evolutionArt(s,i,'growth'+i):'<div class="evo-locked-form">✦</div>'}<b>${name}</b><small>${THRESHOLDS[i]} XP</small></div>`).join('')}</div><button id="evoRaiseRookie" ${MONSTER_STARTERS.every(id=>(progress.xp[id]??0)>0||cloud.blockedSpecies().includes(id))?'hidden':''}>RAISE A NEW ROOKIE</button>`;
+ $('#evoGrowth').innerHTML=`<header><div><small>PARTNER EVOLUTION · ${progress.wins} BATTLE WINS</small><h2>${safe(activeName(id,st))}</h2><p>LV ${creatureLevel(xp)} · ${STAGES[st]} · ${moveCount(st)} moves</p><p>HP ${makePartnerUnit(progress,id).maxHp} · ATK ${makePartnerUnit(progress,id).attack} · DEF ${makePartnerUnit(progress,id).defense}</p></div>${growthArt(id,st,'growthCurrent')}</header>${growthBar(id)}<div class="evo-growth-line">${STAGES.map((name,i)=>`<div data-earned="${i<=st}" data-current="${i===st}">${i<=st?growthArt(id,i,'growth'+i):'<div class="evo-locked-form">✦</div>'}<b>${name}</b><small>${THRESHOLDS[i]} XP</small></div>`).join('')}</div>${branchPanel(id)}<button id="evoRaiseRookie" ${MONSTER_STARTERS.every(id=>(progress.xp[id]??0)>0||cloud.blockedSpecies().includes(id))?'hidden':''}>RAISE A NEW ROOKIE</button>`;
 }
 function clearTransformation(){const el=$('#evoTransformation');el.hidden=true;el.replaceChildren();delete $('#evoArena').dataset.transforming;}
-function transformation(id:string,oldStage:number,newStage:number){
+function transformation(id:string,oldStage:number,newStage:number,oldPath:EvolutionPath|null|undefined=evolutionPath(progress,id),newPath:EvolutionPath|undefined=evolutionPath(progress,id)){
  const s=species(id)!;
- return `<article class="evo-transform-card" data-evolved-id="${id}" data-from="${oldStage}" data-to="${newStage}" style="--evolution-color:${palette[s.element][0]}"><small>EVOLUTION UNLOCKED</small><div class="evo-transform-forms"><div class="evo-transform-old">${evolutionArt(s,oldStage,'transformOld'+id)}<b>${STAGES[oldStage]} · ${safe(formName(id,oldStage))}</b></div><span class="evo-transform-arrow">➜</span><div class="evo-transform-new">${evolutionArt(s,newStage,'transformNew'+id)}<b>${STAGES[newStage]} · ${safe(formName(id,newStage))}</b></div></div><h3>${safe(formName(id,newStage))}</h3><p>${moveCount(newStage)} moves unlocked · HP +${32*(newStage-oldStage)} · ATK +${8*(newStage-oldStage)}</p></article>`;
+ return `<article class="evo-transform-card" data-evolved-id="${id}" data-from="${oldStage}" data-to="${newStage}" style="--evolution-color:${palette[s.element][0]}"><small>EVOLUTION UNLOCKED</small><div class="evo-transform-forms"><div class="evo-transform-old">${evolutionArt(s,oldStage,'transformOld'+id,oldPath??undefined)}<b>${STAGES[oldStage]} · ${safe(formName(id,oldStage,oldPath??undefined))}</b></div><span class="evo-transform-arrow">➜</span><div class="evo-transform-new">${evolutionArt(s,newStage,'transformNew'+id,newPath)}<b>${STAGES[newStage]} · ${safe(formName(id,newStage,newPath))}</b></div></div><h3>${safe(formName(id,newStage,newPath))}</h3><p>${moveCount(newStage)} moves unlocked · ${oldStage===newStage?'Guardian form bonded • defensive arts unlocked': 'Stats increased · Level '+creatureLevel(progress.xp[id]??0)}</p></article>`;
 }
 function paintUnit(u:Unit,side:'Ally'|'Rival'){
- const s=species(u.id)!;const art=$('#evo'+side+'Art');const artKey=u.id+':'+u.stage;
- if(art.dataset.unit!==artKey){art.dataset.unit=artKey;art.innerHTML=evolutionArt(s,u.stage,'evo'+side);art.dataset.stage=String(u.stage);}
- $('#evo'+side+'Name').textContent=formName(u.id,u.stage);
- $('#evo'+side+'Stage').textContent=STAGES[u.stage]+' · '+s.element.toUpperCase();
+ const s=species(u.id)!;const art=$('#evo'+side+'Art');const artKey=u.id+':'+u.stage+':'+(u.path??'original');
+ if(art.dataset.unit!==artKey){art.dataset.unit=artKey;art.innerHTML=evolutionArt(s,u.stage,'evo'+side,u.path);art.dataset.stage=String(u.stage);}
+ $('#evo'+side+'Name').textContent=formName(u.id,u.stage,u.path);
+ $('#evo'+side+'Stage').textContent=(u.level?'LV '+u.level+' · ':'')+STAGES[u.stage]+' · '+s.element.toUpperCase();
  const bar=$('#evo'+side+'HP');bar.style.width=(100*u.hp/u.maxHp)+'%';bar.style.background='linear-gradient(90deg,'+palette[s.element][1]+','+palette[s.element][0]+')';
  bar.dataset.hp=String(u.hp);art.dataset.echo=String(u.echo>0);art.dataset.burn=String(u.burn>0);if(u.echo>0&&!art.querySelector('.evo-echo-creature'))art.insertAdjacentHTML('beforeend',echoSprite(s.element));if(u.echo<=0)art.querySelector('.evo-echo-creature')?.remove();
  $('#evo'+side+'Values').textContent=u.hp+'/'+u.maxHp+' HP'+(u.shield?' · SHIELD '+u.shield:'')+(u.stagger?' · STAGGER':'')+(u.burn?' · BURN '+u.burn:'')+(u.mark?' · MARK '+u.mark:'')+(u.evade?' · EVADE':'')+(u.echo?' · ECHO '+u.echo:'');
@@ -87,10 +98,10 @@ function renderBattle(visual?:{ally:Unit;rival:Unit}){
  if(!battle)return;const b=battle,a=visual?.ally??b.ally[b.active]!,r=visual?.rival??b.rival[b.enemy]!;
  world(b.zone);paintUnit(a,'Ally');paintUnit(r,'Rival');$('#evoTurn').textContent='TURN '+String(b.turn).padStart(2,'0');focusMeter(b.focus);
  $('#evoSignature').innerHTML=safe(species(a.id)!.signature)+'<small>3 Focus</small>';
- $('#evoReserve').innerHTML=b.ally.map((u,i)=>`<button data-command="swap:${i}" class="${i===b.active?'active':''}" ${i===b.active||u.hp<=0?'disabled':''}><b>${safe(species(u.id)!.name)}</b><small>${u.hp}/${u.maxHp} HP</small></button>`).join('');
+ $('#evoReserve').innerHTML=b.ally.map((u,i)=>`<button data-command="swap:${i}" class="${i===b.active?'active':''}" ${i===b.active||u.hp<=0?'disabled':''}><b>${safe(formName(u.id,u.stage,u.path))}</b><small>${u.hp}/${u.maxHp} HP</small></button>`).join('');
  $('#evoMovesTitle').textContent=STAGES[a.stage]+' · '+moveCount(a.stage)+' MOVES';
- const moves=TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(species(a.id)!,slot);return `<button data-command="move:${slot}" class="evo-tier-${m.stage}" title="${safe(m.description)}"><small>${STAGES[m.stage]} · ${m.cost} FOCUS</small><b>${safe(m.shortName)}</b><span>${a.stage<m.stage?'LOCKED · '+THRESHOLDS[m.stage]+' XP':safe(m.description)}</span></button>`;});
- $('#evoTierArts').innerHTML=moves.join('')+([1,2,3] as const).map(tier=>{const art=artFor(species(a.id)!,tier),unlocked=a.stage>=tier;return `<button data-command="art:${tier}" class="evo-tier-${tier}" title="${safe(art.description)}"><small>${STAGES[tier]} · ${art.cost} FOCUS</small><b>${safe(art.name.split(' · ')[1]!)}</b><span>${!unlocked?'LOCKED · '+THRESHOLDS[tier]+' XP':tier===3&&a.megaUsed?'SPENT THIS BATTLE':safe(art.description)}</span></button>`;}).join('');
+ const moves=TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(species(a.id)!,slot,a.path);return `<button data-command="move:${slot}" class="evo-tier-${m.stage}" title="${safe(m.description)}"><small>${STAGES[m.stage]} · ${m.cost} FOCUS</small><b>${safe(m.shortName)}</b><span>${a.stage<m.stage?'LOCKED · '+THRESHOLDS[m.stage]+' XP':safe(m.description)}</span></button>`;});
+ $('#evoTierArts').innerHTML=moves.join('')+([1,2,3] as const).map(tier=>{const art=artFor(species(a.id)!,tier,a.path),unlocked=a.stage>=tier;return `<button data-command="art:${tier}" class="evo-tier-${tier}" title="${safe(art.description)}"><small>${STAGES[tier]} · ${art.cost} FOCUS</small><b>${safe(art.name.split(' · ')[1]!)}</b><span>${!unlocked?'LOCKED · '+THRESHOLDS[tier]+' XP':tier===3&&a.megaUsed?'SPENT THIS BATTLE':safe(art.description)}</span></button>`;}).join('');
  $('#evoDraw').textContent='DRAW '+b.pile.length+' · DISCARD '+b.discard.length;
  $('#evoHand').innerHTML=b.hand.map(id=>{const c=CARDS.find(x=>x.id===id)!;return `<button data-command="card:${id}" title="${safe(c.desc)}"><small>CARD · ${c.cost}</small><b>${safe(c.name)}</b><span>${safe(c.desc)}</span></button>`;}).join('');
  app.querySelectorAll<HTMLButtonElement>('[data-command]').forEach(el=>el.disabled=busy||phase!=='battle'||!canAct(b,el.dataset.command as Command)||(el.dataset.command==='bind'&&cloud.blockedSpecies().includes(r.id)));
@@ -100,7 +111,7 @@ function renderBattle(visual?:{ally:Unit;rival:Unit}){
 function renderParty(){
  $('#evoCollection').textContent=Object.keys(progress.xp).length+'/60';
  $('#evoZone').innerHTML=Array.from({length:20},(_,i)=>`<option value="${i}" ${i>progress.zone?'disabled':''} ${i===zone?'selected':''}>Mission ${String(i+1).padStart(2,'0')} · ${realm(i)}${i>progress.zone?' 🔒':''}</option>`).join('');
- $('#evoParty').innerHTML=Array.from({length:3},(_,i)=>{const id=progress.party[i];if(!id)return `<button class="evo-empty-slot ${slot===i?'selected':''}" data-party-slot="${i}"><span>＋</span><b>EMPTY SLOT</b><small>Recruit to fill</small></button>`;const s=species(id)!,st=stageFor(progress.xp[id]??0);return `<button class="${slot===i?'selected':''}" data-party-slot="${i}">${evolutionArt(s,st,'party'+i)}<b>${safe(formName(id,st))}</b><small>${STAGES[st]} · ${progress.xp[id]} XP</small></button>`;}).join('');
+ $('#evoParty').innerHTML=Array.from({length:3},(_,i)=>{const id=progress.party[i];if(!id)return `<button class="evo-empty-slot ${slot===i?'selected':''}" data-party-slot="${i}"><span>＋</span><b>EMPTY SLOT</b><small>Recruit to fill</small></button>`;const s=species(id)!,st=stageFor(progress.xp[id]??0);return `<button class="${slot===i?'selected':''}" data-party-slot="${i}">${growthArt(id,st,'party'+i)}<b>${safe(activeName(id,st))}</b><small>${STAGES[st]} · LV ${creatureLevel(progress.xp[id]!)} · ${progress.xp[id]} XP</small></button>`;}).join('');
  paintGrowth();
  $('#evoDeck').innerHTML=CARDS.map(c=>{const own=progress.cards.includes(c.id),equipped=progress.deck.includes(c.id);return `<button data-card-id="${c.id}" ${own?'':'disabled'} class="${equipped?'selected':''} ${equipped&&progress.deck[deckSlot]===c.id?'deck-slot':''}"><b>${safe(c.name)}</b><small>${own?(equipped?'EQUIPPED':'AVAILABLE'):'LOCKED'} · ${c.cost} focus</small></button>`;}).join('');
 }
@@ -109,17 +120,17 @@ function renderCodex(){
  const count=Math.max(1,Math.ceil(list.length/9));page=Math.min(page,count-1);if(list.length&&!list.some(s=>s.id===focusId))focusId=list[0]!.id;
  $('#evoPage').textContent=(page+1)+' / '+count;
  button('#evoPrev').disabled=page===0;button('#evoNext').disabled=page>=count-1;
- $('#evoCodex').innerHTML=list.slice(page*9,page*9+9).map((s,i)=>{const owned=Object.hasOwn(progress.xp,s.id);return `<button class="evo-species ${owned?'owned':''}" data-species="${s.id}">${evolutionArt(s,preview,'codex'+i)}<b>${safe(s.name)}</b><small>${s.kind} · ${s.element}</small><span>${owned?'RECRUITED':'LOCKED'}</span></button>`;}).join('')||'<p>No matching recruits.</p>';
+ $('#evoCodex').innerHTML=list.slice(page*9,page*9+9).map((s,i)=>{const owned=Object.hasOwn(progress.xp,s.id);return `<button class="evo-species ${owned?'owned':''}" data-species="${s.id}">${evolutionArt(s,preview,'codex'+i,owned?evolutionPath(progress,s.id):undefined)}<b>${safe(s.name)}</b><small>${s.kind} · ${s.element}</small><span>${owned?'RECRUITED':'LOCKED'}</span></button>`;}).join('')||'<p>No matching recruits.</p>';
  renderDetail();
 }
 function renderDetail(){
- const s=species(focusId)??ROSTER[0]!,owned=Object.hasOwn(progress.xp,s.id),xp=progress.xp[s.id]??0,st=stageFor(xp),u=makeUnit(s.id,preview);
- $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail')}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(s.name)}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>${THRESHOLDS[i]} XP</small></span>`).join('')}</div><div class="evo-arts-guide"><p><b>${STAGES[preview]} arsenal: ${moveCount(preview)} moves</b></p><p><b>Rookie:</b> Strike · +1 Focus / ${safe(s.signature)} · 3 Focus</p>${TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(s,slot);return `<p data-codex-move="${slot}"><b>${STAGES[m.stage]}:</b> ${safe(m.shortName)} · ${m.cost} Focus <small>${safe(m.description)}</small></p>`;}).join('')}${([1,2,3] as const).map(t=>{const a=artFor(s,t);return `<p><b>${STAGES[t]}:</b> ${safe(a.name.split(' · ')[1]!)} · ${a.cost} Focus <small>${safe(a.description)}</small></p>`;}).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
+ const s=species(focusId)??ROSTER[0]!,owned=Object.hasOwn(progress.xp,s.id),xp=progress.xp[s.id]??0,st=stageFor(xp),path=owned?evolutionPath(progress,s.id):undefined,u=owned?makePartnerUnit({...progress,xp:{...progress.xp,[s.id]:preview===st?xp:THRESHOLDS[preview]!}},s.id):makeUnit(s.id,preview);
+ $('#evoDetail').innerHTML=`<div class="evo-detail-art">${evolutionArt(s,preview,'detail',path)}</div><div><small>${STAGES[preview]} PREVIEW · ${s.kind.toUpperCase()}</small><h3>${safe(formName(s.id,preview,path))}</h3><p>${s.element.toUpperCase()} · ${s.role} · ${safe(s.signature)}</p><p>HP ${u.maxHp} · ATK ${u.attack} · DEF ${u.defense} · SPD ${u.speed}</p><p>${owned?'Unlocked: '+STAGES[st]+' · '+xp+' XP':'Recruit through battle to use this character.'}</p><div class="evo-evolution-line">${STAGES.map((name,i)=>`<span class="${owned&&i<=st?'earned':''}">${name}<small>${THRESHOLDS[i]} XP</small></span>`).join('')}</div><div class="evo-arts-guide"><p><b>${STAGES[preview]} arsenal: ${moveCount(preview)} moves</b></p><p><b>Rookie:</b> Strike · +1 Focus / ${safe(s.signature)} · 3 Focus</p>${TECHNIQUE_SLOTS.map(slot=>{const m=techniqueFor(s,slot,path);return `<p data-codex-move="${slot}"><b>${STAGES[m.stage]}:</b> ${safe(m.shortName)} · ${m.cost} Focus <small>${safe(m.description)}</small></p>`;}).join('')}${([1,2,3] as const).map(t=>{const a=artFor(s,t,path);return `<p><b>${STAGES[t]}:</b> ${safe(a.name.split(' · ')[1]!)} · ${a.cost} Focus <small>${safe(a.description)}</small></p>`;}).join('')}</div><button id="evoAssign" ${!owned||progress.party.includes(s.id)?'disabled':''}>ASSIGN TO SLOT ${slot+1}</button></div>`;
 }
 function lobby(){
  clearTransformation();stopWalk();battleOrigin=null;setPhase('lobby');delete $('#evoArena').dataset.effect;delete $('#evoArena').dataset.action;battle=null;busy=false;settled=false;$('#evoArenaBanner').textContent='CHOOSE YOUR DESTINY';world(zone);
  const a=progress.party[slot]??progress.party[0]!,r=ROSTER[(zone*3+3)%60]!;
- paintUnit(makeUnit(a,stageFor(progress.xp[a]??0)),'Ally');paintUnit(makeUnit(r.id,Math.min(3,Math.floor(zone/6))),'Rival');$('#evoTurn').textContent='MISSION '+String(zone+1).padStart(2,'0');focusMeter(3);renderParty();renderCodex();renderStarter();if(needsStarter||starterReplay){$('#evoArena').hidden=true;$('#evoHeading').hidden=true;say('Choose your first Rookie creature to begin.');}paintCloud(cloud.status());if(!needsStarter&&cloud.status().phase==='pending')void cloud.sync();
+ paintUnit(makePartnerUnit(progress,a),'Ally');paintUnit(makeUnit(r.id,Math.min(3,Math.floor(zone/6))),'Rival');$('#evoTurn').textContent='MISSION '+String(zone+1).padStart(2,'0');focusMeter(3);renderParty();renderCodex();renderStarter();if(needsStarter||starterReplay){$('#evoArena').hidden=true;$('#evoHeading').hidden=true;say('Choose your first Rookie creature to begin.');}paintCloud(cloud.status());if(!needsStarter&&cloud.status().phase==='pending')void cloud.sync();
 }
 function start(){
  if(phase!=='lobby'||onlineActive||needsStarter||starterReplay)return;epoch++;battleOrigin=null;battle=createBattle(progress,zone);settled=false;busy=false;setPhase('battle');renderBattle();say('Choose your move. Elemental advantage and speed change each turn.');$('#evoArena').scrollIntoView({block:'start',behavior:'instant'});
@@ -138,10 +149,11 @@ function end(){
  $('#evoRewards').innerHTML=won?`<p>+2 evolution XP for each party member.</p>${progress.zone>previousZone?`<p class="exp-reward" data-mission-unlocked="${progress.zone}">Mission ${String(progress.zone+1).padStart(2,'0')} unlocked.</p>`:''}${result.evolved.map(id=>`<p class="evo-evolved">✧ ${safe(species(id)!.name)} evolved to ${STAGES[stageFor(progress.xp[id]!)]}!</p>`).join('')}${result.recruited.map(id=>`<div class="evo-caught"><p>New partner: ${safe(formName(id,0))}</p><button data-add-recruit="${id}" ${progress.party.length>=3?'disabled':''}>ADD TO TEAM</button></div>`).join('')}${result.card?`<p>Card unlocked: ${safe(result.card)}</p>`:''}`:'<p>No progression was spent. Revise your party and cards, then retry.</p>';
  if(won&&battleOrigin){$('#evoRewards').insertAdjacentHTML('beforeend','<p class="exp-reward">Expedition '+(battleOrigin.kind==='boss'?'guardian defeated. Return to the guide for quest XP.':battleOrigin.kind+' cleared. Continue exploring the realm.')+'</p>');}
  if(won&&result.evolved.length){
-  const id=result.evolved[0]!,u=makeUnit(id,stageFor(progress.xp[id]!));paintUnit(u,'Ally');
+  const id=result.evolved[0]!,u=makePartnerUnit(progress,id);paintUnit(u,'Ally');
   const el=$('#evoTransformation');el.innerHTML=transformation(id,stageFor(previous.xp[id]??0),u.stage);el.hidden=false;$('#evoArena').dataset.transforming='true';$('#evoArenaBanner').hidden=true;
-  $('#evoRewards').insertAdjacentHTML('afterbegin',result.evolved.map(id=>`<p class="evo-evolved">${safe(formName(id,stageFor(previous.xp[id]??0)))} → ${safe(formName(id,stageFor(progress.xp[id]!)))}</p>`).join(''));
+  $('#evoRewards').insertAdjacentHTML('afterbegin',result.evolved.map(id=>`<p class="evo-evolved">${safe(activeName(id,stageFor(previous.xp[id]??0)))} → ${safe(activeName(id,stageFor(progress.xp[id]!)))}</p>`).join(''));
  }
+ if(won)$('#evoRewards').insertAdjacentHTML('beforeend',result.evolved.filter(id=>canAwaken(progress,id)).map(branchPanel).join(''));
  say(b.messages.join(' '));
 }
 function clearCombatMotion(){for(const side of ['Ally','Rival'] as const){const el=$('#evo'+side);delete el.dataset.motion;el.style.removeProperty('--beat-duration');}}
@@ -205,6 +217,14 @@ function playResolvedTurn(old:Battle,next:Battle,complete?:()=>void){
 }
 app.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button');if(!b||b.disabled)return;
+ if(b.dataset.awaken&&['lobby','result','adventure'].includes(phase)&&!onlineActive){
+   const id=b.dataset.awaken;if(!canAwaken(progress,id))return;
+   if(b.dataset.confirm!=='yes'){b.dataset.confirm='yes';b.textContent='CONFIRM PERMANENT BOND';return;}
+   const old=stageFor(progress.xp[id]!);progress=awakenGuardian(progress,id);save();
+   if(phase==='result'){const u=makePartnerUnit(progress,id);paintUnit(u,'Ally');const el=$('#evoTransformation');el.innerHTML=transformation(id,old,old,null,'guardian');el.hidden=false;$('#evoArena').dataset.transforming='true';$('#evoArenaBanner').hidden=true;b.closest('.evo-branch')?.remove();}
+   else if(phase==='adventure')paintAdventure();else lobby();
+   say(activeName(id,old)+' has awakened. New Guardian arts are ready for your next battle.');return;
+ }
  const c=b.dataset.command as Command|undefined;if(c){command(c);return;}
  if(phase==='lobby'){
   if(b.id==='evoRaiseRookie'&&!needsStarter){starterReplay=true;lobby();return;}
@@ -228,9 +248,9 @@ function quest():QuestState{if(!worldMap)throw Error('No realm');return expediti
 const siteName={camp:'EXPEDITION CAMP',quest:'REALM GUIDE',relic:'ANCIENT RELIC',wild:'WILD ENCOUNTER',dungeon:'DUNGEON GATE',boss:'GUARDIAN PORTAL'};
 function paintAdventure(){
  if(!worldMap)return;const map=worldMap,q=quest(),site=currentSite(map,q);
- const picked=species(progress.party[0]!)!,stage=stageFor(progress.xp[picked.id]??0),mapKey=map.zone+':'+picked.id+':'+stage;
- if($('#expMap').dataset.partner!==mapKey){$('#expMap').innerHTML=expeditionArt(map,picked,stage);$('#expMap').dataset.partner=mapKey;}
- $('#expPartner').innerHTML='<b>'+safe(formName(picked.id,stage))+'</b><small>'+STAGES[stage]+' · '+moveCount(stage)+' moves · '+progress.party.length+'/3 partners</small>'+growthBar(picked.id);
+ const picked=species(progress.party[0]!)!,stage=stageFor(progress.xp[picked.id]??0),path=evolutionPath(progress,picked.id),mapKey=map.zone+':'+picked.id+':'+stage+(path?':'+path:'');
+ if($('#expMap').dataset.partner!==mapKey){$('#expMap').innerHTML=expeditionArt(map,picked,stage,path);$('#expMap').dataset.partner=mapKey;}
+ const partnerKey=mapKey+':'+progress.xp[picked.id]+':'+progress.party.length;if($('#expPartner').dataset.partner!==partnerKey){$('#expPartner').dataset.partner=partnerKey;$('#expPartner').innerHTML='<b>'+safe(activeName(picked.id,stage))+'</b><small>'+STAGES[stage]+' · LV '+creatureLevel(progress.xp[picked.id]??0)+' · '+moveCount(stage)+' moves · '+progress.party.length+'/3 partners</small>'+growthBar(picked.id)+(canAwaken(progress,picked.id)?branchPanel(picked.id):'');}
  const player=$('#expeditionPlayer');player.setAttribute('transform','translate('+(q.x*50+25)+' '+(q.y*50+30)+')');player.dataset.x=String(q.x);player.dataset.y=String(q.y);
  for(const name of ['quest','relic','wild','dungeon','boss'] as const){
   const done=name==='quest'?q.claimed:q[name];const marker=app.querySelector('[data-site-icon="'+name+'"]');marker?.querySelectorAll('.exp-site-done').forEach(el=>el.setAttribute('visibility',done?'visible':'hidden'));marker?.setAttribute('data-cleared',String(done));

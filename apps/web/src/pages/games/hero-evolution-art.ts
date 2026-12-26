@@ -1,4 +1,4 @@
-import {ROSTER,MONSTER_STARTERS,type Species,type Element} from './hero-evolution-engine';
+import {ROSTER,MONSTER_STARTERS,type Species,type Element,type EvolutionPath} from './hero-evolution-engine';
 export const palette:Record<Element,readonly [string,string,string]>={fire:['#f89639','#743021','#fff1a0'],water:['#4eaff5','#133b74','#a5f8ff'],earth:['#a1bf62','#3e5b2d','#efffb7'],air:['#77d9d5','#23596c','#e8fffc'],light:['#e7c668','#65502a','#fff7bb'],dark:['#ac77e6','#402557','#f0c1ff'],volt:['#9cd7ff','#3844a2','#fcf6ae'],spirit:['#e58ec6','#6b3168','#ffe0f7']};
 import {polishedPortrait} from './hero-evolution-portrait';
 // Each atlas contains 30 independently illustrated, transparent production
@@ -6,16 +6,17 @@ import {polishedPortrait} from './hero-evolution-portrait';
 // atlas once, rather than 240 separate requests. Stages use distinct artwork.
 export const SPRITE_CELL=192;
 export const SPRITE_STAGES=['rookie','champion','ultimate','mega'] as const;
-export function spriteFor(s:Species,stage:number){
+export function spriteFor(s:Species,stage:number,path?:EvolutionPath){
  const index=ROSTER.findIndex(x=>x.id===s.id),tier=Math.max(0,Math.min(3,Math.floor(stage)));
  if(index<0)return null;
  const starter=MONSTER_STARTERS.findIndex(id=>id===s.id);
+ if(starter>=0&&path==='guardian'&&tier>=2)return {url:'/images/hero-evolution/guardian-lineages.webp',col:starter,row:tier-2,tier,cell:320,cols:3,rows:2};
  if(starter>=0)return {url:'/images/hero-evolution/starter-lineages.webp',col:starter,row:tier,tier,cell:320,cols:3,rows:4};
  const local=index%30,col=local%5,row=Math.floor(local/5);
  return {url:'/images/hero-evolution/'+SPRITE_STAGES[tier]+'-'+(s.kind==='Hero'?'heroes':'monsters')+'.webp',col,row,tier,cell:SPRITE_CELL,cols:5,rows:6};
 }
-export function evolutionArt(s:Species,stage:number,uid:string){
- const sprite=spriteFor(s,stage);if(!sprite)return polishedPortrait(s,stage,uid,palette[s.element]);
+export function evolutionArt(s:Species,stage:number,uid:string,path?:EvolutionPath){
+ const sprite=spriteFor(s,stage,path);if(!sprite)return polishedPortrait(s,stage,uid,palette[s.element]);
  const [metal,shade,light]=palette[s.element],id=uid.replace(/[^A-Za-z0-9_-]/g,''),tier=sprite.tier;
  const ring=tier>=2?`<ellipse cx="120" cy="122" rx="91" ry="106" fill="none" stroke="${light}" stroke-width="1.8" opacity=".38" stroke-dasharray="4 10"/>`:'';
  const sparks=tier>=1?Array.from({length:tier*4},(_,i)=>{const a=i*Math.PI*2/(tier*4);return `<circle cx="${Math.round(120+Math.cos(a)*104)}" cy="${Math.round(120+Math.sin(a)*102)}" r="${i%3===0?2:1.3}" fill="${light}" opacity=".62"/>`;}).join(''):'';

@@ -53,10 +53,10 @@ export function choreographyFor(beat:VisualBeat):Choreography{
   if(s.shape==='dragon'&&s.technique==='blast')motion='wave';
   if(s.technique==='barrier'||s.technique==='renew')target=beat.actor;
  }else if(cmd.startsWith('move:')){
-  const slot=Number(cmd.slice(5)) as TechniqueSlot,m=techniqueFor(s,slot);
-  motion=schools[s.element][slot-1]!;name=m.shortName;
+  const slot=Number(cmd.slice(5)) as TechniqueSlot,m=techniqueFor(s,slot,actor.path);
+  motion=actor.path==='guardian'&&slot===4?'shield':schools[s.element][slot-1]!;name=m.shortName;
  }else if(cmd.startsWith('art:')){
-  const tier=Number(cmd.slice(4)) as 1|2|3;motion=schools[s.element][tier+3]!;name=artFor(s,tier).name.split(' · ')[1]!;mega=tier===3;
+  const tier=Number(cmd.slice(4)) as 1|2|3;motion=actor.path==='guardian'&&tier>=2?'shield':schools[s.element][tier+3]!;name=artFor(s,tier,actor.path).name.split(' · ')[1]!;mega=tier===3;
  }else if(cmd.startsWith('card:')){
   const card=CARDS.find(x=>x.id===cmd.slice(5));if(card){motion=cardMotions[card.kind];name=card.name;if(card.kind==='heal'||card.kind==='guard')target=beat.actor;}
  }

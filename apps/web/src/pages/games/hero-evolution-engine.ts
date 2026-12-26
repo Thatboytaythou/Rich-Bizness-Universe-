@@ -43,7 +43,13 @@ export function stageFor(xp:number){return xp>=15?3:xp>=8?2:xp>=3?1:0;}
 export const species=(id:string)=>ROSTER.find(s=>s.id===id);
 export const STARTERS=['gold-sentinel','storm-heir','pyre-drake'] as const;
 export const MONSTER_STARTERS=['pyre-drake','aqua-wyvern','dune-fang'] as const;
-export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[]};
+export type EvolutionPath='guardian';
+export type Progress={version:1;xp:Record<string,number>;party:string[];wins:number;zone:number;cards:string[];deck:string[];questAwards:number[];paths?:Record<string,EvolutionPath>};
+export const creatureLevel=(xp:number)=>1+Math.max(0,Math.min(99,Math.floor(xp)));
+export const evolutionPath=(p:Progress,id:string)=>p.paths?.[id];
+export function canAwaken(p:Progress,id:string){return MONSTER_STARTERS.some(s=>s===id)&&Object.hasOwn(p.xp,id)&&stageFor(p.xp[id]!)>=2&&!evolutionPath(p,id);}
+export function awakenGuardian(p:Progress,id:string):Progress{if(!canAwaken(p,id))return p;return {...p,paths:{...p.paths,[id]:'guardian'}};}
+
 export const CARDS=[
  {id:'arc',name:'Arc Burst',cost:2,kind:'attack',value:25,desc:'A second attack with elemental affinity.'},
  {id:'aegis',name:'Aegis',cost:2,kind:'guard',value:22,desc:'Guard and grant a shield.'},
@@ -69,13 +75,22 @@ export function readProgress(raw:unknown):Progress{
  const wins=bounded(src.wins,100000),zone=bounded(src.zone,19),cards=CARDS.slice(0,Math.min(CARDS.length,4+Math.floor(wins/2))).map(c=>c.id);
  const deck=Array.isArray(src.deck)?[...new Set(src.deck.filter(id=>cards.includes(id as typeof cards[number])))].slice(0,5):[];
  for(const c of cards)if(deck.length<4&&!deck.includes(c))deck.push(c);
- const questAwards=Array.isArray(src.questAwards)?[...new Set(src.questAwards.filter(n=>Number.isInteger(n)&&n>=0&&n<=19))]:[];return {version:1,xp,party,wins,zone,cards,deck,questAwards};
+ const questAwards=Array.isArray(src.questAwards)?[...new Set(src.questAwards.filter(n=>Number.isInteger(n)&&n>=0&&n<=19))]:[];const paths:Record<string,EvolutionPath>={};if(src.paths&&typeof src.paths==='object')for(const id of MONSTER_STARTERS)if(src.paths[id]==='guardian'&&Object.hasOwn(xp,id)&&stageFor(xp[id]!)>=2)paths[id]='guardian';
+ return {version:1,xp,party,wins,zone,cards,deck,questAwards,...(Object.keys(paths).length?{paths}:{})};
 }
-export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean};
+export type Unit={id:string;stage:number;hp:number;maxHp:number;attack:number;defense:number;speed:number;shield:number;guard:boolean;stagger:boolean;burn:number;mark:number;evade:number;echo:number;megaUsed:boolean;path?:EvolutionPath;level?:number};
 export function makeUnit(id:string,stage:number):Unit{
  const s=species(id)??ROSTER[0]!,growth=Math.min(3,Math.max(0,Math.floor(stage)));
  const maxHp=s.hp+growth*32;
  return {id:s.id,stage:growth,hp:maxHp,maxHp,attack:s.attack+growth*8,defense:s.defense+growth*5,speed:s.speed+growth*2,shield:0,guard:false,stagger:false,burn:0,mark:0,evade:0,echo:0,megaUsed:false};
+}
+// Small earned gains between transformations; base rival/online practice
+// stats remain canonical. Guardian branches trade offense and speed for defense.
+export function makePartnerUnit(p:Progress,id:string):Unit{
+ const xp=p.xp[id]??0,stage=stageFor(xp),u=makeUnit(id,stage),growth=Math.min(stage===3?84:20,Math.max(0,Math.floor(xp-THRESHOLDS[stage]!)));
+ u.level=creatureLevel(xp);u.maxHp+=growth*(stage===3?1:2);u.hp=u.maxHp;u.attack+=Math.floor(growth/3);u.defense+=Math.floor(growth/4);
+ if(stage>=2&&evolutionPath(p,id)==='guardian'){u.path='guardian';u.maxHp+=stage===2?22:35;u.hp=u.maxHp;u.defense+=stage===2?9:14;u.attack-=stage===2?4:5;u.speed-=stage===2?2:3;}
+ return u;
 }
 export type Command='strike'|'guard'|'signature'|'bind'|'art:1'|'art:2'|'art:3'|`move:${TechniqueSlot}`|`card:${string}`|`swap:${number}`;
 export type Outcome='playing'|'won'|'lost';
@@ -89,7 +104,7 @@ export function createBattle(p:Progress,zone:number):Battle{
  const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
  // Every species appears across the 20 missions; bosses evolve as the world opens.
  const tier=Math.min(3,Math.floor(n/6));
- return {ally:p.party.map(id=>makeUnit(id,stageFor(p.xp[id]??0))),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
+ return {ally:p.party.map(id=>makePartnerUnit(p,id)),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const copy=(b:Battle):Battle=>({...b,ally:b.ally.map(u=>({...u})),rival:b.rival.map(u=>({...u})),captured:[...b.captured],deck:[...b.deck],hand:[...b.hand],pile:[...b.pile],discard:[...b.discard],messages:[],visualBeats:[]});
@@ -99,7 +114,7 @@ export function canAct(b:Battle,c:Command):boolean{
  if(c==='strike'||c==='guard')return true;
  if(c==='signature')return b.focus>=3;
  if(c.startsWith('art:')){const tier=Number(c.slice(4));return tier>=1&&tier<=3&&Number.isInteger(tier)&&a.stage>=tier&&b.focus>=3+tier&&(tier!==3||!a.megaUsed);}
- if(c.startsWith('move:')){const slot=Number(c.slice(5)) as TechniqueSlot;if(![1,2,3,4].includes(slot))return false;const m=techniqueFor(species(a.id)!,slot);return a.stage>=m.stage&&b.focus>=m.cost;}
+ if(c.startsWith('move:')){const slot=Number(c.slice(5)) as TechniqueSlot;if(![1,2,3,4].includes(slot))return false;const m=techniqueFor(species(a.id)!,slot,a.path);return a.stage>=m.stage&&b.focus>=m.cost;}
  if(c==='bind')return b.focus>=2&&r.hp<=r.maxHp*.35&&!b.captured.includes(r.id);
  if(c.startsWith('swap:')){const i=Number(c.slice(5));return Number.isInteger(i)&&i>=0&&i<b.ally.length&&i!==b.active&&b.ally[i]!.hp>0;}
  const card=CARDS.find(x=>'card:'+x.id===c);return !!card&&b.hand.includes(card.id)&&b.focus>=card.cost;
@@ -141,7 +156,7 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
   b.messages.push(s.name+' casts '+s.signature+'!');
  }else if(cmd.startsWith('art:')){
   const tier=Number(cmd.slice(4)) as 1|2|3;if(a.stage<tier||b[focus]<3+tier||tier===3&&a.megaUsed)return;
-  const art=artFor(s,tier);power=art.power;cost=art.cost;pierce=art.pierce;kind=s.element;
+  const art=artFor(s,tier,a.path);power=art.power;cost=art.cost;pierce=art.pierce;kind=s.element;
   if(tier===3)a.megaUsed=true;
   for(const effect of art.effects){
    if(effect==='burn')burn=true;if(effect==='mark')mark=true;if(effect==='drain')drain=true;if(effect==='stagger')stagger=true;
@@ -151,7 +166,7 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
   }
   b.messages.push(s.name+' unleashes '+art.name+'!');
  }else if(cmd.startsWith('move:')){
-  const m=techniqueFor(s,Number(cmd.slice(5)) as TechniqueSlot);if(a.stage<m.stage||b[focus]<m.cost)return;
+  const m=techniqueFor(s,Number(cmd.slice(5)) as TechniqueSlot,a.path);if(a.stage<m.stage||b[focus]<m.cost)return;
   power=m.power;cost=m.cost;pierce=m.pierce;kind=s.element;
   for(const effect of m.effects){
    if(effect==='burn')burn=true;if(effect==='mark')mark=true;if(effect==='drain')drain=true;if(effect==='stagger')stagger=true;
@@ -180,7 +195,7 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
  }
  if(!enemy){b.effect=cmd==='strike'?'strike':cmd==='art:3'?'mega':s.element;b.target=power>0?'rival':'ally';}
 }
-function priority(cmd:Command,unit:Unit){if(cmd.startsWith('move:'))return techniqueFor(species(unit.id)!,Number(cmd.slice(5)) as TechniqueSlot).priority;if(cmd.startsWith('art:'))return artFor(species(unit.id)!,Number(cmd.slice(4)) as 1|2|3).priority;if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
+function priority(cmd:Command,unit:Unit){if(cmd.startsWith('move:'))return techniqueFor(species(unit.id)!,Number(cmd.slice(5)) as TechniqueSlot,unit.path).priority;if(cmd.startsWith('art:'))return artFor(species(unit.id)!,Number(cmd.slice(4)) as 1|2|3,unit.path).priority;if(cmd==='guard'||cmd==='bind'||cmd.startsWith('swap:'))return 3;const c=CARDS.find(x=>'card:'+x.id===cmd);return c?.kind==='guard'||c?.kind==='heal'?3:c?.kind==='swift'?2:1;}
 export function resolveTurn(current:Battle,command:Command):Battle{
  if(!canAct(current,command))return current;
  const b=copy(current),rival=chooseRival(b);const a=b.ally[b.active]!,e=b.rival[b.enemy]!;

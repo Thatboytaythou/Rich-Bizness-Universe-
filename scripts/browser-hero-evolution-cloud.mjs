@@ -50,6 +50,14 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
   const readyDownload=pc.waitForEvent('download');await click(pc,'#evoCloudBackup');const download=await readyDownload;assert.equal(download.suggestedFilename(),'evolution-device-backup.json');const stream=await download.createReadStream();let backup='';for await(const chunk of stream)backup+=chunk.toString();assert.equal(JSON.parse(backup).checkpoint.expedition.records[0].y,4,'backup download is an actual retrievable checkpoint');
   await pc.locator('#evoZone').selectOption('0');await click(pc,'#expOpen');assert.deepEqual(await position(pc),[3,5]);await click(pc,'#expExit');
   await sync(other);assert.equal(rows.get(b).state.progress.wins,0);assert.deepEqual(rows.get(b).state.expedition.records,{});
-  assert.deepEqual(errors,[]);console.log('HERO_EVOLUTION_ACCOUNT_BROWSER_PASS legacy account import, phone expedition actions, PC checkpoint restore, separate owner and guest isolated, offline conflict and downloadable backup');
+  // Earn an alternate evolution on the signed-in phone, then restore it on PC.
+  for(let win=0;win<2;win++){await phone.locator('#evoZone').selectOption('0');await phone.clock.pauseAt(new Date(await phone.evaluate(()=>Date.now())+2000));await click(phone,'#start');
+   for(let turn=0;turn<100&&await phone.locator('#evoArena').getAttribute('data-phase')==='battle';turn++){const [hp,max]=(await phone.locator('#evoAllyValues').textContent()).match(/^(\d+)\/(\d+)/).slice(1).map(Number);const can=async c=>await phone.locator('[data-command="'+c+'"]').count()===1&&await phone.locator('[data-command="'+c+'"]').isEnabled();const action=await can('bind')?'bind':hp<max*.58&&await can('card:mend')?'card:mend':await can('signature')?'signature':'strike';await phone.locator('[data-command="'+action+'"]').dispatchEvent('click');await phone.clock.runFor(1600);}
+   assert.equal(await phone.locator('#evoResultTitle').textContent(),'REALM CONQUERED');
+   if(win===1){const branch=phone.locator('#evoRewards [data-awaken=pyre-drake]');await branch.dispatchEvent('click');assert.match(await branch.textContent(),/CONFIRM/);await branch.dispatchEvent('click');assert.equal((await state(phone,a)).paths['pyre-drake'],'guardian');}
+   await phone.locator('#evoContinue').dispatchEvent('click');await phone.clock.resume();await sync(phone);
+  }
+  assert.equal(rows.get(a).state.progress.paths['pyre-drake'],'guardian');await sync(pc);await click(pc,'[data-party-slot="2"]');assert.match(await pc.locator('#evoGrowth').textContent(),/Obsidian Warden/);assert.equal((await state(pc,a)).paths['pyre-drake'],'guardian');
+  assert.deepEqual(errors,[]);console.log('HERO_EVOLUTION_ACCOUNT_BROWSER_PASS legacy account import, phone expedition actions, PC checkpoint restore, separate owner and guest isolated, offline conflict, downloadable backup and earned Guardian phone-to-PC restore');
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 }

@@ -52,7 +52,7 @@ const labels:Record<string,string>={
  'rate-limit':'Too many recent invites. Try again in a few minutes.',
  'invalid-team':'Choose three distinct trainers for the practice roster.',
  'save-first':'Save your campaign to Rich ID cloud before trading.',
- 'ineligible':'Trade requires an owned spare creature; active party, starter, and duplicate creatures are excluded.',
+ 'ineligible':'Trade requires an owned spare creature; active party, bonded Guardian, starter, and duplicate creatures are excluded.',
  'save-changed':'A campaign save changed after confirmation. Review and confirm the trade again.'
 };
 const options=ROSTER.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${s.element}</option>`).join('');
@@ -126,10 +126,10 @@ export function mountEvolutionOnline(host:HTMLElement,hooks:Hooks){
    body.innerHTML=`<h4>Assemble your practice team</h4><p>All 60 species are available at the same Mega stage. Alternate 30-second turns using nine attacks, guard and reserve switches. No campaign rewards are awarded.</p><div class="eo-select-team">${teamSelection.map((s,i)=>`<label>Trainer ${i+1}<select id="eoTeam${i}">${options}</select></label>`).join('')}</div>`;
    teamSelection.forEach((s,i)=>$<HTMLSelectElement>('#eoTeam'+i).value=s);
   }else{
-   const owned=ROSTER.filter(s=>Object.hasOwn(p.xp,s.id)&&!p.party.includes(s.id)&&!STARTERS.includes(s.id as typeof STARTERS[number]));
+   const owned=ROSTER.filter(s=>Object.hasOwn(p.xp,s.id)&&!p.party.includes(s.id)&&!p.paths?.[s.id]&&!STARTERS.includes(s.id as typeof STARTERS[number]));
    const incoming=ROSTER.filter(s=>!Object.hasOwn(p.xp,s.id)&&!STARTERS.includes(s.id as typeof STARTERS[number]));
    if(!owned.some(s=>s.id===offered))offered=owned[0]?.id??'';if(!incoming.some(s=>s.id===requested))requested=incoming[0]?.id??'';
-   body.innerHTML=`<h4>Exchange a spare recruit</h4><p>Only cloud-saved spare creatures qualify. Both trainers review both monsters and explicitly confirm. A traded-away creature can only return through trade, not a stale save.</p><div class="eo-select-team"><label>Your offer<select id="eoOffer">${owned.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${p.xp[s.id]} evolution XP</option>`).join('')}</select></label><label>Wanted creature<select id="eoRequest">${incoming.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label></div>`;
+   body.innerHTML=`<h4>Exchange a spare recruit</h4><p>Only cloud-saved spare creatures qualify. Bonded Guardian partners cannot be traded. Both trainers review both monsters and explicitly confirm. A traded-away creature can only return through trade, not a stale save.</p><div class="eo-select-team"><label>Your offer<select id="eoOffer">${owned.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${p.xp[s.id]} evolution XP</option>`).join('')}</select></label><label>Wanted creature<select id="eoRequest">${incoming.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label></div>`;
    $<HTMLSelectElement>('#eoOffer').value=offered;$<HTMLSelectElement>('#eoRequest').value=requested;
   }
   actions.innerHTML=`<button id="eoCreate" data-eo-rpc data-disabled="${mode==='trade'&&(!offered||!requested)}">CREATE ${mode==='duel'?'DUEL':'TRADE'}</button><label>Friend invite code<input id="eoCode" maxlength="19" autocomplete="off" placeholder="16-character code" value="${esc(joinCode)}"></label><button id="eoJoin" data-eo-rpc>JOIN ${mode==='duel'?'DUEL':'TRADE'}</button><button id="eoRetry">RECONNECT</button>`;
