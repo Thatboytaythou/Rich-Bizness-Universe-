@@ -46,6 +46,23 @@ export async function testHeroEvolution(p){
 
  const sprite=async(sel,stage)=>{const node=p.locator(sel);const href=await node.getAttribute('data-sprite-atlas');assert.ok(href?.includes('/'+stage+'-')||href?.includes('starter-lineages')&&await node.getAttribute('data-evolution')===String(['rookie','champion','ultimate','mega'].indexOf(stage)));assert.ok(await node.locator('image').count());const dims=await p.evaluate(async url=>{const image=new Image();image.src=url;await image.decode();return [image.naturalWidth,image.naturalHeight];},href);assert.deepEqual(dims,href.includes('starter-lineages')?[960,1280]:[960,1152]);};
  await sprite('#evoAllyArt .evo-unit-art','rookie');
+ // Last-row Wardens were particularly susceptible to clipping at the top of
+ // their source cells. Exercise the actual rendered SVG image and mapping.
+ if(!await p.locator('#evoSearch').isVisible())await p.locator('#evoCampDetails summary').tap();
+ await p.locator('#evoSearch').fill('verdant keeper');await tap('[data-species=verdant-keeper]');
+ for(const tier of ['0','1','2','3','4']){
+  await p.locator('#evoPreviewStage').selectOption(tier);
+  const node=p.locator('#evoDetail .evo-unit-art');
+  assert.equal(await node.getAttribute('data-sprite-cell'),'0,5');
+  const actual=await node.locator('image').getAttribute('href');
+  assert.match(actual,/heroes\.webp\?v=2$/);
+  const safe=await p.evaluate(async url=>{const im=new Image();im.src=url;await im.decode();const c=document.createElement('canvas');c.width=192;c.height=192;const ctx=c.getContext('2d');ctx.drawImage(im,0,5*192,192,192,0,0,192,192);const a=ctx.getImageData(0,0,192,192).data;let ink=0,edge=0;for(let y=0;y<192;y++)for(let x=0;x<192;x++){const alpha=a[(y*192+x)*4+3];if(alpha>96)ink++;if(alpha>16&&(x<4||y<4||x>=188||y>=188))edge++;}return ink>4000&&edge===0;},actual);
+  assert.ok(safe,'full Warden art has safe boundaries in actual browser, tier '+tier);
+ }
+ await p.locator('#evoPreviewStage').selectOption('0');
+ await p.locator('#evoSearch').fill('');
+ console.log('HERO_WARDEN_FULL_ART_PASS actual browser artwork for all five Warden stages');
+
  const all=new Set();for(let i=0;i<7;i++){for(const id of await p.locator('#evoCodex [data-species]').evaluateAll(nodes=>nodes.map(n=>n.dataset.species)))all.add(id);if(i<6)await tap('#evoNext');}
  assert.equal(all.size,60,'every character is reachable in the codex');
  await p.locator('#evoSearch').fill('pyre');assert.equal(await p.locator('#evoCodex [data-species]').count(),1);await tap('[data-species=pyre-drake]');

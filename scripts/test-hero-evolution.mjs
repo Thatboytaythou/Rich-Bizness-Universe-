@@ -203,3 +203,42 @@ for(const [file,cols,rows,cell] of [['mastery-heroes.webp',5,6,192],['mastery-mo
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){let opaque=0,clear=0;for(let y=r*cell;y<(r+1)*cell;y++)for(let x=c*cell;x<(c+1)*cell;x++){const a=raw[(y*m.width+x)*4+3];if(a>96)opaque++;if(a<8)clear++;}assert.ok(opaque>cell*cell*.20&&clear>cell*cell*.08,file+' '+r+':'+c);}
 }
 console.log('HERO_MASTERY_LINEAGES_PASS 60 distinct five-stage names; 60 new Mastery sprites plus three Guardian variants');
+
+// Whole silhouette safety is a separate release gate from loading an image.
+// The previous equal-grid crop could contain many visible pixels while losing
+// heads, wings or tails across cell boundaries. Inspect every atlas, including
+// cells replaced by starter art, so no part of a neighbor can enter a frame.
+const completeAtlases=new Map();
+const completeForms=new Set();
+for(const species of ROSTER)for(let stage=0;stage<5;stage++){
+ for(const path of (MONSTER_STARTERS.includes(species.id)&&stage>=2?[undefined,'guardian']:[undefined])){
+  const frame=spriteFor(species,stage,path);
+  assert.ok(frame && frame.col>=0 && frame.col<frame.cols && frame.row>=0 && frame.row<frame.rows);
+  const key=frame.url+':'+frame.row+':'+frame.col;
+  assert.ok(!completeForms.has(key),'distinct forms must never share an atlas cell: '+species.id);
+  completeForms.add(key);completeAtlases.set(frame.url,frame);
+  assert.match(evolutionArt(species,stage,'gutter',path),/\?v=2"/);
+ }
+}
+assert.equal(completeForms.size,309);
+assert.equal(completeAtlases.size,13);
+let inspectedCells=0;
+for(const [url,{cell,cols,rows}] of completeAtlases){
+ const {data,info}=await sharp('apps/web/public'+url).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ assert.equal(info.width,cols*cell);assert.equal(info.height,rows*cell);
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  let visible=0,edgeInk=0,xMin=cell,yMin=cell,xMax=-1,yMax=-1;
+  for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
+   const alpha=data[((row*cell+y)*info.width+col*cell+x)*4+3];
+   if(alpha>16&&(x<4||y<4||x>=cell-4||y>=cell-4))edgeInk++;
+   if(alpha>96){visible++;xMin=Math.min(xMin,x);yMin=Math.min(yMin,y);xMax=Math.max(xMax,x);yMax=Math.max(yMax,y);}
+  }
+  const label=url+' '+row+','+col;
+  assert.equal(edgeInk,0,'art touches cell clipping boundary: '+label);
+  assert.ok(visible>cell*cell*.13,'empty or incomplete silhouette: '+label);
+  assert.ok(Math.max(xMax-xMin,yMax-yMin)>cell*.70,'undersized silhouette: '+label);
+  inspectedCells++;
+ }
+}
+assert.equal(inspectedCells,324);
+console.log('HERO_SPRITE_GUTTERS_PASS 309 mapped forms; all 324 physical cells have safe transparent boundaries');

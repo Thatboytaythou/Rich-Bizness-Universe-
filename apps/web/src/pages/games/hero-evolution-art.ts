@@ -2,10 +2,12 @@ import {LINEAGES} from './hero-evolution-lineages';
 import {ROSTER,MONSTER_STARTERS,species,type Species,type Element,type EvolutionPath} from './hero-evolution-engine';
 export const palette:Record<Element,readonly [string,string,string]>={fire:['#f89639','#743021','#fff1a0'],water:['#4eaff5','#133b74','#a5f8ff'],earth:['#a1bf62','#3e5b2d','#efffb7'],air:['#77d9d5','#23596c','#e8fffc'],light:['#e7c668','#65502a','#fff7bb'],dark:['#ac77e6','#402557','#f0c1ff'],volt:['#9cd7ff','#3844a2','#fcf6ae'],spirit:['#e58ec6','#6b3168','#ffe0f7']};
 import {polishedPortrait} from './hero-evolution-portrait';
-// Each atlas contains 30 independently illustrated, transparent production
-// sprites. A 192px cell is clipped in SVG so a browser fetches each shared
+// Each regular atlas contains 30 independently illustrated, transparent production
+// sprites. Each full silhouette is independently fitted with transparent gutters.
+// A 192px cell is clipped in SVG so a browser fetches each shared
 // atlas once, rather than 240 separate requests. Stages use distinct artwork.
 export const SPRITE_CELL=192;
+export const SPRITE_REVISION=2;
 export const SPRITE_STAGES=['rookie','champion','ultimate','mega','mastery'] as const;
 export function spriteFor(s:Species,stage:number,path?:EvolutionPath){
  const index=ROSTER.findIndex(x=>x.id===s.id),tier=Math.max(0,Math.min(4,Math.floor(stage)));
@@ -23,7 +25,7 @@ export function evolutionArt(s:Species,stage:number,uid:string,path?:EvolutionPa
  const crest=mastery?`<g aria-hidden="true"><ellipse cx="120" cy="121" rx="113" ry="116" fill="none" stroke="#fff2aa" stroke-width="3" stroke-dasharray="48 7 8 7"/><ellipse cx="120" cy="121" rx="105" ry="110" fill="none" stroke="${metal}" stroke-width="2" stroke-dasharray="5 5"/><path d="M120 1 132 18 120 31 108 18Z M120 217 132 231 120 247 108 231Z" fill="#ffdf86" stroke="#fff7d4"/></g>`:'';
  const ring=tier>=2?`<ellipse cx="120" cy="122" rx="91" ry="106" fill="none" stroke="${light}" stroke-width="1.8" opacity=".38" stroke-dasharray="4 10"/>`:'';
  const sparks=tier>=1?Array.from({length:tier*4},(_,i)=>{const a=i*Math.PI*2/(tier*4);return `<circle cx="${Math.round(120+Math.cos(a)*104)}" cy="${Math.round(120+Math.sin(a)*102)}" r="${i%3===0?2:1.3}" fill="${light}" opacity=".62"/>`;}).join(''):'';
- return `<svg class="evo-unit-art evo-illustrated" viewBox="0 0 240 250" role="img" aria-label="${s.name}, evolution stage ${mastery?5:tier+1}" data-art-id="${s.id}" data-evolution="${mastery?4:tier}" data-sprite-atlas="${sprite.url}" data-sprite-cell="${sprite.col},${sprite.row}"><defs><radialGradient id="${id}spriteAura"><stop stop-color="${metal}" stop-opacity=".43"/><stop offset="1" stop-color="${shade}" stop-opacity="0"/></radialGradient></defs><ellipse cx="120" cy="132" rx="113" ry="111" fill="url(#${id}spriteAura)" opacity="${tier===0?.32:tier===1?.58:.95}"/><ellipse cx="120" cy="236" rx="85" ry="8" fill="#02040c" opacity=".65"/>${ring}${sparks}${crest}<svg x="0" y="0" width="240" height="240" viewBox="${sprite.col*sprite.cell} ${sprite.row*sprite.cell} ${sprite.cell} ${sprite.cell}" overflow="hidden" preserveAspectRatio="xMidYMid meet"><image href="${sprite.url}" x="0" y="0" width="${sprite.cell*sprite.cols}" height="${sprite.cell*sprite.rows}" preserveAspectRatio="none"/></svg></svg>`;
+ return `<svg class="evo-unit-art evo-illustrated" viewBox="0 0 240 250" role="img" aria-label="${s.name}, evolution stage ${mastery?5:tier+1}" data-art-id="${s.id}" data-evolution="${mastery?4:tier}" data-sprite-atlas="${sprite.url}" data-sprite-cell="${sprite.col},${sprite.row}"><defs><radialGradient id="${id}spriteAura"><stop stop-color="${metal}" stop-opacity=".43"/><stop offset="1" stop-color="${shade}" stop-opacity="0"/></radialGradient></defs><ellipse cx="120" cy="132" rx="113" ry="111" fill="url(#${id}spriteAura)" opacity="${tier===0?.32:tier===1?.58:.95}"/><ellipse cx="120" cy="236" rx="85" ry="8" fill="#02040c" opacity=".65"/>${ring}${sparks}${crest}<svg x="0" y="0" width="240" height="240" viewBox="${sprite.col*sprite.cell} ${sprite.row*sprite.cell} ${sprite.cell} ${sprite.cell}" overflow="hidden" preserveAspectRatio="xMidYMid meet"><image href="${sprite.url}?v=${SPRITE_REVISION}" x="0" y="0" width="${sprite.cell*sprite.cols}" height="${sprite.cell*sprite.rows}" preserveAspectRatio="none"/></svg></svg>`;
 }
 export function evolutionWorld(zone:number,wild=false){
  const backdrop=wild?'wild':['dawn','tidal','ember','verdant','astral'][Math.floor(zone/4)%5]!;
