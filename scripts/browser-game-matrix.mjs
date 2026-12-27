@@ -126,6 +126,12 @@ import {testPublicSections} from "./browser-public-sections.mjs";
 import {testRunnerRoom} from './browser-runner-room.mjs';
 import {testFighterGameplay,testFighterTactics} from './browser-fighter-gameplay.mjs';
 import {testHeroSkyline} from './browser-hero-skyline.mjs';
+import {testEmpireBuilder} from './browser-empire-builder.mjs';
+import {testEmpirePractice} from './browser-empire-practice.mjs';
+import {testEmpireLiving} from './browser-empire-living.mjs';
+import {testEmpireFrontiers} from './browser-empire-frontiers.mjs';
+import './test-empire-frontiers.mjs';
+import './test-empire-builder.mjs';
 import {testHeroEvolution} from './browser-hero-evolution.mjs';
 import {testHeroExpedition} from './browser-hero-expedition.mjs';
 import {testHeroEvolutionCloudBrowser} from './browser-hero-evolution-cloud.mjs';
@@ -1358,6 +1364,7 @@ try{
        }
      }
    }
+   if(game.slug==='empire-builder'){await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
    if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
