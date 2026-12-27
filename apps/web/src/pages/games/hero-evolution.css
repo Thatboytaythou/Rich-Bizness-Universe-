@@ -212,3 +212,29 @@
 .evo-growth-line small{white-space:normal;line-height:1.1}
 .evo-tier-arts button.evo-tier-4{background:linear-gradient(145deg,#725b2c,#342c52);border-color:#efd18b;min-height:66px}
 .evo-art[data-stage="4"]>svg.evo-unit-art{filter:drop-shadow(0 2px 5px #ffda7970)}
+
+/* The combat arena is the active game, not a scrolling lobby. The same
+   authoritative command buttons remain mounted inside a scrollable arsenal. */
+.evo-control-hint{font-size:10px;color:#d7e9df;padding:4px 6px;line-height:1.2;text-align:center;background:#112b31;border-radius:6px;margin:3px 0}
+.evo-loadout-tools{display:flex;gap:6px;margin:5px 0}.evo-loadout-tools button{flex:1;font-size:10px;font-weight:800}.evo-loadout-summary{margin:4px 0;color:#d3d9ea;font-size:11px}
+.evo-move-scroll{min-width:0;scrollbar-width:thin;scrollbar-color:#bda568 #10182b}.evo-move-scroll:focus-visible{outline:2px solid #e5d596;outline-offset:1px}
+.evo-move-scroll .evo-reserve{margin-top:8px}.evo-move-scroll button[data-ready=false]:not(.active){border-style:dashed}
+.evo-move-scroll .evo-tier-arts button[data-ready=true]{border-color:#91dfae;box-shadow:inset 0 0 10px #62dcad20}
+.evo-shell[data-evo-phase=battle] #rpgPause,.evo-shell[data-evo-phase=paused] #rpgPause{min-height:44px}
+@media(max-width:650px) and (orientation:portrait) {
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]){height:100dvh;max-height:100dvh;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:flex;flex-direction:column;overflow:hidden}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>.evo-top,.evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>footer{display:none}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>#evoArena{height:clamp(168px,36dvh,305px);min-height:0;flex:none;scroll-margin:0}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>#evoNotice{flex:none;min-height:30px;max-height:60px;overflow-y:auto;padding:5px 7px;margin:4px 0;font-size:11px}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>#evoBattleControls{display:flex;flex:1;min-height:0;flex-direction:column;gap:3px;overflow:hidden}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]) .evo-move-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 2px 5px;scroll-padding:5px}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]) .evo-actions{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]) .evo-actions button{min-height:49px;font-size:11px;padding:5px 2px}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]) .evo-actions button small{font-size:8px;line-height:1.1}
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused]) .evo-transport{flex:none;margin:0}
+ .evo-move-scroll .evo-tier-arts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .evo-move-scroll .evo-tier-arts button[data-command="art:3"]{grid-column:auto}
+ .evo-move-scroll .evo-tier-arts button b{font-size:11px}.evo-move-scroll .evo-tier-arts button span{font-size:9px}
+ .evo-move-scroll .evo-card-deck button{font-size:11px}.evo-move-scroll .evo-card-deck button span{font-size:9px}
+ .evo-move-scroll .evo-hand-label{font-size:11px}
+}

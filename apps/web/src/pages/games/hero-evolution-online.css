@@ -12,3 +12,20 @@
 .eo-moves button[data-eo-move^="master:"]{background:linear-gradient(145deg,#563f7a,#24203f);border-color:#dbbd79;color:#fff0ba}
 .eo-moves button[data-eo-move^="master:"]:disabled{opacity:.48}
 .eo-moves button[data-eo-move^="master:"] small{color:#f2d994}
+
+/* Online and local battles share the portrait-first arena/command layout. */
+@media(max-width:650px) and (orientation:portrait){
+ .evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden])){height:100dvh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:max(4px,env(safe-area-inset-top)) 6px max(5px,env(safe-area-inset-bottom))}
+ .evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden]))>.evo-top,.evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden]))>footer,.evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden]))>#evoNotice{display:none}
+ .evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden])) #evoLobby,.evo-shell:has(.eo-panel[data-duel-state=playing]:not([hidden])) #evoOnline{display:flex;flex:1;min-height:0;flex-direction:column}
+ .eo-panel[data-duel-state=playing]{display:flex;flex-direction:column;flex:1;min-height:0;margin:0;overflow:hidden;gap:3px}
+ .eo-panel[data-duel-state=playing] header{flex:none}.eo-panel[data-duel-state=playing] #eoStatus{min-height:0;max-height:38px;overflow:auto;font-size:10px;margin:0}
+ .eo-panel[data-duel-state=playing] #eoBody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+ .eo-panel[data-duel-state=playing] .eo-arena{height:clamp(160px,32dvh,280px);min-height:0;flex:none}
+ .eo-panel[data-duel-state=playing] .eo-event{margin:4px 0;min-height:20px;max-height:40px;overflow:auto;font-size:11px;flex:none}
+ .eo-panel[data-duel-state=playing] .eo-move-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;scrollbar-width:thin}
+ .eo-panel[data-duel-state=playing] .eo-moves{order:-1;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .eo-panel[data-duel-state=playing] .eo-moves button{min-height:49px;font-size:11px}
+ .eo-panel[data-duel-state=playing] #eoActions{flex:none;grid-template-columns:1fr 1fr;gap:4px;margin:0}
+ .eo-panel[data-duel-state=playing] #eoActions label{display:none}
+}

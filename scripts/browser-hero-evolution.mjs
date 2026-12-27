@@ -132,5 +132,36 @@ export async function testHeroEvolution(p){
  await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=99;state.party=['pyre-drake'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},actual);await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');assert.match(await p.locator('#evoMovesTitle').textContent(),/Mastery Mega · 12 MOVES/);await click('[data-command=guard]');await advance();await click('[data-command=guard]');await advance();for(const t of [1,2,3])assert.ok(await p.locator('[data-command="master:'+t+'"]').isEnabled());await click('[data-command="master:3"]');assert.match(await p.locator('#evoFx .evo-beat[data-actor=ally] .evo-beat-label').textContent(),/Cataclysm Break/);await advance();assert.match(await p.locator('#evoNotice').textContent(),/Cataclysm Break/);if(await phase()==='battle')await click('#rpgExit');else await click('#evoContinue');await p.clock.resume();await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),actual);await p.reload({waitUntil:'domcontentloaded'});
  console.log('HERO_POST_MEGA_MASTERY_BROWSER_PASS earned level 91 through real win, actual separate mastery ability damage and FX, persistence and retained nine original moves');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait no horizontal overflow');
+ // The user's portrait playtest must see the arena throughout every move.
+ const viewport=p.viewportSize(),originalSave=await save();
+ for(const dims of [{width:320,height:568},{width:390,height:844}]){
+  await p.setViewportSize(dims);
+  await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=99;state.party=['pyre-drake','gold-sentinel','storm-heir'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},originalSave);
+  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
+  const visible=sel=>p.locator(sel).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.width>0&&r.height>0&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+  for(const sel of ['#evoArena','[data-command=strike]','[data-command=guard]','#rpgPause','#rpgExit'])assert.ok(await visible(sel),sel+' reachable in portrait '+dims.width);
+  const top=(await p.locator('#evoArena').boundingBox()).y;
+  await p.locator('#evoMoveScroll').evaluate(el=>el.scrollTop=el.scrollHeight);
+  assert.equal((await p.locator('#evoArena').boundingBox()).y,top,'arena remains visible while scrolling controls');
+  for(const sel of ['[data-command=guard]','#rpgExit'])assert.ok(await visible(sel),sel+' stays reachable');
+  await tap('[data-command=guard]');await tap('#rpgPause');assert.match(await p.locator('#rpgPause').textContent(),/QUEUED/);await advance();assert.equal(await phase(),'paused');await tap('#rpgPause');assert.equal(await phase(),'battle');await tap('[data-command=guard]');await advance();
+  if(await phase()==='battle'){
+   assert.ok(await p.locator('[data-command="master:3"]').isEnabled());
+   const prev=Number(await hp());await tap('[data-command="master:3"]');assert.ok(await p.locator('#evoFx .evo-beat[data-actor=ally]').count());await advance();assert.ok(Number(await hp())<prev||await phase()==='result');
+  }
+  if(process.env.RB_CAPTURE_EVOLUTION&&await phase()==='battle')await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-portrait-'+dims.width+'.png'});
+  if(await phase()==='battle')await tap('#rpgExit');else await click('#evoContinue');
+  await p.clock.resume();
+ }
+ await p.setViewportSize(viewport);
+ // The lobby can manage the complete party and deck directly, with no data deletion.
+ await p.evaluate(raw=>{const state=JSON.parse(raw);state.party=['gold-sentinel','storm-heir','pyre-drake'];state.deck=['arc','aegis','mend','rupture'];if(!state.cards.includes('drain'))state.cards.push('drain');localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},originalSave);
+ await p.reload({waitUntil:'domcontentloaded'});const ownedBefore=JSON.parse(await save()).xp;
+ await tap('[data-party-slot="1"]');await tap('#evoLead');assert.deepEqual(JSON.parse(await save()).party,['storm-heir','gold-sentinel','pyre-drake']);
+ await tap('[data-party-slot="2"]');await tap('#evoRemoveParty');assert.deepEqual(JSON.parse(await save()).party,['storm-heir','gold-sentinel']);assert.deepEqual(JSON.parse(await save()).xp,ownedBefore);
+ await tap('#evoAddDeck');await tap('[data-card-id=drain]');assert.equal(JSON.parse(await save()).deck.length,5);assert.ok(JSON.parse(await save()).deck.includes('drain'));
+ await tap('#evoRemoveDeck');assert.equal(JSON.parse(await save()).deck.length,4);assert.ok(JSON.parse(await save()).cards.includes('drain'));
+ await p.evaluate(raw=>localStorage.setItem('rb-hero-evolution-v1:guest',raw),originalSave);await p.reload({waitUntil:'domcontentloaded'});
+ console.log('HERO_PORTRAIT_COMMANDS_PASS real 320/390px taps, arena visible during arsenal scroll, mastery attack and direct non-destructive party/deck management');
  console.log('HERO_EVOLUTION_BROWSER_PASS 60 selectable codex entries, decoded illustrated Rookie/Champion/Mega sprites, real tactical turns, cards, swap, pause, abandon, two won battles, recruitment, Champion evolution and persistent party/deck, actual hand draw, unlocked Champion art, Mega/Ultimate and real spirit echo fixture');
 }

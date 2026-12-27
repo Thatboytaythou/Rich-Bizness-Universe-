@@ -35,3 +35,8 @@
 .exp-camp-loadout>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .exp-camp-loadout button{min-height:44px;padding:7px 5px;font-size:10px;border-radius:8px;border:1px solid #987d45;background:linear-gradient(145deg,#eed99c,#b39a58);color:#15251a;font-weight:800}
 .exp-camp-loadout button:disabled{background:#243b30;color:#b1b6ad;opacity:.65}
+
+/* Hold-to-walk uses capture and a cancellable repeat timer; avoid browser pan. */
+.exp-pad button{touch-action:none;user-select:none;-webkit-user-select:none}
+.exp-pad button:active{border-color:#f3d894;box-shadow:inset 0 0 12px #f0d48c44}
+.exp-controls #expInteract{overflow-wrap:anywhere}

@@ -221,6 +221,15 @@ try{
   const dc=await x.page.locator('#eoShareCode').inputValue();assert.match(dc,/^[A-F0-9]{16}$/);
   await y.page.locator('#evoTrainerDuel').tap();await y.page.locator('#eoCode').fill(dc);await y.page.locator('#eoJoin').tap();
   await x.page.locator('.eo-moves').waitFor();await y.page.locator('.eo-moves').waitFor();
+  for(const {page} of [x,y]){
+   const arena=page.locator('.eo-arena'),top=(await arena.boundingBox()).y;
+   assert.ok(await arena.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;}));
+   await page.locator('.eo-move-scroll').evaluate(el=>el.scrollTop=el.scrollHeight);
+   assert.equal((await arena.boundingBox()).y,top,'online arena stays visible while browsing techniques');
+   assert.ok(await page.locator('#eoLeave').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;}));
+   await page.locator('.eo-move-scroll').evaluate(el=>el.scrollTop=0);
+  }
+  console.log('EVOLUTION_ONLINE_PORTRAIT_CONTROLS_PASS actual 320/390px online arena and forfeit stay visible');
   const state=await duel(mobileA,'state',dc);const active=state.turn===0?x:y,passive=state.turn===0?y:x;
   await active.page.locator('[data-eo-move=strike]').tap();await active.page.locator('.eo-fx [data-motion=dash]').waitFor();await passive.page.waitForFunction(()=>document.querySelector('.eo-battle-header b')?.textContent==='YOUR TURN');
   assert.ok(await passive.page.locator('.eo-event').textContent().then(s=>s.includes('Strike')));

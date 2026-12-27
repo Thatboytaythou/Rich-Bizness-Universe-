@@ -28,7 +28,11 @@ export async function testHeroExpedition(p){
  const world=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-expedition-v1:guest')));
  const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')||'null'));
  await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#expOpen');await mini.waitFor({state:'hidden'});assert.equal(await p.locator('#expeditionPanel').isVisible(),true);assert.equal(await p.locator('#expMap [data-world-x]').count(),63);assert.equal(await p.locator('#expMap [data-site-icon]').count(),6);assert.equal(await p.locator('#expMap #expeditionPlayer image').count(),1);const textures=await p.evaluate(async()=>{const sources=[...document.querySelectorAll('#expMap defs image')].map(el=>el.getAttribute('href'));return await Promise.all(sources.map(async src=>{const im=new Image();im.src=src;await im.decode();return [im.naturalWidth,im.naturalHeight];}));});assert.deepEqual(textures,[[640,768],[640,768]]);
- assert.deepEqual(await position(),[1,5]);await tap('[data-world-move=up]');assert.deepEqual(await position(),[1,4]);await tap('[data-world-move=down]');assert.deepEqual(await position(),[1,5]);
+ assert.deepEqual(await position(),[1,5]);assert.match(await p.locator('#expInteract').textContent(),/MANAGE TEAM/);await tap('#expInteract');assert.match(await p.locator('#evoNotice').textContent(),/field camp is ready/);assert.ok(await p.locator('#expCamp').isVisible());
+ const hold=p.locator('[data-world-move=right]');await hold.scrollIntoViewIfNeeded();const box=await hold.boundingBox();await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.clock.runFor(640);await p.mouse.up();const held=await position();assert.deepEqual(held,[4,5],'holding direction walks more than one tile');await p.clock.runFor(800);assert.deepEqual(await position(),held,'release cancels movement');
+ await tap('[data-world-x="1"][data-world-y="5"]');await p.clock.runFor(2000);assert.deepEqual(await position(),[1,5]);
+ console.log('HERO_EXPEDITION_HOLD_PASS real held pointer moves repeatedly and stops on release');
+ await tap('[data-world-move=up]');assert.deepEqual(await position(),[1,4]);await tap('[data-world-move=down]');assert.deepEqual(await position(),[1,5]);
  async function walk(site){
   const point=await p.locator('[data-site-icon="'+site+'"]').evaluate(el=>{const cell=el.parentElement.querySelector('[data-world-x]');return [Number(cell.dataset.worldX),Number(cell.dataset.worldY)];});
   await tap('[data-world-x="'+point[0]+'"][data-world-y="'+point[1]+'"]');await p.clock.runFor(2500);assert.deepEqual(await position(),point,site+' requires actual walking');
@@ -70,7 +74,7 @@ export async function testHeroExpedition(p){
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'adventure portrait fits');
  // Actual in-world tracker encounter and camp controls, not lobby navigation.
  await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));
- await walk('wild');assert.ok(await p.locator('#expHabitat').isVisible());
+ await walk('wild');assert.ok(await p.locator('#expHabitat').isVisible());await tap('#expInteract');assert.match(await p.locator('#evoNotice').textContent(),/Choose an available tracked creature/);
  assert.equal(await p.locator('[data-hunt]').count(),3);assert.ok(await p.locator('[data-hunt="2"]').isEnabled());
  const xpBeforeHunt=await save();await tap('[data-hunt="2"]');assert.equal(await p.locator('#evoArena').getAttribute('data-phase'),'battle');
  assert.equal(await p.locator('#evoRivalArt > svg').getAttribute('data-art-id'),'aqua-wyvern');assert.match(await p.locator('#evoRivalValues').textContent(),/SHIELD/);
