@@ -99,3 +99,5 @@ do $$declare reused jsonb; joined jsonb; begin
  if joined#>'{room,game_state}' is distinct from '{"history":[7],"scores":{"old":105}}'::jsonb then raise exception 'Legacy room damaged'; end if;
 end$$;
 \echo Runner room RPC PASS — create, reuse, join, overlapping transactions, final scores, replay, member isolation and legacy preservation.
+
+\ir test-market-rooms-db.sql
