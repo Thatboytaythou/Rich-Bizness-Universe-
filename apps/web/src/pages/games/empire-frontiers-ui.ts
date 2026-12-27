@@ -12,7 +12,7 @@ type Tray='build'|'train'|'research'|'trade';
 export function openEmpireFrontiers(app:HTMLElement,owner:string|null,difficulty:1|2|3,onExit:()=>void){
  const key=owner?accountGameSaveKey(SAVE,owner):SAVE+':guest',loaded=decodeFrontier(readArcadeSave(key));
  let s=loaded??newFrontier(difficulty),running=!loaded,disposed=false,selectedTile=s.capitals[0]!,camera:Camera=defaultCamera(s),tray:Tray='build',multi=false,follow=false;
- let message=loaded?'Saved battlefield recovered. Tap resume.':s.notice,lastNotice=s.notice,frame=0,lastFrame=0,lastTick=0,acc=0,lastUI=0,lastPaint=0,lastSave=s.tick,uiSignature='',unitSignature='',confirmNew=false,visible=true;
+ let message=loaded?'Saved battlefield recovered. Tap resume.':s.notice,lastNotice=s.notice,frame=0,lastFrame=0,lastTick=0,acc=0,lastUI=0,lastPaint=0,artFrame=0,lastSave=s.tick,uiSignature='',unitSignature='',confirmNew=false,visible=true;
  const root=document.createElement('section');root.className='ef-shell';root.id='empireFrontiers';root.innerHTML=`
  <header class="ef-header"><button id="efExit" aria-label="Return to Empire Builder">‹ EMPIRE</button><div><small>EMPIRE BUILDER • LIVE STRATEGY</small><h1>IMPERIAL FRONTIERS</h1></div><button id="efPause" aria-label="Pause gameplay">PAUSE</button></header>
  <div class="ef-hud"><div><small>GOLD</small><b id="efGold">0</b></div><div><small>FOOD</small><b id="efFood">0</b></div><div><small>TIMBER</small><b id="efWood">0</b></div><div><small>ORE</small><b id="efOre">0</b></div></div>
@@ -27,12 +27,14 @@ export function openEmpireFrontiers(app:HTMLElement,owner:string|null,difficulty
  app.append(root);
  const $=<T extends HTMLElement=HTMLElement>(sel:string)=>root.querySelector<T>(sel)!;
  const canvas=$<HTMLCanvasElement>('#efMap'),mini=$<HTMLCanvasElement>('#efMini'),ctx=canvas.getContext('2d'),mc=mini.getContext('2d');if(!ctx||!mc){root.remove();onExit();return {close:()=>{}};}
- let w=1,h=1;
+ // Confirm the actual mounted play state synchronously; image decoding, canvas painting and HUD work cannot delay Mini Omni lifecycle.
+ app.dataset.gameplayActive=String(running&&s.phase==='live');
+ let w=1,h=1;const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  function save(){writeArcadeSave(key,s);lastSave=s.tick;}
- function syncActive(){app.dataset.gameplayActive=String(running&&s.phase==='live');}
+ function syncActive(){const next=String(running&&s.phase==='live');if(app.dataset.gameplayActive!==next)app.dataset.gameplayActive=next;}
  function resize(){const b=canvas.getBoundingClientRect();w=Math.max(1,b.width);h=Math.max(1,b.height);const dpr=Math.min(devicePixelRatio||1,1.7,Math.sqrt(520000/(w*h)));canvas.width=Math.max(1,Math.floor(w*dpr));canvas.height=Math.max(1,Math.floor(h*dpr));canvas.dataset.pixelBudget=String(canvas.width*canvas.height);draw(performance.now());}
  function draw(now:number){
-  if(disposed||!ctx||!mc)return;if(follow){const f=s.squads.find(u=>s.selected.includes(u.id));if(f){const p=unitPosition(f);camera.x+=(p.x-camera.x)*.32;camera.y+=(p.y-camera.y)*.32;}else{follow=false;$('#efCenter').setAttribute('aria-pressed','false');}}ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);drawFrontier(ctx,s,w,h,camera,selectedTile,running&&!matchMedia('(prefers-reduced-motion: reduce)').matches?now/1000:0);
+  if(disposed||!ctx||!mc)return;if(follow){const f=s.squads.find(u=>s.selected.includes(u.id));if(f){const p=unitPosition(f);camera.x+=(p.x-camera.x)*.32;camera.y+=(p.y-camera.y)*.32;}else{follow=false;$('#efCenter').setAttribute('aria-pressed','false');}}ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);drawFrontier(ctx,s,w,h,camera,selectedTile,running&&!reducedMotion.matches?now/1000:0);
   canvas.dataset.camera=JSON.stringify(camera);canvas.dataset.selectedTile=String(selectedTile);canvas.dataset.artReady=String(artCount());canvas.dataset.unitArtReady=String(unitArtCount());canvas.dataset.frames=String(++frame);canvas.dataset.tick=String(s.tick);
   mc.clearRect(0,0,mini.width,mini.height);const cw=mini.width/FW,ch=mini.height/FH;
   for(let i=0;i<FN;i++){const t=s.tiles[i]!,p=coord(i);mc.fillStyle=t.owner===0?'#6ba985':t.owner===1?'#d67c66':t.owner===2?'#679ac6':t.terrain==='river'?'#477b88':t.terrain==='forest'?'#39634b':'#627255';mc.globalAlpha=s.revealed[i]?1:.42;mc.fillRect(p.x*cw,p.y*ch,cw,ch);}
@@ -84,7 +86,8 @@ export function openEmpireFrontiers(app:HTMLElement,owner:string|null,difficulty
   if(!lastTick)lastTick=now;acc+=Math.max(0,Math.min(250,now-lastTick));lastTick=now;
   const steps=Math.min(3,Math.floor(acc/TICK_MS));if(steps){acc-=steps*TICK_MS;stepFrontier(s,steps);if(s.tick-lastSave>=10)save();}
   if(now-lastUI>200||s.phase!=='live'){lastUI=now;updateUI();}
-  if(visible&&now-lastPaint>=32){lastPaint=now;draw(now);}if(s.phase==='live')lastFrame=requestAnimationFrame(loop);else{running=false;save();updateUI(true);}
+  // On reduced-motion devices, only paint changed fixed-step simulations. Ordinary motion keeps the bounded 30fps canvas.
+  if(visible&&(reducedMotion.matches?steps>0&&now-lastPaint>=90:now-lastPaint>=32)){lastPaint=now;draw(now);}if(s.phase==='live')lastFrame=requestAnimationFrame(loop);else{running=false;save();updateUI(true);}
  }
  function schedule(){if(!lastFrame&&running&&!document.hidden&&!disposed){lastTick=0;lastFrame=requestAnimationFrame(loop);}}
  function pause(){running=false;stop();save();message='Battlefield paused. Campaign saved.';updateUI(true);draw(performance.now());}
@@ -119,7 +122,8 @@ export function openEmpireFrontiers(app:HTMLElement,owner:string|null,difficulty
  const ro=new ResizeObserver(resize);ro.observe(canvas);
  const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;schedule();});io.observe(canvas);
  const hide=()=>{if(document.hidden&&running)pause();};document.addEventListener('visibilitychange',hide);
- function close(){if(disposed)return;save();disposed=true;running=false;stop();ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',hide);root.remove();app.dataset.gameplayActive='false';onExit();}
- loadFrontierArt(()=>{if(!disposed)draw(performance.now());});resize();save();updateUI(true);schedule();
+ function close(){if(disposed)return;save();disposed=true;running=false;stop();if(artFrame){cancelAnimationFrame(artFrame);artFrame=0;}ro.disconnect();io.disconnect();document.removeEventListener('visibilitychange',hide);root.remove();app.dataset.gameplayActive='false';onExit();}
+ // All 22 asset callbacks share the live loop; a paused view coalesces them into one browser frame.
+ loadFrontierArt(()=>{if(disposed)return;canvas.dataset.artReady=String(artCount());canvas.dataset.unitArtReady=String(unitArtCount());if(artFrame||running&&visible)return;artFrame=requestAnimationFrame(()=>{artFrame=0;if(!disposed&&visible)draw(performance.now());});});resize();save();updateUI(true);schedule();
  return {close};
 }

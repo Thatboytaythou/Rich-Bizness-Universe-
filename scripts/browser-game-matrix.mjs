@@ -129,7 +129,7 @@ import {testHeroSkyline} from './browser-hero-skyline.mjs';
 import {testEmpireBuilder} from './browser-empire-builder.mjs';
 import {testEmpirePractice} from './browser-empire-practice.mjs';
 import {testEmpireLiving} from './browser-empire-living.mjs';
-import {testEmpireFrontiers} from './browser-empire-frontiers.mjs';
+import {testEmpireFrontiers,testEmpireFrontiersLaunch} from './browser-empire-frontiers.mjs';
 import './test-empire-frontiers.mjs';
 import './test-empire-builder.mjs';
 import {testHeroEvolution} from './browser-hero-evolution.mjs';
@@ -242,7 +242,9 @@ async function runSamuraiCombatCases(ctx,browser,origin){
  }
  return failures;
 }
-const selectedGames=shard.surfaces?GAMES:[];
+// Keep all 28 surface cases; isolate the live RTS as the final single-game batch
+// so its animated world and asset decoding do not compete with two other games.
+const selectedGames=shard.surfaces?[...GAMES.filter(game=>game.slug!=='empire-builder'),...GAMES.filter(game=>game.slug==='empire-builder')]:[];
 const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
 const server=createServer((req,res)=>{try{const path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
@@ -1225,7 +1227,8 @@ try{
      await mini.waitFor({state:'visible',timeout:3500});
      console.log('Smoke Room Cards PASS: natural, tie, bust, double, replay and Mini Omni.');
    }
-   if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards'].includes(game.slug)){
+   // Empire's two independent arena modes need their own real start/pause/resume/exit sequence.
+   if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards','empire-builder'].includes(game.slug)){
      const press=async selector=>['smoke-burst-arena','hero-villain-showdown'].includes(game.slug)
        ?p.locator(selector).tap({timeout:5000}):p.locator(selector).click({timeout:5000});
      const mini=async state=>p.locator('#rb-omni-mini').waitFor({state,timeout:3500});
@@ -1364,7 +1367,7 @@ try{
        }
      }
    }
-   if(game.slug==='empire-builder'){await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
+   if(game.slug==='empire-builder'){await testEmpireFrontiersLaunch(p);await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
    if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
