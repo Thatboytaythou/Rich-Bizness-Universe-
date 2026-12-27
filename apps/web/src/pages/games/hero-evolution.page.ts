@@ -44,7 +44,7 @@ function clearBattle(){journal=null;try{localStorage.removeItem(battleKey);}catc
 function say(text:string){$('#evoNotice').textContent=text;}
 app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.html">‹ GAMING</a><div><small>RICH BIZNESS / GAME 09</small><h1>HERO VILLAIN SHOWDOWN</h1></div><a class="evo-legacy" href="/hero-villain-showdown.html?mode=skyline">ACTION ARENA ↗</a></header><section id="evoHeading" class="evo-heading"><div><small>EVOLUTION CHRONICLES</small><h2>YOUR CHRONICLE</h2></div><div class="evo-rank"><b id="evoCollection">3/60</b><small>RECRUITED</small></div></section>
 <section id="evoJourneyHero" class="evo-journey-hero" hidden></section>
-<section id="evoEntry" class="evo-entry" aria-label="Choose how to play" hidden><button id="expOpen" class="exp-open">CONTINUE ADVENTURE<small>Explore · recruit · evolve</small></button><button id="start">START BATTLE<small>Training · earn XP</small></button><label>CAMPAIGN REALM<select id="evoZone"></select></label><button id="evoScout" aria-expanded="false" class="evo-scout">SCOUT TRAINING RIVAL</button></section>
+<section id="evoEntry" class="evo-entry" aria-label="Choose how to play" hidden><button id="expOpen" class="exp-open">CONTINUE ADVENTURE<small>Explore · recruit · evolve</small></button><button id="start">START BATTLE<small>Training · earn XP</small></button><label>CAMPAIGN REALM<select id="evoZone"></select></label><button id="evoScout" aria-expanded="false" class="evo-scout">SCOUT TRAINING RIVAL</button><button id="evoGrowthShortcut" class="evo-growth-shortcut">EVOLUTION PATH <span aria-hidden="true">›</span></button></section>
 <section id="evoArena" class="evo-arena" data-phase="lobby"><div id="evoWorld"></div><div class="evo-arena-label"><span id="evoZoneName">DAWN CITADEL</span><b id="evoTurn">MISSION 01</b></div><div class="evo-duel">
 <div class="evo-combatant" id="evoAlly"><div class="evo-name"><b id="evoAllyName"></b><small id="evoAllyStage"></small></div><div class="evo-health"><i id="evoAllyHP"></i></div><small id="evoAllyValues" class="evo-values"></small><div id="evoAllyArt" class="evo-art"></div></div>
 <div class="evo-vs">VS</div>
@@ -148,11 +148,12 @@ function renderBattle(visual?:{ally:Unit;rival:Unit;roster?:Unit[];enemy?:number
  app.querySelectorAll<HTMLButtonElement>('[data-command]').forEach(el=>{
   const cmd=el.dataset.command as Command,reason=commandReason(b,cmd);
   el.disabled=!!reason;el.dataset.ready=String(!reason);
+  if(!cmd.startsWith('swap:'))el.style.setProperty('--attack-element',palette[species(a.id)!.element][0]);
   const help=el.querySelector('small');if(help&&!cmd.startsWith('swap:')){help.dataset.original=help.dataset.original??help.textContent??'';help.textContent=reason||help.dataset.original;}
   el.setAttribute('aria-label',[(el.querySelector('b')?.textContent??el.childNodes[0]?.textContent??cmd).trim(),reason||help?.textContent||'Ready'].join(' · '));
  });
  const ready=Array.from(app.querySelectorAll<HTMLButtonElement>('#evoTierArts button')).filter(el=>el.dataset.ready==='true').length;
- $('#evoControlHint').textContent=busy?'Resolving turn…':phase==='paused'?'Battle paused. Resume to use moves.':ready+' techniques ready · Scroll for all moves, cards and team.';
+ $('#evoControlHint').textContent=busy?'Resolving turn…':phase==='paused'?'Battle paused. Resume to use moves.':ready+' techniques ready · '+b.focus+'/6 Focus · '+(r.hp<=r.maxHp*.35?'Recruit window open':'Recruit at ≤35% HP');
  const mult=advantage(species(a.id)!.element,species(r.id)!.element);
  const enemyMult=advantage(species(r.id)!.element,species(a.id)!.element);
  const matchup=(n:number)=>n>1?'STRONG':n<1?'RESISTED':'NEUTRAL',rivals=visual?.roster??b.rival,rivalIndex=visual?.enemy??b.enemy;
@@ -189,7 +190,8 @@ function renderJourneyHero(){
  const id=progress.party[0]!,s=species(id)!,xp=progress.xp[id]??0,st=stageFor(xp),q=expedition.records[zone]??initialQuest(createMap(zone)),done=[q.accepted,q.relic,q.wild,q.dungeon,q.boss,q.claimed].filter(Boolean).length;
  const backdrop=['dawn','tidal','ember','verdant','astral'][Math.floor(zone/4)]!;
  const hero=$('#evoJourneyHero');hero.style.setProperty('--partner-color',palette[s.element][0]);
- hero.innerHTML='<img class="evo-journey-backdrop" src="/images/hero-evolution/arena-'+backdrop+'.webp" alt="" aria-hidden="true"><div class="evo-journey-copy"><small>CHAPTER '+String(zone+1).padStart(2,'0')+' · '+safe(CHAPTERS[zone]!)+'</small><strong class="evo-journey-title">'+safe(realm(zone))+'</strong><p>'+safe(objectiveLabel(q))+'</p><div class="evo-quest-pips" aria-label="'+done+' of 6 quest objectives completed">'+Array.from({length:6},(_,i)=>'<i data-done="'+(i<done)+'"></i>').join('')+'</div><small>'+done+'/6 OBJECTIVES · '+progress.wins+' WINS</small></div><div class="evo-journey-partner">'+growthArt(id,st,'journeyPartner')+'<div><b>'+safe(activeName(id,st))+'</b><small>LV '+creatureLevel(xp)+' · '+STAGES[st]+'</small>'+growthBar(id)+'</div></div>';
+ const stageTrack=STAGES.map((label,i)=>'<span data-stage-index="'+i+'" data-earned="'+(i<=st)+'" data-current="'+(i===st)+'" title="'+safe(label)+' · LV '+(THRESHOLDS[i]!+1)+'">'+['R','C','U','M','MM'][i]+'</span>').join('');
+ hero.innerHTML='<img class="evo-journey-backdrop" src="/images/hero-evolution/arena-'+backdrop+'.webp" alt="" aria-hidden="true"><div class="evo-journey-copy"><small>CHAPTER '+String(zone+1).padStart(2,'0')+' · '+safe(CHAPTERS[zone]!)+'</small><strong class="evo-journey-title">'+safe(realm(zone))+'</strong><p>'+safe(objectiveLabel(q))+'</p><div class="evo-quest-pips" aria-label="'+done+' of 6 quest objectives completed">'+Array.from({length:6},(_,i)=>'<i data-done="'+(i<done)+'"></i>').join('')+'</div><small>'+done+'/6 OBJECTIVES · '+progress.wins+' WINS</small></div><div class="evo-journey-partner">'+growthArt(id,st,'journeyPartner')+'<div><b>'+safe(activeName(id,st))+'</b><small>LV '+creatureLevel(xp)+' · '+STAGES[st]+'</small>'+growthBar(id)+'<div class="evo-stage-track" aria-label="Evolution progress">'+stageTrack+'</div></div></div>';
 }
 function lobby(){
  const returning=phase!=='lobby';
@@ -419,6 +421,7 @@ function beginExpeditionBattle(encounter:Battle,kind:Encounter,rank?:HuntRank){
 }
 button('#expOpen').onclick=()=>openAdventure();
 button('#expTrack').onclick=()=>{if(phase!=='adventure'||!worldMap)return;const objective=nextObjective(quest());if(!objective){if(worldMap.zone<progress.zone&&worldMap.zone<19)openAdventure(worldMap.zone+1);return;}const t=worldMap.sites[objective];stopHold();walkAdventure(t.x,t.y);};
+button('#evoGrowthShortcut').onclick=()=>{if(phase!=='lobby'||needsStarter||starterReplay||onlineActive)return;slot=0;paintGrowth();$<HTMLDetailsElement>('#evoCampDetails').open=true;$('#evoGrowth').scrollIntoView({block:'start',behavior:'instant'});};
 button('#evoScout').onclick=()=>{if(phase!=='lobby'||needsStarter||starterReplay||onlineActive)return;scoutOpen=!scoutOpen;$('#evoArena').hidden=!scoutOpen;button('#evoScout').setAttribute('aria-expanded',String(scoutOpen));button('#evoScout').textContent=scoutOpen?'HIDE TRAINING SCOUT':'SCOUT TRAINING RIVAL';if(scoutOpen)$('#evoArena').scrollIntoView({block:'nearest'});};
 button('#expExit').onclick=()=>{stopWalk();lobby();say('Returned to your party. Realm progress saved.');};
 button('#expInteract').onclick=interactAdventure;
@@ -430,7 +433,7 @@ app.querySelectorAll<HTMLButtonElement>('[data-world-move]').forEach(b=>{
 });
 window.addEventListener('blur',stopHold);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHold();});
-$('#expMap').addEventListener('click',e=>{const tile=(e.target as Element).closest<SVGRectElement>('[data-world-x]');if(tile)walkAdventure(Number(tile.dataset.worldX),Number(tile.dataset.worldY));});
+$('#expMap').addEventListener('click',e=>{const tile=(e.target as Element).closest<SVGRectElement>('[data-world-x]');if(tile&&phase==='adventure'){stopHold();stopWalk();if(tile.dataset.walkable==='false'){say('That terrain blocks the path. Follow the marked trail.');return;}walkAdventure(Number(tile.dataset.worldX),Number(tile.dataset.worldY));}});
 window.addEventListener('keydown',e=>{if(phase!=='adventure'||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof Element&&e.target.closest('input,select,textarea')))return;const d:Record<string,Direction>={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};if(d[e.key]){e.preventDefault();stopWalk();stepAdventure(d[e.key]!);}else if(e.key==='e'&&!e.repeat){e.preventDefault();interactAdventure();}});
 button('#start').onclick=start;
 function pauseBattle(){if(journal){journal.paused=true;persistBattle();}setPhase('paused');$('#evoArenaBanner').textContent='PAUSED';renderBattle();say('Paused. Resume to continue.');}

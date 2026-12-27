@@ -147,7 +147,7 @@ export async function testHeroEvolution(p){
   assert.ok(await p.locator('#evoJourneyHero').isVisible(),'real chapter/partner hero replaces false matchup');assert.ok(await p.locator('.evo-journey-title').evaluate(e=>e.getBoundingClientRect().height>=20),'chapter title actually rendered');
   assert.equal(await p.locator('#evoArena').isVisible(),false,'training scout is not an active match');
   assert.equal(await p.locator('#evoCampDetails').getAttribute('open'),null,'sanctuary is not a stacked menu');
-  assert.match(await p.locator('#evoJourneyHero').textContent(),/Solfire Empyrean/);
+  assert.match(await p.locator('#evoJourneyHero').textContent(),/Solfire Empyrean/);assert.equal(await p.locator('.evo-stage-track [data-earned=true]').count(),5);const beforeGrowth=await save();await tap('#evoGrowthShortcut');assert.ok(await p.locator('#evoGrowth').isVisible());assert.equal(await save(),beforeGrowth);await p.locator('#evoCampDetails summary').tap();
   await tap('#evoScout');assert.ok(await p.locator('#evoArena').isVisible());await tap('#evoScout');assert.equal(await p.locator('#evoArena').isVisible(),false);await p.evaluate(()=>scrollTo(0,0));
   if(process.env.RB_CAPTURE_EVOLUTION)await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-entry-'+dims.width+'.png'});
   await p.locator('#evoZone').selectOption('0');

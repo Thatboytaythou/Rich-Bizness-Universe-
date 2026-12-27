@@ -50,7 +50,8 @@ console.log('HERO_EVOLUTION_NATURAL_JOURNEY_PASS six initial victories, one ques
 console.log('HERO_EXPEDITION_ENGINE_PASS 20 explorable maps, walkable paths, terrain collision, quest/relic/wild/dungeon/boss gates, actual battles, save validation and one-time XP');
 const sharp=(await import('sharp')).default;
 for(const file of ['realm-terrain.webp','realm-landmarks.webp']){const asset='apps/web/public/images/hero-evolution/'+file,meta=await sharp(asset).metadata();assert.equal(meta.width,640);assert.equal(meta.height,768);if(file==='realm-landmarks.webp'){assert.ok(meta.hasAlpha);const raw=await sharp(asset).ensureAlpha().raw().toBuffer();for(let r=0;r<6;r++)for(let c=0;c<5;c++){let ink=0;for(let y=r*128;y<(r+1)*128;y++)for(let x=c*128;x<(c+1)*128;x++)if(raw[(y*640+x)*4+3]>96)ink++;assert.ok(ink>600,'every landmark is illustrated');}}}
-console.log('HERO_EXPEDITION_ART_PASS five illustrated terrain sets and 30 unique landmarks');
+for(const biome of ['dawn','tidal','ember','verdant','astral']){const file='apps/web/public/images/hero-evolution/expedition-'+biome+'.webp',meta=await sharp(file).metadata();assert.equal(meta.width,768);assert.ok(meta.height>=341&&meta.height<=342);assert.ok((await sharp(file).toBuffer()).length<150000);}
+console.log('HERO_EXPEDITION_ART_PASS five continuous illustrated landscapes, terrain sets and 30 unique landmarks');
 for(const starter of e.MONSTER_STARTERS){
  const p=e.chooseStarter(starter),wild=expeditionBattle(p,0,'wild'),id=wild.rival[0].id;assert.notEqual(starter,id);
  let capture=wild;for(let turns=0;turns<30&&capture.outcome==='playing';turns++)capture=e.resolveTurn(capture,e.canAct(capture,'bind')?'bind':'strike');

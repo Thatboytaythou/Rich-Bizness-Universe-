@@ -54,3 +54,13 @@
 .exp-pad{background:#091820;padding:4px;border-radius:14px;border:1px solid #6a867a}
 .exp-pad button{background:linear-gradient(#4b655c,#253b3c);border-color:#9bb2a6}
 .exp-controls #expInteract{background:linear-gradient(150deg,#dcb96f,#ffe4a1);border-color:#ffe4a1;box-shadow:inset 0 1px #fff0c8}
+
+/* Continuous painted landscapes; the visible trail corresponds to the actual
+   connected walkable cells, not a decorative grid or a new collision map. */
+.exp-map{border:2px solid #d5be87;box-shadow:0 10px 25px #0009,inset 0 0 30px #0007}
+.exp-map-svg [data-walkable=false]{cursor:not-allowed}
+.exp-map-svg [data-walkable=true]{cursor:pointer}
+.exp-map-svg [data-route=true]{fill:#fbe19a;fill-opacity:.18;stroke:#fff0aa;stroke-width:1;stroke-dasharray:2 4}
+.exp-map-svg [data-objective=true]{filter:drop-shadow(0 0 5px #fff0c3)}
+.exp-site-overlays{position:absolute;inset:0;pointer-events:none}
+.exp-site-overlays .exp-site-label{position:absolute;transform:translate(-50%,-50%);font-family:Inter,system-ui,-apple-system,sans-serif!important;font-weight:800!important;font-size:9px!important;line-height:1!important;min-width:28px;color:#fff2ca!important;background:#081b24e8;border:1px solid #e4cd91;border-radius:4px;padding:3px;letter-spacing:0;white-space:nowrap;text-align:center;pointer-events:none;z-index:2}
