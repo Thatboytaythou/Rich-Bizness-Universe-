@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {initialRivals,stepRivals,rivalWorth,restoreRivals,restoreOrders,orderTriggered,campaignGoal,candles} from '../apps/web/src/pages/games/market-flip-dominion.ts';
+const quotes=[{key:'a',name:'A',price:100,history:[90,91,94,97,98,100],vol:.08},{key:'b',name:'B',price:80,history:[103,99,94,90,86,80],vol:.09},{key:'c',name:'C',price:110,history:[105,106,107,108,109,110],vol:.05}];
+const rivals=initialRivals();for(let tick=1;tick<=20;tick++)stepRivals(rivals,quotes,tick,3);
+assert.ok(rivals.every(r=>r.moves>0&&r.cash>=0&&Object.values(r.holdings).every(q=>Number.isSafeInteger(q)&&q>=0)));
+assert.notDeepEqual(rivals[0].holdings,rivals[1].holdings,'rival styles produce distinct trades');
+assert.ok(rivals.every(r=>rivalWorth(r,quotes)<=10000.0001),'unchanged price cannot create free money');
+assert.deepEqual(restoreRivals(JSON.parse(JSON.stringify(rivals)),quotes),rivals.map(r=>({...r,holdings:Object.fromEntries(quotes.map(q=>[q.key,r.holdings[q.key]??0]))})));
+const a={id:1,asset:'a',type:'limit',qty:3,trigger:99},b={id:2,asset:'b',type:'stop',qty:4,trigger:80};
+assert.deepEqual(restoreOrders([a,b,{...a},{...b,id:3,qty:-1},{...b,id:4,asset:'unknown'}],quotes),[a,b]);assert.equal(orderTriggered(a,quotes[0]),false);assert.equal(orderTriggered(b,quotes[1]),true);
+assert.deepEqual(candles([10,14,11,12,8,9]).map(x=>[x.open,x.high,x.low,x.close]),[[10,14,10,11],[12,12,8,9]]);assert.equal(campaignGoal(30).title,'CLOSING BELL');
+console.log('MARKET_DOMINION_ENGINE_PASS independent trading styles, costs, bounded orders, recovery and actual OHLC candles');

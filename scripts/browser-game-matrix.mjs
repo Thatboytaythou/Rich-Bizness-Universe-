@@ -1,3 +1,6 @@
+import {testMarketRace} from './browser-market-race.mjs';
+import {testMarketDominion} from './browser-market-dominion.mjs';
+import './test-market-dominion.mjs';
 import {testBossWalk} from './browser-boss-walk.mjs';
 import {testBossWalkInvite} from './browser-boss-walk-invite.mjs';
 import {testAuraShinobi} from './browser-aura-shinobi.mjs';
@@ -242,9 +245,13 @@ async function runSamuraiCombatCases(ctx,browser,origin){
  }
  return failures;
 }
-// Keep all 28 surface cases; isolate the live RTS as the final single-game batch
-// so its animated world and asset decoding do not compete with two other games.
-const selectedGames=shard.surfaces?[...GAMES.filter(game=>game.slug!=='empire-builder'),...GAMES.filter(game=>game.slug==='empire-builder')]:[];
+// Keep all 28 surface cases; isolate the market's two-account race and live RTS
+// to prevent unrelated browser contexts starving their actual simulation timers.
+const isolatedSlugs=['market-flip','empire-builder'];
+const regularGames=shard.surfaces?GAMES.filter(game=>!isolatedSlugs.includes(game.slug)):[];
+const isolatedGames=shard.surfaces?isolatedSlugs.flatMap(slug=>GAMES.filter(game=>game.slug===slug)):[];
+const selectedGames=[...regularGames,...isolatedGames];
+const surfaceBatches=[...Array.from({length:Math.ceil(regularGames.length/3)},(_,i)=>regularGames.slice(i*3,i*3+3)),...isolatedGames.map(game=>[game])];
 const {chromium}=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'))('playwright');
 const dist=resolve('apps/web/dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.glb':'model/gltf-binary','.woff2':'font/woff2'};
 const server=createServer((req,res)=>{try{const path=resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));if(!path.startsWith(dist+sep)||!statSync(path).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'});createReadStream(path).pipe(res);}catch{res.writeHead(404);res.end();}});
@@ -254,7 +261,7 @@ try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  assert.equal(GAMES.length,28);
  if(shard.surfaces){await testPublicSections(browser,origin);receipt.publicSections=true;await testAuraShinobiInvite(browser,origin);}
- for(let start=0;start<selectedGames.length;start+=3)await Promise.all(selectedGames.slice(start,start+3).map(async game=>{
+ for(const batch of surfaceBatches)await Promise.all(batch.map(async game=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -1367,6 +1374,7 @@ try{
        }
      }
    }
+   if(game.slug==='market-flip'){await testMarketDominion(browser,origin);await testMarketRace(browser,origin);}
    if(game.slug==='empire-builder'){await testEmpireFrontiersLaunch(p);await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
