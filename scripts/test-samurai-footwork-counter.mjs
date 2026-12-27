@@ -1,6 +1,6 @@
 import {reverseGait,gaitFoot,advanceGait} from '../apps/web/src/pages/games/samurai-locomotion.ts';
 import assert from 'node:assert/strict';
-import {startBackstep,confirmBackstep,backstepReady,returnStep} from '../apps/web/src/pages/games/samurai-footwork-counter.ts';
+import {startBackstep,confirmBackstep,backstepReady,returnStep,RETURN_MAX_DISTANCE,RETURN_CONTACT_DISTANCE,RETURN_STEP} from '../apps/web/src/pages/games/samurai-footwork-counter.ts';
 import {encodePixel,receivePixel} from '../apps/web/src/pages/games/samurai-pixel-net.ts';
 for(const face of [1,-1]){
  const origin=190,attacker=origin+face*23,attackerFace=-face,reach=32;
@@ -15,7 +15,19 @@ for(const face of [1,-1]){
  const far=startBackstep(origin,face,0);assert.equal(confirmBackstep(far,70,origin-face*45,attacker+face*27,attackerFace,reach),false,'Rival was never in range');
  const crossed=startBackstep(origin,face,0);assert.equal(confirmBackstep(crossed,70,origin-face*18,attacker,face,reach),false,'Wrong direction cannot confirm');
 }
-assert.equal(returnStep(80),24);assert.equal(returnStep(26),0);assert.equal(returnStep(48),22);
+assert.equal(returnStep(80),39);assert.equal(returnStep(26),0);assert.equal(returnStep(48),22);
+const flashReach=40*.78+5;
+assert.ok(61-24>flashReach,'reproduces the logged Flash Fist 37px whiff');
+assert.equal(61-returnStep(61),26);
+for(let distance=17;distance<=RETURN_MAX_DISTANCE;distance+=.25){
+ const movement=returnStep(distance);assert.ok(movement>=0&&movement<=RETURN_STEP);
+ assert.ok(distance-movement<=RETURN_CONTACT_DISTANCE,'advertised return window physically closes');
+ for(const reach of [.78,.94,1,1.24])assert.ok(distance-movement<40*reach+5,'all four styles reach real contact');
+}
+const earned=startBackstep(100,1,0);earned.ready=650;
+assert.ok(backstepReady(earned,1,65,true,true));assert.equal(backstepReady(earned,1,65.01,true,true),false);
+assert.ok(65-returnStep(65)+15>flashReach,'moving opponent can still evade after lunge begins');
+console.log('RETURN_STRIKE_RANGE_PASS reproduces 37px Flash Fist miss; bounded 39px lunge meets real hitbox for all eligible starting gaps without widening contact');
 const actor={x:120,y:0,face:1,pose:'dash',fighter:'original',hint:'chase-strike',backstep:true,combo:0,rush:0,school:'none',skills:0,slot:-1,fp:-1,fc:0,sc:Array(11).fill(0),cd:[0,0,0,0,0],wind:'',progress:0,reverse:true,contact:null};
 const frame={actors:[actor,{...actor,hint:'none',backstep:undefined}],p1:100,p2:100,a1:0,a2:0,remaining:90,phase:'live',fx:[]};
 const id='A12B34C56DEF';
