@@ -43,6 +43,13 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
   assert.equal(rows.get(a).state.progress.wins,2,'old account checkpoint imports');assert.equal(rows.get(a).state.progress.levelCurve,2);assert.equal(rows.get(a).state.progress.xp['pyre-drake'],32,'legacy Champion retains earned form on new curve');assert.equal((await state(pc,a)).wins,2,'fresh signed-in PC restores');
   assert.match(await pc.locator('[data-party-slot="0"]').textContent(),/Champion/);assert.match(await other.locator('[data-party-slot="0"]').textContent(),/Rookie/);assert.equal(rows.get(b).state.progress.wins,0);assert.deepEqual(rows.get(b).state.progress.party,['aqua-wyvern']);
   assert.equal(await phone.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')).wins),9,'guest save remains separate');
+  const entry=await phone.evaluate(()=>['#start','#expOpen','#evoZone'].map(id=>{const el=document.querySelector(id),r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
+  assert.deepEqual(entry,[true,true,true],'signed-in entry is usable without scrolling past save status');
+  const beforeEntry=canonical(rows.get(a).state.progress);
+  await phone.locator('#start').tap();assert.equal(await phone.locator('#evoArena').getAttribute('data-phase'),'battle');
+  await phone.locator('#rpgExit').tap();assert.equal(canonical(rows.get(a).state.progress),beforeEntry,'training entry and exit do not overwrite account progress');
+  console.log('HERO_SIGNED_IN_ENTRY_PASS restored account, portrait entry visible, no saved progression changed');
+
   await phone.locator('#evoZone').selectOption('0');await click(phone,'#expOpen');assert.deepEqual(await position(phone),[1,5]);
   await click(phone,'[data-world-move=right]');await click(phone,'#expInteract');await click(phone,'#expExit');await sync(phone);
   assert.equal(rows.get(a).state.expedition.records[0].accepted,true);assert.equal(rows.get(a).state.expedition.records[0].x,2);

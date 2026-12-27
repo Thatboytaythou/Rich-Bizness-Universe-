@@ -137,9 +137,27 @@ export async function testHeroEvolution(p){
  for(const dims of [{width:320,height:568},{width:390,height:844}]){
   await p.setViewportSize(dims);
   await p.evaluate(raw=>{const state=JSON.parse(raw);state.xp['pyre-drake']=99;state.party=['pyre-drake','gold-sentinel','storm-heir'];localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},originalSave);
-  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#evoZone').selectOption('0');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
+  const url=p.url();await p.goto('about:blank');await p.goto(url,{waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
   const visible=sel=>p.locator(sel).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.width>0&&r.height>0&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+  assert.equal(await p.evaluate(()=>scrollY),0,'first load starts at the top');
+  for(const sel of ['#start','#expOpen','#evoZone'])assert.ok(await visible(sel),sel+' is reachable on first entry without scrolling '+dims.width);
+  assert.equal(await p.locator('#evoArenaBanner').isVisible(),false,'no non-functional fight button');
+  assert.equal(await p.locator('#evoFocus').isVisible(),false,'not presenting an active fight before it starts');
+  assert.equal(await p.locator('#evoTurn').textContent(),'TRAINING PREVIEW');
+  if(process.env.RB_CAPTURE_EVOLUTION)await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-entry-'+dims.width+'.png'});
+  await p.locator('#evoZone').selectOption('0');
+  const lineup=()=>Promise.all(['#evoAllyName','#evoRivalName','#evoAllyValues','#evoRivalValues'].map(sel=>p.locator(sel).textContent()));
+  const matchup=await lineup(),checkpoint=await save();
+  await tap('#expOpen');assert.ok(await p.locator('#expeditionPanel').isVisible());assert.equal(await p.locator('#evoEntry').isVisible(),false);
+  await tap('#expExit');assert.ok(await visible('#start'));assert.equal(await save(),checkpoint,'opening the world preserves the party checkpoint');
+  await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
+  assert.deepEqual(await lineup(),matchup,'training preview matches the actual starting opponents and HP');
+  assert.equal(await p.locator('#evoEntry').isVisible(),false);assert.equal(await p.locator('#evoFocus').isVisible(),true);
+  if(process.env.RB_CAPTURE_EVOLUTION)await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-entry-battle-'+dims.width+'.png'});
   for(const sel of ['#evoArena','[data-command=strike]','[data-command=guard]','#rpgPause','#rpgExit'])assert.ok(await visible(sel),sel+' reachable in portrait '+dims.width);
+  const contained=await p.evaluate(()=>{const a=document.querySelector('#evoArena').getBoundingClientRect(),f=document.querySelector('#evoFocus').getBoundingClientRect();return ['#evoAllyArt > svg.evo-unit-art','#evoRivalArt > svg.evo-unit-art'].every(sel=>{const r=document.querySelector(sel).getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=a.top&&r.bottom<=f.top+1;});});
+  assert.ok(contained,'illustrated fighters fully above the focus meter '+dims.width);
+
   const top=(await p.locator('#evoArena').boundingBox()).y;
   await p.locator('#evoMoveScroll').evaluate(el=>el.scrollTop=el.scrollHeight);
   assert.equal((await p.locator('#evoArena').boundingBox()).y,top,'arena remains visible while scrolling controls');
@@ -153,6 +171,7 @@ export async function testHeroEvolution(p){
   if(await phase()==='battle')await tap('#rpgExit');else await click('#evoContinue');
   await p.clock.resume();
  }
+ console.log('HERO_ENTRY_GATEWAY_PASS first-screen portrait commands, real preview, adventure return and battle transition');
  await p.setViewportSize(viewport);
  // The lobby can manage the complete party and deck directly, with no data deletion.
  await p.evaluate(raw=>{const state=JSON.parse(raw);state.party=['gold-sentinel','storm-heir','pyre-drake'];state.deck=['arc','aegis','mend','rupture'];if(!state.cards.includes('drain'))state.cards.push('drain');localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify(state));},originalSave);

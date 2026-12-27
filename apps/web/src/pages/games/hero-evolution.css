@@ -183,7 +183,7 @@
 #evoRaiseRookie,#evoCancelStarter{width:100%;margin-top:8px;font-size:11px;font-weight:800}
 
 .exp-partner{padding:10px 12px;border:1px solid #a9d9b13b;border-radius:12px;background:#0a221e;display:grid;gap:4px;color:#e6f6e8}.exp-partner small{color:#afcbbd}.evo-caught{margin:8px 0;padding:10px;border-radius:12px;background:#0a312d;border:1px solid #6bcf9a80}.evo-caught button{min-height:44px;width:100%;border-radius:9px;border:1px solid #d4b678;background:#133b2c;color:#f4e7b6;font-weight:800}.evo-caught button:disabled{opacity:.6}
-.evo-entry .exp-open{grid-row:1}.evo-entry>label{grid-row:2;grid-column:1}.evo-entry>#start{grid-row:2;grid-column:2}.evo-entry>.evo-progression-hint{grid-row:3}
+
 .evo-branch,.evo-branch-bond{border:1px solid #c5ae7270;border-radius:13px;background:linear-gradient(130deg,#162d32,#121b2e);padding:12px;margin:10px 0;text-align:left;color:#ecf8f1}.evo-branch h3{margin:0;color:#f8dfa0;letter-spacing:.04em;font-size:15px}.evo-branch p,.evo-branch>small,.evo-branch-bond small{font-size:12px;color:#d3e0df;line-height:1.4;display:block}.evo-branch-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.evo-branch-choices article{min-width:0;display:flex;flex-direction:column;gap:5px;border:1px solid #81b6a460;background:#102333;border-radius:12px;padding:7px}.evo-branch-choices article:last-child{border-color:#e9bb5c;background:linear-gradient(135deg,#26322e,#152331)}.evo-branch-choices svg{width:100%;height:auto;max-height:160px}.evo-branch-choices b{font-size:13px;color:#ffe3a5}.evo-branch-choices small,.evo-branch-choices span{font-size:10px;color:#c8dbd8;line-height:1.3}.evo-branch-choices button{margin-top:auto;min-height:46px;padding:5px;border:1px solid #d2b06f;background:linear-gradient(135deg,#f0bc6a,#ffe2a3);color:#1b2630;font-weight:900;font-size:11px;border-radius:8px}.evo-branch-bond b{font-size:12px;color:#f4d48f}
 
 .evo-tactics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:7px;margin:5px 0;border:1px solid #4a6458;border-radius:10px;background:linear-gradient(145deg,#16271f,#101718)}
@@ -238,3 +238,39 @@
  .evo-move-scroll .evo-card-deck button{font-size:11px}.evo-move-scroll .evo-card-deck button span{font-size:9px}
  .evo-move-scroll .evo-hand-label{font-size:11px}
 }
+
+/* The campaign gateway is adjacent to the actual matchup, above account
+   management. Only the lobby can display it; all buttons are real actions. */
+#evoEntry{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px;align-items:stretch;border-radius:14px 14px 0 0;padding:7px;background:linear-gradient(150deg,#1c3041,#141c31);border-bottom:0;scroll-margin-top:8px}
+#evoEntry button{grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:52px;padding:6px;font-size:13px;line-height:1.16;text-align:center;white-space:normal;letter-spacing:0}
+#evoEntry #expOpen{grid-column:1;background:linear-gradient(140deg,#33736b,#23415b);color:#f0fff7;border-color:#91dfc1}
+#evoEntry #start{grid-column:2}
+#evoEntry button small{font-size:10px;font-weight:600;line-height:1.1}
+#evoEntry label{grid-row:2;grid-column:1/-1;display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:9px}
+#evoEntry select{flex:1;min-width:0;width:0;min-height:39px;font-size:12px;padding:4px 6px}
+#evoEntry:not([hidden])+#evoArena{border-radius:0 0 14px 14px}
+.evo-arena[data-phase=lobby] .evo-duel{bottom:8px}
+.evo-arena[data-phase=lobby] #evoTurn{color:#f6e1a7;border-color:#d5b873}
+#evoCloud{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:8px;gap:7px;margin:6px 0 10px}
+#evoCloud p{font-size:11px;line-height:1.25;margin:2px 0 0}
+#evoCloud .evo-cloud-actions{justify-content:flex-end;max-width:170px}
+#evoCloud .evo-cloud-actions button{min-height:44px;padding:5px 9px}
+#evoCloud[data-state=conflict]{grid-template-columns:1fr}
+#evoCloud[data-state=conflict] .evo-cloud-actions{max-width:none}
+@media(max-width:650px) and (orientation:portrait){
+ .evo-shell[data-evo-phase=lobby] .evo-top{padding:6px;gap:6px}
+ .evo-shell[data-evo-phase=lobby] .evo-top h1{font-size:12px;line-height:1.12}
+ .evo-shell[data-evo-phase=lobby] .evo-heading{padding:5px 3px}
+ .evo-shell[data-evo-phase=lobby] .evo-heading h2{font-size:19px}
+ #evoEntry button{min-height:54px;font-size:12px}
+ #evoEntry label{font-size:8px}
+ #evoEntry select{min-height:44px}
+ .evo-arena[data-phase=lobby]{height:clamp(208px,31dvh,290px);min-height:208px}
+ .evo-arena[data-phase=lobby] .evo-art>svg.evo-unit-art{max-height:100%}
+}
+/* Constrain the illustrated fighters to the actual arena height, even when
+   an older iPhone's short viewport has less room for the portrait battlefield. */
+.evo-duel{grid-template-rows:minmax(0,1fr)}
+.evo-combatant{min-height:0}
+.evo-art{grid-template-rows:minmax(0,1fr);padding:2px 3px 5px}
+.evo-art>svg.evo-unit-art{width:min(100%,220px);height:100%;max-height:100%;min-height:0}
