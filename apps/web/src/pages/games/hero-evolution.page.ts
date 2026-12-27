@@ -4,12 +4,12 @@ import {createEvolutionCloud,type EvolutionCloudStatus} from './hero-evolution-c
 import {syncEvolutionAccount} from './hero-evolution-cloud-api';
 import {mountEvolutionOnline} from './hero-evolution-online';
 import './hero-evolution-account.css';
-import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,MONSTER_STARTERS,chooseStarter,starterProgress,readProgress,upgradeLevelCurve,species,stageFor,makeUnit,makePartnerUnit,creatureLevel,evolutionPath,canAwaken,awakenGuardian,createBattle,resolveTurn,rivalIntent,canAct,settle,advantage,masteryArts,masteryFor,masteryRole,type Progress,type Battle,type Unit,type Command,type EvolutionPath} from './hero-evolution-engine';
+import {ROSTER,STAGES,THRESHOLDS,CARDS,STARTERS,MONSTER_STARTERS,chooseStarter,starterProgress,readProgress,upgradeLevelCurve,species,stageFor,makeUnit,makePartnerUnit,creatureLevel,evolutionPath,canAwaken,awakenGuardian,createBattle,resolveTurn,rivalIntent,REALM_RULES,canAct,settle,advantage,masteryArts,masteryFor,masteryRole,type Progress,type Battle,type Unit,type Command,type EvolutionPath} from './hero-evolution-engine';
 import {artFor,techniqueFor,TECHNIQUE_SLOTS,moveCount} from './hero-evolution-arts';
 import {choreographyFor,choreographedFx,echoSprite} from './hero-evolution-fx';
 import {evolutionArt,evolutionWorld,formName,palette} from './hero-evolution-art';
 import './hero-evolution.css';
-import {createMap,initialQuest,readExpedition,moveWorld,pathTo,currentSite,nextObjective,interact,eligible,completeEncounter,expeditionBattle,claimQuestXP,habitatTargets,habitatBattle,chooseLead,changePartySlot,removePartySlot,changeDeckSlot,removeDeckSlot,CHAPTERS,REALMS,type HuntRank,type Direction,type Encounter,type ExpeditionSave,type MapData,type QuestState} from './hero-expedition-engine';
+import {createMap,initialQuest,readExpedition,moveWorld,pathTo,currentSite,nextObjective,interact,eligible,completeEncounter,expeditionBattle,claimQuestXP,habitatTargets,habitatBattle,secretPoint,atSecret,secretTarget,realmRule,chooseLead,changePartySlot,removePartySlot,changeDeckSlot,removeDeckSlot,CHAPTERS,REALMS,type HuntRank,type Direction,type Encounter,type ExpeditionSave,type MapData,type QuestState} from './hero-expedition-engine';
 import {expeditionArt} from './hero-expedition-art';
 import './hero-expedition.css';
 const root=document.querySelector<HTMLElement>('#app');if(!root)throw Error('Missing app');
@@ -29,7 +29,7 @@ const battleKey=key.replace('hero-evolution-v1','hero-battle-v1');
 let journal:BattleJournal|null=null;
  let expedition:ExpeditionSave={version:1,records:{}};
  try{expedition=readExpedition(JSON.parse(localStorage.getItem(worldKey)||'null'),progress.zone);}catch{}
- let onlineActive=false,pageClosing=false,onlineMode:'duel'|'trained'|'trade'|null=null;
+ let onlineActive=false,pageClosing=false,onlineMode:'duel'|'trained'|'trade'|'ranked'|null=null;
  let campSlotIndex=0,campDeckIndex=0;
  let scoutOpen=false;
  let worldMap:MapData|null=null,walkTimer=0,battleOrigin:BattleOrigin|null=null;
@@ -51,7 +51,7 @@ app.innerHTML=`<main class="evo-shell"><header class="evo-top"><a href="/gaming.
 <div class="evo-combatant rival" id="evoRival"><div class="evo-name"><b id="evoRivalName"></b><small id="evoRivalStage"></small></div><div class="evo-health"><i id="evoRivalHP"></i></div><small id="evoRivalValues" class="evo-values"></small><div id="evoRivalArt" class="evo-art"></div></div></div><div id="evoFx" aria-hidden="true"></div><div id="evoTransformation" class="evo-transformation" hidden></div><div id="evoArenaBanner" class="evo-banner">YOUR LEGEND BEGINS</div>
 <div id="evoRivalIntent" class="evo-rival-intent" role="status" hidden></div><div id="evoFocus" class="evo-focus" aria-label="Focus energy"></div></section>
 <p id="evoNotice" class="evo-notice" role="status">Build your party. Enter the realm to fight.</p>
-<section id="expeditionPanel" class="exp-panel" hidden><header class="exp-header"><div><small>WORLD EXPEDITION</small><h2 id="expTitle"></h2></div><button id="expExit">RETURN</button></header><label class="exp-zone-label">TRAVEL TO REALM <select id="expZone"></select></label><div id="expObjective" class="exp-objective"><div><small>ACTIVE QUEST</small><b id="expNextObjective"></b><span id="expDistance"></span></div><button id="expTrack">TRACK</button></div><div id="expMap" class="exp-map"></div><div id="expPartner" class="exp-partner"></div><div class="exp-location"><b id="expLocation">Camp</b><span id="expHint">Walk to the quest guide.</span></div><div class="exp-controls"><div class="exp-pad" aria-label="Expedition movement"><button data-world-move="up" aria-label="Move up">▲</button><button data-world-move="left" aria-label="Move left">◀</button><button data-world-move="down" aria-label="Move down">▼</button><button data-world-move="right" aria-label="Move right">▶</button></div><button id="expInteract">INTERACT</button></div><section id="expHabitat" class="exp-habitat" hidden></section><section id="expCamp" class="exp-camp" hidden></section><div id="expQuest" class="exp-quest"></div><p class="exp-tip">Tap a destination to walk there, or use the movement pad/arrow keys. Enter encounters by interacting.</p></section><div id="evoBattleControls" hidden><div id="evoReserve" class="evo-reserve" aria-label="Battle party"></div><div id="evoTactics" class="evo-tactics"></div><div class="evo-actions"><button data-command="strike">STRIKE<small>+1 Focus</small></button><button data-command="guard">GUARD<small>+2 Focus</small></button><button data-command="signature" id="evoSignature">SIGNATURE<small>3 Focus</small></button><button data-command="bind" class="evo-bind">RECRUIT<small>2 Focus · ≤35% HP</small></button></div><div class="evo-hand-label"><span id="evoMovesTitle">MOVE ARSENAL</span><small>EVOLVE TO UNLOCK</small></div><div class="evo-tier-arts" id="evoTierArts"></div><div class="evo-hand-label"><span>POWER HAND</span><small id="evoDraw"></small></div><div class="evo-card-deck" id="evoHand"></div><div class="evo-transport"><button id="rpgPause">PAUSE</button><button id="rpgExit">EXIT BATTLE</button></div></div>
+<section id="expeditionPanel" class="exp-panel" hidden><header class="exp-header"><div><small>WORLD EXPEDITION</small><h2 id="expTitle"></h2></div><button id="expExit">RETURN</button></header><label class="exp-zone-label">TRAVEL TO REALM <select id="expZone"></select></label><div id="expObjective" class="exp-objective"><div><small>ACTIVE QUEST</small><b id="expNextObjective"></b><span id="expDistance"></span></div><button id="expTrack">TRACK</button></div><div id="expMap" class="exp-map"></div><div id="expPartner" class="exp-partner"></div><div class="exp-location"><b id="expLocation">Camp</b><span id="expHint">Walk to the quest guide.</span></div><div class="exp-controls"><div class="exp-pad" aria-label="Expedition movement"><button data-world-move="up" aria-label="Move up">▲</button><button data-world-move="left" aria-label="Move left">◀</button><button data-world-move="down" aria-label="Move down">▼</button><button data-world-move="right" aria-label="Move right">▶</button></div><button id="expInteract">INTERACT</button></div><section id="expSecret" class="exp-habitat" hidden></section><section id="expHabitat" class="exp-habitat" hidden></section><section id="expCamp" class="exp-camp" hidden></section><div id="expQuest" class="exp-quest"></div><p class="exp-tip">Tap a destination to walk there, or use the movement pad/arrow keys. Enter encounters by interacting.</p></section><div id="evoBattleControls" hidden><div id="evoReserve" class="evo-reserve" aria-label="Battle party"></div><div id="evoTactics" class="evo-tactics"></div><div class="evo-actions"><button data-command="strike">STRIKE<small>+1 Focus</small></button><button data-command="guard">GUARD<small>+2 Focus</small></button><button data-command="signature" id="evoSignature">SIGNATURE<small>3 Focus</small></button><button data-command="bind" class="evo-bind">RECRUIT<small>2 Focus · ≤35% HP</small></button></div><div class="evo-hand-label"><span id="evoMovesTitle">MOVE ARSENAL</span><small>EVOLVE TO UNLOCK</small></div><div class="evo-tier-arts" id="evoTierArts"></div><div class="evo-hand-label"><span>POWER HAND</span><small id="evoDraw"></small></div><div class="evo-card-deck" id="evoHand"></div><div class="evo-transport"><button id="rpgPause">PAUSE</button><button id="rpgExit">EXIT BATTLE</button></div></div>
 <section class="evo-result" id="evoResult" hidden><h3 id="evoResultTitle"></h3><div id="evoRewards"></div><button id="evoContinue">RETURN TO PARTY</button></section>
 <section id="evoLobby"><div id="evoCampaign"><section id="evoCloud" class="evo-cloud" aria-label="Account save"><div><small>RICH ID • ADVENTURE SAVE</small><p id="evoCloudStatus" role="status"></p></div><div class="evo-cloud-actions"><button id="evoCloudSync">SYNC</button><button id="evoCloudRestore" hidden>RESTORE RICH ID</button><button id="evoCloudBackup" hidden>DOWNLOAD DEVICE BACKUP</button></div></section><section id="evoStarter" class="evo-starter" hidden></section><details id="evoCampDetails" class="evo-camp-details"><summary><span>COMPANION SANCTUARY</span><small>Party · Evolution · moves · collection</small></summary><div id="evoJourneyContent"><section id="evoGrowth" class="evo-growth"></section>
 <div class="evo-section-title"><h3>YOUR PARTY</h3><small>Select a slot, then assign an earned recruit</small></div><div id="evoParty" class="evo-party"></div><div class="evo-section-title"><h3>POWER DECK</h3><small>Equip 4–5 cards · three drawn into hand</small></div><div id="evoDeck" class="evo-deck"></div>
@@ -63,7 +63,7 @@ scrollPanel.id='evoMoveScroll';scrollPanel.className='evo-move-scroll';scrollPan
 const handLabels=battleControls.querySelectorAll('.evo-hand-label');
 scrollPanel.append(handLabels[0]!, $('#evoTierArts'),handLabels[1]!, $('#evoHand'),$('#evoReserve'),$('#evoTactics'));
 battleControls.insertBefore(scrollPanel,battleControls.querySelector('.evo-transport'));
-battleControls.querySelector('.evo-actions')!.insertAdjacentHTML('afterend','<div id="evoControlHint" class="evo-control-hint" role="status"></div>');
+battleControls.querySelector('.evo-actions')!.insertAdjacentHTML('afterend','<div id="evoControlHint" class="evo-control-hint" role="status"></div><div id="evoFieldRule" class="evo-field-rule" hidden></div>');
 // Put movement and interaction immediately under the map, before long growth panels.
 $('#expMap').after($('.exp-location'),$('.exp-controls'));
 
@@ -136,6 +136,7 @@ function renderBattle(visual?:{ally:Unit;rival:Unit;roster?:Unit[];enemy?:number
  const intent=rivalIntent(b),hint=$('#evoRivalIntent');
  hint.hidden=phase!=='battle'||!intent;hint.dataset.intent=intent?.kind??'';hint.dataset.intentCommand=intent?.command??'';
  hint.textContent=busy?'RESOLVING TURN':intent?'RIVAL INTENT · '+intent.label:'';
+ const field=$('#evoFieldRule');field.hidden=!b.realmRule;field.textContent=b.realmRule?REALM_RULES[b.realmRule].name+' · '+REALM_RULES[b.realmRule].hint:'';
  const signatureMastery=masteryFor(a,'signature');$('#evoSignature').dataset.mastered=String(!!signatureMastery);
  $('#evoSignature').innerHTML=safe(signatureMastery?.name??species(a.id)!.signature)+'<small>3 Focus'+(signatureMastery?' · MASTERED':'')+'</small>';button('#evoSignature').title=signatureMastery?.description??species(a.id)!.signature;
  $('#evoReserve').innerHTML=b.ally.map((u,i)=>`<button data-command="swap:${i}" class="${i===b.active?'active':''}" ${i===b.active||u.hp<=0?'disabled':''}><b>${safe(formName(u.id,u.stage,u.path))}</b><small>${u.hp}/${u.maxHp} HP</small></button>`).join('');
@@ -309,9 +310,10 @@ app.addEventListener('click',e=>{
  if(phase==='adventure'&&worldMap&&b.dataset.campLead){
   if(currentSite(worldMap,quest())!=='camp')return;const next=chooseLead(progress,b.dataset.campLead);if(next===progress)return;progress=next;slot=0;save();paintAdventure();say(activeName(progress.party[0]!,stageFor(progress.xp[progress.party[0]!]??0))+' now leads the party.');return;
  }
+ if(phase==='adventure'&&worldMap&&b.id==='expSecretTrack'&&quest().claimed){const t=secretPoint(worldMap);stopHold();walkAdventure(t.x,t.y);return;}
  if(phase==='adventure'&&worldMap&&b.dataset.hunt){
-  const rank=Number(b.dataset.hunt) as HuntRank;if(![1,2,3].includes(rank))return;
-  const target=habitatTargets(progress,worldMap.zone,quest()).find(t=>t.rank===rank);if(!target||cloud.blockedSpecies().includes(target.id))return;
+  const rank=Number(b.dataset.hunt) as HuntRank;if(![1,2,3,4].includes(rank))return;
+  const target=rank===4?secretTarget(progress,worldMap.zone,quest()):habitatTargets(progress,worldMap.zone,quest()).find(t=>t.rank===rank);if(!target||cloud.blockedSpecies().includes(target.id))return;
   const encounter=habitatBattle(progress,worldMap,quest(),rank);if(!encounter)return;
   stopWalk();beginExpeditionBattle(encounter,'wild',rank);return;
  }
@@ -362,6 +364,11 @@ function paintAdventure(){
   const done=name==='quest'?q.claimed:q[name];const marker=app.querySelector('[data-site-icon="'+name+'"]');marker?.querySelectorAll('.exp-site-done').forEach(el=>el.setAttribute('visibility',done?'visible':'hidden'));marker?.setAttribute('data-cleared',String(done));
  }
  $('#expTitle').textContent=map.name+' · '+String(map.zone+1).padStart(2,'0')+' · '+CHAPTERS[map.zone];
+ const secret=$('#expSecret'),point=secretPoint(map),inside=atSecret(map,q),secretCreature=secretTarget(progress,map.zone,q),secretSpecies=species(secretCreature.id)!;
+ secret.hidden=!q.claimed;
+ if(q.claimed){const steps=pathTo(map,q,point).length;secret.innerHTML=inside?'<header><small>SECRET SANCTUM · '+REALM_RULES[realmRule(map.zone)].name+'</small><h3>Hidden guardian encounter</h3><p>'+safe(REALM_RULES[realmRule(map.zone)].hint)+'</p></header><div class="exp-hunt-grid"><article>'+evolutionArt(secretSpecies,Math.min(4,Math.max(...progress.party.map(id=>stageFor(progress.xp[id]??0)))),'secret-hunt')+'<b>'+safe(secretSpecies.name)+'</b><span>'+secretSpecies.element.toUpperCase()+' · '+(secretCreature.owned?'RECRUITED':'UNDISCOVERED')+'</span><button data-hunt="4" '+(cloud.blockedSpecies().includes(secretCreature.id)?'disabled':'')+'>ENTER SANCTUM</button></article></div>':'<header><small>NEW SECRET TRAIL</small><h3>Hidden sanctum discovered</h3><p>'+steps+' steps from your current position. A rare guardian awaits off the main quest road.</p><button id="expSecretTrack">FOLLOW SECRET TRAIL</button></header>';}
+ mapEl.querySelectorAll('[data-secret]').forEach(x=>x.removeAttribute('data-secret'));
+ if(q.claimed)mapEl.querySelector('[data-world-x="'+point.x+'"][data-world-y="'+point.y+'"]')?.setAttribute('data-secret','true');
  const habitat=$('#expHabitat'),camp=$('#expCamp');
  habitat.hidden=site!=='wild';camp.hidden=site!=='camp';
  if(!habitat.hidden){
@@ -379,7 +386,7 @@ function paintAdventure(){
   $<HTMLSelectElement>('#campDeckSlot').onchange=e=>{campDeckIndex=Number((e.target as HTMLSelectElement).value);button('#campUnequip').disabled=progress.deck.length<=4||campDeckIndex>=progress.deck.length;};
 
  }
- $('#expLocation').textContent=site?siteName[site]:'WILDERNESS';
+ $('#expLocation').textContent=inside?'HIDDEN SANCTUM':site?siteName[site]:'WILDERNESS';
  $('#expHint').textContent=site==='quest'?(q.boss&&!q.claimed?'Claim your reward':q.accepted?'Your quest is active':'Accept the realm quest'):site==='relic'?(q.relic?'Relic secured':'Recover the relic'):site&&['wild','dungeon','boss'].includes(site)?(eligible(site,q)?'Ready to challenge':'Complete prior objectives or already cleared'):'Move toward the next objective.';
  button('#expInteract').disabled=!site;
  button('#expInteract').textContent=site==='camp'?'MANAGE TEAM':site==='quest'?(q.boss&&!q.claimed?'CLAIM QUEST XP':'TALK TO GUIDE'):site==='relic'?'COLLECT RELIC':site==='wild'?(q.wild?'SEARCH FOR WILD CREATURE':'ENTER WILD BATTLE'):site==='dungeon'?'ENTER DUNGEON':site==='boss'?'CHALLENGE GUARDIAN':'MOVE TO A LANDMARK';
@@ -407,6 +414,7 @@ function walkAdventure(x:number,y:number){
 }
 function interactAdventure(){
  if(phase!=='adventure'||!worldMap)return;stopHold();stopWalk();const q=quest(),site=currentSite(worldMap,q);
+ if(atSecret(worldMap,q)){say('Challenge the hidden sanctum guardian.');$('#expSecret').scrollIntoView({block:'start',behavior:'instant'});return;}
  if(site==='camp'){say('Your field camp is ready. Manage your party and cards.');$('#expCamp').scrollIntoView({block:'start',behavior:'instant'});return;}
  if(site==='wild'&&q.wild){say('Choose an available tracked creature to challenge.');$('#expHabitat').scrollIntoView({block:'start',behavior:'instant'});return;}
  const r=interact(worldMap,q);

@@ -95,6 +95,14 @@ export async function testHeroExpedition(p){
  assert.match(await p.locator('#evoFocus').textContent(),/4\/6/);
  await click('#rpgExit');await p.clock.resume();
  console.log('HERO_HABITAT_BROWSER_PASS three active tracked targets, elite barrier, rival matchup, safe abandon, camp team order applied in next actual encounter');
+ await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));
+ const secretBefore=await save();assert.ok(await p.locator('#expSecretTrack').isVisible());await tap('#expSecretTrack');await p.clock.runFor(8000);
+ assert.equal(await p.locator('#expLocation').textContent(),'HIDDEN SANCTUM');await tap('[data-hunt="4"]');
+ assert.equal(await p.locator('#evoArena').getAttribute('data-phase'),'battle');assert.match(await p.locator('#evoFieldRule').textContent(),/Sunward Forge/);
+ await click('[data-command=guard]');await p.clock.runFor(2000);const secretTurn=await p.locator('#evoTurn').textContent();await p.reload({waitUntil:'domcontentloaded'});
+ assert.equal(await p.locator('#evoTurn').textContent(),secretTurn);assert.match(await p.locator('#evoFieldRule').textContent(),/Sunward Forge/);
+ await click('#rpgExit');assert.deepEqual(await save(),secretBefore,'secret abandon does not award progress');await p.clock.resume();
+ console.log('HERO_SECRET_SANCTUM_BROWSER_PASS real path, hidden encounter, field rule, exact recovery and no abandoned reward');
  await tap('#expExit');await p.evaluate(([progress,world])=>{for(const [k,v] of [['rb-hero-evolution-v1:guest',progress],['rb-hero-expedition-v1:guest',world]]){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}},original);await p.reload({waitUntil:'domcontentloaded'});await mini.waitFor({state:'visible'});
  console.log('HERO_EXPEDITION_BROWSER_PASS movement, illustrated 63-tile realm, locked guardian, quest, relic, actual wild/dungeon/boss victories, return to guide, duplicate XP rejection, six real wins without early evolution, exact-stage Mega fixture, four arsenals, actual newly earned moves, correct mission announcements and persisted progress');
 }

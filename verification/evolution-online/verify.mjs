@@ -17,6 +17,7 @@ const rpc=async(id,name,args,claims='{}')=>db.transaction(async tr=>{
  return (await tr.query('select public.'+name+'('+params+') result',args)).rows[0].result;
 });
 const duel=(id,op,code=null,team=null,move=null,rev=null,claims='{}')=>rpc(id,'rb_evolution_duel_v1',[op,code,team,move,rev],claims);
+const ranked=(id,op,code=null,team=null,move=null,rev=null,claims='{}')=>rpc(id,'rb_evolution_ranked_v1',[op,code,team,move,rev],claims);
 const trade=(id,op,code=null,offer=null,wanted=null,rev=null)=>rpc(id,'rb_evolution_trade_v1',[op,code,offer,wanted,rev]);
 const save=(id,rev=null,state=null)=>rpc(id,'rb_evolution_cloud_sync',[id,rev,state]);
 try{
@@ -30,6 +31,7 @@ try{
  for(const migration of ['20261226151000_v1_evolution_single_starter.sql','20261226192000_v1_evolution_guardian_paths.sql','20261226202926_v1_evolution_level_curve.sql','20261226215251_v1_evolution_trained_duels.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
  const oldCells=(await db.query('select z,x,y from generate_series(0,19) z cross join generate_series(0,8) x cross join generate_series(0,6) y where rb_evolution_cloud.valid_tile(z,x,y)')).rows;
  await db.exec(readFileSync('supabase/migrations/20261226233346_v1_evolution_expedition_layouts.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261227155815_v1_evolution_ranked_matchmaking.sql','utf8'));
  const worldBundle=await build({entryPoints:['apps/web/src/pages/games/hero-expedition-engine.ts'],bundle:true,write:false,format:'esm'});
  const world=await import('data:text/javascript;base64,'+Buffer.from(worldBundle.outputFiles[0].text).toString('base64'));
  for(const row of (await db.query('select z,x,y,rb_evolution_cloud.valid_tile(z,x,y) valid from generate_series(0,19) z cross join generate_series(0,8) x cross join generate_series(0,6) y')).rows)
@@ -188,6 +190,39 @@ try{
  assert.deepEqual((await save(alice)).state,checkpointA.state);assert.deepEqual((await save(bob)).state,checkpointB.state);
  console.log('EVOLUTION_TRAINED_DB_PASS 660 exact server level stats, 180 mastery abilities, all unlock/focus/reuse gates, Guardian bonds, one-creature roster, ownership, format isolation, actual authenticated turns and untouched checkpoints');
  console.log('EVOLUTION_ONLINE_DB_PASS: 60 exact Mega rosters, 420 technique/art definitions and 600 executed attacks/guards, private RLS/ACL, two accounts, invalid moves, server-owned turns and HP, stale replay, reconnect, timeout, forfeit, mutual cloud trade, revision conflict, tombstones and trade-back');
+ { // Real normalized ranked matchmaking, no private invites or fake rivals.
+ assert.equal((await ranked(alice,'health')).ready,true);
+ assert.equal((await ranked(alice,'health',null,null,null,null,'{"is_anonymous":true}')).reason,'sign-in');
+ await assert.rejects(()=>ranked(null,'ladder'));
+ for(const t of ['ranked_rating','ranked_queue','ranked_matches'])assert.equal((await db.query("select has_table_privilege('authenticated','rb_evolution_online."+t+"','SELECT') allow")).rows[0].allow,false);
+ assert.equal((await ranked(alice,'create',null,['pyre-drake','pyre-drake','aqua-wyvern'])).reason,'invalid-team');
+ assert.equal((await ranked(alice,'create',null,roster)).queued,true);
+ assert.equal((await ranked(alice,'cancel')).queued,false);
+ assert.equal((await ranked(alice,'create',null,roster)).queued,true);
+ let rankedMatch=await ranked(bob,'create',null,other);assert.equal(rankedMatch.status,'playing');assert.equal(rankedMatch.ranked,true);assert.equal(rankedMatch.rating,1000);
+ const rankedCode=rankedMatch.code;assert.equal((await ranked(alice,'resume')).code,rankedCode);assert.equal((await ranked(outsider,'state',rankedCode)).reason,'unavailable');
+ assert.equal((await ranked(alice,'create',null,other)).code,rankedCode);
+ const actor=rankedMatch.turn===0?alice:bob,waiting=actor===alice?bob:alice;
+ assert.equal((await ranked(waiting,'move',rankedCode,null,'strike',rankedMatch.rev)).rev,rankedMatch.rev);
+ const revised=await ranked(actor,'move',rankedCode,null,'strike',rankedMatch.rev);assert.equal(revised.rev,rankedMatch.rev+1);
+ assert.ok(revised.teams[1-rankedMatch.turn][0].hp<rankedMatch.teams[1-rankedMatch.turn][0].hp);
+ assert.equal((await ranked(actor,'move',rankedCode,null,'strike',rankedMatch.rev)).rev,revised.rev);
+ const defeat=await ranked(alice,'leave',rankedCode);assert.equal(defeat.winner,1);assert.equal(defeat.rating,988);assert.equal(defeat.ratingChange,-12);
+ const victory=await ranked(bob,'state',rankedCode);assert.equal(victory.rating,1012);assert.equal(victory.ratingChange,12);
+ assert.equal((await ranked(alice,'state',rankedCode)).rating,988,'no duplicate rating settlement');
+ const board=await ranked(alice,'ladder');assert.equal(board.ladder.length,2);assert.equal(board.ladder[0].rating,1012);assert.equal(board.ladder[0].wins,1);assert.ok(board.ladder.every(x=>/^Trainer-[A-F0-9]{12}$/.test(x.tag)&&!('user_id' in x)));
+ assert.deepEqual((await save(alice)).state,checkpointA.state);assert.deepEqual((await save(bob)).state,checkpointB.state);
+ assert.equal((await ranked(alice,'create',null,roster)).queued,true);
+ assert.equal((await ranked(bob,'create',null,other)).queued,true,'immediate rematch cooldown');
+ await ranked(bob,'cancel');
+ let next=await ranked(outsider,'create',null,other);assert.equal(next.status,'playing');
+ await db.query("update rb_evolution_online.ranked_matches set state=jsonb_set(state,'{deadline}','0'::jsonb) where code=$1",[next.code]);
+ const expired=await ranked(alice,'state',next.code);assert.equal(expired.status,'complete');assert.equal(expired.last.move,'timeout');
+ assert.equal((await ranked(alice,'state',next.code)).rating,expired.rating);
+ assert.equal((await ranked(bob,'create',null,other)).queued,true);
+ await db.query("update rb_evolution_online.ranked_queue set expires_at=clock_timestamp()-interval '1 second' where user_id=$1",[bob]);
+ assert.equal((await ranked(bob,'state')).reason,'unavailable','expired queue cannot create phantom match');
+ console.log('EVOLUTION_RANKED_DB_PASS anonymous and outsider rejection, normalized real pairing, turn/revision protection, reconnect, Elo exactly once, privacy and untouched campaign'); }
  if(process.env.RB_EVO_ONLINE_DB_ONLY==='1')process.exitCode=0;
  else {
   // Real mobile module through two distinct browser contexts. HTTP routes
@@ -209,7 +244,7 @@ try{
     if(u.pathname==='/app.js')return route.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text});
     if(u.pathname==='/app.css')return route.fulfill({contentType:'text/css',body:css});
     if(u.pathname==='/fixture-save')return route.fulfill({json:await save(id)});
-    if(u.pathname==='/fixture-rpc'){const {name,payload:p}=req.postDataJSON();try{return route.fulfill({json:name==='rb_evolution_duel_v1'?await duel(id,p.p_op,p.p_code,p.p_team,p.p_move,p.p_revision):await trade(id,p.p_op,p.p_code,p.p_offer,p.p_request,p.p_revision)});}catch(err){return route.fulfill({status:400,json:{message:String(err.message)}});}}
+    if(u.pathname==='/fixture-rpc'){const {name,payload:p}=req.postDataJSON();try{return route.fulfill({json:name==='rb_evolution_ranked_v1'?await ranked(id,p.p_op,p.p_code,p.p_team,p.p_move,p.p_revision):name==='rb_evolution_duel_v1'?await duel(id,p.p_op,p.p_code,p.p_team,p.p_move,p.p_revision):await trade(id,p.p_op,p.p_code,p.p_offer,p.p_request,p.p_revision)});}catch(err){return route.fulfill({status:400,json:{message:String(err.message)}});}}
     if(req.resourceType()==='document')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><main class="evo-shell"><div id="evoOnline"></div></main><script type="module" src="/app.js"></script>'});
     return route.abort();
    });
@@ -265,6 +300,17 @@ try{
   await second.page.locator('#eoLeave').tap();await lead.page.locator('#eoNew').waitFor();
   assert.ok(await x.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.ok(await y.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.deepEqual(errors,[]);
   console.log('EVOLUTION_TRAINED_BROWSER_PASS actual 320/390px accounts, owned roster, level 100 Guardian and Mastery graphics, guard, real cast and hit, reconnect and forfeit');
+  await x.page.locator('#eoBack').tap();await y.page.locator('#eoBack').tap();
+  await x.page.locator('#evoRankedDuel').tap();await x.page.locator('#eoCreate').tap();await x.page.locator('#eoQueueCancel').waitFor();
+  await y.page.locator('#evoRankedDuel').tap();await y.page.locator('#eoCreate').tap();await x.page.locator('.eo-moves').waitFor();await y.page.locator('.eo-moves').waitFor();
+  assert.equal(await x.page.locator('#eoShareCode').count(),0);assert.match(await x.page.locator('.eo-ranked-score').innerText(),/1000 RP/);
+  const activeRank=await ranked(mobileA,'resume'),rankActor=activeRank.turn===activeRank.seat?x:y,rankPassive=rankActor===x?y:x;
+  await rankActor.page.locator('[data-eo-move=strike]').tap();await rankPassive.page.waitForFunction(()=>document.querySelector('.eo-battle-header b')?.textContent==='YOUR TURN');
+  await rankPassive.page.reload();await rankPassive.page.locator('#evoRankedDuel').tap();await rankPassive.page.locator('.eo-moves').waitFor();
+  await rankPassive.page.locator('#eoLeave').tap();await rankActor.page.locator('#eoNew').waitFor();assert.match(await rankActor.page.locator('.eo-ranked-score').innerText(),/1012 RP/);
+  await rankActor.page.locator('#eoNew').tap();await rankActor.page.locator('.eo-ladder').waitFor();await rankActor.page.waitForFunction(()=>document.querySelector('.eo-ladder')?.textContent?.includes('1012 RP'));
+  assert.ok(await x.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.ok(await y.page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.deepEqual(errors,[]);
+  console.log('EVOLUTION_RANKED_BROWSER_PASS two actual 320/390px identities find opponent without code, strike, reconnect, forfeit and see persisted ladder');
   await x.ctx.close();await y.ctx.close();
   console.log('EVOLUTION_ONLINE_BROWSER_PASS: two mobile identities create/join/play/guard/reload/resume/forfeit, then mutually confirm and receive their account creatures; 320/390px no overflow');
  }

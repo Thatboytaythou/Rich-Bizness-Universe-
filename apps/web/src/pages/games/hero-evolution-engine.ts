@@ -133,14 +133,16 @@ export type Outcome='playing'|'won'|'lost';
 // Read-only action snapshots drive the battle presentation in the same order the rules resolve.
 // Not persisted, used to grant rewards, or considered a second source of combat truth.
 export type VisualSnapshot={ally:Unit;rival:Unit;focus:number};
-export type VisualBeat={actor:'ally'|'rival';command:Command|'burn-tick'|'echo-tick';before:VisualSnapshot;after:VisualSnapshot;skipped:boolean;messages:string[]};
+export type VisualBeat={actor:'ally'|'rival';command:Command|'burn-tick'|'echo-tick'|'field-tick';before:VisualSnapshot;after:VisualSnapshot;skipped:boolean;messages:string[]};
 const visualSnapshot=(b:Battle):VisualSnapshot=>({ally:{...b.ally[b.active]!},rival:{...b.rival[b.enemy]!},focus:b.focus});
-export type Battle={ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];hand:string[];pile:string[];discard:string[];messages:string[];visualBeats?:VisualBeat[];effect:string;target:'ally'|'rival'|'none'};
+export type RealmRule='sunward'|'tidal'|'ember'|'verdant'|'astral';
+export const REALM_RULES:Record<RealmRule,{name:string;hint:string;period:number}>={sunward:{name:'Sunward Forge',hint:'Every third turn, guarding fighters gain 12 shield.',period:3},tidal:{name:'Tidal Current',hint:'Every third turn, both active fighters gain 1 Focus.',period:3},ember:{name:'Ember Eruption',hint:'Every fourth turn, unguarded non-Fire fighters take 6 damage.',period:4},verdant:{name:'Verdant Bloom',hint:'Every third turn, both fighters heal 8 HP.',period:3},astral:{name:'Astral Convergence',hint:'Every fourth turn, both fighters gain 2 Focus and clear marks.',period:4}};
+export type Battle={realmRule?:RealmRule;rivalRules?:1|2;lastRivalSwap?:number;ally:Unit[];rival:Unit[];active:number;enemy:number;focus:number;enemyFocus:number;turn:number;outcome:Outcome;zone:number;captured:string[];deck:string[];hand:string[];pile:string[];discard:string[];messages:string[];visualBeats?:VisualBeat[];effect:string;target:'ally'|'rival'|'none'};
 export function createBattle(p:Progress,zone:number):Battle{
  const n=bounded(zone,19),start=n*3;const rivals=[0,1,2].map(i=>ROSTER[(start+i+3)%ROSTER.length]!);
  // Every species appears across the 20 missions; bosses evolve as the world opens.
  const tier=Math.min(3,Math.floor(n/6));
- return {ally:p.party.map(id=>makePartnerUnit(p,id)),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
+ return {rivalRules:2,ally:p.party.map(id=>makePartnerUnit(p,id)),rival:rivals.slice(0,Math.max(1,p.party.length)).map(s=>{const u=makeUnit(s.id,tier),scale=Math.min(1,(p.party.length===1?.62:.78)+n*.037);u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*scale);return u;}),active:0,enemy:0,focus:3,enemyFocus:2,turn:1,outcome:'playing',zone:n,captured:[],deck:[...p.deck],hand:p.deck.slice(0,3),pile:p.deck.slice(3),discard:[],messages:['Choose your move.'],effect:'none',target:'none'};
 }
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const copyUnit=(u:Unit):Unit=>({...u,...(u.masterUsed?{masterUsed:[...u.masterUsed]}:{})});
@@ -164,7 +166,7 @@ function hit(attacker:Unit,defender:Unit,power:number,pierce:boolean){
  if(!pierce){const absorbed=Math.min(defender.shield,damage);defender.shield-=absorbed;damage-=absorbed;}
  defender.hp=clamp(defender.hp-damage,0,defender.maxHp);return damage;
 }
-function chooseRival(b:Battle):Command{
+function classicRival(b:Battle):Command{
  const a=b.rival[b.enemy]!,p=b.ally[b.active]!,s=species(a.id)!;
  if(a.stage===4&&b.turn%4===0){for(const cmd of [...MASTERY_COMMANDS].reverse()){const m=masteryFor(a,cmd);if(m&&b.enemyFocus>=3+m.tier&&!(a.masterUsed??[]).includes(m.tier))return cmd;}}
  // Higher evolutions use the same costs and tier gates as the player.
@@ -178,11 +180,48 @@ function chooseRival(b:Battle):Command{
  if(a.stage>=2&&b.turn%7===1&&b.enemyFocus>=4)return 'move:4';
  return 'strike';
 }
+// Score legal techniques by simulating the existing combat rules on a copy.
+ // No access to the player's pending input, no hidden buffs, no random rollback.
+export function chooseRival(b:Battle):Command{
+ const a=b.rival[b.enemy]!,p=b.ally[b.active]!,s=species(a.id)!;
+ // Preserve classic saved battles and the first learn-to-play encounter.
+ if(b.rivalRules!==2||b.zone===0)return classicRival(b);
+ if(a.stagger)return 'guard';
+ const candidates:Command[]=['strike'];if(a.hp<a.maxHp*.45&&b.enemyFocus<2)candidates.push('guard');
+ if(b.enemyFocus>=3)candidates.push('signature');
+ for(const slot of [1,2,3,4] as const){const m=techniqueFor(s,slot,a.path);if(a.stage>=m.stage&&b.enemyFocus>=m.cost)candidates.push(`move:${slot}`);}
+ for(const t of [1,2,3] as const)if(a.stage>=t&&b.enemyFocus>=3+t&&(t!==3||!a.megaUsed))candidates.push(`art:${t}`);
+ for(const cmd of MASTERY_COMMANDS){const m=masteryFor(a,cmd);if(m&&b.enemyFocus>=3+m.tier&&!(a.masterUsed??[]).includes(m.tier))candidates.push(cmd);}
+ const affinity=(u:Unit)=>advantage(species(u.id)!.element,species(p.id)!.element)-advantage(species(p.id)!.element,species(u.id)!.element);
+ // A reserve can enter only if healthy, a meaningful matchup improvement exists,
+ // and the rival hasn't switched in the last three turns.
+ if(b.turn>2&&b.turn-(b.lastRivalSwap??-9)>3&&p.hp>p.maxHp*.55&&a.hp>a.maxHp*.35){
+  const next=b.rival.map((u,i)=>({u,i})).filter(({u,i})=>i!==b.enemy&&u.hp>u.maxHp*.4&&affinity(u)-affinity(a)>=.5).sort((x,y)=>affinity(y.u)-affinity(x.u))[0];
+  if(next&&(a.hp<a.maxHp*.65||affinity(a)<0)&&b.turn%5===0&&b.enemyFocus<3)return `swap:${next.i}`;
+ }
+ // Recovery beats keep the rival readable instead of perfect counter-spam.
+ if(b.turn%5!==0)return classicRival(b);
+ if(a.hp<a.maxHp*.35)return classicRival(b);
+ const role=masteryRole(a.id,a.path),missing=1-a.hp/a.maxHp;
+ const score=(cmd:Command)=>{
+  const c=copy(b);c.ally[c.active]!.guard=false;c.rival[c.enemy]!.guard=false;execute(c,cmd,true);
+  const x=c.rival[c.enemy]!,y=c.ally[c.active]!,damage=p.hp-y.hp;
+  let n=damage*(role==='striker'?1.18:1)+ (x.hp-a.hp)*(role==='mystic'?1.15:.8)+(x.shield-a.shield)*(role==='guardian'?.63:.39);
+  n+=(y.burn-p.burn)*5+(y.mark-p.mark)*5+(Number(y.stagger)-Number(p.stagger))*15+(x.echo-a.echo)*7+(x.evade-a.evade)*9;
+  n+=(a.burn-x.burn)*6+(a.mark-x.mark)*5+(c.enemyFocus-b.enemyFocus)*3;
+  if(role==='swift'&&priority(cmd,a)>1)n+=5;
+  if(y.hp===0)n+=120;
+  if(cmd==='guard')n+=missing*7+(b.enemyFocus<2?9:0)-(b.enemyFocus>=5?16:0);
+  if(cmd.startsWith('art:3')||cmd.startsWith('master:'))n-=y.hp>0&&p.hp<p.maxHp*.18?18:3;
+  return n;
+ };
+ return candidates.map((cmd,i)=>({cmd,i,score:score(cmd)})).sort((x,y)=>y.score-x.score||x.i-y.i)[0]!.cmd;
+}
 // Telegraph the actual next AI decision, not an invented animation or a second battle engine.
 export function rivalIntent(b:Battle):{command:Command;kind:'defend'|'technique'|'attack';label:string}|null{
  if(b.outcome!=='playing'||!b.rival[b.enemy]?.hp||!b.ally[b.active]?.hp)return null;
  const command=chooseRival(b),u=b.rival[b.enemy]!,s=species(u.id)!;
- return {command,kind:command==='guard'?'defend':command==='strike'?'attack':'technique',label:command==='guard'?'Preparing a guard':command==='strike'?'Preparing a strike':command==='signature'?s.signature:command.startsWith('art:')?artFor(s,Number(command.slice(4)) as 1|2|3,u.path).name.split(' · ').pop()!:command.startsWith('move:')?techniqueFor(s,Number(command.slice(5)) as TechniqueSlot,u.path).shortName:masteryFor(u,command)?.name??'Special technique'};
+ return {command,kind:command==='guard'||command.startsWith('swap:')?'defend':command==='strike'?'attack':'technique',label:command.startsWith('swap:')?'Switching to '+species(b.rival[Number(command.slice(5))]!.id)!.name:command==='guard'?'Preparing a guard':command==='strike'?'Preparing a strike':command==='signature'?s.signature:command.startsWith('art:')?artFor(s,Number(command.slice(4)) as 1|2|3,u.path).name.split(' · ').pop()!:command.startsWith('move:')?techniqueFor(s,Number(command.slice(5)) as TechniqueSlot,u.path).shortName:masteryFor(u,command)?.name??'Special technique'};
 }
 function execute(b:Battle,cmd:Command,enemy:boolean){
  const from=enemy?b.rival:b.ally,to=enemy?b.ally:b.rival,i=enemy?b.enemy:b.active,j=enemy?b.active:b.enemy;
@@ -190,7 +229,7 @@ function execute(b:Battle,cmd:Command,enemy:boolean){
  const s=species(a.id)!,n=species(d.id)!.name,focus=enemy?'enemyFocus':'focus';
  if(a.stagger&&cmd!=='guard'){a.stagger=false;b.messages.push(s.name+' was staggered.');return;}
  if(cmd==='guard'){a.guard=true;b[focus]=Math.min(6,b[focus]+2);b.messages.push(s.name+' guards and restores focus.');return;}
- if(cmd.startsWith('swap:')&&!enemy){const next=Number(cmd.slice(5));b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');return;}
+ if(cmd.startsWith('swap:')){const next=Number(cmd.slice(5));if(!from[next]?.hp||next===i)return;if(enemy){b.enemy=next;b.lastRivalSwap=b.turn;}else b.active=next;b.messages.push(species(from[next]!.id)!.name+' enters.');return;}
  if(cmd==='bind'&&!enemy){b.focus-=2;d.hp=0;b.captured.push(d.id);b.messages.push(n+' joined your pact!');b.effect='bind';b.target='rival';return;}
  let power=15,pierce=false,heal=0,kind='strike',cost=0,drain=false,stagger=false,burn=false,mark=false;
  if(cmd==='signature'){
@@ -272,6 +311,20 @@ export function resolveTurn(current:Battle,command:Command):Battle{
   if(actor.hp<=0)continue;
   if(actor.burn>0)beat(side,'burn-tick',()=>{const loss=Math.min(actor.hp,8);actor.hp-=loss;actor.burn--;b.messages.push(species(actor.id)!.name+' burns for '+loss+' HP.');});
   if(actor.hp>0&&actor.echo>0)beat(side,'echo-tick',()=>{if(target.hp>0){const loss=Math.min(target.hp,10+actor.stage*2);target.hp-=loss;b.messages.push('Astral echo strikes for '+loss+'.');}actor.echo--;});
+ }
+ if(b.realmRule&&b.turn%REALM_RULES[b.realmRule].period===0){
+  const rule=b.realmRule,label=REALM_RULES[rule].name;
+  for(const [u,side,focus] of [[activeAlly,'ally','focus'],[activeRival,'rival','enemyFocus']] as const){
+   if(u.hp<=0)continue;
+   beat(side,'field-tick',()=>{let msg='';
+    if(rule==='sunward'&&u.guard){u.shield=Math.min(100,u.shield+12);msg='gains a shield';}
+    if(rule==='tidal'){b[focus]=Math.min(6,b[focus]+1);msg='gains focus';}
+    if(rule==='ember'&&!u.guard&&species(u.id)!.element!=='fire'){u.hp=Math.max(1,u.hp-6);msg='takes eruption damage';}
+    if(rule==='verdant'){u.hp=Math.min(u.maxHp,u.hp+8);msg='recovers health';}
+    if(rule==='astral'){b[focus]=Math.min(6,b[focus]+2);u.mark=0;msg='gains focus and clears marks';}
+    if(msg)b.messages.push(label+' · '+species(u.id)!.name+' '+msg+'.');
+   });
+  }
  }
  if(b.rival[b.enemy]!.hp===0){const next=b.rival.findIndex(u=>u.hp>0);if(next<0)b.outcome='won';else{b.enemy=next;b.messages.push(species(b.rival[next]!.id)!.name+' enters.');}}
  if(b.ally[b.active]!.hp===0){const next=b.ally.findIndex(u=>u.hp>0);if(next<0)b.outcome='lost';else{b.active=next;b.messages.push(species(b.ally[next]!.id)!.name+' enters.');}}

@@ -1,5 +1,5 @@
 import {CHAPTER_LAYOUTS} from './hero-expedition-layouts';
-import {ROSTER,createBattle,makeUnit,stageFor,creatureLevel,upgradeLevelCurve,CARDS,type Battle,type Progress} from './hero-evolution-engine';
+import {ROSTER,createBattle,makeUnit,stageFor,creatureLevel,upgradeLevelCurve,CARDS,REALM_RULES,type RealmRule,type Battle,type Progress} from './hero-evolution-engine';
 export const MAP_WIDTH=9,MAP_HEIGHT=7;
 export type Direction='up'|'down'|'left'|'right';
 export type Site='camp'|'quest'|'relic'|'wild'|'dungeon'|'boss';
@@ -81,7 +81,8 @@ export function completeEncounter(map:MapData,q:QuestState,kind:Encounter,won:bo
  if(!won||currentSite(map,q)!==kind||!eligible(kind,q)||q[kind])return q;
  return {...q,[kind]:true};
 }
-export function expeditionBattle(p:Progress,z:number,kind:Encounter):Battle{
+export const realmRule=(zone:number):RealmRule=> (['sunward','tidal','ember','verdant','astral'] as const)[Math.floor(clampZone(zone)/4)]!;
+export function expeditionBattle(p:Progress,z:number,kind:Encounter,rules:1|2=2):Battle{
  const zone=clampZone(z),b=createBattle(p,zone),tier=Math.min(3,Math.floor(zone/6));
  if(kind==='wild'){
   const count=zone>=8&&p.party.length>=2?2:1;
@@ -91,8 +92,9 @@ export function expeditionBattle(p:Progress,z:number,kind:Encounter):Battle{
  }else{
   b.rival=b.rival.map((u,i)=>{if(i===2){u.maxHp=Math.round(u.maxHp*1.12);u.hp=u.maxHp;u.attack=Math.round(u.attack*1.06);}return u;});
  }
+ if(rules===2&&zone>0&&kind!=='wild'){b.realmRule=realmRule(zone);}
  b.messages=[kind==='wild'?'A wild creature approaches!':kind==='dungeon'?'Dungeon guardians block the path.':'The realm guardian challenges your party.'];
- return b;
+ if(b.realmRule)b.messages.push(REALM_RULES[b.realmRule].hint);return b;
 }
 export function claimQuestXP(p:Progress,zone:number){
  const z=clampZone(zone);if(p.questAwards.includes(z))return {next:p,evolved:[] as string[],already:true};
@@ -113,7 +115,15 @@ export function pathTo(map:MapData,start:Point,target:Point):Direction[]{
 // A region's three tracked targets are fixed, never randomly rerolled. Across
 // twenty regions every original species is discoverable, including the heroes.
 // The public save remains the same: victories/recruitment use canonical rules.
-export type HuntRank=1|2|3;
+export type HuntRank=1|2|3|4;
+const secretPoints=new Map<number,Point>();
+export function secretPoint(map:MapData):Point{
+ const cached=secretPoints.get(map.zone);if(cached)return cached;
+ const choices=map.tiles.filter(t=>!t.site&&openTile(map,t.x,t.y)&&pathTo(map,map.sites.camp,t).length>0);
+ const t=choices.sort((a,b)=>pathTo(map,map.sites.wild,b).length-pathTo(map,map.sites.wild,a).length||a.y-b.y||a.x-b.x)[0]!;const point={x:t.x,y:t.y};secretPoints.set(map.zone,point);return point;
+}
+export function atSecret(map:MapData,q:QuestState){const t=secretPoint(map);return q.claimed&&q.x===t.x&&q.y===t.y;}
+export function secretTarget(p:Progress,z:number,q:QuestState):HabitatTarget{const id=ROSTER[(clampZone(z)*7+17)%60]!.id;return {rank:4,id,label:'Hidden sanctum',condition:'Claim the realm quest reward',available:q.claimed,owned:Object.hasOwn(p.xp,id)};}
 export type HabitatTarget={rank:HuntRank;id:string;label:string;condition:string;available:boolean;owned:boolean};
 export const CHAPTERS=[
  'Sunrise Hamlet','Sentinel Grove','Golden Causeway','Citadel Sanctum',
@@ -132,25 +142,26 @@ export function habitatTargets(p:Progress,z:number,q:QuestState):HabitatTarget[]
    owned:Object.hasOwn(p.xp,id)};
  });
 }
-export function habitatBattle(p:Progress,map:MapData,q:QuestState,rank:HuntRank):Battle|null{
- if(currentSite(map,q)!=='wild')return null;
- const target=habitatTargets(p,map.zone,q).find(t=>t.rank===rank&&t.available);if(!target)return null;
+export function habitatBattle(p:Progress,map:MapData,q:QuestState,rank:HuntRank,rules:1|2=2):Battle|null{
+ if(rank===4?rules!==2||!atSecret(map,q):currentSite(map,q)!=='wild')return null;
+ const target=rank===4?secretTarget(p,map.zone,q):habitatTargets(p,map.zone,q).find(t=>t.rank===rank&&t.available);if(!target)return null;
  const b=createBattle(p,map.zone),leadStage=Math.max(...p.party.map(id=>stageFor(p.xp[id]??0)));
- const tier=Math.min(rank===3?4:3,Math.max(Math.floor(map.zone/6),leadStage-(rank===1?1:0)));
+ const tier=Math.min(rank>=3?4:3,Math.max(Math.floor(map.zone/6),leadStage-(rank===1?1:0)));
  const u=makeUnit(target.id,tier);
  // Distinct ranks trade approachability for power. Even a solo Rookie can
  // track a recruit, while a Mega trainer meets an appropriately evolved rival.
- const scale=rank===1?.75:rank===2?.93:1.10;
+ const scale=rank===1?.75:rank===2?.93:rank===3?1.10:1.15;
  u.maxHp=Math.round(u.maxHp*scale);u.hp=u.maxHp;u.attack=Math.round(u.attack*(rank===1?.65:rank===2?.85:1.03));
  // Higher rare hunts scale with trained partners, rather than becoming
  // identical one-hit encounters after Mega. Elite and legend threats differ.
  const trained=Math.min(35,Math.max(0,...p.party.map(id=>(p.xp[id]??0)-64)));
- if(rank>=2&&trained>0){u.maxHp+=Math.floor(trained*(rank===3?1.5:1));u.hp=u.maxHp;u.attack+=Math.floor(trained*(rank===3?.27:.20));u.defense+=Math.floor(trained/7);}
- if(rank===3&&tier===4)u.level=creatureLevel(trained+64);
+ if(rank>=2&&trained>0){u.maxHp+=Math.floor(trained*(rank>=3?1.5:1));u.hp=u.maxHp;u.attack+=Math.floor(trained*(rank>=3?.27:.20));u.defense+=Math.floor(trained/7);}
+ if(rank>=3&&tier===4)u.level=creatureLevel(trained+64);
  if(rank===1)b.focus=4;
  if(rank===2)u.shield=20+tier*7;
- if(rank===3){u.shield=16+tier*6;u.echo=2;b.enemyFocus=4;}
- b.rival=[u];b.messages=[target.label+': '+ROSTER.find(s=>s.id===target.id)!.name+' appears. '+(rank===1?'Tracker focus boost.':rank===2?'Break the elite barrier.':'Survive the rival’s opening echo and barrier.')+' Win or weaken to recruit.'];return b;
+ if(rank>=3){u.shield=16+tier*6;u.echo=2;b.enemyFocus=4;}
+ if(rank===4||rules===2&&rank===3&&map.zone>0)b.realmRule=realmRule(map.zone);
+ b.rival=[u];b.messages=[target.label+': '+ROSTER.find(s=>s.id===target.id)!.name+' appears. '+(rank===1?'Tracker focus boost.':rank===2?'Break the elite barrier.':'Survive the rival’s opening echo and barrier.')+' Win or weaken to recruit.'];if(b.realmRule)b.messages.push(REALM_RULES[b.realmRule].hint);return b;
 }
 export function chooseLead(p:Progress,id:string):Progress{
  if(!p.party.includes(id)||p.party[0]===id)return p;

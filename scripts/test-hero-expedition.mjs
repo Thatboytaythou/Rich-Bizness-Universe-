@@ -142,3 +142,15 @@ assert.equal(terminal.outcome,'won');
 const terminalRestored=recoverBattle(terminalJournal,recoverProgress,recoverWorld);assert.equal(terminalRestored.battle.outcome,'won');
 const rewarded=e.settle(recoverProgress,terminalRestored.battle).progress;assert.equal(rewarded.wins,recoverProgress.wins+1);assert.equal(recoverBattle(terminalJournal,rewarded,recoverWorld),null,'the same terminated fight cannot give rewards twice');
 console.log('HERO_TERMINAL_RECOVERY_PASS terminal move recovered before settlement; completed reward invalidates journal');
+for(let z=0;z<20;z++){
+ const map=createMap(z),point=w.secretPoint(map);assert.ok(openTile(map,point.x,point.y));assert.ok(!currentSite(map,point));assert.ok(pathTo(map,map.sites.camp,point).length);
+ const quest={...initialQuest(map),...point,accepted:true,relic:true,wild:true,dungeon:true,boss:true,claimed:true};
+ const p=e.starterProgress();p.zone=z;assert.equal(w.habitatBattle(p,map,{...quest,claimed:false},4),null);assert.ok(w.atSecret(map,quest));
+ const b=w.habitatBattle(p,map,quest,4);assert.ok(b);assert.equal(b.realmRule,w.realmRule(z));assert.equal(b.rival[0].id,w.secretTarget(p,z,quest).id);
+ const world={version:1,records:{[z]:quest}},j=newBattleJournal(p,world,z,{zone:z,kind:'wild',rank:4});j.commands.push('guard');assert.deepEqual(recoverBattle(j,p,world).battle,e.resolveTurn(b,'guard'));
+}
+for(const zone of [1,4,8,12,16]){
+ const b=expeditionBattle(e.starterProgress(),zone,'dungeon');assert.equal(b.realmRule,w.realmRule(zone));b.turn=e.REALM_RULES[b.realmRule].period;b.ally[0].hp-=20;b.rival[0].hp-=20;
+ const n=e.resolveTurn(b,b.realmRule==='ember'?'strike':'guard');assert.ok(n.visualBeats.some(x=>x.command==='field-tick'),b.realmRule+' executes actual field beat');
+}
+console.log('HERO_SECRET_REALMS_PASS 20 hidden sanctums, five active dungeon rules, exact journal recovery, locked before claim');

@@ -44,6 +44,7 @@ export function choreographyFor(beat:VisualBeat):Choreography{
  else if(cmd==='guard'){motion='guard';name='Guard';target=beat.actor;}
  else if(cmd==='bind'){motion='bind';name='Recruit';}
  else if(cmd.startsWith('swap:')){motion='swap';name='Switch fighter';target=beat.actor;}
+ else if(cmd==='field-tick'){motion='ripple';name=beat.messages[0]?.split(' · ')[0]??'Realm pulse';target=beat.actor;}
  else if(cmd==='burn-tick'){motion='burn';name='Burn';target=beat.actor;}
  else if(cmd==='echo-tick'){motion='echo';name='Astral echo';}
  else if(cmd==='signature'){
@@ -60,7 +61,7 @@ export function choreographyFor(beat:VisualBeat):Choreography{
  }else if(cmd.startsWith('card:')){
   const card=CARDS.find(x=>x.id===cmd.slice(5));if(card){motion=cardMotions[card.kind];name=card.name;if(card.kind==='heal'||card.kind==='guard')target=beat.actor;}
  }
- const mastery=!beat.skipped&&cmd!=='burn-tick'&&cmd!=='echo-tick'?masteryFor(actor,cmd):undefined;
+ const mastery=!beat.skipped&&cmd!=='burn-tick'&&cmd!=='echo-tick'&&cmd!=='field-tick'?masteryFor(actor,cmd):undefined;
  if(mastery){name=mastery.name;mega=true;const role=masteryRole(actor.id,actor.path);
   if(role==='guardian'){motion='shield';target=beat.actor;}
   else if(role==='mystic'){motion=mastery.tier===3?'legion':mastery.tier===2?'host':'drain';target=mastery.tier>=2?beat.actor:target;}
@@ -70,7 +71,7 @@ export function choreographyFor(beat:VisualBeat):Choreography{
  // Distinct duration and impact frame, not just a tint. Fast actions keep
  // the game snappy; heavy abilities get a readable anticipation and impact.
  if(motion==='heal'||motion==='shield'||motion==='guard'||motion==='summon'||motion==='wisp'||motion==='host')target=beat.actor;
- const status=cmd==='burn-tick'||cmd==='echo-tick';
+ const status=cmd==='burn-tick'||cmd==='echo-tick'||cmd==='field-tick';
  const duration=status?140:mega?550:motion==='stagger'?200:motion==='guard'||motion==='swap'?260:motion==='dash'||motion==='slash'?340:motion==='heal'||motion==='shield'||motion==='summon'||motion==='wisp'||motion==='host'?400:450;
  return {motion,name,element:s.element,duration,impact:Math.round(duration*(motion==='dash'?.48:mega?.62:.56)),target,variant:(s.id.split('').reduce((n,c)=>((n*31+c.charCodeAt(0))>>>0),0)%7),mega};
 }

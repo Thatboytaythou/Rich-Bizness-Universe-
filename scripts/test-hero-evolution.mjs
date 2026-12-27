@@ -242,3 +242,8 @@ for(const [url,{cell,cols,rows}] of completeAtlases){
 }
 assert.equal(inspectedCells,324);
 console.log('HERO_SPRITE_GUTTERS_PASS 309 mapped forms; all 324 physical cells have safe transparent boundaries');
+
+// Adaptive decisions are deterministic and use only legal, funded actions.
+{const p=starterProgress(),b=createBattle(p,8);b.turn=5;b.enemyFocus=2;b.rival=[makeUnit('pyre-drake',1),makeUnit('aqua-wyvern',1)];b.ally=[makeUnit('pyre-drake',1)];b.rival[0].id='cinder-marshal';b.rival[0].hp=Math.floor(b.rival[0].maxHp*.5);b.rival[0].id='verdant-keeper';const intent=e.rivalIntent(b);assert.equal(intent.command,'swap:1');const n=resolveTurn(b,'guard');assert.equal(n.enemy,1);assert.equal(n.lastRivalSwap,5);assert.equal(n.visualBeats.find(x=>x.actor==='rival').command,'swap:1');assert.notEqual(e.chooseRival(n),'swap:0');}
+{const b=createBattle(starterProgress(),10);b.turn=5;b.enemyFocus=3;b.rival=[makeUnit('dusk-paladin',1)];b.ally=[makeUnit('gold-sentinel',1)];b.ally[0].shield=100;const cmd=e.chooseRival(b);assert.ok(['signature','move:3'].includes(cmd));const n=resolveTurn(b,'strike');assert.ok(n.ally[0].hp<b.ally[0].hp);assert.equal(n.ally[0].shield,100,'piercing counter avoids shield');}
+console.log('HERO_ADAPTIVE_RIVAL_PASS elemental reserve switching, cooldown, shield piercing and real resolved actions');

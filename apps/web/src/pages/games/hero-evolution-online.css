@@ -29,3 +29,7 @@
  .eo-panel[data-duel-state=playing] #eoActions{flex:none;grid-template-columns:1fr 1fr;gap:4px;margin:0}
  .eo-panel[data-duel-state=playing] #eoActions label{display:none}
 }
+
+.eo-ranked-score{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:10px;border:1px solid #be9646;background:linear-gradient(135deg,#352711,#111a24);border-radius:12px;margin:8px 0;color:#fbeaaf}
+.eo-ranked-score b{font-size:1.2rem}.eo-ranked-score span{font-size:.8rem;color:#f4d48f;margin-left:auto}.eo-ranked-score small{font-size:.65rem}
+.eo-ladder{background:#0b1922;border:1px solid #284553;border-radius:12px;padding:10px;margin-top:10px}.eo-ladder>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #203341;padding:8px 0;font-size:.7rem;flex-wrap:wrap}.eo-ladder>div span{color:#e9cf95}
