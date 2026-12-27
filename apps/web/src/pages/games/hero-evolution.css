@@ -274,3 +274,68 @@
 .evo-combatant{min-height:0}
 .evo-art{grid-template-rows:minmax(0,1fr);padding:2px 3px 5px}
 .evo-art>svg.evo-unit-art{width:min(100%,220px);height:100%;max-height:100%;min-height:0}
+
+/* Chronicle's game-first presentation: no pretend battle on the title screen.
+   The sanctuary is a real disclosure, not a second stacked gameplay surface. */
+.evo-shell{background:radial-gradient(ellipse at 50% -10%,#2c4141,#111923 42%,#080e16 85%);color:#ebf3f0}
+.evo-heading h2{font-family:Inter,system-ui,-apple-system,sans-serif;letter-spacing:-.045em;color:#fce6b3}
+.evo-heading small{color:#b7d5c5}
+.evo-journey-hero{position:relative;isolation:isolate;overflow:hidden;min-height:245px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:19px 16px 14px;border:1px solid #b5a268;border-radius:18px 18px 0 0;background:#0b1820;color:#fff8dc;box-shadow:0 10px 30px #0005}
+.evo-journey-copy{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;z-index:1}
+.evo-journey-copy small{font-size:10px;letter-spacing:.075em;color:#e9d19a;font-weight:800}
+.evo-journey-copy h2{font:700 clamp(27px,5.5vw,52px)/.98 Georgia,serif;letter-spacing:-.045em;margin:0;text-shadow:0 3px 10px #000}
+.evo-journey-copy p{font-size:13px;line-height:1.28;font-weight:800;color:#e6f5e9;margin:0}
+.evo-quest-pips{display:flex;gap:4px}.evo-quest-pips i{height:5px;background:#b1c4c140;border-radius:5px;flex:1}.evo-quest-pips i[data-done=true]{background:#eecb7b;box-shadow:0 0 7px #dcb35490}
+.evo-journey-partner{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;position:relative}
+.evo-journey-partner>.evo-unit-art{width:100%;height:190px;filter:drop-shadow(0 3px 7px #0008);overflow:visible}
+.evo-journey-partner>div{width:100%;background:linear-gradient(90deg,#102127e8,#0c1526ca);border:1px solid #c6b77967;border-radius:9px;padding:6px 8px}
+.evo-journey-partner b{display:block;font-size:13px;line-height:1.1;overflow-wrap:anywhere;color:#fff2c8}
+.evo-journey-partner small{display:block;font-size:9px;color:#cbdfd7;line-height:1.2}
+.evo-journey-partner .evo-growth-meter{height:4px;margin:4px 0}
+#evoEntry{border-radius:0 0 14px 14px;background:linear-gradient(160deg,#14292b,#121b29);border:1px solid #b5a268;border-top:0}
+#evoEntry #expOpen{background:linear-gradient(140deg,#568f77,#1c584d);border-color:#c2e5b8;box-shadow:inset 0 1px #d5eeb66b}
+#evoEntry #start{background:linear-gradient(135deg,#bd8a42,#f6db9b);border-color:#f0ce86}
+#evoEntry #evoScout{grid-row:3;grid-column:1/-1;min-height:36px;font-size:10px;background:#101b25;color:#d0dce0;border-color:#536e73;letter-spacing:.06em}
+#evoEntry:not([hidden])+#evoArena{border-radius:12px;margin-top:7px}
+.evo-camp-details{margin:9px 0;border:1px solid #8a9e85;background:linear-gradient(120deg,#172e2a,#131f29);border-radius:12px;overflow:hidden}
+.evo-camp-details summary{display:flex;flex-direction:column;min-height:54px;justify-content:center;padding:10px 36px 10px 12px;cursor:pointer;list-style:none;position:relative;color:#f2e0b2;font-size:14px;font-weight:800;letter-spacing:.02em}
+.evo-camp-details summary::-webkit-details-marker{display:none}.evo-camp-details summary::after{content:'＋';font-size:22px;color:#d3e6d6;position:absolute;right:13px;top:13px}.evo-camp-details[open] summary::after{content:'−'}
+.evo-camp-details summary small{color:#b9cec6;font-size:10px;font-weight:500;letter-spacing:0;margin-top:4px}.evo-camp-details #evoJourneyContent{padding:0 8px 10px}
+.evo-starter{background:radial-gradient(ellipse at top,#284b44,#111d2b 68%)!important;border-color:#aa9a6b!important}
+.evo-starter-grid button{border-color:#bca581!important;background:linear-gradient(160deg,#314b43,#102028)!important}
+.evo-arena[data-phase=battle],.evo-arena[data-phase=paused]{border:1px solid #b7a576;box-shadow:inset 0 0 30px #0008,0 6px 22px #0005;border-radius:14px}
+.evo-arena[data-phase=battle] .evo-vs,.evo-arena[data-phase=paused] .evo-vs{opacity:.27;font-size:11px}
+.evo-arena[data-phase=battle] .evo-combatant,.evo-arena[data-phase=paused] .evo-combatant{background:none}
+.evo-rival-intent{position:absolute;z-index:4;top:7px;left:50%;transform:translateX(-50%);max-width:45%;padding:3px 5px;border-radius:5px;background:#101a29de;color:#ffe2a5;font-size:8px;font-weight:900;line-height:1.15;text-align:center;pointer-events:none}
+.evo-rival-intent[data-intent=technique]{color:#ffb9ac;background:#3a202cde}.evo-rival-intent[data-intent=defend]{color:#99f3de;background:#13372cde}
+.evo-health{height:9px;box-shadow:0 2px 4px #0008}.evo-health i{box-shadow:inset 0 1px #ffffff66}
+.evo-actions button[data-command=strike]{background:linear-gradient(160deg,#8b4b38,#412b2a);border-color:#d59c73}
+.evo-actions button[data-command=guard]{background:linear-gradient(160deg,#355f70,#1a3040);border-color:#82bccc}
+.evo-actions button[data-command=signature]{background:linear-gradient(160deg,#7660a5,#3a2955)}
+.evo-actions button.evo-bind{background:linear-gradient(160deg,#40795e,#1b483e)}
+.evo-notice{background:linear-gradient(110deg,#152b2c,#16202e);border-color:#647d7566;color:#f5ead0}
+.evo-move-scroll .evo-tier-arts button{min-height:62px;border-radius:8px}
+.evo-tier-arts button[data-ready=true]{background:linear-gradient(155deg,#335e58,#183338);border-color:#9cd6bc}
+.evo-tier-arts button[data-ready=false]{opacity:.62}
+@media(max-width:650px) and (orientation:portrait){
+ .evo-journey-hero{min-height:175px;padding:10px 11px 8px;gap:4px}
+ .evo-journey-partner>.evo-unit-art{height:clamp(92px,19dvh,160px)}
+ .evo-journey-copy{gap:5px}.evo-journey-copy h2{font-size:clamp(24px,6.8vw,35px)}.evo-journey-copy p{font-size:12px}
+ .evo-journey-copy small{font-size:8px}.evo-journey-partner b{font-size:11px}.evo-journey-partner small{font-size:8px}
+ .evo-shell[data-evo-phase=lobby] .evo-heading h2{font-size:17px}
+ #evoEntry #evoScout{min-height:35px}
+ .evo-arena-label{font-size:8px}.evo-arena-label b{padding:4px}
+ .evo-rival-intent{top:6px;max-width:37%;font-size:7px}
+}
+@media(min-height:720px) and (max-width:650px) and (orientation:portrait){
+ .evo-shell:is([data-evo-phase=battle],[data-evo-phase=paused])>#evoArena{height:clamp(275px,42dvh,372px)}
+ .evo-art>svg.evo-unit-art{max-height:100%;width:100%}
+}
+.evo-journey-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none}
+.evo-journey-hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#06121bd9 0%,#0b1a28ba 35%,#122b3527 100%),linear-gradient(0deg,#08161bdc,transparent 75%);pointer-events:none}
+.evo-journey-copy .evo-journey-title{display:block!important;color:#fff3c6!important;font:700 clamp(26px,5.4vw,50px)/1 Georgia,serif;letter-spacing:-.04em;text-shadow:0 2px 6px #000}
+@media(max-width:650px) and (orientation:portrait){.evo-journey-copy .evo-journey-title{font-size:clamp(24px,6.8vw,35px)}}
+.evo-journey-copy .evo-journey-title{flex:0 0 auto!important;height:auto!important;min-height:1em;overflow:visible!important}
+.evo-journey-copy>small,.evo-journey-copy>p,.evo-quest-pips{flex:none}
+/* System sans has a verified glyph fallback in the mobile raster runtime. */
+.evo-journey-copy .evo-journey-title{font-family:Inter,system-ui,-apple-system,sans-serif!important;font-weight:900;line-height:1.02;letter-spacing:-.045em}

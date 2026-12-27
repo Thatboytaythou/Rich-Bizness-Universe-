@@ -34,7 +34,7 @@ export async function testHeroEvolutionCloudBrowser(browser,origin){
   await p.goto(origin+'/hero-villain-showdown.html');await p.waitForFunction(()=>document.querySelector('#app')?.dataset.rbGameEntry==='mounted');if(uid===b){await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='pending');assert.equal(rows.has(b),false,'no account checkpoint before starter selection');await p.locator('[data-starter=aqua-wyvern]').click();}
   await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='saved');return p;
  }
- const click=(p,id)=>p.locator(id).click();
+ const click=async(p,id)=>{const el=p.locator(id);if(await el.evaluate(n=>!!n.closest('details:not([open])#evoCampDetails')))await p.locator('#evoCampDetails summary').click();await el.click();};
  const sync=async p=>{await click(p,'#evoCloudSync');await p.waitForFunction(()=>document.querySelector('#evoCloud')?.dataset.state==='saved');};
  const position=p=>p.locator('#expeditionPlayer').evaluate(el=>[+el.dataset.x,+el.dataset.y]);
  const state=(p,uid)=>p.evaluate(id=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:'+id)),uid);

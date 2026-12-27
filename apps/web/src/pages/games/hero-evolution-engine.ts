@@ -178,6 +178,12 @@ function chooseRival(b:Battle):Command{
  if(a.stage>=2&&b.turn%7===1&&b.enemyFocus>=4)return 'move:4';
  return 'strike';
 }
+// Telegraph the actual next AI decision, not an invented animation or a second battle engine.
+export function rivalIntent(b:Battle):{command:Command;kind:'defend'|'technique'|'attack';label:string}|null{
+ if(b.outcome!=='playing'||!b.rival[b.enemy]?.hp||!b.ally[b.active]?.hp)return null;
+ const command=chooseRival(b),u=b.rival[b.enemy]!,s=species(u.id)!;
+ return {command,kind:command==='guard'?'defend':command==='strike'?'attack':'technique',label:command==='guard'?'Preparing a guard':command==='strike'?'Preparing a strike':command==='signature'?s.signature:command.startsWith('art:')?artFor(s,Number(command.slice(4)) as 1|2|3,u.path).name.split(' · ').pop()!:command.startsWith('move:')?techniqueFor(s,Number(command.slice(5)) as TechniqueSlot,u.path).shortName:masteryFor(u,command)?.name??'Special technique'};
+}
 function execute(b:Battle,cmd:Command,enemy:boolean){
  const from=enemy?b.rival:b.ally,to=enemy?b.ally:b.rival,i=enemy?b.enemy:b.active,j=enemy?b.active:b.enemy;
  const a=from[i]!,d=to[j]!;if(a.hp<=0||d.hp<=0)return;

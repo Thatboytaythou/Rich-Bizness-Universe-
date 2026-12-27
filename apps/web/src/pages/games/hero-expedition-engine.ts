@@ -46,6 +46,16 @@ export function moveWorld(map:MapData,state:QuestState,d:Direction):QuestState{
  const x=state.x+delta[0],y=state.y+delta[1];
  return openTile(map,x,y)?{...state,x,y}:state;
 }
+// A guide is derived from the same saved quest flags as the encounter gates.
+export function nextObjective(q:QuestState):Site|null {
+ if(!q.accepted)return 'quest';
+ if(!q.relic)return 'relic';
+ if(!q.wild)return 'wild';
+ if(!q.dungeon)return 'dungeon';
+ if(!q.boss)return 'boss';
+ if(!q.claimed)return 'quest';
+ return null;
+}
 export function currentSite(map:MapData,state:QuestState):Site|undefined{return map.tiles.find(t=>t.x===state.x&&t.y===state.y)?.site;}
 export function eligible(site:Site|undefined,q:QuestState){
  if(site==='quest')return !q.accepted||q.boss&&!q.claimed;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 export async function testHeroEvolution(p){
- const tap=sel=>p.locator(sel).tap();
+ const tap=async sel=>{const el=p.locator(sel),closed=await el.evaluate(n=>!!n.closest('details:not([open])#evoCampDetails'));if(closed)await p.locator('#evoCampDetails summary').tap();await el.tap();};
  const click=sel=>p.locator(sel).dispatchEvent('click');
  const mini=p.locator('#rb-omni-mini');
  const phase=()=>p.locator('#evoArena').getAttribute('data-phase');
@@ -95,7 +95,7 @@ export async function testHeroEvolution(p){
  assert.match(await p.locator('#evoNotice').textContent(),/Radiance/);assert.ok(Number(await p.locator('#evoRivalHP').getAttribute('data-hp'))<beforeArt);
  await tap('#rpgExit');await mini.waitFor({state:'visible'});await p.clock.resume();assert.equal(JSON.parse(await save()).wins,2);
 
- await p.locator('#evoFilter').selectOption('owned');const recruit=Object.keys(final.xp).find(id=>!final.party.includes(id));assert.ok(recruit);
+ if(await p.locator('#evoCampDetails').getAttribute('open')===null)await p.locator('#evoCampDetails summary').tap();await p.locator('#evoFilter').selectOption('owned');const recruit=Object.keys(final.xp).find(id=>!final.party.includes(id));assert.ok(recruit);
  await tap('[data-species="'+recruit+'"]');await tap('#evoAssign');assert.ok(JSON.parse(await save()).party.includes(recruit));
  await tap('[data-card-id="arc"]');await tap('[data-card-id="drain"]');assert.ok(JSON.parse(await save()).deck.includes('drain'));assert.equal(JSON.parse(await save()).deck.length,4);
  // Isolated earned-state fixture exercises the later UI without asking the
@@ -144,6 +144,11 @@ export async function testHeroEvolution(p){
   assert.equal(await p.locator('#evoArenaBanner').isVisible(),false,'no non-functional fight button');
   assert.equal(await p.locator('#evoFocus').isVisible(),false,'not presenting an active fight before it starts');
   assert.equal(await p.locator('#evoTurn').textContent(),'TRAINING PREVIEW');
+  assert.ok(await p.locator('#evoJourneyHero').isVisible(),'real chapter/partner hero replaces false matchup');assert.ok(await p.locator('.evo-journey-title').evaluate(e=>e.getBoundingClientRect().height>=20),'chapter title actually rendered');
+  assert.equal(await p.locator('#evoArena').isVisible(),false,'training scout is not an active match');
+  assert.equal(await p.locator('#evoCampDetails').getAttribute('open'),null,'sanctuary is not a stacked menu');
+  assert.match(await p.locator('#evoJourneyHero').textContent(),/Solfire Empyrean/);
+  await tap('#evoScout');assert.ok(await p.locator('#evoArena').isVisible());await tap('#evoScout');assert.equal(await p.locator('#evoArena').isVisible(),false);await p.evaluate(()=>scrollTo(0,0));
   if(process.env.RB_CAPTURE_EVOLUTION)await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-entry-'+dims.width+'.png'});
   await p.locator('#evoZone').selectOption('0');
   const lineup=()=>Promise.all(['#evoAllyName','#evoRivalName','#evoAllyValues','#evoRivalValues'].map(sel=>p.locator(sel).textContent()));
@@ -153,6 +158,8 @@ export async function testHeroEvolution(p){
   await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await tap('#start');
   assert.deepEqual(await lineup(),matchup,'training preview matches the actual starting opponents and HP');
   assert.equal(await p.locator('#evoEntry').isVisible(),false);assert.equal(await p.locator('#evoFocus').isVisible(),true);
+  assert.ok(await p.locator('#evoRivalIntent').isVisible(),'real next rival action telegraphed');
+  assert.ok(await p.locator('#evoRivalIntent').getAttribute('data-intent-command'));
   if(process.env.RB_CAPTURE_EVOLUTION)await p.screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-entry-battle-'+dims.width+'.png'});
   for(const sel of ['#evoArena','[data-command=strike]','[data-command=guard]','#rpgPause','#rpgExit'])assert.ok(await visible(sel),sel+' reachable in portrait '+dims.width);
   const contained=await p.evaluate(()=>{const a=document.querySelector('#evoArena').getBoundingClientRect(),f=document.querySelector('#evoFocus').getBoundingClientRect();return ['#evoAllyArt > svg.evo-unit-art','#evoRivalArt > svg.evo-unit-art'].every(sel=>{const r=document.querySelector(sel).getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=a.top&&r.bottom<=f.top+1;});});

@@ -5,7 +5,15 @@ export async function testHeroExpedition(p){
  const freshSave=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-hero-evolution-v1:guest')));
  const freshTap=s=>p.locator(s).tap(),freshClick=s=>p.locator(s).dispatchEvent('click');
  async function freshWalk(site){const [x,y]=await p.locator('[data-site-icon="'+site+'"]').evaluate(el=>{const cell=el.parentElement.querySelector('[data-world-x]');return [cell.dataset.worldX,cell.dataset.worldY]});await freshTap('[data-world-x="'+x+'"][data-world-y="'+y+'"]');await p.clock.runFor(2500);assert.equal(await p.locator('#expeditionPlayer').getAttribute('data-x'),x);assert.equal(await p.locator('#expeditionPlayer').getAttribute('data-y'),y);}
- async function freshStart(){await p.evaluate(()=>{localStorage.removeItem('rb-hero-evolution-v1:guest');localStorage.removeItem('rb-hero-expedition-v1:guest')});await p.reload({waitUntil:'domcontentloaded'});await freshTap('[data-starter=pyre-drake]');assert.deepEqual((await freshSave()).party,['pyre-drake']);await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await freshTap('#expOpen');await freshWalk('quest');await freshTap('#expInteract');await freshWalk('wild');await freshTap('#expInteract');}
+ async function freshStart(){await p.evaluate(()=>{localStorage.removeItem('rb-hero-evolution-v1:guest');localStorage.removeItem('rb-hero-expedition-v1:guest')});await p.reload({waitUntil:'domcontentloaded'});await freshTap('[data-starter=pyre-drake]');assert.deepEqual((await freshSave()).party,['pyre-drake']);await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+2000));await freshTap('#expOpen');
+ assert.match(await p.locator('#expNextObjective').textContent(),/Meet the Realm Guide/);
+ const guide=p.locator('[data-site-icon=quest]');assert.equal(await guide.getAttribute('data-objective'),'true');
+ const prior=await freshSave();await freshTap('#expTrack');await p.clock.runFor(2500);
+ assert.deepEqual(await freshSave(),prior,'route tracking grants no XP or rewards');
+ assert.equal(await p.locator('#expTrack').isDisabled(),true);
+ assert.match(await p.locator('#expDistance').textContent(),/at the objective/);
+ await freshTap('#expInteract');
+ assert.match(await p.locator('#expNextObjective').textContent(),/Recover the Ancient Relic/);await freshWalk('wild');await freshTap('#expInteract');}
  async function action(c){await freshClick('[data-command="'+c+'"]');await p.clock.runFor(1600);}
  await freshStart();await action('strike');
  const fightBefore=await p.locator('#evoRivalValues').textContent(),turnBefore=await p.locator('#evoTurn').textContent();
@@ -20,6 +28,7 @@ export async function testHeroExpedition(p){
  await p.clock.resume();await p.reload({waitUntil:'domcontentloaded'});await freshTap('#expOpen');assert.match(await p.locator('#expPartner').textContent(),/Rookie/);assert.deepEqual((await freshSave()).party,['pyre-drake','zephyr-horn']);assert.equal(await p.locator('#expeditionPlayer').getAttribute('data-x'),'6');
  if(process.env.RB_CAPTURE_EVOLUTION)await p.locator('#expeditionPanel').screenshot({path:process.env.RB_CAPTURE_EVOLUTION+'-journey.png'});
  await freshTap('#expExit');
+ console.log('HERO_GUIDED_CHRONICLE_PASS actual route tracking, no automatic awards, active quest advances after real interaction');
  console.log('HERO_FRESH_ADVENTURE_PASS choose Rookie, knockout versus deliberate capture, add recruit, swap in real battle, earned evolution, same-realm reload');
  await p.evaluate(()=>{localStorage.setItem('rb-hero-evolution-v1:guest',JSON.stringify({version:1,xp:{'gold-sentinel':0,'storm-heir':0,'pyre-drake':0},party:['gold-sentinel','storm-heir','pyre-drake'],wins:0,zone:0,cards:['arc','aegis','mend','rupture'],deck:['arc','aegis','mend','rupture'],questAwards:[]}));localStorage.removeItem('rb-hero-expedition-v1:guest');});
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#rb-omni-mini').waitFor({state:'visible'});
@@ -58,7 +67,7 @@ export async function testHeroExpedition(p){
  await win('wild',1,0,2,'Rookie · 4 MOVES','move:1');await win('dungeon',2,0,4,'Rookie · 4 MOVES');await win('boss',3,0,6,'Rookie · 4 MOVES');
  await walk('quest');const before=(await save()).xp['gold-sentinel'];await tap('#expInteract');assert.equal((await save()).xp['gold-sentinel'],before+3);assert.match(await p.locator('#expPartner').textContent(),/Rookie/);assert.match(await p.locator('#expMap').getAttribute('data-partner'),/gold-sentinel:0$/,'quest XP does not prematurely evolve a Rookie');assert.deepEqual((await save()).questAwards,[0]);assert.ok((await world()).records['0'].claimed);
  await tap('#expInteract');assert.equal((await save()).xp['gold-sentinel'],before+3,'quest reward cannot be duplicated');
- await p.locator('#expZone').selectOption('1');assert.match(await p.locator('#expTitle').textContent(),/02/);assert.deepEqual(await position(),[7,5]);
+ assert.equal(await p.locator('#expTrack').textContent(),'NEXT CHAPTER');await tap('#expTrack');assert.match(await p.locator('#expTitle').textContent(),/02/);assert.deepEqual(await position(),[7,5]);
  assert.equal((await save()).xp['gold-sentinel'],9);
  await walk('quest');await tap('#expInteract');await walk('relic');await tap('#expInteract');
  await win('wild',4,1,11,'Rookie · 4 MOVES');

@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 const b=await build({entryPoints:['apps/web/src/pages/games/hero-expedition-engine.ts'],bundle:true,write:false,format:'esm'});const w=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
 const eBundle=await build({entryPoints:['apps/web/src/pages/games/hero-evolution-engine.ts'],bundle:true,write:false,format:'esm'});const e=await import('data:text/javascript;base64,'+Buffer.from(eBundle.outputFiles[0].text).toString('base64'));
-const {createMap,initialQuest,openTile,moveWorld,pathTo,currentSite,interact,eligible,completeEncounter,readExpedition,expeditionBattle,claimQuestXP}=w;
+const {createMap,initialQuest,openTile,moveWorld,pathTo,currentSite,nextObjective,interact,eligible,completeEncounter,readExpedition,expeditionBattle,claimQuestXP}=w;
 function walk(map,q,site){const path=pathTo(map,q,map.sites[site]);for(const d of path){const next=moveWorld(map,q,d);assert.notEqual(next,q);q=next;}assert.equal(currentSite(map,q),site);return q;}
 for(let zone=0;zone<20;zone++){
- const map=createMap(zone);assert.equal(map.tiles.length,63);let q=initialQuest(map);
+ const map=createMap(zone);assert.equal(map.tiles.length,63);let q=initialQuest(map);assert.equal(nextObjective(q),'quest');
  for(const name of ['quest','relic','wild','dungeon','boss']){const p=pathTo(map,q,map.sites[name]);assert.ok(p.length>0,'each landmark reachable');}
  const blocked=map.tiles.find(t=>!openTile(map,t.x,t.y));assert.ok(blocked);assert.equal(pathTo(map,q,blocked).length,0);
  q=walk(map,q,'boss');assert.equal(eligible('boss',q),false);assert.equal(interact(map,q).encounter,undefined);
- q=walk(map,q,'quest');q=interact(map,q).state;assert.ok(q.accepted);
- q=walk(map,q,'relic');q=interact(map,q).state;assert.ok(q.relic);assert.equal(interact(map,q).state,q);
+ q=walk(map,q,'quest');q=interact(map,q).state;assert.ok(q.accepted);assert.equal(nextObjective(q),'relic');
+ q=walk(map,q,'relic');q=interact(map,q).state;assert.ok(q.relic);assert.equal(nextObjective(q),'wild');assert.equal(interact(map,q).state,q);
  q=walk(map,q,'dungeon');assert.equal(interact(map,q).encounter,undefined);
- q=walk(map,q,'wild');assert.equal(interact(map,q).encounter,'wild');assert.equal(completeEncounter(map,q,'wild',false),q);q=completeEncounter(map,q,'wild',true);assert.ok(q.wild);
- q=walk(map,q,'dungeon');assert.equal(interact(map,q).encounter,'dungeon');q=completeEncounter(map,q,'dungeon',true);
- q=walk(map,q,'boss');assert.equal(interact(map,q).encounter,'boss');q=completeEncounter(map,q,'boss',true);assert.ok(q.boss);
- q=walk(map,q,'quest');const claimed=interact(map,q);assert.ok(claimed.claim);assert.ok(claimed.state.claimed);assert.equal(interact(map,claimed.state).claim,undefined);
+ q=walk(map,q,'wild');assert.equal(interact(map,q).encounter,'wild');assert.equal(completeEncounter(map,q,'wild',false),q);q=completeEncounter(map,q,'wild',true);assert.ok(q.wild);assert.equal(nextObjective(q),'dungeon');
+ q=walk(map,q,'dungeon');assert.equal(interact(map,q).encounter,'dungeon');q=completeEncounter(map,q,'dungeon',true);assert.equal(nextObjective(q),'boss');
+ q=walk(map,q,'boss');assert.equal(interact(map,q).encounter,'boss');q=completeEncounter(map,q,'boss',true);assert.ok(q.boss);assert.equal(nextObjective(q),'quest');
+ q=walk(map,q,'quest');const claimed=interact(map,q);assert.ok(claimed.claim);assert.ok(claimed.state.claimed);assert.equal(nextObjective(claimed.state),null);assert.equal(interact(map,claimed.state).claim,undefined);
  assert.equal(readExpedition({version:1,records:{[zone]:claimed.state}},zone).records[zone].claimed,true);
 }
 const invalid=readExpedition({version:1,records:{0:{x:-8,y:99,boss:true,claimed:true},19:{boss:true}}},0);assert.equal(invalid.records[0].claimed,false);assert.equal(invalid.records[0].x,1);assert.equal(invalid.records[19],undefined);

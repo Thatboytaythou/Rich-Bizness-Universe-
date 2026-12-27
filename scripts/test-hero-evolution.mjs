@@ -11,6 +11,13 @@ for(const s of ROSTER){let preceding=makeUnit(s.id,0);for(let st=1;st<5;st++){co
 for(const a of ELEMENTS)for(const b of ELEMENTS){const n=advantage(a,b);assert.ok([.78,1,1.35].includes(n));}
 const all=new Set();for(let i=0;i<20;i++)for(const u of createBattle(starterProgress(),i).rival)all.add(u.id);assert.equal(all.size,60);
 const bad=readProgress({version:1,party:['fake','gold-sentinel','gold-sentinel'],xp:{fake:99999,'gold-sentinel':Infinity},zone:999,cards:['fake'],deck:['fake'],wins:-100});assert.equal(bad.party.length,1);assert.equal(bad.xp['gold-sentinel'],0);assert.ok(!Object.hasOwn(bad.xp,'fake'));assert.deepEqual(bad.deck,['arc','aegis','mend','rupture']);assert.equal(bad.zone,19);
+for(let zone=0;zone<20;zone++){
+ let battle=createBattle(starterProgress(),zone);for(let turn=0;turn<8&&battle.outcome==='playing';turn++){
+  const snapshot=JSON.stringify(battle),intent=e.rivalIntent(battle);assert.ok(intent);assert.equal(JSON.stringify(battle),snapshot);
+  const next=resolveTurn(battle,'guard'),beat=next.visualBeats.find(v=>v.actor==='rival'&&!['burn-tick','echo-tick'].includes(v.command));if(beat)assert.equal(beat.command,intent.command,'visible telegraph is the actual resolved rival action');battle=next;
+ }
+}
+console.log('HERO_RIVAL_INTENT_PASS 20 realms telegraph actual enemy choices without mutating battle');
 let b=createBattle(starterProgress(),0);assert.ok(!canAct(b,'bind'));b.focus=0;assert.equal(resolveTurn(b,'signature'),b);assert.equal(resolveTurn(b,'card:nova'),b);
 b.focus=3;const guards=resolveTurn(b,'guard');assert.ok(guards.focus>=5);assert.ok(guards.ally[0].hp<=b.ally[0].hp);
 const swap=resolveTurn(guards,'swap:1');assert.equal(swap.active,1);

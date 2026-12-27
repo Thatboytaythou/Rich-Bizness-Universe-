@@ -40,3 +40,17 @@
 .exp-pad button{touch-action:none;user-select:none;-webkit-user-select:none}
 .exp-pad button:active{border-color:#f3d894;box-shadow:inset 0 0 12px #f0d48c44}
 .exp-controls #expInteract{overflow-wrap:anywhere}
+
+/* The actual quest state lights a traversable route. Tracking walks it at
+   normal speed, cancels on manual input, and never claims rewards. */
+.exp-objective{display:flex;align-items:center;justify-content:space-between;gap:6px;background:linear-gradient(125deg,#273f38,#152630);border:1px solid #b8a369;border-radius:10px;padding:7px 9px;margin:5px 0 7px}
+.exp-objective>div{display:flex;flex-direction:column;gap:3px;min-width:0}.exp-objective small{color:#e2c78e;font-size:8px;font-weight:900;letter-spacing:.12em}.exp-objective b{color:#fff4cd;font-size:13px;line-height:1.1}.exp-objective span{color:#c6e0d4;font-size:10px}
+.exp-objective #expTrack{min-height:44px;flex:none;background:linear-gradient(155deg,#edce89,#b6924f);color:#14242a;border-color:#e7cf91;font-size:11px;font-weight:900}
+.exp-map-svg [data-route=true]{fill:#f3d782;fill-opacity:.24;stroke:#fff0aa;stroke-width:1.3;stroke-dasharray:5 4}
+.exp-map-svg [data-objective=true]{filter:drop-shadow(0 0 3px #ffe6a1)}
+.exp-map{box-shadow:0 8px 20px #0007;border-color:#d0bb7a}
+.exp-panel{background:linear-gradient(150deg,#234139,#132331);border-color:#b0a276}
+.exp-controls{grid-template-columns:1fr minmax(0,1fr);gap:12px}
+.exp-pad{background:#091820;padding:4px;border-radius:14px;border:1px solid #6a867a}
+.exp-pad button{background:linear-gradient(#4b655c,#253b3c);border-color:#9bb2a6}
+.exp-controls #expInteract{background:linear-gradient(150deg,#dcb96f,#ffe4a1);border-color:#ffe4a1;box-shadow:inset 0 1px #fff0c8}
