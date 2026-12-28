@@ -257,7 +257,7 @@ async function runSamuraiCombatCases(ctx,browser,origin){
 }
 // Keep all 28 surface cases; isolate the market's two-account race and live RTS
 // to prevent unrelated browser contexts starving their actual simulation timers.
-const isolatedSlugs=['vault-unlock','market-flip','empire-builder','treehouse-ride'];
+const isolatedSlugs=['vault-unlock','market-flip','empire-builder','treehouse-ride','rich-court-king'];
 const regularGames=shard.surfaces?GAMES.filter(game=>!isolatedSlugs.includes(game.slug)):[];
 const isolatedGames=shard.surfaces?isolatedSlugs.flatMap(slug=>GAMES.filter(game=>game.slug===slug)):[];
 const selectedGames=[...regularGames,...isolatedGames];
@@ -276,8 +276,8 @@ try{
   const errors=[];try{
    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message.slice(0,180)));
-   if(game.slug==='vault-unlock'){
-    // Freeze before navigation and before the vault starts any gameplay timer.
+   if(['vault-unlock','rich-court-king'].includes(game.slug)){
+    // Freeze before navigation and before vault/court gameplay timers start.
     // An explicit future fixture epoch avoids a wall-clock race on a loaded runner.
     const epoch=new Date('2026-01-01T00:00:00Z');
     await p.clock.install({time:epoch});
@@ -863,26 +863,25 @@ try{
      await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent?.startsWith('Shot canceled'));
      assert.equal(await p.locator('#pScore').textContent(),'0','cancel must never shoot');
      await p.evaluate(()=>document.addEventListener('pointerup',()=>{window.__courtReleaseFeedback=document.querySelector('#shotFeedback').textContent;},{once:true}));
-     await touch('touchStart');await touch('touchEnd');
+     await touch('touchStart');await p.clock.runFor(100);await touch('touchEnd');
      assert.equal(await p.evaluate(()=>window.__courtReleaseFeedback),'Early release · In the air','timing feedback must be available in the release event');
      assert.match(await detail.textContent(),/\d+ ms later/);
-     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Early release · Miss');
+     await p.clock.runFor(550);assert.equal(await feedback.textContent(),'Early release · Miss');
      await touch('touchStart');
-     await p.waitForFunction(()=>document.querySelector('#meter').style.left==='99%');
-     await p.waitForTimeout(150);
+     await p.clock.runFor(1150);
      assert.equal(await marker.evaluate(el=>el.style.left),'99%','holding too long must not wrap into another green window');
      assert.equal(await meter.textContent(),'PAST GREEN');
      await touch('touchEnd');
-     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Late release · Miss');
+     await p.clock.runFor(550);assert.equal(await feedback.textContent(),'Late release · Miss');
      assert.match(await detail.textContent(),/\d+ ms earlier/);
      await p.locator('#start').tap(); // Return the defender to midcourt.
      await shot.scrollIntoViewIfNeeded();
      const greenBox=await shot.boundingBox();assert.ok(greenBox);
      await touch('touchStart',greenBox.x+greenBox.width/2,greenBox.y+greenBox.height/2);
      await touch('touchMove',greenBox.x+greenBox.width/2,greenBox.y-18); // Captured; leaving the button must not release.
-     await p.waitForFunction(()=>document.querySelector('#meterText')?.textContent==='RELEASE NOW');
+     await p.clock.runFor(724);assert.equal(await meter.textContent(),'RELEASE NOW');
      await touch('touchEnd');
-     await p.waitForFunction(()=>document.querySelector('#shotFeedback')?.textContent==='Green release · +3 points');
+     await p.clock.runFor(550);assert.equal(await feedback.textContent(),'Green release · +3 points');
      assert.equal(await p.locator('#pScore').textContent(),'3');
      assert.match(await detail.textContent(),/Inside the green window\. Open shot\./);
      assert.equal(await p.locator('#shotReadout').getAttribute('data-timing'),'green');
