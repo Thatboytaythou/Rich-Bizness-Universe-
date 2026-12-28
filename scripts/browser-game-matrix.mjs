@@ -1001,12 +1001,17 @@ try{
      await p.setViewportSize({width:390,height:844});
      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      // Use an isolated fixed lane to test actual timing and physical touch input.
+     await p.bringToFront();
+     await p.locator('#start').waitFor({state:'visible'});
+     await p.waitForFunction(()=>!document.querySelector('#start').disabled);
      await p.clock.pauseAt(await p.evaluate(()=>Date.now()+500));
      await p.evaluate(()=>{Math.random=()=>0;document.querySelector('#start').click();});
+     assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      const lane=await p.locator('[data-lane="0"]').boundingBox();
      assert.ok(lane);
      const tapLane=()=>p.touchscreen.tap(lane.x+lane.width/2,lane.y+lane.height/2);
-     await p.clock.runFor(900);
+     // Deliberately simulate a delayed paint: the beat uses elapsed active time.
+     await p.clock.fastForward(900);
      await tapLane();
      assert.match(await p.locator('#timingHint').textContent(),/Too early/);
      assert.equal(await p.locator('#score').textContent(),'0');

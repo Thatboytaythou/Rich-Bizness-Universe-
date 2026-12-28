@@ -15,7 +15,7 @@ const MARKS=['◆','●','▲','■'] as const;
 const NOTE_RUN=415;
 const HIT_WINDOW=72;
 const LATE_LIMIT=50;
-const MAX_FRAME_STEP=68;
+const MAX_ACTIVE_GAP=5000;
 const GAME_ID='d5610516-feca-4b78-9c8a-fdad8e58926a';
 const GAME_SLUG='dj-radio-run';
 const mount=document.querySelector<HTMLElement>('#app');
@@ -95,11 +95,14 @@ function draw(t:number,sampleFrame=false){
 }
 function advance(t:number){
  if(!last){last=t;return;}
- const dt=Math.max(0,Math.min(MAX_FRAME_STEP,t-last));last=Math.max(last,t);
+ const dt=Math.max(0,t-last);last=Math.max(last,t);
+ // A visible late frame must advance the same beat clock as a physical input.
+ // Long suspension is a pause, not an instant loss of lives.
+ if(dt>MAX_ACTIVE_GAP){setPaused(true);return;}
  for(const n of notes)n.offset+=n.speed*dt;
  spawn+=dt;
  const interval=[850,620,430][difficulty-1]??620;
- if(spawn>=interval){
+ while(spawn>=interval){
   spawn-=interval;
   const speed=[.22,.31,.42][difficulty-1]??.31;
   notes.push({lane:Math.floor(Math.random()*4),offset:-NOTE_RUN+speed*spawn,speed});
@@ -115,7 +118,7 @@ function advance(t:number){
 function loop(t:number){
  if(disposed||document.hidden||!running||paused)return;
  advance(t);
- if(!running)return;
+ if(!running||paused)return;
  if(mode==='online'&&room&&t-lastSync>=500&&!syncing){
   lastSync=t;syncing=true;void syncScore().finally(()=>{syncing=false});
  }
@@ -125,7 +128,7 @@ function hit(lane:number){
  if(disposed||!running||paused)return;
  // Judge the physical press, not the position on the last painted frame.
  const now=performance.now();advance(now);
- if(!running)return;
+ if(!running||paused)return;
  reactedAt[lane]=now;
  let chosen=-1,dist=Infinity,offset=0;
  notes.forEach((n,i)=>{if(n.lane===lane&&Math.abs(n.offset)<dist){dist=Math.abs(n.offset);offset=n.offset;chosen=i;}});
