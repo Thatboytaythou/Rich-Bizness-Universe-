@@ -1,3 +1,6 @@
+import {testVaultEclipse,testVaultGadgets} from './browser-vault-eclipse.mjs';
+import {testVaultCoop} from './browser-vault-coop.mjs';
+import './test-vault-heist-engine.mjs';
 import {testMarketRace} from './browser-market-race.mjs';
 import {testMarketDominion} from './browser-market-dominion.mjs';
 import './test-market-dominion.mjs';
@@ -247,7 +250,7 @@ async function runSamuraiCombatCases(ctx,browser,origin){
 }
 // Keep all 28 surface cases; isolate the market's two-account race and live RTS
 // to prevent unrelated browser contexts starving their actual simulation timers.
-const isolatedSlugs=['market-flip','empire-builder'];
+const isolatedSlugs=['vault-unlock','market-flip','empire-builder'];
 const regularGames=shard.surfaces?GAMES.filter(game=>!isolatedSlugs.includes(game.slug)):[];
 const isolatedGames=shard.surfaces?isolatedSlugs.flatMap(slug=>GAMES.filter(game=>game.slug===slug)):[];
 const selectedGames=[...regularGames,...isolatedGames];
@@ -1374,6 +1377,7 @@ try{
        }
      }
    }
+   if(game.slug==='vault-unlock'){await testVaultEclipse(browser,origin);await testVaultGadgets(browser,origin);await testVaultCoop(browser,origin);}
    if(game.slug==='market-flip'){await testMarketDominion(browser,origin);await testMarketRace(browser,origin);}
    if(game.slug==='empire-builder'){await testEmpireFrontiersLaunch(p);await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
