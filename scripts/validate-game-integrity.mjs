@@ -1,3 +1,4 @@
+import './test-treehouse-ride-engine.mjs';
 import './test-hero-expedition.mjs';
 import './test-hero-evolution.mjs';
 import './test-hero-evolution-cloud.mjs';
@@ -60,6 +61,11 @@ for(const game of GAMES){
   assert.match(source,/cityRenderer\(canvas\)/);assert.match(source,/renderer\.draw\(state/);
   const art=readFileSync('apps/web/src/pages/games/smoke-city-render.ts','utf8'),engine=readFileSync('apps/web/src/pages/games/smoke-city-engine.ts','utf8');
   assert.match(art,/drawImage\(terrain,/);assert.match(art,/function car\(/);assert.match(art,/createLinearGradient/);assert.match(engine,/export const BUILDINGS/);assert.match(engine,/blocked\(nx,s\.y/);canvas++;
+ }
+ else if(game.slug==='treehouse-ride'){
+  assert.match(source,/drawCrown\(ctx,run\)/);assert.match(source,/new CrownRide\(/);
+  const art=readFileSync('apps/web/src/pages/games/treehouse-ride-art.ts','utf8');
+  assert.match(art,/function project\(/);assert.match(art,/function craft\(/);assert.match(art,/createLinearGradient/);assert.match(art,/CROWN GUARDIAN/);canvas++;
  }
  else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){

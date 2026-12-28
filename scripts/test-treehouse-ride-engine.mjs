@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {CrownRide} from '../apps/web/src/pages/games/treehouse-ride-engine.ts';
+const idle={steer:0,throttle:0,fire:false};
+const tick=(r,seconds,input=idle)=>{for(let i=0;i<seconds*60;i++)r.step(1/60,input);};
+const gas=new CrownRide(1,2,'campaign',new Set()),brake=new CrownRide(1,2,'campaign',new Set());
+tick(gas,2,{...idle,throttle:1});tick(brake,2,{...idle,throttle:-1});assert.ok(gas.speed>brake.speed*2);assert.ok(gas.distance>brake.distance);
+const r=new CrownRide(1,1,'campaign',new Set(['ultimate','magnet']));
+r.objects=[];tick(r,.5,{...idle,steer:.65});assert.ok(r.x>.2&&r.x<.8);tick(r,1);assert.ok(Math.abs(r.velocity)<.01);
+assert.ok(r.dash());assert.ok(!r.dash());assert.ok(r.boost<80);tick(r,1);assert.ok(r.speed>95);
+r.dashTime=0;r.boost=100;assert.ok(r.crown());assert.ok(!r.crown());r.damage(20);assert.equal(r.armor,100);
+const locked=new CrownRide(1,2,'campaign',new Set());assert.equal(locked.crown(),false);
+const kill=new CrownRide(1,2,'campaign',new Set());kill.objects=[{id:1,kind:'raider',x:0,z:120,hp:1,maxHp:1,phase:0}];kill.score=8000;assert.equal(kill.kills,0);assert.ok(kill.fire());tick(kill,.3);assert.equal(kill.kills,1);assert.ok(kill.score>8450);
+const route=new CrownRide(1,2,'campaign',new Set());assert.equal(route.choose('storm'),false);route.distance=760;assert.ok(route.choose('storm'));assert.equal(route.route,'storm');assert.equal(route.routeChosen,1);route.objects=[{id:1,kind:'shard',x:0,z:8,hp:1,maxHp:1,phase:0}];route.step(1/60,idle);assert.equal(route.shards,3);
+const battle=new CrownRide(1,2,'campaign',new Set());battle.distance=battle.target-850;battle.step(1/60,idle);assert.ok(battle.bossSpawned);assert.ok(battle.objects.some(x=>x.kind==='boss'));battle.distance=battle.target;assert.equal(battle.status,'riding');battle.objects=[{id:5,kind:'boss',x:0,z:245,hp:1,maxHp:7,phase:0}];battle.elapsed=0;battle.fire();tick(battle,.6);assert.equal(battle.bossDefeated,true);assert.equal(battle.status,'won');
+const end=new CrownRide(1,3,'local',new Set());end.elapsed=89.999;end.step(1/60,idle);assert.equal(end.status,'won');
+const loss=new CrownRide(1,3,'campaign',new Set());loss.armor=1;loss.objects=[{id:1,kind:'gap',x:0,z:3,hp:1,maxHp:1,phase:0}];loss.step(1/60,idle);assert.equal(loss.status,'lost');
+console.log('TREEHOUSE_CROWN_ENGINE_PASS • throttle/brake, analog steering, nitro, crown shield, real shots/kills, branch loot, boss gate, timer and loss');
