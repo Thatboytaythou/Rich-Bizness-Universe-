@@ -257,7 +257,7 @@ async function runSamuraiCombatCases(ctx,browser,origin){
 }
 // Keep all 28 surface cases; isolate the market's two-account race and live RTS
 // to prevent unrelated browser contexts starving their actual simulation timers.
-const isolatedSlugs=['vault-unlock','market-flip','empire-builder'];
+const isolatedSlugs=['vault-unlock','market-flip','empire-builder','treehouse-ride'];
 const regularGames=shard.surfaces?GAMES.filter(game=>!isolatedSlugs.includes(game.slug)):[];
 const isolatedGames=shard.surfaces?isolatedSlugs.flatMap(slug=>GAMES.filter(game=>game.slug===slug)):[];
 const selectedGames=[...regularGames,...isolatedGames];
