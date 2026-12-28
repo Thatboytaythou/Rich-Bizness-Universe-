@@ -42,7 +42,7 @@ function sync(){
  $('#phaseLabel').textContent=state.phase==='route'?'CHECKPOINT '+(state.gate+1)+'/'+state.route.length:state.phase==='crew'?'RIVALS '+state.rivals.length:state.phase==='return'?'BANK REWARDS':state.phase==='survival'?'WAVE '+state.wave+'/5':state.phase==='hunt'?Math.ceil(90-state.elapsed)+' SEC':state.phase.toUpperCase();
  $('#objectiveType').textContent=active(state)?'ACTIVE JOB':'NIGHT SHIFT';$('#objective').textContent=state.phase==='route'?'Drive to '+district(state.target).name:state.phase==='crew'?state.event:state.phase==='return'?'Return via '+district(state.target).name:state.phase==='survival'?'Survive the rival waves':state.phase==='hunt'?'Fight for the highest score':state.event;
  const live=active(state);
- for(const id of ['ride','dash','attack','power','pause'])$<HTMLButtonElement>('#'+id).disabled=!live;
+ for(const id of ['ride','pause'])$<HTMLButtonElement>('#'+id).disabled=!live;
  $<HTMLButtonElement>('#dash').disabled=!live||state.boost<20||state.dash>0;$<HTMLButtonElement>('#power').disabled=!live||state.boost<30||state.cooldown>0;$<HTMLButtonElement>('#attack').disabled=!live||state.cooldown>0||state.boost<3;
  $('#ride').textContent=state.ride?'ON FOOT':'RIDE';
 }

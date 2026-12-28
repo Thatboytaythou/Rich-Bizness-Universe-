@@ -7,7 +7,7 @@ export async function testSmokeCity(browser,origin,{width=390,capture}={}){
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());p.on('pageerror',e=>errors.push(e.message));
  try{
  await p.addInitScript(()=>{if(!localStorage.getItem('rb-sch-v1'))localStorage.setItem('rb-sch-v1',JSON.stringify({cash:500,parts:3,mission:1,upgrades:['armor'],x:0,y:0,xp:100,best:123}));});
- await p.clock.install();await p.goto(origin+'/smoke-city-hustle.html',{waitUntil:'domcontentloaded'});await p.locator('#start').waitFor({state:'visible'});
+ await p.bringToFront();await p.clock.install();await p.goto(origin+'/smoke-city-hustle.html',{waitUntil:'domcontentloaded'});await p.locator('#start').waitFor({state:'visible'});
  assert.equal((await snap()).bank,3);assert.equal((await saved()).x,0);const mini=p.locator('#rb-omni-mini');await mini.waitFor({state:'visible'});
  if(capture)await capture(p,'garage');
  await p.locator('#difficulty').selectOption('1');await tap('#start');await mini.waitFor({state:'hidden'});assert.equal((await snap()).bank,3);
@@ -18,7 +18,15 @@ export async function testSmokeCity(browser,origin,{width=390,capture}={}){
  if(capture)await capture(p,'drive');
  const keys=new Set();async function toward(t,ms=150){const s=await snap(),dx=t.x-s.x,dy=t.y-s.y,desired=new Set();if(Math.abs(dx)>10)desired.add(dx>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)>10)desired.add(dy>0?'ArrowDown':'ArrowUp');for(const key of keys)if(!desired.has(key)){await p.keyboard.up(key);keys.delete(key);}for(const key of desired)if(!keys.has(key)){await p.keyboard.down(key);keys.add(key);}await p.clock.runFor(ms);}
  async function release(){for(const k of keys)await p.keyboard.up(k);keys.clear();}
- await tap('#dash');let s=await snap();for(let i=0;i<100&&s.phase==='route';i++){await toward(s.target);s=await snap();}await release();assert.equal(s.phase,'crew','all real gates reached '+JSON.stringify(s));assert.equal(s.gate,2);assert.equal(s.bank,3);
+ // Validate real touch targeting and Nitro consumption independent of CI frame scheduling.
+ await p.clock.pauseAt(await p.evaluate(()=>Date.now()+100));
+ const dash=p.locator('#dash');assert.ok(await dash.isEnabled(),'Nitro enabled before physical tap '+JSON.stringify(await snap()));
+ const hit=await dash.evaluate(b=>{const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {x,y,inside:r.top>=0&&r.bottom<=innerHeight,hit:document.elementFromPoint(x,y)===b,boost:document.querySelector('#boostText').textContent};});
+ assert.ok(hit.inside&&hit.hit,'Nitro touch target '+JSON.stringify(hit));
+ await p.touchscreen.tap(hit.x,hit.y);
+ assert.ok(parseInt(await p.locator('#boostText').textContent())<=parseInt(hit.boost)-19,'Nitro physical tap consumes boost');
+ assert.equal(await dash.isEnabled(),false,'Nitro cooldown applied');await p.clock.runFor(750);assert.equal(await dash.isEnabled(),true,'Nitro recovered');
+ await p.clock.resume();let s=await snap();for(let i=0;i<100&&s.phase==='route';i++){await toward(s.target);s=await snap();}await release();assert.equal(s.phase,'crew','all real gates reached '+JSON.stringify(s));assert.equal(s.gate,2);assert.equal(s.bank,3);
  if(capture)await capture(p,'crew');let blastCaptured=false;
  for(let i=0;i<160&&s.phase==='crew';i++){const n=s.nearest;if(n){if(Math.hypot(n.x-s.x,n.y-s.y)>78){await toward(n,120);}else{await release();if(await p.locator('#power').isEnabled()){await tap('#power');if(capture&&!blastCaptured){await p.clock.runFor(100);await capture(p,'blast');blastCaptured=true;}}else if(await p.locator('#attack').isEnabled())await tap('#attack');await p.clock.runFor(350);}}else await p.clock.runFor(100);s=await snap();}
  await release();assert.equal(s.phase,'return','crew defeated '+JSON.stringify(s));assert.ok(s.earned>=4);assert.equal(s.bank,3,'earned parts not banked before return');
