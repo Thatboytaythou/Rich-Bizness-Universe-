@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {moveCity} from '../apps/web/src/pages/games/avatar-living-world.ts';
 const slug='avatar-free-roam',db='https://rb-browser-fixture.invalid',host='11111111-1111-4111-8111-111111111111',guest='22222222-2222-4222-8222-222222222222',rid='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 export async function testAvatarLivingCoop(browser,origin){
  const contexts=[],rows=[],members=new Set(),errors=[],calls=[];let room;
@@ -31,15 +32,15 @@ export async function testAvatarLivingCoop(browser,origin){
  const hpSum=before.enemies.reduce((n,e)=>n+e.hp,0);
  await tap(b,'[data-act="power"]');
  await a.waitForFunction(()=>Number(document.querySelector('#world')?.dataset.combo)>0,{},{timeout:10000});for(let i=0;i<20&&rows.filter(r=>r.user_id===host&&r.move_data.kind==='frame').at(-1).move_data.enemies.reduce((n,e)=>n+e.hp,0)>=hpSum;i++)await a.waitForTimeout(150);assert.ok(rows.filter(r=>r.user_id===host&&r.move_data.kind==='frame').at(-1).move_data.enemies.reduce((n,e)=>n+e.hp,0)<hpSum,'Guest attack damages the shared enemies');
- await b.keyboard.down('ArrowDown');await b.waitForTimeout(1250);await b.keyboard.up('ArrowDown');
- await b.waitForFunction(y=>Math.abs(Number(document.querySelector('#world')?.dataset.y)-y)>20,before.guest.y);
+ const directions=[[0,1,'ArrowDown'],[0,-1,'ArrowUp'],[1,0,'ArrowRight'],[-1,0,'ArrowLeft']];const guestStart=await b.locator('#world').evaluate(c=>({x:Number(c.dataset.x),y:Number(c.dataset.y)}));const direction=directions.find(([dx,dy])=>{const end={...guestStart};moveCity(end,dx*110,dy*110);return Math.hypot(end.x-guestStart.x,end.y-guestStart.y)>60});assert.ok(direction,'Guest has a navigable street');const [dx,dy,key]=direction;await b.keyboard.down(key);
+ try{await b.waitForFunction(({guestStart,dx,dy})=>{const d=document.querySelector('#world')?.dataset;return d&&(dx*(Number(d.x)-guestStart.x)+dy*(Number(d.y)-guestStart.y))>20},{guestStart,dx,dy},{timeout:15000})}finally{await b.keyboard.up(key)}
  await a.waitForFunction(x=>Math.abs(Number(document.querySelector('#world')?.dataset.x)-x)<1,before.host.x);
  await tap(a,'#pause');await b.waitForFunction(()=>document.querySelector('#app')?.dataset.gameplayActive==='false');
- const last=rows.filter(r=>r.user_id===host&&r.move_data.kind==='frame').at(-1).move_data;
+ const last=rows.filter(r=>r.user_id===host&&r.move_data.kind==='frame').at(-1).move_data;assert.ok(last.paused);assert.ok(rows.filter(r=>r.user_id===host&&r.move_data.kind==='frame').every(r=>r.move_data.enemies.every(e=>e.windup>=0)),'Stepped enemy windup always stays in the valid network range, including completed attacks');
  await b.reload({waitUntil:'domcontentloaded'});await b.waitForFunction(()=>document.querySelector('#net')?.textContent==='ONLINE SYNC READY');await b.locator('#mode').selectOption('online');await b.locator('#roomCode').fill('CITY1');await tap(b,'#joinRoom');await b.waitForFunction(()=>document.querySelector('#world')?.dataset.visited==='1');assert.equal(Number(await b.locator('#world').getAttribute('data-y')),Number(last.guest.y.toFixed(1)));
  await a.reload({waitUntil:'domcontentloaded'});await a.waitForFunction(()=>document.querySelector('#net')?.textContent==='ONLINE SYNC READY');await a.locator('#mode').selectOption('online');await a.locator('#roomCode').fill('CITY1');await tap(a,'#joinRoom');await a.waitForFunction(()=>document.querySelector('#world')?.dataset.visited==='1');assert.equal(await a.locator('#app').getAttribute('data-gameplay-active'),'false');
  await tap(b,'#leaveRoom');await b.waitForFunction(()=>document.querySelector('#roomState')?.textContent.includes('ROOM LEFT'));assert.equal(await b.locator('#best').textContent(),'9000');
  await tap(a,'#leaveRoom');await a.waitForFunction(()=>document.querySelector('#roomState')?.textContent.includes('ROOM LEFT'));assert.equal(await a.locator('#best').textContent(),'9000');assert.equal(members.size,0);assert.ok(rows.some(r=>r.user_id===guest&&r.move_data.action==='move'));assert.deepEqual(errors,[]);
  console.log('AVATAR_LIVING_COOP_PASS two accounts, host world snapshots, guest traversal, shared damage and beacon, pause and two-sided reconnect, preserved career without XP writes');
- }finally{await Promise.all(contexts.map(c=>c.close()))}
+ }catch(e){console.error('AVATAR_LIVING_COOP_DIAGNOSTIC',rows.slice(-4).map(r=>({user:r.user_id,kind:r.move_data.kind,frame:r.move_data.frame,paused:r.move_data.paused,action:r.move_data.action,invalidWindup:r.move_data.enemies?.filter(x=>x.windup<0).length})));throw e}finally{await Promise.all(contexts.map(c=>c.close()))}
 }
