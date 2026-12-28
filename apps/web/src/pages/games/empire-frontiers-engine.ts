@@ -85,12 +85,15 @@ export function newFrontier(difficulty:1|2|3=2,seed=381):Frontier{
 function squadIds(s:Frontier,ids:number[],kind?:UnitKind){const set=new Set(ids);return s.squads.filter(u=>u.team===0&&u.hp>0&&set.has(u.id)&&(!kind||u.kind===kind));}
 export function orderMove(s:Frontier,ids:number[],tile:number,stance:'march'|'assault'|'guard'='march'):boolean{
  if(s.phase!=='live'||!validIndex(tile)||!passable(s.tiles[tile]!))return false;let n=0;
- for(const u of squadIds(s,ids)){if(stance==='assault'&&u.kind==='worker')continue;if(route(s,u,tile)){u.stance=stance;u.target=tile;u.gatherTile=-1;u.gatherResource=null;u.returning=false;n++;}}
+ for(const u of squadIds(s,ids)){if(stance==='assault'&&u.kind==='worker')continue;if(route(s,u,tile)){u.stance=stance;u.target=tile;u.gatherTile=-1;if(u.carry===0)u.gatherResource=null;u.returning=false;n++;}}
  if(n)notify(s,n+' squad'+(n>1?'s':'')+' '+(stance==='assault'?'attacking':stance==='guard'?'defending':'moving')+' district '+(tile+1)+'.');return n>0;
 }
+const harvestResource=(t:District):Resource|null=>t.terrain==='forest'?'wood':t.terrain==='ore'?'ore':t.terrain==='berries'?'food':null;
 export function orderGather(s:Frontier,ids:number[],tile:number):boolean{
- if(s.phase!=='live'||!validIndex(tile)||!s.revealed[tile])return false;const t=s.tiles[tile]!,resource=t.terrain==='forest'?'wood':t.terrain==='ore'?'ore':t.terrain==='berries'?'food':null;if(!resource||t.deposit<=0)return false;
- let n=0;for(const u of squadIds(s,ids,'worker'))if(route(s,u,tile)){u.stance='gather';u.target=tile;u.gatherTile=tile;u.gatherResource=resource;u.returning=false;n++;}
+ if(s.phase!=='live'||!validIndex(tile)||!s.revealed[tile])return false;const t=s.tiles[tile]!,resource=harvestResource(t);if(!resource||t.deposit<=0)return false;
+ // A loaded worker must deliver existing cargo as its original resource.
+ // The new deposit is remembered independently by gatherTile; no save schema change.
+ let n=0;for(const u of squadIds(s,ids,'worker')){const deliver=u.carry>0&&(u.returning||u.carry>=40||(u.gatherResource!==null&&u.gatherResource!==resource));if(route(s,u,deliver?u.home:tile)){u.stance='gather';u.target=tile;u.gatherTile=tile;if(!deliver||u.gatherResource===null)u.gatherResource=resource;u.returning=deliver;n++;}}
  if(n)notify(s,'Workers assigned to '+resource+' deposit.');return n>0;
 }
 export function splitSquad(s:Frontier,id:number):number|null{
@@ -131,7 +134,7 @@ function hitUnit(s:Frontier,u:Squad,amt:number,killer?:Team){u.hp=Math.max(0,u.h
 function hitBuilding(s:Frontier,i:number,amt:number,team:Team){const d=s.tiles[i]!;d.hp=Math.max(0,d.hp-amt);d.lastHit=s.tick;if(!d.hp){const was=d.owner,name=d.building?STRUCTURES[d.building].name:'District';if(d.building==='hq'){d.owner=team;notify(s,(team===0?'You conquered ':'Rival conquered ')+name+'!');if(team===0)s.score+=1200;}else{d.owner=team;d.building=null;d.maxHp=0;d.level=0;d.buildUntil=0;if(team===0){s.score+=120;notify(s,name+' destroyed; territory captured.');}}if(was===0&&team!==0)s.score=Math.max(0,s.score-40);}}
 function gather(s:Frontier,u:Squad){
  if(u.stance!=='gather'||u.kind!=='worker'||u.gatherTile<0||!u.gatherResource||u.next>=0)return;
- if(u.returning){if(u.tile===u.home){earn(s,u.team,u.gatherResource,u.carry);if(u.team===0)s.score+=u.carry;u.carry=0;u.returning=false;if(s.tiles[u.gatherTile]!.deposit>0)route(s,u,u.gatherTile);else{u.stance='guard';notify(s,'Deposit exhausted. Assign workers to another resource.');}}else route(s,u,u.home);return;}
+ if(u.returning){if(u.tile===u.home){earn(s,u.team,u.gatherResource,u.carry);if(u.team===0)s.score+=u.carry;u.carry=0;u.returning=false;const target=s.tiles[u.gatherTile]!,resource=harvestResource(target);if(resource&&target.deposit>0){u.gatherResource=resource;route(s,u,u.gatherTile);}else{u.stance='guard';u.gatherResource=null;notify(s,'Deposit exhausted. Assign workers to another resource.');}}else route(s,u,u.home);return;}
  if(u.tile!==u.gatherTile){route(s,u,u.gatherTile);return;}
  if(s.tick%5===u.id%5){const d=s.tiles[u.gatherTile]!,n=Math.min(6*u.count,d.deposit,40-u.carry);d.deposit-=n;u.carry+=n;if(u.carry>=40||d.deposit<=0){u.returning=true;route(s,u,u.home);}}
 }

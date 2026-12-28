@@ -53,7 +53,11 @@ export async function testEmpireFrontiers(browser,origin,{width=390,capture}={})
   // Recruit before the rival raids begin; verify the actual new squad identity,
   // not a total troop count that can simultaneously decrease due to combat.
   await tap('[data-ef-tray=train]');const prior=(await saved()).squads.map(u=>u.id);await action('train:infantry');const queued=(await saved()).queue.find(j=>j.team===0&&j.kind==='infantry');assert.ok(queued,'training job must be paid and queued');await advance(3600);const trained=await saved();assert.ok(trained.squads.some(u=>u.team===0&&u.kind==='infantry'&&!prior.includes(u.id)),'new trained squad must be created');
-  await tap('#efWorkers');await selectTile(index(4,8));await tap('#efGather');const ore=(await saved()).tiles[index(4,8)].deposit;await advance(8000);assert.ok((await saved()).tiles[index(4,8)].deposit<ore);
+  const oreTarget=index(4,8);await tap('#efWorkers');await selectTile(oreTarget);const ore=(await saved()).tiles[oreTarget].deposit;assert.ok(ore>0,'ore deposit available before gather order');await tap('#efGather');let harvesting=await saved();assert.ok(harvesting.squads.some(u=>u.team===0&&u.kind==='worker'&&u.stance==='gather'&&u.gatherTile===oreTarget),'real worker gather order accepted');
+  // Loaded workers first walk home, deliver their old load, then walk to the
+  // selected deposit. Check the actual route/event rather than an arbitrary 8s.
+  const harvestEnd=harvesting.tick+220;while(harvesting.phase==='live'&&harvesting.tick<harvestEnd&&harvesting.tiles[oreTarget].deposit>=ore){await advance(800);harvesting=await saved();}
+  assert.ok(harvesting.tiles[oreTarget].deposit<ore,'ore consumed after the real worker delivery and travel '+JSON.stringify(harvesting.squads.filter(u=>u.team===0&&u.kind==='worker').map(u=>({tile:u.tile,carry:u.carry,returning:u.returning,resource:u.gatherResource,next:u.next}))));
   // Check exact mid-game persistence before the all-out assault. A genuine
   // battle later is allowed to end in defeat; a finished campaign cannot resume.
   await tap('#efPause');await checkMini(p,false);const pause=await saved();await sleep(3000);assert.equal((await saved()).tick,pause.tick);

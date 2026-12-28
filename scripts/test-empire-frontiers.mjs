@@ -6,6 +6,17 @@ const ids=s.squads.filter(u=>u.team===0&&u.kind==='infantry').map(u=>u.id),u=s.s
 const count=u.count,hp=u.hp,id=E.splitSquad(s,u.id);assert.ok(id);assert.equal(s.squads.find(x=>x.id===id).hp+u.hp,hp);assert.equal(s.squads.find(x=>x.id===id).count+u.count,count);
 assert.ok(E.orderMove(s,[u.id],E.index(3,7),'march'));const next=s.squads.find(x=>x.id===id);assert.equal(next.stance,'guard');E.stepFrontier(s,45);assert.equal(u.tile,E.index(3,7));assert.notEqual(next.tile,u.tile);
 const mine=E.index(4,8),deposit=s.tiles[mine].deposit,ore=s.wallet[0].ore;E.stepFrontier(s,100);assert.ok(s.tiles[mine].deposit<deposit);assert.ok(s.wallet[0].ore>ore);
+// A live worker redirect must deliver the already carried wood to the home
+// stockpile before beginning a new ore route; it cannot convert wood into ore.
+const redirect=E.newFrontier(1),lumber=redirect.squads.find(u=>u.team===0&&u.kind==='worker'&&u.gatherResource==='wood'),miner=redirect.squads.find(u=>u.team===0&&u.kind==='worker'&&u.id!==lumber.id);
+assert.ok(E.orderMove(redirect,[miner.id],redirect.capitals[0]));for(let i=0;i<100&&!lumber.returning;i++)E.stepFrontier(redirect,1);
+assert.equal(lumber.carry,40);const cargo=lumber.carry,woodBefore=redirect.wallet[0].wood,oreBefore=redirect.wallet[0].ore,oreTile=E.index(4,8),oreDeposit=redirect.tiles[oreTile].deposit;
+assert.ok(E.orderGather(redirect,[lumber.id],oreTile));assert.equal(lumber.returning,true);assert.equal(lumber.gatherResource,'wood');assert.equal(lumber.gatherTile,oreTile);
+for(let j=0;j<120&&lumber.carry>0;j++)E.stepFrontier(redirect,1);
+assert.equal(lumber.carry,0);assert.equal(redirect.wallet[0].wood,woodBefore+cargo);assert.equal(redirect.wallet[0].ore,oreBefore);assert.equal(lumber.gatherResource,'ore');
+for(let j=0;j<180&&redirect.tiles[oreTile].deposit===oreDeposit;j++)E.stepFrontier(redirect,1);
+assert.ok(redirect.tiles[oreTile].deposit<oreDeposit,'redirected worker reaches and harvests actual ore');
+console.log('FRONTIER_CARGO_REDIRECT_PASS original resource delivered before new harvest, no cargo conversion, real new deposit consumed');
 console.log('FRONTIER_WORLD_PASS 192 districts, three civilizations, actual bridge pathfinding, independent split squads and harvested stockpiles');
 const e=E.newFrontier(1),tower=E.index(3,8);const before=e.wallet[0].wood;assert.ok(E.buildFrontier(e,tower,'tower'));assert.equal(e.tiles[tower].buildUntil,50);assert.ok(e.wallet[0].wood<before);assert.equal(E.upgradeFrontier(e,tower),false);E.stepFrontier(e,51);assert.ok(E.upgradeFrontier(e,tower));assert.equal(e.tiles[tower].level,2);assert.ok(E.trainFrontier(e,'infantry'));assert.ok(E.trainFrontier(e,'infantry'));assert.equal(e.queue[1].until-e.queue[0].until,30);E.stepFrontier(e,31);assert.equal(e.queue.length,1);E.stepFrontier(e,31);assert.equal(e.queue.length,0);assert.ok(E.buildFrontier(e,E.index(2,8),'lab'));E.stepFrontier(e,65);assert.ok(E.researchFrontier(e,'steel'));E.stepFrontier(e,61);assert.ok(e.tech.includes('steel'));assert.deepEqual(E.decodeFrontier(JSON.parse(JSON.stringify(e))),e);assert.equal(E.decodeFrontier({...e,tiles:[]}),null);console.log('FRONTIER_ECONOMY_PASS paid time-based construction, level upgrades, serial training, research and exact save recovery');
 for(const difficulty of [1,2,3]){
