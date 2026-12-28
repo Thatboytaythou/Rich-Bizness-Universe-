@@ -1,3 +1,6 @@
+import {testPortalRift} from './browser-portal-rift.mjs';
+import {testPortalRiftCoop} from './browser-portal-rift-coop.mjs';
+import './test-portal-rift-engine.mjs';
 import {testVaultEclipse,testVaultGadgets} from './browser-vault-eclipse.mjs';
 import {testVaultCoop} from './browser-vault-coop.mjs';
 import './test-vault-heist-engine.mjs';
@@ -1068,6 +1071,7 @@ try{
      console.log('Avatar Free Roam real controller PASS: historical recovery read-only, current zero coordinates, upgrade persistence and expedition shards reset without inventory loss.');
    }
    if(game.slug==='portal-room-rush'){
+     if(await p.locator('#prrClassic').isHidden())await p.locator('#classicToggle').tap();
      const start=async()=>{
        // Rooms 1–12 receive the fixed fixture layout. The enemy then holds
        // position so energy and turns can be asserted through real controls.
@@ -1113,7 +1117,7 @@ try{
      assert.equal(await number('#turn'),baseTurn);
      assert.ok((await saved()).chapter>=1);
      await p.evaluate(()=>localStorage.setItem('rb-portal-room-rush',JSON.stringify({chapter:4,upgradePoints:2,unlocked:['warp'],best:5000})));
-     await p.reload();await start();
+     await p.reload();await p.locator('#classicToggle').tap();await start();
      assert.ok((await rush.textContent()).includes('25 ENERGY'));
      for(let i=0;i<7;i++)await p.locator('[data-action="stabilize"]').tap();
      await select(20);await scan.tap();
@@ -1377,6 +1381,7 @@ try{
        }
      }
    }
+   if(game.slug==='portal-room-rush'){await testPortalRift(browser,origin);await testPortalRiftCoop(browser,origin);}
    if(game.slug==='vault-unlock'){await testVaultEclipse(browser,origin);await testVaultGadgets(browser,origin);await testVaultCoop(browser,origin);}
    if(game.slug==='market-flip'){await testMarketDominion(browser,origin);await testMarketRace(browser,origin);}
    if(game.slug==='empire-builder'){await testEmpireFrontiersLaunch(p);await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}

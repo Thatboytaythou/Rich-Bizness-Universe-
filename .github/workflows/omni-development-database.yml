@@ -75,6 +75,12 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_chess_fixture'
           node scripts/test-rich-chess-online-db.mjs
+      - name: Verify Portal Rift private room isolation in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_rift_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_rift_fixture -v ON_ERROR_STOP=1 -f scripts/test-portal-rift-privacy-db.sql
       - name: Verify Samurai account loadout privacy and exact skill validation in disposable PostgreSQL
         env:
           PGPASSWORD: fixture_only

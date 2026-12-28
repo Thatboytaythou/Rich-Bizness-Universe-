@@ -49,7 +49,7 @@ export async function testRushRooms(browser,origin){
      return reply({ok:true,room});
    });
    await page.goto(origin+'/portal-room-rush.html');
-   await page.waitForFunction(()=>document.querySelector('#net')?.textContent==='SIGNED IN');
+   await page.waitForFunction(()=>document.querySelector('#net')?.textContent==='SIGNED IN');await page.tap('#classicToggle');
    return page;
  }
  try{
