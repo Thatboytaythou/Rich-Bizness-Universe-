@@ -56,6 +56,11 @@ for(const game of GAMES){
  const source=readFileSync('apps/web/src/'+(game.slug==='avatar-free-roam'?'pages/games/avatar-free-roam.page.ts':entry),'utf8');
  if(game.slug==='aura-shinobi-clash'){assert.match(source,/createShinobiRenderer\(/);assert.match(source,/renderer\.draw\(duel\)/);canvas++;}
  else if(game.slug==='avatar-free-roam'){assert.match(source,/makeLivingRenderer\(canvas\)/);assert.match(source,/drawCity\(\{player:p,enemies/);const art=readFileSync('apps/web/src/pages/games/avatar-living-world.ts','utf8');assert.match(art,/drawImage\(map,/);assert.match(art,/draws\.sort/);assert.match(art,/function actor\(/);assert.match(art,/function building\(/);assert.match(art,/createRadialGradient/);canvas++;}
+ else if(game.slug==='smoke-city-hustle'){
+  assert.match(source,/cityRenderer\(canvas\)/);assert.match(source,/renderer\.draw\(state/);
+  const art=readFileSync('apps/web/src/pages/games/smoke-city-render.ts','utf8'),engine=readFileSync('apps/web/src/pages/games/smoke-city-engine.ts','utf8');
+  assert.match(art,/drawImage\(terrain,/);assert.match(art,/function car\(/);assert.match(art,/createLinearGradient/);assert.match(engine,/export const BUILDINGS/);assert.match(engine,/blocked\(nx,s\.y/);canvas++;
+ }
  else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
   assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\((?:activeFrameTime|sampleFrame\?t:undefined)\)/);cachedScenes.push(game.slug);canvas++;

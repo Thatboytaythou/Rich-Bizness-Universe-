@@ -1,3 +1,4 @@
+import {testSmokeCity} from './browser-smoke-city.mjs';
 import {testAvatarLiving} from './browser-avatar-living.mjs';
 import {testAvatarLivingCoop} from './browser-avatar-living-coop.mjs';
 import {testPortalRift} from './browser-portal-rift.mjs';
@@ -1383,6 +1384,7 @@ try{
        }
      }
    }
+   if(game.slug==='smoke-city-hustle')await testSmokeCity(browser,origin);
    if(game.slug==='avatar-free-roam'){await testAvatarLiving(browser,origin);await testAvatarLivingCoop(browser,origin);}
    if(game.slug==='portal-room-rush'){await testPortalRift(browser,origin);await testPortalRiftCoop(browser,origin);}
    if(game.slug==='vault-unlock'){await testVaultEclipse(browser,origin);await testVaultGadgets(browser,origin);await testVaultCoop(browser,origin);}
