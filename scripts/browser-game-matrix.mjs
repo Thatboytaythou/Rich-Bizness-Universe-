@@ -1,3 +1,4 @@
+import {testRichCourtDuel} from './browser-rich-court-duel.mjs';
 import {testStudioShowdown} from './browser-studio-showdown.mjs';
 import {testTreehouseRide} from './browser-treehouse-ride.mjs';
 import {testSmokeCity} from './browser-smoke-city.mjs';
@@ -855,6 +856,7 @@ try{
      const shot=p.locator('[data-act="shoot"]'),feedback=p.locator('#shotFeedback');
      const meter=p.locator('#meterText'), detail=p.locator('#shotDetail'), marker=p.locator('#meter');
      await p.evaluate(()=>{Math.random=()=>.99;});
+     await p.locator('#mode').selectOption('practice'); // Real shootaround keeps all timing assertions independent of possession.
      await p.locator('#start').tap();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      await shot.scrollIntoViewIfNeeded();
      const box=await shot.boundingBox();assert.ok(box);
@@ -891,6 +893,7 @@ try{
      await p.locator('#roomCode').press('Space');
      assert.equal(await meter.textContent(),'SHOT METER READY','typing in the room field must not charge a shot');
      console.log('Rich Court King actual touch: cancel, early/late, off-button capture, green make, and room-input isolation PASS');
+     await testRichCourtDuel(browser,origin);
    }
    if(game.slug==='portal-dash'){
      const arena=p.locator('#arena[data-scene-ready="true"]');await arena.waitFor();

@@ -255,3 +255,5 @@ console.log('All 28 game placements match the shared catalog, legacy grid and re
 for (const test of ['rules','quality','ghost','vault','realms','endless','surge','daily','relic','switchback','gesture']) {
  await import('../apps/web/src/pages/gaming/portal-switchback/'+test+'.test.mjs');
 }
+
+await import('./test-rich-court-duel.mjs');
