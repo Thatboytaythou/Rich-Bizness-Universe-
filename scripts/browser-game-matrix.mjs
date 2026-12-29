@@ -1,3 +1,4 @@
+import {testStudioShowdown} from './browser-studio-showdown.mjs';
 import {testTreehouseRide} from './browser-treehouse-ride.mjs';
 import {testSmokeCity} from './browser-smoke-city.mjs';
 import {testAvatarLiving} from './browser-avatar-living.mjs';
@@ -257,7 +258,7 @@ async function runSamuraiCombatCases(ctx,browser,origin){
 }
 // Keep all 28 surface cases; isolate the market's two-account race and live RTS
 // to prevent unrelated browser contexts starving their actual simulation timers.
-const isolatedSlugs=['vault-unlock','market-flip','empire-builder','treehouse-ride','rich-court-king'];
+const isolatedSlugs=['vault-unlock','market-flip','empire-builder','treehouse-ride','rich-court-king','studio-showdown'];
 const regularGames=shard.surfaces?GAMES.filter(game=>!isolatedSlugs.includes(game.slug)):[];
 const isolatedGames=shard.surfaces?isolatedSlugs.flatMap(slug=>GAMES.filter(game=>game.slug===slug)):[];
 const selectedGames=[...regularGames,...isolatedGames];
@@ -1391,6 +1392,7 @@ try{
    }
    if(game.slug==='smoke-city-hustle')await testSmokeCity(browser,origin);
    if(game.slug==='treehouse-ride')await testTreehouseRide(browser,origin);
+   if(game.slug==='studio-showdown')await testStudioShowdown(browser,origin);
    if(game.slug==='avatar-free-roam'){await testAvatarLiving(browser,origin);await testAvatarLivingCoop(browser,origin);}
    if(game.slug==='portal-room-rush'){await testPortalRift(browser,origin);await testPortalRiftCoop(browser,origin);}
    if(game.slug==='vault-unlock'){await testVaultEclipse(browser,origin);await testVaultGadgets(browser,origin);await testVaultCoop(browser,origin);}

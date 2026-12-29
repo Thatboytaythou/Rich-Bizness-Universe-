@@ -1,3 +1,4 @@
+import './test-studio-showdown.mjs';
 import './test-treehouse-ride-engine.mjs';
 import './test-hero-expedition.mjs';
 import './test-hero-evolution.mjs';
@@ -67,6 +68,7 @@ for(const game of GAMES){
   const art=readFileSync('apps/web/src/pages/games/treehouse-ride-art.ts','utf8');
   assert.match(art,/function project\(/);assert.match(art,/function craft\(/);assert.match(art,/createLinearGradient/);assert.match(art,/CROWN GUARDIAN/);canvas++;
  }
+ else if(game.slug==='studio-showdown'){assert.match(source,/createStudioArt\(/);assert.match(source,/art\.draw\(battle\)/);const art=readFileSync('apps/web/src/pages/games/studio-showdown-art.ts','utf8');assert.match(art,/drawImage\(bg,/);assert.match(art,/createLinearGradient/);canvas++;}
  else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
   assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\((?:activeFrameTime|sampleFrame\?t:undefined)\)/);cachedScenes.push(game.slug);canvas++;
