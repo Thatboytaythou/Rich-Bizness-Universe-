@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+export async function testPortalVelocity(browser,origin,{width=390,height=844,capture}={}){
+ const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);
+ const s=()=>p.evaluate(()=>{const d=document.querySelector('#app').dataset;return{x:+d.velocityX,y:+d.velocityY,score:+d.velocityScore,gates:+d.velocityGates,energy:+d.velocityEnergy,health:+d.velocityHealth,world:+d.velocityWorld,time:+d.velocityTime,shield:+d.velocityShield,dash:+d.velocityDash,burst:+d.velocityBurst,gx:+d.velocityGateX,gy:+d.velocityGateY,state:d.velocityState}});
+ const tap=async sel=>{const b=await p.locator(sel).evaluate(e=>{e.scrollIntoView({block:'nearest',behavior:'instant'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,ok:!e.disabled&&e.contains(document.elementFromPoint(x,y))}});assert.ok(b.ok,'native visible '+sel);await p.touchscreen.tap(b.x,b.y);};
+ const media=async name=>{if(capture)await capture(p,name)};
+ try{
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const epoch=new Date('2026-01-01T00:00:00Z');await p.clock.install({time:epoch});await p.clock.pauseAt(new Date(epoch.getTime()+60000));
+ await p.addInitScript(()=>{localStorage.setItem('rb-portal-dash-v1',JSON.stringify({best:888,wins:3,xp:42,level:1,tokens:2,legacy:'preserve',unlocked:[]}));const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>{if(a instanceof Uint32Array&&a.length===1){a[0]=1729;return a;}return original(a);};});
+ await p.goto(origin+'/portal-dash.html',{waitUntil:'domcontentloaded'});await p.locator('#rb-omni-mini').waitFor({state:'visible'});await media('lobby');
+ await p.locator('#roomCode').fill('ABCD');await p.locator('#roomCode').press('ArrowRight');assert.equal((await s()).x,180);
+ await p.locator('#mode').selectOption('practice');await p.locator('#difficulty').selectOption('1');await tap('#start');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});await p.clock.runFor(100);
+ const arena=p.locator('#arena[data-scene-ready=true]');await arena.waitFor();assert.ok(await arena.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'flight must fit opening phone screen and pixel budget');
+ assert.ok(await p.locator('[data-act=burst]').isDisabled());assert.ok(await p.locator('[data-act=dash]').isDisabled());
+ const cdp=await ctx.newCDPSession(p);const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
+ const b=await arena.boundingBox();assert.ok(b);await touch('touchStart',b.x+b.width*.22,b.y+b.height*.5);await p.clock.runFor(80);assert.equal((await s()).x,180,'Touch-down must not teleport the ship');await touch('touchMove',b.x+b.width*.42,b.y+b.height*.66);await p.clock.runFor(600);assert.ok((await s()).x>350&&(await s()).y>455);await touch('touchCancel',0,0);await p.clock.runFor(100);const parked=await s();await p.clock.runFor(200);assert.equal((await s()).x,parked.x);assert.equal((await s()).y,parked.y);
+ const j=await p.locator('#joystick').boundingBox();assert.ok(j);await touch('touchStart',j.x+j.width*.86,j.y+j.height/2);await p.clock.runFor(500);await touch('touchEnd',0,0);await p.clock.runFor(100);assert.ok((await s()).x>parked.x+100,'native analog joystick moves');
+ // Steer to visible gate using relative touch drag, never mutate engine state.
+ async function gate(){const before=await s(),dx=(before.gx-before.x)/1280*b.width,dy=(before.gy-before.y)/800*b.height;
+ const x=b.x+(dx>=0?8:b.width-8),y=b.y+(dy>=0?8:b.height-8);await touch('touchStart',x,y);await touch('touchMove',x+dx,y+dy);for(let i=0;i<48&&(await s()).gates===before.gates&&(await s()).state==='playing';i++)await p.clock.runFor(100);await touch('touchEnd',0,0);await p.clock.runFor(80);assert.equal((await s()).gates,before.gates+1,'actual gate collision advances');}
+ await gate();await media('emerald-flight');assert.ok((await s()).score>0);const earned=await s();await tap('[data-act=dash]');assert.ok((await s()).dash>0);assert.equal((await s()).score,earned.score,'dash awards no free score');await p.clock.runFor(700);
+ await gate();await gate();assert.equal((await s()).world,1);await media('glacier-flight');
+ await gate();const burstReady=await s();assert.ok(burstReady.energy>=50,'earned burst energy');await tap('[data-act=burst]');assert.ok((await s()).burst>0);assert.equal((await s()).score,burstReady.score,'burst awards no free score');assert.ok(await p.locator('[data-act=burst]').isDisabled());await media('burst-flight');
+ await tap('#pause');const frozen=await s();await p.clock.runFor(1000);assert.equal((await s()).time,frozen.time);await p.locator('#rb-omni-mini').waitFor({state:'visible'});await tap('#resume');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+ await tap('#exit');const legacy=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-portal-dash-v1')));assert.deepEqual(await legacy(),{best:888,wins:3,xp:42,level:1,tokens:2,legacy:'preserve',unlocked:[]});
+ await p.locator('#mode').selectOption('campaign');await tap('#start');await p.clock.runFor(100);await gate();await p.clock.runFor(91000);assert.equal((await s()).state,'result');assert.ok((await legacy()).velocityBest>0);assert.equal((await legacy()).best,888);assert.equal((await legacy()).legacy,'preserve');const prior=await legacy();await p.clock.runFor(1000);assert.deepEqual(await legacy(),prior);await media('report');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));assert.deepEqual(errors,[]);console.log('PORTAL_VELOCITY_BROWSER_PASS',width,height,'native drag no teleport/cancel, joystick, actual gates and world transition, no free score, pause, abandonment, timed career save, legacy preservation');
+ }finally{await ctx.close();}
+}

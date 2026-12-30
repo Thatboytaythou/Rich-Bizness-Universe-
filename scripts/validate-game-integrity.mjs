@@ -1,3 +1,6 @@
+import "./test-portal-starfall-ranked.mjs";
+import "./test-portal-starfall-engine.mjs";
+import "./test-portal-velocity-engine.mjs";
 import './test-cash-tempest-engine.mjs';
 import './test-gym-iron-engine.mjs';
 import './test-golf-putt-engine.mjs';

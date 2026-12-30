@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {Velocity,STEP,W,H,WORLDS} from '../apps/web/src/pages/gaming/portal-velocity-engine.ts';
+const tick=(s,t)=>{for(let i=0;i<Math.ceil(t/STEP);i++)s.tick(STEP)};
+const s=new Velocity('practice',1,1729);for(const p of ['dash','burst','shield'])assert.equal(s.power(p),false);s.aim(300,550);tick(s,.02);assert.ok(s.x<200);tick(s,1);assert.ok(s.x>270&&s.y>500);s.stop();const parked=[s.x,s.y];tick(s,.2);assert.deepEqual([s.x,s.y],parked);
+s.steer(-1,-1);tick(s,3);assert.equal(s.x,35);assert.equal(s.y,35);s.stop();
+const clean=new Velocity('campaign',1,142),hit=new Velocity('campaign',1,142);assert.deepEqual(clean.hazards,hit.hazards);
+for(let i=0;i<12;i++){const prev=clean.gates;clean.x=clean.gate.x;clean.y=clean.gate.y;clean.tick(STEP);assert.equal(clean.gates,prev+1);if(i===0){const points=clean.score;assert.ok(clean.power('dash'));assert.equal(clean.score,points);assert.equal(clean.power('dash'),false);}if(i===3){assert.ok(clean.power('burst'));const points=clean.score;assert.equal(clean.power('burst'),false);assert.equal(clean.score,points);}if(i===2)assert.equal(clean.world,WORLDS[1]);if(i===5)assert.equal(clean.world,WORLDS[2]);if(i===8)assert.equal(clean.world,WORLDS[3]);}
+assert.ok(clean.done&&clean.won);assert.equal(clean.gates,12);
+hit.hazards=[{x:hit.x,y:hit.y,r:35,vx:0,vy:0,kind:'mine'}];hit.tick(STEP);assert.equal(hit.health,2);tick(hit,.1);assert.equal(hit.health,2);hit.energy=30;assert.ok(hit.power('shield'));hit.invuln=0;hit.tick(STEP);assert.equal(hit.shield,0);assert.equal(hit.health,2);hit.invuln=0;hit.tick(STEP);hit.invuln=0;hit.tick(STEP);assert.equal(hit.health,0);assert.ok(hit.done&&!hit.won);
+const slow=new Velocity('campaign',1,142),fast=new Velocity('campaign',1,142);tick(slow,4);slow.x=slow.gate.x;slow.y=slow.gate.y;slow.tick(STEP);fast.x=fast.gate.x;fast.y=fast.gate.y;fast.tick(STEP);assert.ok(fast.score>slow.score);
+const ice=new Velocity('practice',1,42),forge=new Velocity('practice',1,42);ice.gates=3;forge.gates=6;ice.hazards=[];forge.hazards=[];ice.steer(1,0);forge.steer(1,0);tick(ice,.5);tick(forge,.5);assert.ok(forge.y<ice.y,'thermal lift changes the actual flight path');assert.notEqual(ice.vx,forge.vx,'ice inertia changes acceleration');
+const idle=new Velocity('campaign',1,142);tick(idle,90.1);assert.ok(idle.done&&idle.score===0);const end=new Velocity('endless',1,142);end.hazards=[];tick(end,91);assert.equal(end.done,false);assert.equal(end.remaining,Infinity);assert.equal(end.score,0);
+// Fly the entire route without positioning shortcuts; identical seed supports fair local retries.
+const fly=(difficulty,seed)=>{const v=new Velocity('campaign',difficulty,seed);let frames=0;while(!v.done&&frames++<5400){const dist=Math.hypot(v.x-v.gate.x,v.y-v.gate.y);if(v.usable('shield')&&v.health<=2)v.power('shield');if(v.usable('dash')&&dist>450)v.power('dash');v.aim(v.gate.x,v.gate.y);v.tick(STEP);}return v;};
+for(const difficulty of [1,2,3]){const v=fly(difficulty,1729),retry=fly(difficulty,1729);assert.ok(v.won&&v.gates===12);assert.equal(v.score,retry.score);assert.equal(v.elapsed,retry.elapsed);}
+assert.notEqual(fly(1,1729).score,fly(1,42).score,'different hazard seeds can change a run score');
+console.log('PORTAL_VELOCITY_ENGINE_PASS deterministic routes, twelve gates and four physics worlds, speed scoring, earned powers without free score, shield consumption, collision invulnerability, timeout/endless and bounds');
