@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {Tempest,STEP,FLOOR,W} from '../apps/web/src/pages/games/cash-tempest-engine.ts';
+const tick=(s,t)=>{for(let i=0;i<Math.ceil(t/STEP);i++)s.tick(STEP)};
+const s=new Tempest('career',2,()=>.5);for(const p of ['dash','magnet','shield'])assert.equal(s.power(p),false);
+s.aim(25);tick(s,.02);assert.ok(s.x>170,'no teleport');tick(s,2);assert.ok(s.x<26);s.stop();const x=s.x;tick(s,.1);assert.equal(s.x,x);s.steer(1);tick(s,2);assert.equal(s.x,W-25);s.stop();
+const c=new Tempest('career',1,()=>.5);tick(c,8);assert.ok(c.score>0&&c.energy>=40);assert.ok(c.combo>0);assert.ok(c.power('magnet'));assert.equal(c.power('magnet'),false);assert.ok(c.magnet>0);tick(c,5);assert.ok(c.power('shield'));assert.ok(c.shields>0);assert.ok(c.power('dash'));assert.equal(c.power('dash'),false);
+const h=new Tempest('practice',2,()=>.5);h.spawn=999;h.drops.push({id:1,x:h.x,y:FLOOR-20,v:200,kind:'hazard'});tick(h,.2);assert.equal(h.health,2);h.shields=1;h.drops.push({id:2,x:h.x,y:FLOOR-20,v:200,kind:'hazard'});tick(h,.2);assert.equal(h.health,2);assert.equal(h.shields,0);h.drops.push({id:3,x:h.x,y:FLOOR-20,v:200,kind:'crown'});tick(h,.2);assert.equal(h.crowns,1);assert.equal(h.score,500);
+const full=new Tempest('career',1,()=>.5);tick(full,59);assert.equal(full.done,false);assert.equal(full.wave,3);assert.ok(full.score>0);tick(full,1.1);assert.equal(full.done,true);const score=full.score;tick(full,1);assert.equal(full.score,score);
+const endless=new Tempest('endless',1,()=>.5);tick(endless,101);assert.equal(endless.done,false);assert.equal(endless.stage.name,'Golden Tempest');assert.equal(endless.remaining,Infinity);
+console.log('CASH_TEMPEST_ENGINE_PASS movement acceleration bounds cancel, earned powers and cooldown, hazard shield damage, rare crown, sixty-second finish, endless stages');

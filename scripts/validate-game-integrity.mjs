@@ -1,3 +1,4 @@
+import './test-cash-tempest-engine.mjs';
 import './test-gym-iron-engine.mjs';
 import './test-golf-putt-engine.mjs';
 import './test-studio-showdown.mjs';
@@ -73,6 +74,7 @@ for(const game of GAMES){
  else if(game.slug==='studio-showdown'){assert.match(source,/createStudioArt\(/);assert.match(source,/art\.draw\(battle\)/);const art=readFileSync('apps/web/src/pages/games/studio-showdown-art.ts','utf8');assert.match(art,/drawImage\(bg,/);assert.match(art,/createLinearGradient/);canvas++;}
  else if(game.slug==='diamond-bat-flip'){assert.match(source,/paintDiamond\(\)/);assert.match(source,/drawImage\(stadium,0,0\)/);assert.match(source,/applyResult\(match,r\)/);const art=readFileSync('apps/web/src/pages/games/diamond-stadium.ts','utf8');assert.match(art,/paintAthlete/);assert.match(art,/createLinearGradient/);canvas++;}
  else if(game.slug==='golf-green-gold'){assert.match(source,/new PuttRound\(/);assert.match(source,/drawPutt\(ctx,bg,round/);const art=readFileSync('apps/web/src/pages/games/golf-putt-render.ts','utf8');assert.match(art,/drawImage\(background,0,0\)/);assert.match(art,/createRadialGradient/);canvas++;}
+ else if(game.slug==='cash-rain-catcher'){assert.match(source,/new Tempest\(/);assert.match(source,/createTempestArt\(canvas\)/);assert.match(source,/art\.draw\(run\)/);const art=readFileSync('apps/web/src/pages/games/cash-tempest-render.ts','utf8');assert.match(art,/drawImage\(layers\[/);assert.match(art,/function craft\(/);assert.match(art,/createRadialGradient/);canvas++;}
  else if(game.slug==='gym-grind-reps'){assert.match(source,/new IronWorkout\(/);assert.match(source,/createIronArt\(canvas\)/);assert.match(source,/art\.draw\(workout/);const art=readFileSync('apps/web/src/pages/games/gym-iron-render.ts','utf8');assert.match(art,/drawImage\(bg,0,0\)/);assert.match(art,/function athlete\(/);assert.match(art,/createRadialGradient/);canvas++;}
  else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
@@ -81,7 +83,7 @@ for(const game of GAMES){
 }
 assert.equal(dom+canvas,28);assert.equal(canvas,15);assert.equal(dom,13);
 console.log('Beyond HD gameplay render contract: '+canvas+' canvas renderers, '+dom+' individual DOM material treatments; paint helpers checked');
-assert.deepEqual(cachedScenes.sort(),['cash-rain-catcher','dj-radio-run','money-road-runner','portal-dash','rich-court-king']);
+assert.deepEqual(cachedScenes.sort(),['dj-radio-run','money-road-runner','portal-dash','rich-court-king']);
 {
  let paints=0,blits=0;const layers=[];
  globalThis.window={devicePixelRatio:4};
