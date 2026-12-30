@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {IronWorkout,IronRival,STEP,STATIONS} from '../apps/web/src/pages/games/gym-iron-engine.ts';
+const tick=(w,n)=>{for(let i=0;i<n;i++)w.tick(STEP)};
+function phase(w){const c=w.expected;assert.ok(w.press(c),'press '+c+' '+w.status);for(let i=0;i<500&&!w.gold;i++)w.tick(STEP);assert.ok(w.gold,'gold window '+w.exercise);assert.ok(w.release(c));}
+function recover(w){assert.ok(w.press('rest'));for(let i=0;i<500&&w.energy<94;i++)w.tick(STEP);assert.ok(w.release('rest'));}
+function rep(w){if(w.energy<35)recover(w);const before=w.totalReps;phase(w);assert.equal(w.totalReps,before,'half rep not counted');phase(w);assert.equal(w.totalReps,before+1,'full rep counted once');}
+assert.equal(STATIONS.length,5);
+for(let i=0;i<5;i++){const w=new IronWorkout('practice',1,[],i);const wrong=w.expected==='up'?'down':'up';if(w.exercise!=='ropes')assert.equal(w.press(wrong),false);assert.ok(w.press(w.expected));tick(w,12);assert.equal(w.release(w.expected),false);assert.equal(w.totalScore,0);assert.equal(w.misses,1);w.press(w.expected);tick(w,30);w.cancel();assert.equal(w.totalReps,0);assert.equal(w.motion,0);for(let n=0;n<w.target;n++)rep(w);assert.ok(w.done,'complete '+w.spec.id);assert.equal(w.totalReps,w.target);assert.ok(w.totalScore>0);assert.ok(w.perfect===0||w.perfect<=w.totalReps);assert.equal(w.press(w.expected),false);}
+const w=new IronWorkout('career',1,['form','stamina','power','crown']);for(let j=0;j<5;j++){for(let n=0;n<w.target;n++){if(w.charge>=100&&w.boostReps===0){const score=w.totalScore;assert.ok(w.activate());assert.equal(w.totalScore,score,'no free boost points');assert.equal(w.boostReps,4);}rep(w);}if(j<4){assert.ok(w.roundReady);assert.ok(w.advance());}else assert.ok(w.done);}
+assert.equal(w.finishedStations,5);assert.equal(w.totalReps,21);assert.ok(w.stationScores.every(x=>x>0));assert.ok(w.bestCombo>0);
+const rest=new IronWorkout('practice',2);rest.energy=5;assert.ok(rest.press('rest'));tick(rest,120);assert.ok(rest.energy>15&&rest.energy<30);assert.equal(rest.totalScore,0);rest.release('rest');assert.equal(rest.activate(),false);
+const timeout=new IronWorkout('survival',2);for(let i=0;i<5000&&!timeout.done;i++)timeout.tick(STEP);assert.ok(timeout.done&&timeout.failed);assert.equal(timeout.totalScore,0);
+for(let style=0;style<3;style++){const ai=new IronRival(new IronWorkout('career',2),style);for(let i=0;i<200*120&&!ai.workout.done;i++)ai.tick(STEP);assert.ok(ai.workout.done);assert.ok(ai.workout.totalReps>=10);assert.ok(ai.workout.totalScore>0);assert.equal(ai.workout.finishedStations,5);}
+console.log('GYM_IRON_ENGINE_PASS 5 stations, actual full-range squat/bench/deadlift/rope/circuit, failed/cancelled reps, timed lockout, fatigue/recovery, earned surge, completed career, timeout and three real rivals');

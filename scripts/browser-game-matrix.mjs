@@ -1,3 +1,4 @@
+import {testGymIron} from './browser-gym-iron.mjs';
 import {testGolfPutt,testGolfInvite} from './browser-golf-putt.mjs';
 import {testDiamondBaseball} from './browser-diamond-baseball.mjs';
 import {testRichCourtDuel} from './browser-rich-court-duel.mjs';
@@ -1400,6 +1401,7 @@ try{
    if(game.slug==='studio-showdown')await testStudioShowdown(browser,origin);
    if(game.slug==='diamond-bat-flip')await testDiamondBaseball(browser,origin);
    if(game.slug==='golf-green-gold'){await testGolfPutt(browser,origin);await testGolfInvite(browser,origin);}
+   if(game.slug==='gym-grind-reps')await testGymIron(browser,origin);
    if(game.slug==='avatar-free-roam'){await testAvatarLiving(browser,origin);await testAvatarLivingCoop(browser,origin);}
    if(game.slug==='portal-room-rush'){await testPortalRift(browser,origin);await testPortalRiftCoop(browser,origin);}
    if(game.slug==='vault-unlock'){await testVaultEclipse(browser,origin);await testVaultGadgets(browser,origin);await testVaultCoop(browser,origin);}
