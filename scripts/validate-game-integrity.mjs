@@ -1,3 +1,4 @@
+import './test-golf-putt-engine.mjs';
 import './test-studio-showdown.mjs';
 import './test-treehouse-ride-engine.mjs';
 import './test-hero-expedition.mjs';
@@ -70,6 +71,7 @@ for(const game of GAMES){
  }
  else if(game.slug==='studio-showdown'){assert.match(source,/createStudioArt\(/);assert.match(source,/art\.draw\(battle\)/);const art=readFileSync('apps/web/src/pages/games/studio-showdown-art.ts','utf8');assert.match(art,/drawImage\(bg,/);assert.match(art,/createLinearGradient/);canvas++;}
  else if(game.slug==='diamond-bat-flip'){assert.match(source,/paintDiamond\(\)/);assert.match(source,/drawImage\(stadium,0,0\)/);assert.match(source,/applyResult\(match,r\)/);const art=readFileSync('apps/web/src/pages/games/diamond-stadium.ts','utf8');assert.match(art,/paintAthlete/);assert.match(art,/createLinearGradient/);canvas++;}
+ else if(game.slug==='golf-green-gold'){assert.match(source,/new PuttRound\(/);assert.match(source,/drawPutt\(ctx,bg,round/);const art=readFileSync('apps/web/src/pages/games/golf-putt-render.ts','utf8');assert.match(art,/drawImage\(background,0,0\)/);assert.match(art,/createRadialGradient/);canvas++;}
  else if(source.includes('arcade-cinematic'))canvas++;
  else if(/from ['"](?:\.\/|\.\.\/games\/)arcade-scene['"]/.test(source)){
   assert.match(source,/\bcreateArcadeScene\(/);assert.match(source,/\bscene\.draw\((?:activeFrameTime|sampleFrame\?t:undefined)\)/);cachedScenes.push(game.slug);canvas++;

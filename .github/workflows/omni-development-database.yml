@@ -107,6 +107,12 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_evolution_cloud_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_evolution_cloud_fixture -v ON_ERROR_STOP=1 -f scripts/test-hero-evolution-cloud-db.sql
           node scripts/test-hero-evolution-cloud-race.mjs
+      - name: Verify Mini Putt invite isolation in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_golf_putt_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_golf_putt_fixture -v ON_ERROR_STOP=1 -f scripts/test-golf-putt-db.sql
   integrated-recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
