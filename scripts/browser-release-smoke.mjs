@@ -86,6 +86,19 @@ try{
    assert.match(rootApi.headers()['content-type']??'',/application\/json/i);
    assert.deepEqual(await rootApi.json(),contracts.index);
    console.log('HOSTED_DISCOVERY_API_PASS: eight deployed aliases, 56 exact routes and 28 exact game contracts.');
+   // No app bearer is sent, so neither request can access or modify player records.
+   // These probes must reach the deployed function, not a local fixture or HTML fallback.
+   const rankedUrl=new URL('/api/games/portal-starfall-ranked',url).href;
+   const rankedGet=await context.request.get(rankedUrl,{maxRedirects:0,timeout:15000});
+   assert.equal(rankedGet.status(),405,'Hosted Starfall function failed to load');
+   assert.match(rankedGet.headers()['content-type']??'',/application\/json/i);
+   assert.deepEqual(await rankedGet.json(),{ok:false,error:'method_not_allowed'});
+   const rankedPost=await context.request.post(rankedUrl,{data:{action:'career'},maxRedirects:0,timeout:15000});
+   assert.equal(rankedPost.status(),401,'Hosted Starfall endpoint must reject missing bearer');
+   assert.match(rankedPost.headers()['content-type']??'',/application\/json/i);
+   assert.match(rankedPost.headers()['cache-control']??'',/no-store/i);
+   assert.deepEqual(await rankedPost.json(),{ok:false,error:'signin_required'});
+   console.log('HOSTED_STARFALL_RANK_API_PASS: deployed module loads and unauthenticated requests are denied.');
  }
 
  // Verify every compacted asset over HTTP against its original destination in this exact build.

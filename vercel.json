@@ -16,6 +16,9 @@
     },
     "api/discovery.js": {
       "includeFiles": "packages/config/src/{route-registry,games}.ts"
+    },
+    "api/games/portal-starfall-ranked.js": {
+      "includeFiles": "apps/web/src/pages/gaming/{portal-starfall-ranked,portal-starfall-engine,portal-velocity-engine}.ts"
     }
   },
   "installCommand": "npm ci --no-audit --no-fund",
