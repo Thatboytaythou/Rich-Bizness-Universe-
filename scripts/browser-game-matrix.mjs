@@ -1264,6 +1264,27 @@ try{
        assert.equal(await p.locator('#turn').textContent(),'GREEN TO MOVE');
        await press('[data-mode="solo"]');
      }
+     if(game.slug==='bizness-party-room'){
+       // Default entry is the new Party Royale, not the hidden classic arena.
+       await p.locator('[data-pr=begin]').waitFor({state:'visible'});
+       assert.equal(await p.locator('#start').isVisible(),false,'Legacy start must stay hidden on the Party Royale lobby');
+       await p.locator('#pr-humans').selectOption('4');
+       await p.locator('#pr-relaxed').selectOption('1');
+       await p.locator('[data-pr=begin]').tap();
+       await mini('hidden');
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+       assert.equal(await p.locator('.pr-player').count(),4);
+       const before=await p.locator('.pr-log').textContent();
+       await p.locator('[data-pr=roll]').tap();
+       assert.notEqual(await p.locator('.pr-log').textContent(),before,'Roll must advance real board state');
+       await p.locator('[data-pr=quit]').tap();
+       await mini('visible');
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+       // Preserve the original generic arcade test by entering it explicitly.
+       await p.locator('[data-pr=legacy]').tap();
+       await p.locator('#start').waitFor({state:'visible'});
+       await mini('visible');
+     }
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
@@ -1278,6 +1299,16 @@ try{
      for(const selector of actions[game.slug]??['#start'])await press(selector);
      await mini('hidden');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     if(game.slug==='bizness-party-room'){
+       assert.match(await p.locator('#log').textContent(),/Win each round/);
+       await p.locator('[data-act=burst]').tap();
+       await p.waitForFunction(()=>Number(document.querySelector('#scoreHud')?.textContent?.match(/YOU (\d+)/)?.[1]??0)>0);
+       await p.reload({waitUntil:'domcontentloaded'});
+       await p.locator('[data-pr=begin]').waitFor({state:'visible'});
+       await mini('visible');
+       assert.equal(await p.locator('#start').isVisible(),false);
+       console.log('PARTY_ROYALE_MATRIX_PASS: Family local Start, Roll, Exit, Mini Omni, classic Tour Start and Crown Burst, reload');
+     }
      if(game.slug==='vault-unlock'){
        assert.ok(await p.locator('#vault').evaluate(el=>{
          const door=el.querySelector('.vu-door').getBoundingClientRect(), keys=el.querySelector('#grid').getBoundingClientRect();

@@ -1,8 +1,12 @@
 \set ON_ERROR_STOP on
+-- Earlier disposable databases create cluster-wide roles without BYPASSRLS.
+-- Match Supabase's actual server role only in this isolated CI fixture.
 do $$begin
+ if current_database() <> 'rb_party_royale_fixture' then raise exception 'Party Royale test requires its disposable database';end if;
  if not exists(select 1 from pg_roles where rolname='anon') then create role anon;end if;
  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated;end if;
- if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role bypassrls;end if;
+ if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role bypassrls;else alter role service_role bypassrls;end if;
+ if exists(select 1 from pg_roles where rolname in ('anon','authenticated') and (rolbypassrls or rolsuper)) then raise exception 'client fixture role has elevated privileges';end if;
 end$$;
 create schema if not exists auth;
 create table if not exists auth.users(id uuid primary key);
