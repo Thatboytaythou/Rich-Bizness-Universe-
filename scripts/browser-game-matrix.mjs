@@ -1285,6 +1285,23 @@ try{
        await p.locator('#start').waitFor({state:'visible'});
        await mini('visible');
      }
+     if(game.slug==='rich-color-clash'){
+       await p.locator('#cm-local').waitFor({state:'visible'});
+       await p.locator('#cm-players').selectOption('4');
+       await p.locator('#cm-local').tap();
+       await mini('hidden');
+       assert.equal(await p.locator('.cm-score').count(),4);
+       await p.locator('#cm-watch').tap();
+       await p.locator('#cm-phase').filter({hasText:'WATCH THE PATTERN'}).waitFor();
+       assert.equal(await p.locator('[data-cm-pad]').first().isDisabled(),true);
+       await p.locator('#cm-exit').tap();
+       await mini('visible');
+       assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+       // Classic card behavior remains independently verified.
+       await p.locator('#cm-legacy').tap();
+       await p.locator('#draw').waitFor({state:'visible'});
+       console.log('COLOR_MEMORY_MATRIX_PASS: default four seats, watch, locked pads, exit, classic deck');
+     }
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],

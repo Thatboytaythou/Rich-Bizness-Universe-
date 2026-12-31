@@ -14,3 +14,5 @@
 .rcc-invite-hand .rcc-card{width:100%;height:64px}
 .rcc-invite [data-invite-color]{text-transform:capitalize}
 .rcc-invite :focus-visible{outline:2px solid #fff0a5;outline-offset:2px}
+
+#ccClassic[hidden]{display:none!important}.rcc-hand .rcc-card:disabled{opacity:.48;cursor:default;transform:none}.rcc-top{flex-wrap:wrap}.rcc-brand{min-width:0}.rcc-brand h1{overflow-wrap:anywhere}

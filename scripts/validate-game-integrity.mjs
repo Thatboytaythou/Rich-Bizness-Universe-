@@ -1,3 +1,4 @@
+import "./test-color-memory.mjs";
 import "./test-party-royale.mjs";
 import "./test-party-royale-tournaments.mjs";
 import "./test-party-royale-room.mjs";

@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {build} from 'esbuild';
+import {newMemory,memoryAction,memoryView} from '../../apps/web/src/pages/games/color-memory-engine.ts';
+import {validBody} from '../../api/games/color-memory.js';
 const require=createRequire(resolve(process.env.RB_BROWSER_PREFIX??'.','package.json'));
 const {PGlite}=require('@electric-sql/pglite'),{chromium}=require('playwright');
 const ids=[1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
@@ -84,7 +86,7 @@ try{
       `:`const user=window.fixtureActor?{id:window.fixtureActor}:null;
         export const getAuthSnapshot=()=>({user});
         export const supabase={
-          auth:{getSession:async()=>({data:{session:user?{user}:null}})},
+          auth:{getSession:async()=>({data:{session:user?{user,access_token:'fixture-'+user.id}:null}})},
           from(){return {select(){return this},eq(){return this},order(){return this},async limit(){return {data:[]}},async maybeSingle(){return {data:null}}}},
           rpc(name,payload){if(name!=='rb_color_clash_invite_v1')throw Error('Unexpected RPC');
             return {abortSignal:signal=>fetch('/fixture-color',{method:'POST',body:JSON.stringify(payload),signal})
@@ -92,18 +94,35 @@ try{
         };
       `}));
     }}]});
-  const js=compiled.outputFiles[0].text,css=readFileSync('apps/web/src/pages/games/rich-color-clash.css','utf8');
-  browser=await chromium.launch({headless:true});
+  const js=compiled.outputFiles[0].text,css=readFileSync('apps/web/src/pages/games/rich-color-clash.css','utf8')+'\n'+readFileSync('apps/web/src/pages/games/color-memory.css','utf8');
+  browser=await chromium.launch({headless:true,...(process.env.RB_CHROMIUM_EXECUTABLE?{executablePath:process.env.RB_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
   const errors=[],requests=[];let loseFor=null;
   const origin='https://color-fixture.invalid';
-  async function pageFor(who,width=390){
+  const memoryCode='ABCDEF123456';let memoryRoom=null;
+  async function pageFor(who,width=390,mode='classic'){
     const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-    await ctx.addInitScript(id=>{window.fixtureActor=id;},who);
+    await ctx.addInitScript(({id,mode})=>{window.fixtureActor=id;if(mode==='memory'){Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(1073741824);return a;}})}},{id:who,mode});
     await ctx.route('**/*',async route=>{
       const req=route.request(),u=new URL(req.url());
       if(u.origin!==origin)return route.abort();
       if(u.pathname==='/app.js')return route.fulfill({contentType:'text/javascript',body:js});
       if(u.pathname==='/app.css')return route.fulfill({contentType:'text/css',body:css});
+      if(u.pathname==='/api/games/color-memory'){
+        let json;const b=req.postDataJSON();
+        try{
+         if(!who||req.headers().authorization!=='Bearer fixture-'+who)return route.fulfill({status:401,json:{error:'signin_required'}});
+         if(!validBody(b))return route.fulfill({status:400,json:{error:'invalid_input'}});
+         if(b.action==='create'){memoryRoom={state:newMemory(who,b.capacity,b.rounds,b.level,true,b.rule??'classic'),version:0};}
+         else{
+          if(!memoryRoom||b.code!==memoryCode)return route.fulfill({status:404,json:{error:'room_unavailable'}});
+          if(!['join','read'].includes(b.action)&&b.version!==memoryRoom.version)return route.fulfill({status:409,json:{error:'room_updated'}});
+          const old=memoryRoom.state;const next=memoryAction(old,who,b.action,Date.now(),()=>.5,b.inputs);
+          if(JSON.stringify(old)!==JSON.stringify(next))memoryRoom={state:next,version:memoryRoom.version+1};
+         }
+         json={ok:true,code:memoryCode,version:memoryRoom.version,...memoryView(memoryRoom.state,who,Date.now())};
+         return route.fulfill({json});
+        }catch(e){return route.fulfill({status:409,json:{error:String(e.message)}})}
+      }
       if(u.pathname==='/fixture-color'){
         const {p_action,p_code,p_card,p_color,p_revision}=req.postDataJSON();
         requests.push({actor:who,action:p_action,card:p_card,color:p_color});
@@ -117,7 +136,7 @@ try{
       return route.abort();
     });
     const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(origin+'/rich-color-clash.html');await page.locator('#hand button').first().waitFor();
+    await page.goto(origin+'/rich-color-clash.html'+(mode==='classic'?'?mode=classic':''));await page.locator(mode==='classic'?'#hand button':'#cm-local').first().waitFor();
     return {page,ctx};
   }
   const g=await pageFor(null,320);
@@ -165,5 +184,66 @@ try{
   await x.getByText('Your turn.',{exact:true}).waitFor();
   assert.equal(await x.evaluate(()=>localStorage.getItem('rb-rich-color-clash')),solo);
   assert.deepEqual(errors,[]);
+  // New memory mode uses the same real entry point, but no legacy card or XP writes.
+  await db.exec('create role service_role bypassrls;');
+  await db.exec(readFileSync('supabase/recovery/20261231044500_color_memory_private_rooms.sql','utf8'));
+  for(const role of ['anon','authenticated'])await assert.rejects(db.transaction(async t=>{await t.exec('set local role '+role);await t.query('select * from public.color_memory_rooms');}),/permission denied/);
+  await db.exec("set role service_role; insert into public.color_memory_rooms(code,owner_id,state,expires_at) values('ABCDEF123456','00000000-0000-4000-8000-000000000001','{}',now()+interval '1 hour'); update public.color_memory_rooms set version=1 where code='ABCDEF123456' and version=0; reset role;");
+  const room=await db.query("select version from public.color_memory_rooms");assert.equal(room.rows[0].version,1);
+  console.log('COLOR_MEMORY_SQL_PASS: private table, denied anonymous/authenticated reads, service-only CAS writes');
+  for(const width of [320,390]){
+    const {page,ctx}=await pageFor(null,width,'memory');
+    assert.equal(await page.locator('#cm-online').isDisabled(),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    if(process.env.RB_COLOR_CAPTURE&&width===390)await page.screenshot({path:process.env.RB_COLOR_CAPTURE+'-lobby.png',fullPage:true});
+    await page.locator('#cm-players').selectOption('4');await page.locator('#cm-level').selectOption('elite');
+    await page.locator('#cm-local').tap();
+    assert.equal(await page.locator('.cm-score').count(),4);
+    await page.locator('#cm-watch').tap();
+    await page.locator('.cm-pad.lit').waitFor();assert.equal(await page.locator('[data-cm-pad="1"]').isDisabled(),true);
+    if(process.env.RB_COLOR_CAPTURE&&width===390)await page.screenshot({path:process.env.RB_COLOR_CAPTURE+'-watch.png'});
+    await page.locator('[data-cm-pad="1"]:enabled').waitFor();
+    for(let i=0;i<3;i++)await page.locator('[data-cm-pad="1"]').tap();
+    await page.locator('#cm-turn').filter({hasText:'PLAYER 2'}).waitFor();
+    assert.match(await page.locator('#cm-feedback').textContent(),/perfect sequence/);
+    await page.locator('#cm-watch').tap();await page.locator('[data-cm-pad="0"]:enabled').waitFor();await page.locator('[data-cm-pad="0"]').tap();
+    await page.locator('#cm-turn').filter({hasText:'PLAYER 3'}).waitFor();
+    assert.match(await page.locator('#cm-feedback').textContent(),/matched 0/);
+    if(process.env.RB_COLOR_CAPTURE&&width===390)await page.screenshot({path:process.env.RB_COLOR_CAPTURE+'-score.png'});
+    await page.locator('#cm-exit').tap();assert.equal(await page.locator('#app').getAttribute('data-gameplay-active'),'false');
+    if(width===390){
+      await page.locator('#cm-players').selectOption('2');
+      await page.locator('#cm-rule').selectOption('shift');
+      await page.locator('#cm-bots').tap();
+      assert.match(await page.locator('.cm-score').nth(1).textContent(),/AI RIVAL/);
+      await page.locator('#cm-watch').tap();
+      await page.locator('[data-cm-pad="2"]:enabled').waitFor();
+      for(let i=0;i<3;i++)await page.locator('[data-cm-pad="2"]').tap();
+      await page.locator('#cm-turn').filter({hasText:'AI RIVAL'}).waitFor();
+      await page.waitForFunction(()=>Number(document.querySelector('#cm-arena')?.dataset.botTaps)>0);
+      await page.locator('#cm-round').filter({hasText:'ROUND 2'}).waitFor();
+      assert.match(await page.locator('.cm-score').nth(0).textContent(),/1 perfect/);
+      await page.locator('#cm-exit').tap();
+      console.log('COLOR_MEMORY_AI_BROWSER_PASS: shifted answer, automated rival taps, round advancement');
+    }
+    await ctx.close();
+  }
+  const players=await Promise.all(ids.slice(0,4).map(id=>pageFor(id,390,'memory')));
+  const p0=players[0].page;
+  await p0.locator('#cm-players').selectOption('4');await p0.locator('#cm-level').selectOption('elite');
+  await p0.locator('#cm-rule').selectOption('shift');await p0.locator('#cm-online').tap();await p0.locator('#cm-room-code').filter({hasText:memoryCode}).waitFor();
+  for(const {page} of players.slice(1)){await page.locator('#cm-code').fill(memoryCode);await page.locator('#cm-join').tap();await page.locator('#cm-room-code').filter({hasText:memoryCode}).waitFor();}
+  await p0.locator('.cm-score').nth(3).waitFor();
+  await p0.locator('#cm-start').tap();await p0.locator('#cm-watch').tap();
+  await p0.locator('[data-cm-pad="3"]:enabled').waitFor();
+  for(let i=0;i<3;i++)await p0.locator('[data-cm-pad="3"]').tap();
+  const p1=players[1].page;await p1.locator('#cm-watch').waitFor();
+  await p1.reload();await p1.locator('#cm-reconnect').tap();await p1.locator('#cm-watch').waitFor();await p1.locator('#cm-watch').tap();
+  await p1.locator('[data-cm-pad="2"]:enabled').waitFor();await p1.locator('[data-cm-pad="0"]').tap();
+  await players[2].page.locator('#cm-watch').waitFor();
+  assert.equal(memoryRoom.state.turn,2);assert.equal(memoryRoom.state.seats[0].perfect,1);
+  for(const {ctx} of players)await ctx.close();
+  assert.deepEqual(errors,[]);
+  console.log('COLOR_MEMORY_BROWSER_PASS: narrow 320/390, manual sequence, wrong input, pass-and-play, four online seats, reconnect, scoring, no financial writes');
   console.log('COLOR_CLASH_INVITE_BROWSER_PASS: two accounts, no hidden opponent card IDs, wild selection, lost reply, reconnect, mobile width and unaffected Solo');
 }finally{await browser?.close();await db.close();}

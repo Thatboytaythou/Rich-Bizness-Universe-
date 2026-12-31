@@ -17,6 +17,9 @@
     "api/discovery.js": {
       "includeFiles": "packages/config/src/{route-registry,games}.ts"
     },
+    "api/games/color-memory.js": {
+      "includeFiles": "apps/web/src/pages/games/color-memory-engine.ts"
+    },
     "api/games/party-royale.js": {
       "includeFiles": "apps/web/src/games/bizness-party-room/{party-royale-engine,party-royale-room,party-royale-tournament,party-royale-tournament-server}.ts"
     },
