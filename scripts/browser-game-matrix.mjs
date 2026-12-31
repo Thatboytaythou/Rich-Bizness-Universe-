@@ -1,3 +1,4 @@
+import {testPartyRoyaleBrowser,testPartyRoyaleOnline,testPartyRoyaleVariety,testPartyRoyaleExpansion,testPartyRoyaleTagPractice,testPartyRoyaleAccountDesign,testPartyRoyaleSoloAI,testPartyRoyaleTournamentBrowser} from "./browser-party-royale.mjs";
 import {testStarfallRankedBrowser} from "./browser-portal-starfall-ranked.mjs";
 import {testPortalStarfall} from './browser-portal-starfall.mjs';
 import {testPortalVelocity} from './browser-portal-velocity.mjs';
@@ -902,6 +903,7 @@ try{
      console.log('Rich Court King actual touch: cancel, early/late, off-button capture, green make, and room-input isolation PASS');
      await testRichCourtDuel(browser,origin);
    }
+   if(game.slug==='bizness-party-room'){await testPartyRoyaleBrowser(browser,origin);await testPartyRoyaleOnline(browser,origin);await testPartyRoyaleOnline(browser,origin,{capacity:8,tagMode:true});await testPartyRoyaleVariety(browser,origin);await testPartyRoyaleExpansion(browser,origin);await testPartyRoyaleTagPractice(browser,origin);await testPartyRoyaleAccountDesign(browser,origin);await testPartyRoyaleSoloAI(browser,origin);await testPartyRoyaleTournamentBrowser(browser,origin);}
    if(game.slug==='portal-dash'){await testPortalVelocity(browser,origin);await testPortalStarfall(browser,origin);await testStarfallRankedBrowser(browser,origin);}
    if(game.slug==='cash-rain-catcher')await testCashTempest(browser,origin);
    if(game.slug==='dj-radio-run'){

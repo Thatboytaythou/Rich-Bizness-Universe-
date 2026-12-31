@@ -1,3 +1,6 @@
+import "./test-party-royale.mjs";
+import "./test-party-royale-tournaments.mjs";
+import "./test-party-royale-room.mjs";
 import "./test-portal-starfall-ranked.mjs";
 import "./test-portal-starfall-engine.mjs";
 import "./test-portal-velocity-engine.mjs";
