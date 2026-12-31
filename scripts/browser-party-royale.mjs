@@ -124,7 +124,11 @@ export async function testPartyRoyaleExpansion(browser,origin,{capture}={}){
  await p.locator('#pr-world').selectOption('3');await p.locator('#pr-teams').selectOption('1');await p.locator('#pr-relaxed').selectOption('1');assert.equal(await p.locator('#pr-practice option').count(),16);assert.equal(await p.locator('.pr-world-3').count(),1);
  if(capture)await capture(p,'harbor');
  for(let k=8;k<12;k++){
-  await p.locator('#pr-practice').selectOption(String(k));await p.locator('[data-pr=practice]').tap();assert.equal(await p.locator('.pr-challenge-'+k).count(),1);
+  await p.locator('#pr-practice').selectOption(String(k));
+  // Workshop's three short flashes depend on the game's animation clock.
+  // Pause before entering the challenge so browser/CI scheduling cannot skip a cue.
+  if(k===11)await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+1000));
+  await p.locator('[data-pr=practice]').tap();assert.equal(await p.locator('.pr-challenge-'+k).count(),1);
   if(k===8){
    for(let n=0;n<7;n++){
     const current=Number(await p.locator('.pr-cell.courier').getAttribute('data-trial')),goal=Number(await p.locator('.pr-cell.lit').getAttribute('data-trial'));
@@ -137,9 +141,34 @@ export async function testPartyRoyaleExpansion(browser,origin,{capture}={}){
   else if(k===10){await p.clock.runFor(1500);await p.locator('.pr-cell.lit').tap();}
   else {
    const sequence=[];
-   for(let i=0;i<3;i++){if(i)await p.clock.runFor(670);let lit=p.locator('.pr-cell.lit');await lit.waitFor();sequence.push(await lit.getAttribute('data-trial'));}
-   await p.clock.runFor(800);
-   for(const ix of sequence){await p.locator('[data-trial="'+ix+'"]').tap();await p.clock.runFor(160);}
+   const clue=p.locator('#pr-clue');
+   const advanceTo=async label=>{
+    for(let step=0;step<60;step++){
+     if((await clue.textContent())===label)return;
+     await p.clock.runFor(50);
+    }
+    assert.equal(await clue.textContent(),label,'Workshop must reach each visible cue in order');
+   };
+   for(let i=1;i<=3;i++){
+    await advanceTo('WATCH '+i+' / 3');
+    const lit=p.locator('.pr-cell.lit');assert.equal(await lit.count(),1,'one visible memory cue');
+    assert.equal(await lit.isDisabled(),true,'memory input locked during reveal');
+    const symbol=await lit.getAttribute('data-trial');sequence.push(symbol);
+    if(i===2){
+     // Reproduce the runner scheduling delay that previously skipped WATCH 2.
+     await new Promise(resolve=>setTimeout(resolve,750));
+     assert.equal(await clue.textContent(),'WATCH 2 / 3');
+     assert.equal(await lit.getAttribute('data-trial'),symbol);
+    }
+   }
+   await advanceTo('REPEAT 0 / 3');
+   for(let i=0;i<sequence.length;i++){
+    const pad=p.locator('[data-trial="'+sequence[i]+'"]');assert.equal(await pad.isEnabled(),true);
+    await pad.tap();await p.clock.runFor(180);
+    assert.equal(await clue.textContent(),'REPEAT '+(i+1)+' / 3','accepted memory input '+(i+1));
+   }
+   assert.equal(parseInt(await p.locator('#pr-score').textContent()),300,'all three remembered symbols earn exactly 300 points');
+   assert.equal(await p.locator('[data-trial]:enabled').count(),0,'completed sequence cannot score twice');
   }
   assert.ok(parseInt(await p.locator('#pr-score').textContent())>0,'new practice score '+k);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
