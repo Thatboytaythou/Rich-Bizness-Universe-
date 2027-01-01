@@ -1,11 +1,13 @@
 import {createArcadePersistence,readArcadeSave,writeArcadeSave} from './arcade-persistence';
 import {escapeGameText} from './arcade-lifecycle';
 import { supabase } from '../../core/supabase/client';
+import {createGameRoom,joinGameRoom,leaveGameRoom} from './game-runtime-client';
+import {getAuthSnapshot,subscribeAuth} from '../../core/auth/auth-store';
 import './smoke-room-cards.css';
 
 type Card={r:string;s:string;v:number};
 const GAME_ID='a7a3507e-cd4e-49e6-87cd-4b76a5c24290';
-const GAME='smoke-room-cards';
+const GAME='smoke-room-cards',ROOM_TYPE='smoke_cards_share',CONTRACT='smoke-cards-share-v1';
 const SAVE='rb-smoke-room-cards';
 const cloudGame=createArcadePersistence(GAME);
 let disposed=false,matchEpoch=0,roundLevel='elite';
@@ -15,7 +17,8 @@ const root=document.querySelector<HTMLElement>('#app');
 if(!root)throw new Error('Missing #app mount');
 if(root.dataset.gameOwner===GAME)throw new Error(`Duplicate ${GAME} runtime mount blocked`);
 root.dataset.gameOwner=GAME;
-let deck:Card[]=[],player:Card[]=[],dealer:Card[]=[],mode='solo',roundOver=true,hideDealer=true,streak=0,user:any=null,profile:any=null,room:any=null,channel:any=null;
+let deck:Card[]=[],player:Card[]=[],dealer:Card[]=[],mode='solo',roundOver=true,hideDealer=true,streak=0,user:any=null,profile:any=null,room:any=null,channel:any=null,roomBusy=false,roomReady=false,revision=0,poll=0,refreshing=false;
+const members=new Set<string>();
 const $=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 const shuffle=(cards:Card[])=>{for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j]!,cards[i]!]}return cards};
 const newDeck=()=>shuffle(suits.flatMap(s=>ranks.map(([r,v])=>({r,s,v}))));
@@ -119,11 +122,15 @@ function render(){
     button.disabled=!active||(key==='double'&&player.length!==2);
   }
   $<HTMLSelectElement>('#difficulty').disabled=active;
-  root!.querySelectorAll<HTMLButtonElement>('[data-mode],#createRoom,#joinRoom,#leaveRoom').forEach(b=>b.disabled=active);
+  root!.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.disabled=active||roomBusy);
+  for(const key of ['#createRoom','#joinRoom'])$<HTMLButtonElement>(key).disabled=active||roomBusy||!!room;
+  $<HTMLButtonElement>('#leaveRoom').disabled=active||roomBusy||!room;
+  root!.dataset.smokeTableReady=String(tableReady());
 }
 function focusAction(selector:string){if(document.activeElement instanceof HTMLButtonElement&&document.activeElement.disabled)$(selector).focus({preventScroll:true});}
 function start(){
   if(disposed||!roundOver)return;
+  if(mode==='online'&&!tableReady()){notice('Table not ready','Join a verified online table first, or choose Solo.');return;}
   matchEpoch++;deck=newDeck();cloudGame.begin(user?.id);
   roundLevel=$<HTMLSelectElement>('#difficulty').value;
   player=[deck.pop()!,deck.pop()!];dealer=[deck.pop()!,deck.pop()!];roundOver=false;hideDealer=true;
@@ -163,68 +170,91 @@ async function finishRound(reason?:'natural'|'bust'|'twenty-one'){
   notice(title,summary,result,score);
   writeArcadeSave(SAVE,{streak,mode});
   render();focusAction('#deal');
-  if(mode==='online'&&room)void broadcast({type:'result',player,dealer,result,score,streak}).catch(()=>{ /* Round still saves without realtime. */ });
+  if(mode==='online'&&tableReady())void broadcast({type:'result',player,dealer,result,score,streak}).catch(()=>{ /* Round still saves without realtime. */ });
   await syncResult(result,score);
 }
 async function syncResult(result:string,score:number){
   const epoch=matchEpoch;
-  const state=await cloudGame.complete(score,mode,result,{streak,mode});
+  const state=await cloudGame.complete(score,mode==='online'?'solo':mode,result,{streak,mode});
   if(!disposed&&epoch===matchEpoch){
     $('#sync').textContent=state==='synced'?'Cloud saved':state==='unconfirmed'?'Cloud save unconfirmed':'Local play';
     if(state==='synced')await stats();
   }
 }
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="src-log">No ranked scores yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',GAME_ID).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
-async function createRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=Math.random().toString(36).slice(2,8).toUpperCase();const {data:r,error}=await supabase.from('game_rooms').insert({room_code:code,game_key:GAME,host_user_id:user.id,status:'active',game_state:{}}).select().single();if(error||!r)return $('#roomState').textContent=error?.message??'Room unavailable';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'host',status:'active'});room=r;($<HTMLInputElement>('#roomCode')).value=code;$('#roomState').textContent=`TABLE ${code} OPEN`;subscribe()}
-async function joinRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const {data:r}=await supabase.from('game_rooms').select('*').eq('room_code',code).eq('game_key',GAME).maybeSingle();if(!r)return $('#roomState').textContent='Table not found.';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'player',status:'active'});room=r;$('#roomState').textContent=`JOINED TABLE ${code}`;subscribe()}
-function validHand(raw:unknown):raw is Card[]{return Array.isArray(raw)&&raw.length<=52&&raw.every(c=>c&&suits.includes(c.s)&&ranks.some(([r,v])=>c.r===r&&c.v===v));}
-function subscribe(){
-  if(channel)void supabase.removeChannel(channel);
-  const currentRoom=room.id;
-  $('#roomRound').hidden=true;
-  channel=supabase.channel(`${GAME}:${currentRoom}`).on('broadcast',{event:'state'},({payload}:any)=>{
-    if(disposed||room?.id!==currentRoom||payload?.user===user?.id||payload?.type!=='result')return;
-    if(!validHand(payload.player)||!validHand(payload.dealer))return;
-    const shared=$('#roomRound');
-    shared.textContent=`Shared round · Player ${total(payload.player)} · House ${total(payload.dealer)}`;
-    shared.hidden=false;
-  }).subscribe(s=>{
-    if(!disposed&&room?.id===currentRoom)$('#net').textContent=s==='SUBSCRIBED'?'REALTIME LIVE':s;
-  });
+function tableReady(){return !!room&&!!channel&&roomReady&&!!user&&getAuthSnapshot().user?.id===user.id;}
+function unavailable(message:string){roomReady=false;members.clear();$('#roomRound').hidden=true;$('#roomState').textContent=message;$('#net').textContent=user?'SIGNED IN':'OFFLINE READY';render();}
+async function detach(message='Left realtime table.'){revision++;clearInterval(poll);poll=0;refreshing=false;const previous=channel;channel=null;room=null;unavailable(message);if(previous)await supabase.removeChannel(previous).catch(()=>undefined);}
+async function enter(op:'create'|'join'){
+ if(!roundOver||roomBusy||room)return;if(!user||getAuthSnapshot().user?.id!==user.id){$('#roomState').textContent='Tap In required.';return;}
+ const owner=user.id,attempt=++revision;roomBusy=true;render();$('#roomState').textContent='Checking table admission…';
+ try{const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();if(op==='join'&&!/^[A-Z0-9]{4,8}$/.test(code)){unavailable('Enter a valid table code.');return;}
+ const result=op==='create'?await createGameRoom(GAME,{maxPlayers:8,roomType:ROOM_TYPE,metadata:{contract:CONTRACT}}):await joinGameRoom(GAME,code,{metadata:{contract:CONTRACT}});
+ if(disposed||attempt!==revision||getAuthSnapshot().user?.id!==owner)return;
+ room=result.room;$<HTMLInputElement>('#roomCode').value=String(room.room_code);
+ if(room.room_type!==ROOM_TYPE||room.max_players!==8||room.metadata?.contract!==CONTRACT){unavailable('Older table version. Leave this table and create a fresh invitation.');return;}
+ $('#roomState').textContent='TABLE '+room.room_code+' · ADMITTED · CONNECTING';subscribe();
+ }catch{if(!disposed&&attempt===revision)unavailable(op==='join'?'Could not join table. Check the code and availability.':'Could not create table. Try again.');}
+ finally{if(!disposed){roomBusy=false;render();}}
 }
-async function broadcast(payload:any){if(channel)await channel.send({type:'broadcast',event:'state',payload:{...payload,user:user?.id}})}
-function leave(){if(channel)void supabase.removeChannel(channel);channel=null;room=null;$('#roomRound').hidden=true;$('#roomState').textContent='Left realtime table.';$('#net').textContent='OFFLINE READY'}
-root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{
-  if(!roundOver)return;
-  mode=b.dataset.mode!;
-  root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(x=>{
+function validHand(raw:unknown):raw is Card[]{return Array.isArray(raw)&&raw.length<=52&&raw.every(c=>c&&suits.includes(c.s)&&ranks.some(([r,v])=>c.r===r&&c.v===v));}
+async function refreshMembers(rev:number,conn:any){
+ if(refreshing||disposed||rev!==revision||channel!==conn||!room)return;refreshing=true;const rid=room.id,owner=user?.id;
+ try{const [rows,current]=await Promise.all([supabase.from('game_room_members').select('user_id,role,status').eq('room_id',rid).in('status',['active','ready']),supabase.from('game_rooms').select('id,status,max_players,room_type,metadata').eq('id',rid).maybeSingle()]);
+ if(disposed||rev!==revision||channel!==conn)return;
+ if(rows.error||current.error||!current.data||(typeof current.data.status!=='string'||!['open','waiting','active'].includes(current.data.status))||current.data.max_players!==8||current.data.room_type!==ROOM_TYPE||(current.data.metadata as any)?.contract!==CONTRACT||getAuthSnapshot().user?.id!==owner){unavailable('Table membership unavailable. Leave and rejoin.');return;}
+ const ids=new Set<string>((rows.data??[]).filter(m=>m.role==='host'||m.role==='player').map(m=>m.user_id).filter((id):id is string=>typeof id==='string')),present=Object.keys(conn.presenceState());
+ if(ids.size>8||!ids.has(owner)||!present.includes(owner)){unavailable('Waiting for verified table membership…');return;}
+ members.clear();for(const id of ids)if(id!==owner&&present.includes(id))members.add(id);
+ if(!members.size)$('#roomRound').hidden=true;
+ roomReady=true;$('#roomState').textContent='TABLE '+room.room_code+' · ADMITTED · SHARE HOUSE ROUNDS'+(members.size?' · '+members.size+' GUEST(S)':' · WAITING FOR GUESTS');$('#net').textContent='TABLE READY';render();
+ }catch{if(rev===revision)unavailable('Table verification interrupted. Retrying…');}finally{if(rev===revision)refreshing=false;}
+}
+function subscribe(){
+ const rev=++revision,currentRoom=room.id,conn=supabase.channel(`${GAME}:${currentRoom}`,{config:{broadcast:{self:false},presence:{key:user.id}}});channel=conn;$('#roomRound').hidden=true;
+ conn.on('presence',{event:'sync'},()=>{if(disposed||rev!==revision||channel!==conn)return;const present=Object.keys(conn.presenceState());for(const id of members)if(!present.includes(id))members.delete(id);if(!members.size)$('#roomRound').hidden=true;if(!present.includes(user?.id))unavailable('Waiting for verified table membership…');void refreshMembers(rev,conn);}).on('broadcast',{event:'state'},({payload}:any)=>{
+    if(disposed||rev!==revision||!tableReady()||typeof payload?.user!=='string'||!members.has(payload.user)||!Object.prototype.hasOwnProperty.call(conn.presenceState(),payload.user)||payload.type!=='result')return;
+    if(!validHand(payload.player)||!validHand(payload.dealer))return;
+    const shared=$('#roomRound');shared.textContent=`Unverified shared house round · Player ${total(payload.player)} · House ${total(payload.dealer)}`;shared.hidden=false;
+ }).subscribe(async status=>{if(disposed||rev!==revision||channel!==conn)return;if(status==='SUBSCRIBED'){try{await conn.track({ready:true});if(rev===revision){await refreshMembers(rev,conn);clearInterval(poll);poll=window.setInterval(()=>void refreshMembers(rev,conn),1000);}}catch{if(rev===revision)unavailable('Realtime unavailable. Leave and retry.');}}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){clearInterval(poll);unavailable('Realtime disconnected. Leave and rejoin.');}});
+}
+async function broadcast(payload:any){if(tableReady())await channel.send({type:'broadcast',event:'state',payload:{...payload,user:user.id}})}
+async function leave(){if(!room||roomBusy||!roundOver)return false;roomBusy=true;render();try{await leaveGameRoom(GAME);if(!disposed)await detach();return true;}catch{if(!disposed)unavailable('Could not confirm leave. Retry.');return false;}finally{if(!disposed){roomBusy=false;render();}}}
+root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=async()=>{
+  if(!roundOver||roomBusy)return;
+  const next=b.dataset.mode!;
+  if(next!=='online'&&room&&!await leave())return;
+  if(disposed)return;
+  mode=next;
+  root!.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(x=>{
     x.classList.toggle('active',x===b);
     x.setAttribute('aria-pressed',String(x===b));
   });
   $('#onlineTable').hidden=mode!=='online';
-  $('#modeHint').textContent=mode==='local'?'Pass this device to take turns playing the house.':mode==='online'?'Join a table to share completed rounds.':'Play against the house. No sign-in required.';
-  if(mode!=='online'&&room)leave();
+  $('#modeHint').textContent=mode==='local'?'Pass this device to take turns playing the house.':mode==='online'?'Join a table to share independent completed house rounds. No wagers or head-to-head result.':'Play against the house. No sign-in required.';
+  render();
 });
 $('#deal').onclick=start;
 $('#hit').onclick=()=>draw();
 $('#stand').onclick=()=>void stand();
 $('#double').onclick=()=>draw(true);
-$('#createRoom').onclick=()=>void createRoom();
-$('#joinRoom').onclick=()=>void joinRoom();
-$('#leaveRoom').onclick=leave;
+$('#createRoom').onclick=()=>void enter('create');
+$('#joinRoom').onclick=()=>void enter('join');
+$('#leaveRoom').onclick=()=>void leave();
 const savedStreak=Number(readArcadeSave(SAVE).streak??0);
 streak=Number.isSafeInteger(savedStreak)&&savedStreak>=0?savedStreak:0;
 render();
 (async()=>{
  const {data:{session}}=await supabase.auth.getSession();
  if(disposed)return;
- user=session?.user||null;
+ user=session?.user&&getAuthSnapshot().user?.id===session.user.id?session.user:null;
  if(user){
    const {data:p}=await supabase.from('profiles').select('username,display_name').eq('id',user.id).maybeSingle();
    if(disposed)return;
-   profile=p;
+   profile=p;$('#net').textContent='SIGNED IN';
    $('#playerLabel').textContent=`${p?.display_name||p?.username||'You'} · Player`;
  }
  await stats();
 })();
-window.addEventListener('pagehide',()=>{disposed=true;matchEpoch++;if(channel)void supabase.removeChannel(channel);channel=null;},{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+const unsubscribe=subscribeAuth(snapshot=>{if(snapshot.ready&&user&&snapshot.user?.id!==user.id){user=null;void detach('Tap In required.')}});
+window.addEventListener('pagehide',()=>{disposed=true;matchEpoch++;revision++;unsubscribe();clearInterval(poll);if(channel)void supabase.removeChannel(channel);channel=null;},{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

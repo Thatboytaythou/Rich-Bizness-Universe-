@@ -1,3 +1,4 @@
+import {testSmokeRoomAdmission} from './browser-smoke-room-cards-admission.mjs';
 import {testDjRelay} from './browser-dj-relay.mjs';
 import {testCrownConnectFour} from "./browser-crown-connect-four.mjs";
 import {testCheckersElite} from "./browser-checkers-elite.mjs";
@@ -1188,6 +1189,7 @@ try{
      assert.equal(await p.evaluate(()=>window.__smokeSettlements),4,'Each finished hand must save only once');
      await mini.waitFor({state:'visible',timeout:3500});
      console.log('Smoke Room Cards PASS: natural, tie, bust, double, replay and Mini Omni.');
+     await testSmokeRoomAdmission(browser,origin);
    }
    // Empire's two independent arena modes need their own real start/pause/resume/exit sequence.
    if(!['money-road-runner','crown-connect-four','dj-radio-run','avatar-free-roam','smoke-room-cards','empire-builder'].includes(game.slug)){
