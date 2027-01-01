@@ -24,12 +24,28 @@ export async function testFighterGameplay(page, slug){
  assert.equal(await health(),full,'melee cannot damage outside range');
  assert.match(await cue(),/Out of reach/);
 
- const roomCode=page.locator('#roomCode');
- await roomCode.fill('ABC');
- await roomCode.press('KeyF');
- assert.equal((await roomCode.inputValue()).toUpperCase(),'ABCF','combat shortcut must not swallow room input');
- assert.equal(await health(),full);
- await roomCode.blur();
+ if(slug==='hero-villain-showdown'){
+   // Skyline is local. Trainer Arena owns online invite codes in Evolution.
+   const difficulty=page.locator('#difficulty');
+   await difficulty.focus();
+   assert.equal(await difficulty.inputValue(),'2');
+   await difficulty.press('KeyD');
+   await difficulty.press('KeyF');
+   assert.equal(await page.locator('#player').evaluate(el=>el.style.left),'26%','focused selector must not move the fighter');
+   assert.equal(await health(),full,'focused selector must not attack');
+   await difficulty.press('Home');
+   assert.equal(await difficulty.inputValue(),'1','native difficulty selection must work');
+   await difficulty.press('ArrowDown');
+   assert.equal(await difficulty.inputValue(),'2','restore Elite AI');
+   await difficulty.blur();
+ }else{
+   const roomCode=page.locator('#roomCode');
+   await roomCode.fill('ABC');
+   await roomCode.press('KeyF');
+   assert.equal((await roomCode.inputValue()).toUpperCase(),'ABCF','combat shortcut must not swallow room input');
+   assert.equal(await health(),full);
+   await roomCode.blur();
+ }
 
  for(let i=0;i<4;i++)await press(right);
  assert.equal(await page.locator('#player').evaluate(el=>el.style.left),'54%','touch must move once per tap');
