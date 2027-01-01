@@ -163,6 +163,7 @@ import {testHeroEvolution} from './browser-hero-evolution.mjs';
 import {testHeroExpedition} from './browser-hero-expedition.mjs';
 import {testHeroEvolutionCloudBrowser} from './browser-hero-evolution-cloud.mjs';
 import {testSmokeRps,testSmokeRpsTechniques} from './browser-smoke-rps.mjs';
+import {testSmokeBurstLegacyAdmission} from './browser-smoke-burst-legacy-admission.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,statSync,readFileSync,writeFileSync} from 'node:fs';
 import {matrixShard,shardOwns} from './browser-matrix-shards.mjs';
@@ -1404,7 +1405,7 @@ try{
    if(game.slug==='empire-builder'){await testEmpireFrontiersLaunch(p);await testEmpireBuilder(p);await testEmpirePractice(browser,origin);await testEmpireLiving(browser,origin);await testEmpireFrontiers(browser,origin);}
    if(game.slug==='aura-shinobi-clash')await testAuraShinobi(p);
    if(game.slug==='boss-walk-battle'){await testBossWalk(p);await testBossWalkInvite(browser,origin);}
-   if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);}
+   if(game.slug==='smoke-burst-arena'){await testSmokeRps(p);await testSmokeRpsTechniques(p);await testSmokeBurstLegacyAdmission(browser,origin);}
    if(game.slug==='hero-villain-showdown'){
      await testHeroEvolution(p);
      await testHeroExpedition(p);

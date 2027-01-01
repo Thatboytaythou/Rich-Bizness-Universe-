@@ -167,7 +167,7 @@ export function createSmokeInvite(parent:HTMLElement, opts:{identity:()=>Promise
   }catch{if(shown&&curr===epoch&&account===accountGeneration){requestFailure=true;statusOverride='Move not confirmed. Recovering match state…';paint();}}
   finally{if(shown&&curr===epoch&&account===accountGeneration){sending=false;setButtons();laterPoll();}}
  }
- async function open(raw?:string){
+ async function open(raw?:string,intent?:'create'|'join'){
   if(shown||!opts.onOpen())return;shown=true;panel.hidden=false;gateBusy=true;state=null;uid=null;statusOverride='Checking sign-in…';const curr=++epoch;accountGeneration++;
   const f=opts.fighter();if(fighterValid(f))fighters.value=f;
   const code=clean(raw??'');form.value=valid(code)?code:'';
@@ -179,7 +179,10 @@ export function createSmokeInvite(parent:HTMLElement, opts:{identity:()=>Promise
   uid=id;gateBusy=false;statusOverride='';paint();
   if(id){
    const saved=get();
-   if(valid(saved)&&(!valid(code)||saved===code)){form.value=saved;await lobby('state',saved);}
+   if(intent==='join'&&!valid(code)){statusOverride='Older six-character arena codes are not private duel invites. Ask your friend for a new 12-character code.';paint();return;}
+   if(valid(saved)&&(!valid(code)||saved===code)){form.value=saved;await lobby('state',saved);return;}
+   if(intent==='create')await lobby('create');
+   else if(intent==='join')await lobby('join',code);
   }
  }
  function hide(){
