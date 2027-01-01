@@ -98,14 +98,35 @@ export async function testPartyRoyaleVariety(browser,origin,{capture}={}){
  try{
   await ctx.routeWebSocket('**/*',ws=>ws.close());await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();if(u.hostname!=='rb-browser-fixture.invalid')return r.abort();return r.fulfill({status:200,contentType:'application/json',body:'null',headers:{'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}})});
   const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.install();await p.goto(origin+'/bizness-party-room.html',{waitUntil:'domcontentloaded'});
-  await p.locator('#pr-world').selectOption('2');await p.locator('#pr-turns').selectOption('10');await p.locator('#pr-relaxed').selectOption('1');if(capture)await capture(p,'frost');await p.locator('[data-pr=begin]').tap();
+  await p.locator('#pr-world').selectOption('2');await p.locator('#pr-turns').selectOption('10');await p.locator('#pr-relaxed').selectOption('1');if(capture)await capture(p,'frost');
+  // Isolate all eight real challenge windows from CI wall-clock scheduling.
+  await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+1000));
+  // Seed this isolated board only; its game engine, controls and score remain unchanged.
+  await p.evaluate(()=>{const original=crypto.getRandomValues;crypto.getRandomValues=function(array){if(array instanceof Uint32Array&&array.length===1){array[0]=0x52425926;crypto.getRandomValues=original;return array}return original.call(crypto,array)}});
+  await p.locator('[data-pr=begin]').tap();
   for(let k=0;k<8;k++){
    await p.locator('[data-pr=roll]').tap();if(await p.locator('[data-pr=skip]').count())await p.locator('[data-pr=skip]').tap();
    await p.clock.runFor(5000);
    await p.locator('[data-pr=play]').tap();assert.equal(await p.locator('.pr-challenge-'+k).count(),1);
    if(k===0||k===1||k===5)await p.locator(k===0?'.pr-cell.lit.bonus':'.pr-cell.lit').tap();
-   else if(k===2){await p.clock.runFor(1050);await p.locator('[data-trial="4"]').tap();}
-   else if(k===3){for(let i=0;i<6;i++){if(await p.locator('.pr-cell.lit').count()){await p.locator('[data-trial="4"]').focus();await p.keyboard.down('Space');await p.clock.runFor(400);await p.keyboard.up('Space');break}await p.clock.runFor(1800)}}
+   else if(k===2){const beat=p.locator('[data-trial="4"]');for(let i=0;i<36&&!(await beat.evaluate(el=>el.classList.contains('lit')));i++)await p.clock.runFor(50);assert.ok(await beat.evaluate(el=>el.classList.contains('lit')),'Beat timing cue must be visible');await beat.tap();}
+   else if(k===3){
+    const crown=p.locator('[data-trial="4"]'),score=p.locator('#pr-score');
+    let charged=false;
+    for(let i=0;i<165;i++){
+     if(await crown.evaluate(el=>el.classList.contains('lit'))){
+      // Let real wall time pass while the simulated game clock stays still.
+      const cue=await p.locator('#pr-timer').textContent();
+      await new Promise(r=>setTimeout(r,750));
+      assert.equal(await p.locator('#pr-timer').textContent(),cue,'Crown cue advanced during scheduler delay');
+      await crown.focus();await p.keyboard.down('Space');await p.clock.runFor(150);await p.keyboard.up('Space');await p.clock.runFor(32);
+      if(parseInt(await score.textContent())>0){charged=true;break}
+     }
+     await p.clock.runFor(75);
+    }
+    assert.ok(charged,'Crown Hold must score from a genuine safe-window key hold');
+    assert.equal(await p.locator('#pr-hit-count').textContent(),'RELEASED');
+   }
    else if(k===4||k===6){const tile=await p.locator('.pr-cell.lit').getAttribute('data-trial');await p.clock.runFor(1800);await p.locator('[data-trial="'+tile+'"]').tap();}
    else if(k===7){const clue=await p.locator('#pr-clue').textContent();const ix=['●','◆','▲'].findIndex(x=>clue.includes(x));await p.locator('[data-trial="'+ix+'"]').tap();}
    assert.ok(Number.parseInt(await p.locator('#pr-score').textContent())>0,'visible score in challenge '+k);
