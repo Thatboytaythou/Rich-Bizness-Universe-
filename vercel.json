@@ -20,6 +20,9 @@
     "api/games/crown-connect-four.js": {
       "includeFiles": "apps/web/src/pages/games/connect-four.engine.ts"
     },
+    "api/games/crown-spectator.js": {
+      "includeFiles": "apps/web/src/pages/games/connect-four.engine.ts"
+    },
     "api/games/checkers-elite.js": {
       "includeFiles": "apps/web/src/pages/games/checkers-engine.ts"
     },

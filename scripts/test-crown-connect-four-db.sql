@@ -30,3 +30,5 @@ end$$;
 insert into public.crown_connect_four_rooms(code,owner_id,arena,state,expires_at) values ('123456ABCDEF','a0000000-0000-4000-8000-000000000001','extreme','{}',now()+interval '4 hours');
 do $$begin if (select count(*) from public.crown_connect_four_rooms where owner_id='a0000000-0000-4000-8000-000000000001')<>2 then raise exception 'arena separation failed';end if;end$$;
 select 'CROWN_CONNECT_FOUR_SQL_PASS: RLS, client roles denied, scoped service grants, single host room, concurrent version guard';
+\ir ../supabase/migrations/20270101000600_v1_crown_private_spectators.sql
+\ir test-crown-spectator-db.sql
