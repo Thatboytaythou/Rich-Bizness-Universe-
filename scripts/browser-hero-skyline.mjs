@@ -64,6 +64,22 @@ export async function testHeroSkyline(page){
   if(airborne)assert.equal(await ownHP(),before,'flight evades the rooftop hit');else assert.ok(await ownHP()<before,'standing in the marked range takes damage');
   await input('#heroExit');await page.clock.resume();
  }
+ assert.equal(await page.locator('#mode option[value="online"]').count(),0);
+ assert.equal(await page.locator('#createRoom,#joinRoom,#roomCode').count(),0);
+ assert.equal(await page.locator('#onlineTrainerArena').getAttribute('href'),'/hero-villain-showdown.html#evoOnline');
+ assert.ok(await page.locator('#onlineTrainerArena').isVisible());
+ // The old room mode cannot be injected to start a phantom online round.
+ const saves=await page.evaluate(()=>[localStorage.getItem('rb-hero-villain-showdown'),localStorage.getItem('hvs-best')]);
+ await page.locator('#mode').evaluate(el=>{const o=document.createElement('option');o.value='online';el.append(o);el.value='online'});
+ await input('#start');assert.equal(await active(),'false');assert.match(await page.locator('#fightCue').textContent(),/online Trainer Arena/);
+ assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('rb-hero-villain-showdown'),localStorage.getItem('hvs-best')]),saves);
+ await page.locator('#mode').evaluate(el=>{el.querySelector('option[value=online]')?.remove();el.value='campaign'});
+ // Follow the visible link into the existing online trainer controller.
+ await Promise.all([page.waitForURL(url=>url.search===''&&url.hash==='#evoOnline'),page.locator('#onlineTrainerArena').click()]);
+ await page.locator('#evoOnline').waitFor({state:'attached'});
+ await page.goBack({waitUntil:'domcontentloaded'});
+ await page.locator('#onlineTrainerArena').waitFor({state:'visible'});
+
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2),'portrait must not overflow');
  console.log('HERO_SKYLINE_BROWSER_PASS four unique fighters and powers, metered flight, sustained touch stick, pause/resume, exit and telegraphed hazard evasion');
 }
