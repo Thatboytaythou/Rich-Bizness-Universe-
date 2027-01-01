@@ -1,0 +1,11 @@
+.rb-game-quick-chat{display:grid;gap:8px;border-top:1px solid #47716b;padding:10px 0 max(8px,env(safe-area-inset-bottom));min-width:0;position:static}
+.rb-game-quick-chat h4,.rb-game-quick-chat p{margin:0;font-size:12px;overflow-wrap:anywhere}
+.rb-game-quick-chat [hidden]{display:none!important}
+.rb-game-quick-chat [data-chat-messages]{display:grid;gap:5px;max-height:150px;overflow:auto;overscroll-behavior:contain;font-size:12px}
+.rb-game-quick-chat [data-chat-messages]>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.rb-game-quick-chat [data-chat-phrases],.rb-game-quick-chat [data-chat-controls]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.rb-game-quick-chat button{min-height:44px;white-space:normal;font-size:12px}
+
+.rift-arena>.rb-game-quick-chat{grid-column:1/-1;grid-row:auto;align-self:start;width:100%;box-sizing:border-box}.rb-game-quick-chat button:focus-visible{outline:2px solid #ffc96e;outline-offset:2px}.rb-game-quick-chat [data-chat-status]{color:#c0e8dc}.rb-game-quick-chat [data-chat-messages] button{min-width:64px;flex-shrink:0}
+/* Scrolling to chat must never float the lobby header over active movement controls. */
+.prr-wrap:has(.rift-expedition[data-active=true]) .prr-top{position:static;top:auto}
