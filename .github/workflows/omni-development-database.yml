@@ -69,6 +69,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_dimension_fixture'
           node verification/dimensions/test.mjs
+      - name: Verify Checkers Elite private room isolation in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_checkers_elite_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_checkers_elite_fixture -v ON_ERROR_STOP=1 -f scripts/test-checkers-elite-db.sql
       - name: Validate authoritative Chess invites with disposable PostgreSQL
         env:
           PGPASSWORD: fixture_only

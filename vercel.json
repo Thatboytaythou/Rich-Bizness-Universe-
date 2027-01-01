@@ -17,6 +17,9 @@
     "api/discovery.js": {
       "includeFiles": "packages/config/src/{route-registry,games}.ts"
     },
+    "api/games/checkers-elite.js": {
+      "includeFiles": "apps/web/src/pages/games/checkers-engine.ts"
+    },
     "api/games/color-memory.js": {
       "includeFiles": "apps/web/src/pages/games/color-memory-engine.ts"
     },

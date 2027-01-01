@@ -1,3 +1,4 @@
+import {testCheckersElite} from "./browser-checkers-elite.mjs";
 import {testPartyRoyaleBrowser,testPartyRoyaleOnline,testPartyRoyaleVariety,testPartyRoyaleExpansion,testPartyRoyaleTagPractice,testPartyRoyaleAccountDesign,testPartyRoyaleSoloAI,testPartyRoyaleTournamentBrowser,testPartyRoyaleStaggeredCheckIn} from "./browser-party-royale.mjs";
 import {testStarfallRankedBrowser} from "./browser-portal-starfall-ranked.mjs";
 import {testPortalStarfall} from './browser-portal-starfall.mjs';
@@ -1496,6 +1497,7 @@ try{
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','dark'],action:'rankings',phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['necromancer','fire'],action:'puppet-reload',slots:[9,-1],phoneWidth:390});
  await checkNetwork('testPixelMatch',testPixelMatch,browser,origin,{schools:['fire','earth'],action:'fusion',catalysts:['dark','water'],finishers:['sky','ground'],rail:true,phoneWidth:320});
+ await checkNetwork("testCheckersElite",testCheckersElite,browser,origin);
  }
  assert.deepEqual(networkFailures,[],'Independent online/recovery failures: '+networkFailures.join('; '));
  assert.equal(results.filter(x=>x.passed).length,selectedGames.length,'game mount regression');
