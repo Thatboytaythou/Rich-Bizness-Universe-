@@ -11,7 +11,7 @@ const root=document.querySelector<HTMLElement>('#app')!;
 const $=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
 if(root.dataset.gameOwner==='crown-connect-four-v4')throw Error('duplicate mount');
 root.dataset.gameOwner='crown-connect-four-v4';
-let position=fresh(),mode:Mode='solo',difficulty:Difficulty='grandmaster',round=1,streak=0,localWins=0,localBest=0,started=Date.now(),user:string|null=null,disposed=false,epoch=0,aiTimer=0,worker:Worker|null=null,saving=false,sessionBegun=false,animating=false,animationTimer=0,roomEpoch=0,poll=0,busy=false,reading=false,requestSeq=0,uncertain=false,code='',version=0,seat:Side|null=null,ready=false,votes:Side[]=[],notice='';
+let position=fresh(),mode:Mode='solo',difficulty:Difficulty='grandmaster',round=1,streak=0,localWins=0,localBest=0,started=Date.now(),user:string|null=null,disposed=false,epoch=0,aiTimer=0,worker:Worker|null=null,saving=false,sessionBegun=false,animating=false,animationTimer=0,roomEpoch=0,poll=0,busy=false,connecting=false,reading=false,requestSeq=0,uncertain=false,code='',version=0,seat:Side|null=null,ready=false,votes:Side[]=[],notice='';
 let practice:{position:Position;mode:Mode;round:number;started:number}|null=null;
 let technique:Technique='drop';
 const powerNames={drop:'Drop',laser:'Laser',nova:'Nova Boom',vortex:'Royal Swap',gravity:'Gravity Reversal'} as const;
@@ -35,7 +35,7 @@ const setLog=(v:string)=>{$('#log').textContent=v;$('#arenaNotice').textContent=
 const roomKey=()=>user?'rb.connect-four.invite.'+user:'';
 const saveKey=(arena:Arena)=>arena==='extreme'?KEY+'-extreme':KEY;
 function save(){try{localStorage.setItem(KEY+'-arena',arenaOf(position))}catch{};if(mode!=='online')writeArcadeSave(saveKey(arenaOf(position)),{...position,mode,difficulty,round,streak,localWins,localBest,started})}
-function canAct(){return !disposed&&!saving&&!position.winner&&!animating&&(mode!=='solo'||position.turn===1)&&(mode!=='online'||!!code&&ready&&!busy&&!uncertain&&position.turn===seat)}
+function canAct(){return !disposed&&!saving&&!connecting&&!position.winner&&!animating&&(mode!=='solo'||position.turn===1)&&(mode!=='online'||!!code&&ready&&!busy&&!uncertain&&position.turn===seat)}
 function render(){
  ensureGrid();const extreme=arenaOf(position)==='extreme',width=position.board[0]!.length;showCourtMode(shell,mode);shell.dataset.arena=arenaOf(position);shell.dataset.gravity=gravityOf(position);shell.dataset.turn=String(position.turn);shell.classList.toggle('ccf-finished',!!position.winner);
  $('#p1Name').textContent=mode==='local'?'PLAYER 1':mode==='online'?(seat===1?'YOU • GOLD':'OPPONENT'):'YOU';
@@ -44,7 +44,7 @@ function render(){
  const tray=$('#powerTray');tray.hidden=!extreme;root.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.arena===arenaOf(position)));b.disabled=!!code||busy||saving;});
  if(extreme){$('#gravityStatus').textContent=gravityOf(position)==='up'?'↑ UP':'↓ DOWN';const charges=position.charges!;$('#chargeSummary').textContent='I · '+Object.values(charges[0]).reduce((a,b)=>a+b,0)+' / II · '+Object.values(charges[1]).reduce((a,b)=>a+b,0);for(const p of POWERS)$('#charge-'+p).textContent=String(charges[position.turn-1]![p]);root.querySelectorAll<HTMLButtonElement>('[data-power]').forEach(b=>{const t=b.dataset.power as Technique;b.setAttribute('aria-pressed',String(t===technique));b.disabled=!canAct()||!Array.from({length:width},(_,c)=>c).some(c=>allowed(position,t,c));});$('#powerHelp').textContent=powerHints[technique];}
  root.dataset.gameplayActive=String(!position.winner&&(mode==='online'?ready:countMoves(position)>0));
- $('#turn').textContent=position.winner?resultText():mode==='online'&&!ready?'WAITING FOR OPPONENT':animating?'CROWN IN MOTION':name(position.turn)+' TURN';
+ $('#turn').textContent=connecting?'CONNECTING TO ROOM':position.winner?resultText():mode==='online'&&!ready?'WAITING FOR OPPONENT':animating?'CROWN IN MOTION':name(position.turn)+' TURN';
  $('#roundLabel').textContent='MATCH '+round;$('#moveCount').textContent=position.board.flat().filter(Boolean).length+' / '+(width*position.board.length)+' DISCS';
  fxLayer.dataset.effect=effect?.technique??'';fxLayer.dataset.active=String(!!effect&&animating);if(effect){const target=effect.hits.length?effect.hits.reduce((sum,h)=>sum+h.r,0)/effect.hits.length:position.board.length-1;fxLayer.style.setProperty('--impact-x',(effect.technique==='gravity'?50:(effect.column+.5)/width*100)+'%');fxLayer.style.setProperty('--impact-y',(effect.technique==='gravity'?50:(target+.5)/position.board.length*100)+'%');}
  const effectNotice=$('#effectNotice');effectNotice.hidden=!effect;effectNotice.textContent=effect?powerNames[effect.technique].toUpperCase()+' • '+(effect.technique==='gravity'?(gravityOf(position)==='up'?'GRAVITY UP':'GRAVITY DOWN')+' • '+effect.hits.length+' SHIFTED':effect.technique==='vortex'?'2 CROWNS SWAPPED':effect.hits.length+' CROWN'+(effect.hits.length===1?'':'S')+' CLEARED'):'';
@@ -58,19 +58,19 @@ function render(){
  });
  $('#streak').textContent=String(streak);$('#best').textContent=String(localBest);$('#wins').textContent=String(localWins);
  $('#moveRecord').innerHTML=movesOf(position).slice(-8).map((a,i)=>{const n=Math.max(0,countMoves(position)-8)+i;return '<li><b>'+(n+1)+'</b> '+(n%2?'Green':'Gold')+' · '+powerNames[a.technique]+(a.technique==='gravity'?'':(' '+(a.column+1)))+'</li>'}).join('')||'<li>No moves yet</li>';
- $<HTMLSelectElement>('#difficulty').disabled=mode!=='solo'||countMoves(position)>0&&!position.winner;
- $<HTMLButtonElement>('#undo').disabled=mode==='online'||!!position.winner||!countMoves(position)||saving;
- $<HTMLButtonElement>('#resign').disabled=!!position.winner||saving||mode==='online'&&(!ready||busy||uncertain);
- const ng=$<HTMLButtonElement>('#newGame');ng.textContent=mode==='online'?'REMATCH':'NEW MATCH';ng.disabled=saving||mode==='online'&&(!ready||!position.winner||busy||uncertain||seat!==null&&votes.includes(seat));
+ $<HTMLSelectElement>('#difficulty').disabled=connecting||mode!=='solo'||countMoves(position)>0&&!position.winner;
+ $<HTMLButtonElement>('#undo').disabled=connecting||mode==='online'||!!position.winner||!countMoves(position)||saving;
+ $<HTMLButtonElement>('#resign').disabled=connecting||!!position.winner||saving||mode==='online'&&(!ready||busy||uncertain);
+ const ng=$<HTMLButtonElement>('#newGame');ng.textContent=mode==='online'?'REMATCH':'NEW MATCH';ng.disabled=connecting||saving||mode==='online'&&(!ready||!position.winner||busy||uncertain||seat!==null&&votes.includes(seat));
  $<HTMLButtonElement>('#createRoom').disabled=!user||!!code||busy;
- $<HTMLButtonElement>('#joinRoom').disabled=!user||busy;$<HTMLButtonElement>('#leaveRoom').disabled=!code;
+ $<HTMLButtonElement>('#joinRoom').disabled=!user||busy;$<HTMLInputElement>('#roomCode').disabled=connecting;$<HTMLButtonElement>('#leaveRoom').disabled=!code&&!connecting;
  if(mode!=='online')save();
 }
 function stopMotion(){epoch++;clearTimeout(aiTimer);clearTimeout(animationTimer);worker?.terminate();worker=null;animating=false;}
 function startSession(){if(!user||sessionBegun||mode==='online'||arenaOf(position)==='extreme')return;sessionBegun=true;cloudGame.begin(user,{mode,difficulty})}
 function reset(){stopMotion();position=fresh(arenaOf(position));technique='drop';round++;started=Date.now();sessionBegun=false;setLog('New match — Gold opens.');render()}
 function animate(){clearTimeout(animationTimer);animating=true;render();const e=epoch;animationTimer=window.setTimeout(()=>{if(disposed||epoch!==e)return;animating=false;render();if(mode==='solo'&&position.turn===2&&!position.winner)scheduleAI()},matchMedia('(prefers-reduced-motion: reduce)').matches?20:position.effect?.technique==='gravity'?1000:position.effect?800:260)}
-function play(c:number,ai=false,t:Technique='drop'){if(disposed||position.winner||!ai&&!canAct()||ai&&(mode!=='solo'||position.turn!==2))return;
+function play(c:number,ai=false,t:Technique='drop'){if(disposed||connecting||position.winner||!ai&&!canAct()||ai&&(mode!=='solo'||position.turn!==2))return;
  if(!allowed(position,t,c))return;if(mode==='online'){void request(t==='drop'?'move':'power',t==='drop'?{column:c}:{column:c,technique:t});technique='drop';return}
  startSession();try{position=advance(position,c,t)}catch{return}
  technique='drop';setLog(position.winner?resultText():name(opposite(position.turn))+' • '+powerNames[t]+(t==='gravity'?'!':(' at column '+(c+1)+'.')));animate();
@@ -86,7 +86,7 @@ function scheduleAI(){clearTimeout(aiTimer);const e=epoch;aiTimer=window.setTime
   worker.onerror=()=>finishAI(fallback());worker.postMessage({position,difficulty,epoch:e});
  }catch{finishAI(fallback())}
  },160)}
-function undo(){if(mode==='online'||position.winner||!countMoves(position)||saving)return;
+function undo(){if(connecting||mode==='online'||position.winner||!countMoves(position)||saving)return;
  stopMotion();let moves=movesOf(position).slice(0,-1);if(mode==='solo'&&moves.length%2===1)moves=moves.slice(0,-1);position=moves.reduce((p,a)=>advance(p,a.column,a.technique),fresh(arenaOf(position)));technique='drop';setLog('Previous turn undone.');render()}
 async function finish(){if(!position.winner||saving||mode==='online')return;
  if(arenaOf(position)==='extreme'){setLog(resultText()+' • EXTREME PRACTICE');render();return;}
@@ -99,13 +99,13 @@ async function finish(){if(!position.winner||saving||mode==='online')return;
  try{const status=await cloudGame.complete(score,mode,result,{board:position.board,turn:position.turn,streak,mode},{durationSeconds:Math.max(1,Math.floor((Date.now()-started)/1000)),metadata:{streak,difficulty,moves:position.columns.length}});if(!disposed&&epoch===e){setLog(resultText()+(status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY'));if(status==='synced')void stats()}}
  finally{saving=false;if(!disposed)render()}
 }
-function leave(clearSaved=true){roomEpoch++;requestSeq++;clearInterval(poll);poll=0;busy=false;reading=false;uncertain=false;notice='';code='';seat=null;ready=false;version=0;votes=[];if(clearSaved&&roomKey())try{localStorage.removeItem(roomKey())}catch{};$('#roomState').textContent='Private table closed.';$('#net').textContent=user?'ONLINE READY':'OFFLINE READY'}
+function leave(clearSaved=true){roomEpoch++;requestSeq++;clearInterval(poll);poll=0;busy=false;connecting=false;reading=false;uncertain=false;notice='';code='';seat=null;ready=false;version=0;votes=[];if(clearSaved&&roomKey())try{localStorage.removeItem(roomKey())}catch{};$('#roomState').textContent='Private table closed.';$('#net').textContent=user?'ONLINE READY':'OFFLINE READY'}
 function rememberPractice(){if(mode!=='online')practice={position:structuredClone(position),mode,round,started}}
 function resumePractice(){if(!practice)return false;stopMotion();({position,mode,round,started}=practice);practice=null;sessionBegun=false;setLog('Practice board restored.');render();if(mode==='solo'&&position.turn===2&&!position.winner)scheduleAI();return true}
 function activate(next:Mode){if(next===mode||saving)return;if(next==='online')rememberPractice();leave(next!=='online');if(mode==='online'&&next!=='online'&&resumePractice()&&(mode as Mode)===next)return;mode=next;reset();if(mode==='online')setLog('Create or join a private duel.')}
 type Reply={ok:boolean;code:string;version:number;seat:Side;ready:boolean;position:Position;round:number;votes:Side[];error?:string};
 async function request(action:string,extra:Record<string,unknown>={}){
- if(disposed||busy||!user||action==='read'&&reading)return;const mine=roomEpoch,isRead=action==='read',serial=isRead?requestSeq:++requestSeq;if(isRead)reading=true;else{busy=true;notice='';render()}
+ if(disposed||busy||!user||action==='read'&&reading)return;const mine=roomEpoch,isRead=action==='read',serial=isRead?requestSeq:++requestSeq;if(isRead)reading=true;else{busy=true;notice='';connecting=action==='create'||action==='join';if(connecting){stopMotion();$('#roomState').textContent='Connecting to the private room…';}render()}
  try{const {data}=await supabase.auth.getSession();if(!data.session?.access_token||data.session.user.id!==user)throw Error('Tap In again');
   const body=action==='create'?{action,arena:arenaOf(position)}:{action,code:action==='join'?$<HTMLInputElement>('#roomCode').value.trim().toUpperCase():code,version,...extra};
   const res=await fetch('/api/games/crown-connect-four',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
@@ -125,7 +125,7 @@ async function request(action:string,extra:Record<string,unknown>={}){
   if(moved){if(position.effect)setLog(name(opposite(position.turn))+' • '+powerNames[position.effect.technique]);animate()}else render();
   if(!poll)poll=window.setInterval(()=>{if(code&&!document.hidden&&!busy)void request('read')},1000);
  }catch(e){if(!disposed&&mine===roomEpoch&&(!isRead||serial===requestSeq)){const message=String((e as Error).message).replaceAll('_',' ')+'. '+(code?'Syncing the exact room.':'Retry or Tap In.');$('#roomState').textContent=message;if(action==='move'||action==='power'){notice='Move not confirmed: '+message;setLog(notice)}uncertain=!!code}}
- finally{if(!disposed&&mine===roomEpoch){if(isRead)reading=false;else busy=false;render()}}
+ finally{if(!disposed&&mine===roomEpoch){if(isRead)reading=false;else{busy=false;const resumeAI=connecting&&mode==='solo'&&position.turn===2&&!position.winner;connecting=false;if(resumeAI)scheduleAI()}render()}}
 }
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME).order('score',{ascending:false}).limit(8);if(disposed)return;$('#leaders').innerHTML=(s||[]).map((x:any,i)=>'<article><b>#'+(i+1)+'</b><span>'+escapeGameText(x.display_name||x.username||'Rich Player')+'</span><strong>'+Number(x.score||0).toLocaleString()+'</strong></article>').join('')||'<p class="ccf-log">No scores yet.</p>';
  if(user){const {data:p}=await supabase.from('game_player_progress').select('best_score,progress').eq('game_id','2b34e521-036b-4a04-9b4e-41741f9a4e7f').eq('user_id',user).maybeSingle();if(disposed)return;localBest=Math.max(localBest,Number(p?.best_score||0));localWins=Math.max(localWins,Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0));render()}}
@@ -142,9 +142,9 @@ function changeArena(arena:Arena){
 root.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>b.onclick=()=>changeArena(b.dataset.arena as Arena));
 root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>activate(b.dataset.mode as Mode));
 $<HTMLSelectElement>('#difficulty').onchange=()=>{difficulty=$<HTMLSelectElement>('#difficulty').value as Difficulty;render()};
-$('#newGame').onclick=()=>mode==='online'?void request('rematch',{round}):reset();$('#undo').onclick=undo;
-$('#resign').onclick=()=>{if(position.winner||saving)return;if(mode==='online'){void request('resign');return}startSession();stopMotion();position=resign(position,mode==='solo'?1:position.turn);void finish()};
-$('#createRoom').onclick=()=>void request('create');$('#joinRoom').onclick=()=>void request('join');$('#leaveRoom').onclick=()=>{leave();if(!resumePractice()){mode='solo';reset()}};
+$('#newGame').onclick=()=>{if(connecting)return;return mode==='online'?void request('rematch',{round}):reset()};$('#undo').onclick=undo;
+$('#resign').onclick=()=>{if(connecting||position.winner||saving)return;if(mode==='online'){void request('resign');return}startSession();stopMotion();position=resign(position,mode==='solo'?1:position.turn);void finish()};
+$('#createRoom').onclick=()=>void request('create');$('#joinRoom').onclick=()=>void request('join');$('#leaveRoom').onclick=()=>{const pendingPractice=connecting&&mode!=='online'&&!code;leave();if(pendingPractice){setLog('Join cancelled. Practice board restored.');render();if(mode==='solo'&&position.turn===2&&!position.winner)scheduleAI();return}if(!resumePractice()){mode='solo';reset()}};
 const classic=readArcadeSave(KEY);let preferred:Arena='classic';try{if(localStorage.getItem(KEY+'-arena')==='extreme')preferred='extreme'}catch{};const saved=readArcadeSave(saveKey(preferred)),restored=restore(saved);position=fresh(preferred);streak=Math.max(0,Number(classic.streak)||0);localBest=Math.max(0,Number(classic.localBest)||0);localWins=Math.max(0,Number(classic.localWins)||0);
 if(restored){position=restored;mode=saved.mode==='local'?'local':'solo';round=Number.isSafeInteger(saved.round)?Math.max(1,Number(saved.round)):1;started=Number(saved.started)||Date.now();if(typeof saved.difficulty==='string'&&saved.difficulty in AI_DEPTH)difficulty=saved.difficulty as Difficulty}
 $<HTMLSelectElement>('#difficulty').value=difficulty;render();
