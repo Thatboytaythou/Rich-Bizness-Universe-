@@ -9,10 +9,12 @@ export async function testRichCourtDuel(browser,origin,{width=390,capture}={}){
  await p.addInitScript(()=>{Math.random=()=>.99;if(!localStorage.getItem('rb-rck-v1'))localStorage.setItem('rb-rck-v1',JSON.stringify({best:987654,wins:7,career:3,coins:1000,xp:500,level:1,upgrades:['crown'],legacyMarker:'preserve'}));});
  await p.goto(origin+'/rich-court-king.html',{waitUntil:'domcontentloaded'});await p.locator('#start').waitFor();await p.locator('#court[data-scene-ready=true]').waitFor();
  assert.ok(await p.locator('#court').evaluate(c=>c.width*c.height<=1100000&&c.getBoundingClientRect().bottom<=innerHeight));
- if(capture)await capture(p,'launch');await p.locator('#difficulty').selectOption('1');await tap('#start');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+ if(capture)await capture(p,'launch');
+ const guestSave=await saved();await p.locator('#mode').selectOption('online');await tap('#start');assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');assert.match(await p.locator('#log').textContent(),/wait for a verified friend/);assert.deepEqual(await saved(),guestSave);
+ await p.locator('#mode').selectOption('career');await p.locator('#difficulty').selectOption('1');await tap('#start');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
  assert.equal((await snap()).side,'player');assert.ok(await p.locator('[data-act=dunk]').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight),'portrait controls fit');
  const client=await ctx.newCDPSession(p),stick=await p.locator('#moveStick').boundingBox(),x=stick.x+stick.width/2,y=stick.y+stick.height/2;
- let s=await snap();await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+25,y:y-20,id:1}]});await p.clock.runFor(450);let m=await snap();assert.ok(m.x>s.x+20&&m.y<s.y-15,'Native joystick diagonal motion '+JSON.stringify([s,m]));await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await p.clock.runFor(150);let n=await snap();assert.ok(Math.abs(n.x-m.x)<2&&Math.abs(n.y-m.y)<2,'cancel no motion');
+ let s=await snap();await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+25,y:y-20,id:1}]});await p.clock.runFor(450);let m=await snap();assert.ok(m.x>s.x+20&&m.y<s.y-15,'Native joystick diagonal motion '+JSON.stringify([s,m]));await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});assert.equal(await p.locator('#moveStick').getAttribute('data-active'),'false','cancel immediately releases native thumbstick');await p.clock.runFor(150);let n=await snap();assert.ok(Math.abs(n.x-m.x)<2&&Math.abs(n.y-m.y)<2,'cancel no motion');await p.clock.runFor(150);let n2=await snap();assert.ok(Math.abs(n2.x-n.x)<2&&Math.abs(n2.y-n.y)<2,'cancel remains stationary');
  if(capture)await capture(p,'drive');
  await p.clock.runFor(250);assert.ok(Number(await p.locator('#court').getAttribute('data-camera-zoom'))>1.1);await tap('#cameraMode');await p.clock.runFor(350);assert.ok(Number(await p.locator('#court').getAttribute('data-camera-zoom'))<1.05);await tap('#cameraMode');await p.clock.runFor(250);
  // Drive around defender, then enter the lane and slam the ball.
@@ -57,4 +59,43 @@ export async function testRichCourtDuel(browser,origin,{width=390,capture}={}){
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));assert.deepEqual(errors,[]);
  console.log('RICH_COURT_DUEL_BROWSER_PASS',width,'native drive/cancel, crossover, dunk, camera toggle, stepback, layup, timed block, pump fake, spin, rival profiles, takeover and street title, actual possession, steal, rival shot, pause, no abandoned reward, career win/reload, legacy save');
  }finally{await ctx.close()}
+ await testRichCourtRelay(browser,origin);
+}
+
+
+export async function testRichCourtRelay(browser,origin){
+ const slug='rich-court-king',db='https://rb-browser-fixture.invalid',host='11111111-1111-4111-8111-111111111111',guest='22222222-2222-4222-8222-222222222222',outsider='33333333-3333-4333-8333-333333333333',rid='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const contexts=[],members=new Set(),peers=new Map(),calls=[],errors=[];let room=null;
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ function presence(){const state={};for(const [id,peer] of peers){if(peer.tracked)state[id]={metas:[{...peer.tracked,phx_ref:peer.ref}]};}
+ // A forged unrelated presence may join the socket but cannot satisfy canonical membership.
+ state[outsider]={metas:[{room:rid,contract:'court-score-relay-v1',session:'33333333-3333-4333-8333-333333333333',sequence:100,score:999,phx_ref:'outsider'}]};
+ for(const peer of peers.values())if(peer.topic)peer.ws.send(JSON.stringify([peer.joinRef,null,peer.topic,'presence_state',state]));}
+ async function connect(uid,width){
+  const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+  const user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600,token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.Zml4dHVyZQ';
+  await p.addInitScript(({user,token,exp})=>{localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600}));if(!localStorage.getItem('rb-rck-v1'))localStorage.setItem('rb-rck-v1',JSON.stringify({best:987,wins:7,career:3,coins:1000,xp:500,level:1,legacyMarker:'keep'}));},{user,token,exp});
+  await ctx.routeWebSocket('**/*',ws=>{const peer={ws,topic:'',joinRef:null,tracked:null,ref:''};peers.set(uid,peer);ws.onMessage(raw=>{if(typeof raw!=='string'){errors.push('unexpected binary realtime payload');return;}const [joinRef,ref,topic,event,payload]=JSON.parse(raw);const reply=()=>ws.send(JSON.stringify([joinRef,ref,topic,'phx_reply',{status:'ok',response:{postgres_changes:[]}}]));
+    if(event==='phx_join'){peer.topic=topic;peer.joinRef=joinRef;reply();presence();}else if(event==='presence'&&payload.event==='track'){assert.ok(members.has(uid));peer.tracked=payload.payload;peer.ref=String(ref);reply();presence();}else if(event==='phx_leave'){peer.tracked=null;reply();presence();}else if(event==='heartbeat'||event==='access_token'){reply();}});ws.onClose(()=>{if(peers.get(uid)===peer)peers.delete(uid);presence();});});
+  await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(u.origin===origin)return route.continue();if(u.origin!==db)return route.abort();const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':origin,'access-control-allow-headers':req.headers()['access-control-request-headers']||'*','access-control-allow-methods':'GET,POST,OPTIONS'}});if(method==='OPTIONS')return reply({});if(u.pathname==='/auth/v1/user')return reply(user);const fn=u.pathname.split('/').pop();if(fn==='profiles')return reply({display_name:'Fixture',username:'fixture'});
+    if(['rb_game_action','rb_game_save_action'].includes(fn)){errors.push('Unranked relay sent a reward/save receipt');return reply({},400);}
+    if(fn==='rb_game_room_action'){const a=req.postDataJSON();calls.push([uid,a.p_action]);assert.equal(req.headers().authorization,'Bearer '+token);assert.equal(a.p_game_slug,slug);if(a.p_action==='create'&&uid===host){assert.equal(a.p_payload.max_players,2);room={id:rid,room_code:'COURT1',game_key:slug,host_user_id:host,room_type:'private',max_players:2,status:'waiting',metadata:{contract:'court-score-relay-v1'}};members.add(uid);return reply({ok:true,room});}if(a.p_action==='join'&&room&&a.p_payload.room_code==='COURT1'){members.add(uid);room.status='active';return reply({ok:true,room});}if(a.p_action==='leave'&&room){members.delete(uid);return reply({ok:true,room});}return reply({message:'Room unavailable'},400);}
+    if(fn==='game_room_members'){assert.equal(req.headers().authorization,'Bearer '+token);assert.equal(u.searchParams.get('room_id'),'eq.'+rid);return reply([...members].map(id=>({user_id:id,role:id===host?'host':'player',status:'active'})));}return reply([]);});
+  await p.clock.install();await p.goto(origin+'/'+slug+'.html');await p.waitForFunction(()=>document.querySelector('#net')?.textContent==='SIGNED IN · ROOM AVAILABLE');return p;
+ }
+ const tap=(p,id)=>p.locator(id).tap(),ready=p=>p.locator('#app').getAttribute('data-court-relay-ready'),active=p=>p.locator('#app').getAttribute('data-gameplay-active'),saved=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-rck-v1')));
+ try{
+  const [a,b]=await Promise.all([connect(host,390),connect(guest,320)]);const sa=await saved(a),sb=await saved(b);
+  await a.locator('#mode').selectOption('online');await tap(a,'#start');assert.equal(await active(a),'false');assert.match(await a.locator('#log').textContent(),/wait for a verified friend/);assert.deepEqual(await saved(a),sa);
+  await tap(a,'#createRoom');await a.waitForFunction(()=>document.querySelector('#roomState')?.textContent.includes('WAITING FOR VERIFIED FRIEND'));await tap(a,'#start');assert.equal(await active(a),'false');assert.notEqual(await ready(a),'true');
+  await b.locator('#roomCode').fill('COURT1');await tap(b,'#joinRoom');await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#app')?.dataset.courtRelayReady==='true',null,{timeout:15000})));
+  await tap(a,'#start');await tap(b,'#start');assert.equal(await active(a),'true');assert.equal(await active(b),'true');assert.match(await a.locator('#log').textContent(),/AI opponent/);
+  // Fast-forward both court clocks together and let every real presence refresh settle.
+  for(let i=0;i<62&&await active(a)==='true';i++){await Promise.all([a.clock.fastForward(2000),b.clock.fastForward(2000)]);await pause(100);}
+  assert.equal(await active(a),'false');assert.match(await a.locator('#log').textContent(),/No verified winner, XP or career rewards/);assert.deepEqual(await saved(a),sa);assert.deepEqual(await saved(b),sb);
+  assert.deepEqual(errors,[]);assert.ok(calls.some(c=>c[0]===host&&c[1]==='create')&&calls.some(c=>c[0]===guest&&c[1]==='join'));
+  // A verified peer leaving invalidates the current game and blocks the next start.
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#app')?.dataset.courtRelayReady==='true')));await tap(a,'#start');await tap(b,'#leaveRoom');await a.waitForFunction(()=>document.querySelector('#app')?.dataset.gameplayActive==='false');assert.match(await a.locator('#log').textContent(),/FRIEND CONNECTION LOST/);await tap(a,'#start');assert.equal(await active(a),'false');assert.deepEqual(await saved(a),sa);assert.deepEqual(errors,[]);
+  console.log('RICH_COURT_RELAY_BROWSER_PASS: signed-in two-seat canonical admission, guest/no-room/one-seat denial, outsider presence ignored, AI score relay no career or cloud receipt, peer leave abort');
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
