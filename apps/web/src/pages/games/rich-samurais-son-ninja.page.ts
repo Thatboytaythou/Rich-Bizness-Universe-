@@ -60,7 +60,7 @@ import {skillTrees,skillDescription,treeCanBuy,treeComplete,treeCount,treeNeeds}
 import {BATTLES_PER_POINT,CAREER_SCHOOLS,careerSchool,careerPoints,careerCanSelect,readCareer,saveCareer,completeCareerBattle,learnCareerSkill,equipCareerSkill} from './samurai-career';
 import {createCareerCloud,type CareerAction,type CareerReply} from './samurai-career-cloud';
 import {getAuthSnapshot,subscribeAuth} from '../../core/auth/auth-store';
-import {captureGameIdentity,assertGameIdentity} from './game-runtime-client';
+import {captureGameIdentity,assertGameIdentity,createGameRoom,joinGameRoom,leaveGameRoom,trackGameRealtimeChannel,releaseGameRealtimeChannel} from './game-runtime-client';
 import {loadAccountSchool,saveAccountSchool} from './samurai-account-loadouts';
 import {readSchoolLoadout,saveSchoolLoadout,validSchoolLoadout,type SchoolLoadout,type LoadoutMode} from './samurai-loadouts';
 import {readArcadePad,type PadState} from './samurai-arcade-pad';
@@ -79,6 +79,9 @@ if(root.dataset.gameOwner&&root.dataset.gameOwner!==GAME_OWNER)throw new Error(`
 root.dataset.gameOwner=GAME_OWNER;
 let havocPaused=false,battleAspect=0;
 let mode:Mode='solo',difficulty=2,user:any=null,profile:any=null,room:any=null,channel:any=null;
+const CLASSIC_CONTRACT='samurai-classic-unranked-v1';
+let classicRevision=0,classicBusy=false,classicConnected=false,classicSubscribed=false,classicChecking=false,classicPeer='',classicVerifiedAt=0,classicRound='',classicSequence=0,classicRemoteSequence=0,classicRemoteStart=false;
+const classicActions=['quick','heavy','special','guard'] as const;
 const HAVOC_LIFE_BARS=3;
 let havocReserve:[number,number]=[0,0];
 let p1=100,p2=100,energy1=0,energy2=0,score=0,combo=0,bestCombo=0,round=1,active=false,timer=90,clock:number|undefined,guard1=false,guard2=false;
@@ -207,7 +210,7 @@ root.innerHTML=`<main class="rs-shell"><div class="rs-wrap"><header class="rs-to
 <p class="rs-log">Boss drills use Chaos attack patterns. The Guard drill alternates readable threats. Neither records score or XP.</p>
 <div class="rs-skill-tree" aria-label="Choose a training branch"><button class="rs-btn" data-perk="none" aria-pressed="true">Base</button><button class="rs-btn" data-perk="burst" aria-pressed="false">Burst dash</button><button class="rs-btn" data-perk="flight" aria-pressed="false">Long flight</button><button class="rs-btn" data-perk="focus" aria-pressed="false">Aura focus</button></div><p class="rs-log" id="practiceHint">Training does not save scores or award XP.</p></section>
 <section class="rs-card rs-private-lobby" id="pixelMatch" hidden><header class="rs-lobby-head"><span class="rs-lobby-eyebrow">RIFT NETWORK · UNRANKED</span><h2>Private match</h2><p>Phone or PC · real-time invite combat</p><div id="pixelLobbyState" class="rs-lobby-state" role="status">01 · Choose your fighter</div></header><div class="rs-lobby-part"><h3><span>01</span> Fighter &amp; style</h3><label for="pixelFighter">Choose your fighter</label><select id="pixelFighter"></select><figure class="rs-forge-portrait"><canvas id="pixelPortrait" width="108" height="72" aria-label="Private match character preview"></canvas><figcaption id="pixelPortraitDetail"></figcaption></figure><p id="pixelFighterDetail" class="rs-log"></p><div id="pixelRosterStrip" class="rs-roster-strip" aria-label="Fighter portraits"></div><details id="pixelForgePanel" class="rs-match-forge"><summary>Custom Fighter Forge · <span id="pixelForgeCount"></span></summary><div class="rs-forge-private-head"><strong>Build your private duel fighter</strong><small>Save locally or equip now. Your personal fighter name remains on this device.</small></div><label for="pixelSavedFighter">My saved Forge fighters</label><select id="pixelSavedFighter"><option value="">Choose a saved fighter</option></select><div class="rs-match-forge-fields"><label>Outfit<select id="pixelForgeAppearance">${[starter,challenger,...stylePresets,...elementalPresets].map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}</select></label><label>Fighting style<select id="pixelForgeStyle">${Object.entries(styles).map(([id,v])=>`<option value="${id}">${v.label}</option>`).join('')}</select></label><label>Color palette<select id="pixelForgePalette">${Object.keys(palettes).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Gear<select id="pixelForgeForm">${forms.map(v=>`<option>${v}</option>`).join('')}</select></label><label>Skin tone<select id="pixelForgeSkin"><option value="">Outfit default</option>${Object.keys(skinTones).map(v=>`<option value="${v}">${v}</option>`).join('')}</select></label><label>Local fighter name<input id="pixelForgeName" maxlength="24" placeholder="Custom Fighter"></label></div><figure class="rs-forge-portrait"><canvas id="pixelForgePortrait" width="108" height="72" aria-label="Custom private fighter preview"></canvas><figcaption id="pixelForgeDescription"></figcaption></figure><div class="rs-grid"><button class="rs-btn primary" id="pixelForgeUse">Equip for duel</button><button class="rs-btn" id="pixelForgeSave">Save a local copy</button></div><p class="rs-log" id="pixelForgeStatus" role="status">Match appearance and style are synchronized; no ranked score or XP.</p></details></div><div class="rs-lobby-part"><h3><span>02</span> Elemental loadout</h3><label for="pixelSchool">Elemental school</label><select id="pixelSchool"><option value="none">Classic Aura</option>${Object.entries(disciplines).map(([kind,d])=>`<option value="${kind}">${d.label} · ${d.spell}</option>`).join('')}</select><div id="pixelSchoolStrip" class="rs-school-strip" aria-label="Choose private elemental school"></div><details id="pixelSkillTree" hidden><summary id="pixelSkillCount">Skills · 0/10</summary><div class="rs-tree-progress" id="pixelTreeProgress" role="meter" aria-label="Private match learned skills" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><p class="rs-log" id="pixelSchoolDetail"></p><p class="rs-tree-guide">Learn individual arts or master all ten. Both players can prepare freely.</p><div class="rs-grid"><button id="pixelAllSkills" class="rs-btn">Master all 10</button><button id="pixelClearSkills" class="rs-btn">Reset tree</button></div><label for="pixelSkillSlot">Equip active skill (Technique / P)</label><select id="pixelSkillSlot"></select><p class="rs-log" id="pixelSkillInfo"></p><div class="rs-grid"><button class="rs-btn" id="copyHavocLoadout" type="button" disabled>Use Havoc build</button><button class="rs-btn" id="savePrivateLoadout" type="button">Save school loadout</button></div><p class="rs-log" id="privateLoadoutStatus" role="status">Save this school’s setup on this device.</p><div id="privateAccountTools" hidden><div class="rs-grid"><button class="rs-btn" type="button" id="privateAccountSave">Save to Rich ID</button><button class="rs-btn" type="button" id="privateAccountLoad">Load Rich ID build</button></div><p class="rs-log" id="privateAccountStatus" role="status">Account copies follow your Rich ID across devices. Loading replaces only the current draft.</p></div><div id="pixelNodes" class="rs-discipline-grid">${Array.from({length:10},(_,i)=>`<button type="button" class="rs-btn" data-pixel-node="${i}"><span class="rs-node-badge"></span><strong></strong><small></small><span class="rs-node-art"></span></button>`).join('')}</div></details></div><div class="rs-lobby-part rs-lobby-invite"><h3><span>03</span> Invite &amp; fight</h3><label for="pixelCode">Invite code</label><input id="pixelCode" maxlength="12" placeholder="12-character code" autocomplete="off" autocapitalize="characters"><div class="rs-grid"><button id="pixelFind" type="button" class="rs-btn primary">Find public opponent</button><button id="pixelResumeSaved" type="button" class="rs-btn" hidden>Resume saved fight</button><button id="pixelDiscardSaved" type="button" class="rs-btn" hidden>Discard saved fight</button><button id="pixelCreate" type="button" class="rs-btn">Create invite</button><button id="pixelJoin" type="button" class="rs-btn">Join invite</button><a id="pixelTapIn" class="rs-btn" href="/tap-in.html?next=%2Frich-samurais-son-ninja.html">Tap In to join</a><button id="pixelCopy" class="rs-btn" disabled>Copy code</button><button id="pixelShareInvite" type="button" class="rs-btn" hidden disabled>Share private invite</button><button id="pixelReconnect" type="button" class="rs-btn" hidden>Reconnect seat</button><button id="pixelLeave" class="rs-btn" disabled>Leave match</button></div><input id="pixelShareManual" readonly hidden aria-label="Private invite link"><p class="rs-log" id="pixelStatus" role="status" aria-live="polite">Choose from 13 fighters or your own Forge creation, eight schools and ten skills per school. High Strike → forward + Low Kick: Phantom Sweep. Back + Dash during a ground combo: Impact Escape (32 Aura). Low Strike → High Kick → forward + Dash: Sky Chase (14 Aura). No ranked score, XP, or payouts.</p><div id="pixelStartSlot"></div><div class="rs-grid"><button class="rs-btn" id="pixelRankOpen">Rankings &amp; history</button><button class="rs-btn" id="pixelReplayOpen">Watch match replays</button></div><p id="replayLobbyNotice" class="rs-log" role="status"></p><button class="rs-btn" id="pixelSpar" type="button">Practice this fighter &amp; powers now</button><p class="rs-log">Fight a CPU rival with this exact setup without waiting for an invite.</p></div></section>
-<section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Existing button duels. Pixel Arena movement is not online yet.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button></div><p id="roomState" class="rs-log">Tap In required for the classic online dojo.</p></section>
+<section class="rs-card" id="onlineDojo" hidden><h2>Classic online dojo</h2><p class="rs-log">Unranked four-button duels with one invited friend. No account rewards. For enhanced online combat, choose Duel.</p><label for="roomCode">Room code</label><input id="roomCode" maxlength="8" placeholder="Enter code" autocomplete="off"><div class="rs-grid"><button id="create" class="rs-btn primary">Create</button><button id="join" class="rs-btn">Join</button><button id="classicLeave" class="rs-btn" disabled>Leave</button></div><p id="roomState" role="status" class="rs-log">Tap In required for the classic online dojo.</p></section>
 <section class="rs-card" id="samuraiScores"><h2>Scores</h2><div class="rs-stats"><span hidden>XP <b id="xp">0</b></span><span>Best <b id="best">0</b></span><span>Wins <b id="wins">0</b></span></div><div id="leaders" class="rs-board"></div></section>
 </aside></section></div></main>`;
 // The arena reuses static nodes (including nodes moved into the combat
@@ -263,7 +266,7 @@ function havocDamage(side:0|1,amount:number){
  if(side===0)p1=Math.max(0,next);else p2=Math.max(0,next);
 }
 function damage(base:number,guard:boolean){return Math.max(1,Math.round(base*(guard?.38:1)*(0.85+Math.random()*.3)))}
-function classicAction(who:1|2,kind:string,remote=false){if(disposed||!active||!['quick','heavy','special','guard'].includes(kind))return;let atk=kind==='quick'?7:kind==='heavy'?13:kind==='special'?22:0;if(kind==='guard'){if(who===1)guard1=true;else guard2=true;$('#log').textContent=`${who===1?'Rich Ninja':'Rival'} enters guard stance.`;return}if(kind==='special'){const e=who===1?energy1:energy2;if(e<60){$('#log').textContent='Build 60 aura energy first.';return}if(who===1)energy1=0;else energy2=0}if(who===1){p2-=damage(atk,guard2);energy1=Math.min(100,energy1+14);combo++;bestCombo=Math.max(bestCombo,combo);score+=atk*combo;guard2=false;classicPose(1,kind,2)}else{p1-=damage(atk,guard1);energy2=Math.min(100,energy2+14);combo=0;guard1=false;classicPose(2,kind,1)}paint();$('#log').textContent=`${who===1?'Rich Ninja':'Shadow Rival'} used ${kind.toUpperCase()}.`;if(mode==='online'&&room&&!remote)void sendMove(kind);if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss')}
+function classicAction(who:1|2,kind:string,remote=false){if(disposed||!active||!['quick','heavy','special','guard'].includes(kind)||mode==='online'&&!classicReady())return;let atk=kind==='quick'?7:kind==='heavy'?13:kind==='special'?22:0;if(kind==='guard'){if(who===1)guard1=true;else guard2=true;$('#log').textContent=`${who===1?'Rich Ninja':'Rival'} enters guard stance.`;if(mode==='online'&&!remote)void sendMove(kind);return}if(kind==='special'){const e=who===1?energy1:energy2;if(e<60){$('#log').textContent='Build 60 aura energy first.';return}if(who===1)energy1=0;else energy2=0}if(who===1){p2-=mode==='online'?Math.max(1,Math.round(atk*(guard2?.38:1))):damage(atk,guard2);energy1=Math.min(100,energy1+14);combo++;bestCombo=Math.max(bestCombo,combo);score+=atk*combo;guard2=false;classicPose(1,kind,2)}else{p1-=mode==='online'?Math.max(1,Math.round(atk*(guard1?.38:1))):damage(atk,guard1);energy2=Math.min(100,energy2+14);combo=0;guard1=false;classicPose(2,kind,1)}paint();$('#log').textContent=`${who===1?'Rich Ninja':'Shadow Rival'} used ${kind.toUpperCase()}.`;if(mode==='online'&&room&&!remote)void sendMove(kind);if(p1<=0||p2<=0)void finish(p2<=0?'win':'loss')}
 type Move='quick'|'heavy'|'low-strike'|'low-kick'|'special';
 const moves={
  quick:{name:'High strike',height:'high',damage:7,reach:32,wind:82,recover:215},
@@ -2717,7 +2720,7 @@ function command(side:0|1,kind:string){
   }
   return;
  }
- if(mode==='online'){classicAction(side===0?1:2,kind);return}
+ if(mode==='online'){if(side===0)classicAction(1,kind);return}
  if(bufferPowerIntent(side,kind))return;
  if((kind==='heavy'||kind==='low-kick')&&(mode==='match'||side===0)&&castFusionFinisher(side,kind==='heavy'?'sky':'ground'))return;
  const catalyst=fusionAction(kind);if(catalyst){castFusion(side,catalyst);return;}
@@ -3511,6 +3514,7 @@ function simulate(dt:number){
 }
 function frame(now:number){
  if(havocPaused||disposed||roundBreak||(!active&&(mode!=='match'||!pixel)))return;
+ if(mode==='online'&&!classicReady()){classicLost('Friend disconnected · duel abandoned without rewards.');return;}
  const frameStarted=performance.now();if(!last)arenaCadence.reset();
  const present=()=>{const interval=arenaCadence.present(now);frameDraw(interval!==null);if(interval!==null&&isArcadeCombat()&&!document.hidden)renderBudget.observe(interval,performance.now()-frameStarted);};
  let dt=last?clamp(now-last,0,48):0;last=now;
@@ -3721,13 +3725,13 @@ function changeBattleBuild(){
 }
 function start(){
  replayPanel.close();
- if(disposed||active||(mode==='online'&&!room)||(mode==='match'&&(!pixel||pixel.seat!=='host'||!matchInputReady()||peerPick===null||matchFinished&&!peerRematch)))return;
+ if(disposed||active||(mode==='online'&&(!classicReady()||room.side==='p2'&&!classicRemoteStart))||(mode==='match'&&(!pixel||pixel.seat!=='host'||!matchInputReady()||peerPick===null||matchFinished&&!peerRematch)))return;
  if(mode==='match'){rankingPanel.clear();hostLink=fencePixelLink(hostLink,true);hostSynced=false;remoteSequence=-1;lastPeer=0;peerRematch=false;clearMatchInputs();}
  if(careerMode()){refreshCareer();syncCareer();requestCareerSync();}beginCareerBattle();
  havocPaused=false;closeBattleMenu();
  roundBreak=false;duelSeries=freshAscendantSeries();rushCharge=0;impactHold=0;havocGates=freshHavocGates();
  adaptMemory=freshRivalMemory();adaptiveBrain=newAdaptiveMemory();adaptGuard=null;slipUntil=nextSlip=nextImpactEscape=0;
- matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match')cloudGame.begin(user?.id);
+ matchEpoch++;guard1=guard2=false;if(!havocSolo()&&mode!=='training'&&!ascendant()&&!waveMode()&&mode!=='match'&&mode!=='online')cloudGame.begin(user?.id);
  p1=p2=100;resetHavocHealth();energy1=energy2=0;score=0;combo=0;bestCombo=0;timer=mode==='match'?MATCH_ROUND_SECONDS:ascendant()?ASCENDANT_ROUND_SECONDS:havocSolo()?HAVOC_ROUND_SECONDS:90;round++;tick=last=0;nextAI=havocSolo()?540:820;rivalDiveAt=0;rivalSweepReady=0;vaultUntil=0;comboEnd=0;rivalBeat=0;rivalReadUntil=0;perfectCounterUntil=0;playerWhiffUntil=0;rivalLaunchUntil=0;auraBreakUsed=false;rivalPlan=null;bladeBind=null;dashStrikeUntil=0;clearEclipse();roundRead();wave=1;nextWaveAt=0;matchFinished=false;resetMatchCombos();netAccumulator=0;waveSeed=Math.floor(Math.random()*6);effects=[];delete canvas.dataset.wave;
  const fixedRoster=mode==='online'||mode==='match';
  const a=mode==='match'?pixelProfile(pixelPick):fixedRoster?starter:finder($<HTMLSelectElement>('#fighterA').value)??starter,b=mode==='match'?pixelProfile(peerPick??'rival'):fixedRoster?challenger:finder($<HTMLSelectElement>('#fighterB').value)??challenger;
@@ -3744,7 +3748,7 @@ function start(){
   chooseBoss(Object.hasOwn(bossRoster,drill)?drill as BossId:null);
   $<HTMLSelectElement>('#bossDrill').disabled=mode==='training';
   paint();cue(boss?'Boss drill · read the tell':guardDrill()?'Guard drill · time the block':clashDrill()?'Blade Clash drill · match the rival strike':diveDrill()?'Master Dive drill · watch the rival leap':accuracyDrill()?'Hit Accuracy drill · choose the dummy stance':comboDrill()?'Skyfall drill · start with Low Strike':seriesMode()?'Round 1 · Fight!':'Fight!');$('#mapTitle').textContent=havocSolo()?'HAVOC ARENA · RIFT DOJO':'EMBER GATE · NIGHT DOJO';$('#log').textContent=havocSolo()?'Jump → Dash once before landing. Land Low Strike, then tap the lit Technique button to link. Follow the on-screen kick or air prompts. No score or XP.':mode==='online'?'Classic button duel.':ascendant()?'Two minutes per round. First to two round wins. At half health, the Master calls an Eclipse Surge. No score or XP.':'Low Strike → Low Kick sweeps. Low Strike → High Kick launches; follow with High Strike.';}
- if(mode==='match')pixelControls();frameDraw();lifecycle.frame(frame);
+ if(mode==='match')pixelControls();if(mode==='online'&&!classicRemoteStart){classicRound=crypto.randomUUID();classicSequence=classicRemoteSequence=0;void sendMove('start');}frameDraw();lifecycle.frame(frame);
 }
 async function finish(result:'win'|'loss',tied=false){
  if(!active||roundBreak)return;
@@ -3771,6 +3775,7 @@ async function finish(result:'win'|'loss',tied=false){
  const points=Math.max(100,score+(result==='win'?1000:250)+p1*5);
  cue(result==='win'?'Rich Ninja wins':mode==='local'?'Player Two wins':'Shadow Rival wins');
  $('#log').textContent='Duel complete · '+points.toLocaleString()+' points.';
+ if(mode==='online'){$('#log').textContent='Classic duel ended · unverified result · no score, career or XP rewards.';classicRound='';classicRoomControls();return;}
  if(mode==='match'){if(pixel)rankingPanel.show({id:pixel.id,owner:pixel.ownerId,hp:[clamp(p1,0,100),clamp(p2,0,100)],run:hostLink[0],round:hostLink[1]});setHavocScreen(false);matchFinished=true;pixelText('Match finished · confirm your result in Rift league.');pixelControls();if(pixel)lifecycle.frame(frame);return;}
  if(havocSolo()){
   $('#log').textContent='Havoc series '+duelSeries.player+'–'+duelSeries.rival+' · '+(careerNotice||(careerMode()?'Career progress saved':'No career points in free training'))+'. No Rich XP or payouts.';showBattleMenu(result);return;
@@ -3803,10 +3808,55 @@ async function finish(result:'win'|'loss',tied=false){
 }
 
 async function stats(){const {data:s}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME_SLUG).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(s||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Fighter')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="rs-log">No ranked duels yet.</p>';if(user){const {data:p}=await supabase.from('game_player_progress').select('*').eq('game_id',GAME_ID).eq('user_id',user.id).maybeSingle();$('#xp').textContent=Number(p?.xp||0).toLocaleString();$('#best').textContent=Number(p?.best_score||0).toLocaleString();$('#wins').textContent=Number(p?.progress&&typeof p.progress==='object'&&!Array.isArray(p.progress)?p.progress.wins??0:0).toLocaleString()}}
-async function createRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=Math.random().toString(36).slice(2,8).toUpperCase();const {data:r,error}=await supabase.from('game_rooms').insert({room_code:code,game_key:GAME_SLUG,host_user_id:user.id,status:'active',current_turn:'p1',game_state:{p1:100,p2:100}}).select().single();if(error||!r)return $('#roomState').textContent=error?.message??'Room unavailable';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'p1',status:'active'});room={...r,side:'p1'};($<HTMLInputElement>('#roomCode')).value=code;$('#roomState').textContent=`DOJO ${code} — WAITING`;subscribe()}
-async function joinRoom(){if(!user)return $('#roomState').textContent='Tap In required.';const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const {data:r}=await supabase.from('game_rooms').select('*').eq('room_code',code).eq('game_key',GAME_SLUG).maybeSingle();if(!r)return $('#roomState').textContent='Dojo not found.';await supabase.from('game_room_members').insert({room_id:r.id,user_id:user.id,username:profile?.username,display_name:profile?.display_name,role:'p2',status:'active'});room={...r,side:'p2'};mode='online';($<HTMLSelectElement>('#mode')).value='online';$('#roomState').textContent=`JOINED ${code}`;subscribe();start()}
-function subscribe(){if(channel)void supabase.removeChannel(channel);channel=supabase.channel(`samurai:${room.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:`room_id=eq.${room.id}`},(e:any)=>{if(mode==='online'&&e.new.user_id!==user?.id)classicAction(room.side==='p1'?2:1,e.new.move_data?.action||'quick',true)}).subscribe()}
-async function sendMove(kind:string){await supabase.from('game_moves').insert({room_id:room.id,game_key:GAME_SLUG,user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:Date.now(),move_data:{action:kind},turn:room.side})}
+function classicReady(){return !!room&&!!channel&&classicSubscribed&&classicConnected&&!!classicPeer&&Date.now()-classicVerifiedAt<3000&&getAuthSnapshot().user?.id===user?.id&&Object.keys(channel.presenceState()).includes(classicPeer);}
+function classicRoomControls(){
+ const ready=classicReady();root.dataset.classicRoomReady=String(ready);
+ $<HTMLButtonElement>('#create').disabled=classicBusy||!!room||active;$<HTMLButtonElement>('#join').disabled=classicBusy||!!room||active;$<HTMLButtonElement>('#classicLeave').disabled=classicBusy||!room;
+ if(mode==='online'&&!active){$<HTMLButtonElement>('#start').disabled=!ready||room?.side!=='p1';$('#start').textContent=!ready?'Waiting for opponent':room?.side==='p1'?'Start classic duel':'Waiting for host';$<HTMLButtonElement>('#reset').disabled=true;}
+}
+function classicLost(message:string){classicConnected=false;classicVerifiedAt=0;classicPeer='';classicRound='';$('#roomState').textContent=message;if(mode==='online'&&active){stopOfflineBattle();$('#log').textContent=message;}classicRoomControls();}
+async function clearClassicRoom(){classicRevision++;lifecycle.clearRepeat();const old=channel;channel=null;room=null;classicChecking=false;classicSubscribed=false;classicLost('Classic dojo closed. No rewards.');if(old)await releaseGameRealtimeChannel(old).catch(()=>undefined);}
+async function enterClassic(op:'create'|'join'){
+ if(classicBusy||room||active||mode!=='online'||disposed)return;const owner=getAuthSnapshot().user?.id;if(!owner||owner!==user?.id){$('#roomState').textContent='Tap In required.';return;}
+ classicBusy=true;classicRoomControls();const rev=++classicRevision;
+ try{
+  const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();if(op==='join'&&!/^[A-Z0-9]{4,8}$/.test(code))throw Error('Enter a valid room code');
+  const result=op==='create'?await createGameRoom(GAME_SLUG,{maxPlayers:2,roomType:'private',metadata:{contract:CLASSIC_CONTRACT}}):await joinGameRoom(GAME_SLUG,code,{metadata:{contract:CLASSIC_CONTRACT}});
+  if(disposed||rev!==classicRevision||mode!=='online'||getAuthSnapshot().user?.id!==owner)return;
+  const r=result.room;if(r.room_type!=='private'||r.max_players!==2||(r.metadata as any)?.contract!==CLASSIC_CONTRACT||!['waiting','open','active'].includes(String(r.status))||typeof r.host_user_id!=='string'){await leaveGameRoom(GAME_SLUG);throw Error('Old dojo code. Create a fresh private room.');}
+  room={...r,side:r.host_user_id===owner?'p1':'p2'};$<HTMLInputElement>('#roomCode').value=String(r.room_code);connectClassic();
+ }catch{if(rev===classicRevision){await clearClassicRoom();$('#roomState').textContent='Dojo unavailable · check code or create a new room.';}}
+ finally{classicBusy=false;classicRoomControls();}
+}
+async function createRoom(){await enterClassic('create');}
+async function joinRoom(){await enterClassic('join');}
+async function leaveClassic(){if(classicBusy||!room)return;classicBusy=true;classicRoomControls();classicLost('Classic duel abandoned without rewards.');try{await leaveGameRoom(GAME_SLUG);await clearClassicRoom();}catch{$('#roomState').textContent='Could not confirm leave · retry.';}finally{classicBusy=false;classicRoomControls();}}
+async function verifyClassic(rev:number,conn:any){
+ if(classicChecking||!classicSubscribed||disposed||rev!==classicRevision||channel!==conn||!room)return;classicChecking=true;const rid=room.id,owner=user?.id;
+ try{
+  const [members,current]=await Promise.all([supabase.from('game_room_members').select('user_id,role,status').eq('room_id',rid).in('status',['active','ready']).in('role',['host','player']).limit(3),supabase.from('game_rooms').select('id,status,max_players,room_type,metadata').eq('id',rid).maybeSingle()]);
+  if(disposed||rev!==classicRevision||channel!==conn)return;
+  if(members.error||current.error||!current.data||!['open','waiting','active'].includes(String(current.data.status))||current.data.max_players!==2||current.data.room_type!=='private'||(current.data.metadata as any)?.contract!==CLASSIC_CONTRACT||getAuthSnapshot().user?.id!==owner){classicLost('Dojo membership unavailable.');return;}
+  const players=new Set((members.data??[]).map(m=>m.user_id).filter((id):id is string=>typeof id==='string')),present=Object.keys(conn.presenceState());
+  const peer=[...players].find(id=>id!==owner);if(players.size!==2||!players.has(owner)||!peer||!present.includes(owner)||!present.includes(peer)){classicLost('Waiting for one authorized friend…');return;}
+  if(classicConnected&&classicPeer!==peer)classicLost('Opponent changed · duel abandoned.');
+  classicPeer=peer;classicConnected=true;classicVerifiedAt=Date.now();$('#roomState').textContent='AUTHORIZED FRIEND CONNECTED · UNRANKED CLASSIC';classicRoomControls();
+ }catch{if(rev===classicRevision)classicLost('Dojo membership unavailable.');}finally{if(rev===classicRevision)classicChecking=false;}
+}
+function connectClassic(){
+ const rev=++classicRevision;classicLost('Waiting for one authorized friend…');
+ const conn=trackGameRealtimeChannel(supabase.channel('samurai-classic:'+room.id,{config:{broadcast:{self:false},presence:{key:user.id}}}));channel=conn;
+ conn.on('presence',{event:'sync'},()=>{if(rev!==classicRevision)return;if(classicConnected&&!Object.keys(conn.presenceState()).includes(classicPeer))classicLost('Friend disconnected · duel abandoned without rewards.');void verifyClassic(rev,conn);})
+ .on('broadcast',{event:'classic-action'},({payload})=>{
+  if(rev!==classicRevision||mode!=='online'||!classicReady()||payload?.id!==classicPeer||payload?.room!==room.id||payload?.contract!==CLASSIC_CONTRACT||typeof payload?.round!=='string'||!/^[-0-9a-f]{36}$/i.test(payload.round)||!Number.isSafeInteger(payload.sequence)||payload.sequence<1)return;
+  if(payload.action==='start'&&room.side==='p2'&&!active&&payload.sequence===1){classicRound=payload.round;classicRemoteSequence=1;classicSequence=0;classicRemoteStart=true;try{start();}finally{classicRemoteStart=false;}return;}
+  if(!active||payload.round!==classicRound||payload.sequence<=classicRemoteSequence||!(classicActions as readonly string[]).includes(payload.action))return;classicRemoteSequence=payload.sequence;classicAction(2,payload.action,true);
+ }).subscribe(async status=>{if(disposed||rev!==classicRevision)return;if(status==='SUBSCRIBED'){try{const ack=await conn.track({ready:true,contract:CLASSIC_CONTRACT});if(rev!==classicRevision)return;if(ack!=='ok')throw Error('Presence unavailable');classicSubscribed=true;await verifyClassic(rev,conn);if(rev!==classicRevision)return;lifecycle.repeat(()=>void verifyClassic(rev,conn),750);}catch{classicLost('Dojo connection unavailable.');}}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){classicSubscribed=false;lifecycle.clearRepeat();classicLost('Dojo connection lost · no rewards.');}});
+}
+async function sendMove(kind:string){
+ if(!classicReady()||!classicRound)return;const conn=channel,rev=classicRevision;
+ try{const status=await conn.send({type:'broadcast',event:'classic-action',payload:{id:user.id,room:room.id,contract:CLASSIC_CONTRACT,round:classicRound,sequence:++classicSequence,action:kind}});if(rev===classicRevision&&status!=='ok')classicLost('Move connection lost · no rewards.');}catch{if(rev===classicRevision)classicLost('Move connection lost · no rewards.');}
+}
 root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>{
  const fire=()=>command(0,b.dataset.action??'quick');
  let lastTouch=-Infinity;
@@ -3947,7 +3997,7 @@ $('#havocPause').onclick=pauseHavoc;$('#havocResume').onclick=resumeHavoc;
 $('#havocRematch').onclick=()=>{if(root.hasAttribute('data-havoc-screen'))$('#reset').click();};
 $('#havocExit').onclick=leaveHavoc;$('#battleSetup').onclick=openBattleSetup;$('#battleSetupBack').onclick=backBattleSetup;$('#battleChangeBuild').onclick=changeBattleBuild;
 $('#create').onclick=()=>void createRoom();
-$('#join').onclick=()=>void joinRoom();
+$('#join').onclick=()=>void joinRoom();$('#classicLeave').onclick=()=>void leaveClassic();
 const joystick=$('#stick');
 const stickMotion=$('#stickMotion');
 function paintStickMotion(intent:string){
@@ -3995,7 +4045,7 @@ joystick.addEventListener('pointerup',e=>{
 },{signal});
 for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===stickId)releaseStick();},{signal});
 ($<HTMLSelectElement>('#mode')).onchange=e=>{
- if(active)return;rememberSoloLoadout();if(mode==='match')rememberPrivateLoadout();
+ if(active||classicBusy){(e.target as HTMLSelectElement).value=mode;return;}if(mode==='online'&&(e.target as HTMLSelectElement).value!=='online'&&room)void leaveClassic();rememberSoloLoadout();if(mode==='match')rememberPrivateLoadout();
  if(mode==='training'&&(e.target as HTMLSelectElement).value!=='training'){privatePracticeFighter=null;$<HTMLSelectElement>('#fighterA').querySelector('option[value=private-practice]')?.remove();}
  if(mode==='match'&&(e.target as HTMLSelectElement).value!=='match')closePixel(!pixel&&!pixelBusy);
  if(mode==='training'||(e.target as HTMLSelectElement).value==='training'){equippedSkill=-1;selectedSkill=0;affinity=freshAffinity();}else if(havocSolo())affinity=freshAffinity();
@@ -4015,7 +4065,7 @@ for(const type of ['pointercancel','lostpointercapture'])joystick.addEventListen
  for(const kind of ['flight','low-strike','low-kick'])root.querySelector<HTMLButtonElement>('[data-action='+kind+']')!.hidden=mode==='online';
  updateBladeLabel();updateAccuracyControls();updateNames();
  $('#modeHint').textContent=mode==='local'?'P1: A/D move, W jump, S crouch, J/K/U/O attacks. P2: ←/→ move, ↑ jump, ↓ crouch, 1/2/6/7 attacks, 3 Guard, 4 Aura, 5 Flight, 8 Dash.':ascendant()?'Unranked best of three. Two minutes per round. Spend three points before fighting.': 'Fight a rival who can close distance and defend.';
- if(mode==='online'&&!room)cue('Create or join the classic dojo first');else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':ascendant()?'Ascendant Duel · prepare three skills':'Ready for the dojo');
+ if(mode==='online'){classicRoomControls();if(!room)cue('Create or join the classic dojo first');}else if(mode!=='match')cue(mode==='training'?'Training · no XP':mode==='chaos'?'Ready for Chaos Run':mode==='rush'?'Boss Rush · prepare two skills':ascendant()?'Ascendant Duel · prepare three skills':'Ready for the dojo');
 };
 ($<HTMLSelectElement>('#difficulty')).onchange=e=>{
  const select=e.target as HTMLSelectElement;
@@ -4204,7 +4254,7 @@ const stopCareerAuth=subscribeAuth(snapshot=>{
  if(disposed||!snapshot.ready)return;
  $('#pixelTapIn').hidden=!!snapshot.user;
  const next=careerOwner();if(next===lastCareerScope)return;
- lastCareerScope=next;competitive.reset();replayCapture=null;replayPanel.close();replayPanel.openIncoming();rankingPanel.reset();$('#replayNotice').textContent=$('#replayLobbyNotice').textContent='';refreshCareer();requestCareerSync();
+ lastCareerScope=next;if(room||channel){void clearClassicRoom();}competitive.reset();replayCapture=null;replayPanel.close();replayPanel.openIncoming();rankingPanel.reset();$('#replayNotice').textContent=$('#replayLobbyNotice').textContent='';refreshCareer();requestCareerSync();
  if(careerMode()){
   if(active){careerRoundFinished=true;careerRoundOwner=null;stopOfflineBattle();setHavocScreen(false);}
   syncCareer();updateDiscipline();cue('Rich ID changed · career loadout refreshed');
@@ -4212,6 +4262,6 @@ const stopCareerAuth=subscribeAuth(snapshot=>{
  if(savedRecovery&&next!==savedRecovery.owner)clearSavedRecovery();
  if(mode==='match'){if(pixel&&next!==pixel.ownerId){closePixel();pixelText('Rich ID changed · sign in to recover your own seat.');}lastPixelBuildPaint='';paintPixelBuild();}
 });
-const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();legacyGraph.dispose();closePixel(true);competitive.dispose();replayPanel.dispose();disposed=true;matchEpoch++;active=false;root.dataset.gameplayActive='false';setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void supabase.removeChannel(channel);channel=null;};
+const cleanup=()=>{if(disposed)return;saveMatchRecovery();stopCareerAuth();battleResize.disconnect();legacyGraph.dispose();closePixel(true);competitive.dispose();replayPanel.dispose();disposed=true;matchEpoch++;active=false;root.dataset.gameplayActive='false';setHavocScreen(false);inputLife.abort();fightAudio.dispose();lifecycle.dispose();clearInterval(clock);if(channel)void releaseGameRealtimeChannel(channel).catch(()=>undefined);channel=null;classicRevision++;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 addEventListener('pagehide',cleanup,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
