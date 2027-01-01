@@ -1,7 +1,8 @@
-import {enterGameRoom} from './room-gateway';
+import {enterGameRoom,exitGameRoom} from './room-gateway';
 import {createArcadeScene,paintDJStage,djSprites,DJ_LANE_COLORS} from './arcade-scene';
 import {createArcadePersistence} from './arcade-persistence';
-import {createGameBestRecord} from './game-runtime-client';
+import {createGameBestRecord,trackGameRealtimeChannel,releaseGameRealtimeChannel} from './game-runtime-client';
+import {getAuthSnapshot,subscribeAuth} from '../../core/auth/auth-store';
 import {escapeGameText,createArcadeLifecycle} from './arcade-lifecycle';
 const cloudGame=createArcadePersistence('dj-radio-run'),lifecycle=createArcadeLifecycle();let disposed=false,matchEpoch=0,finishing=false;
 const inputLifecycle=new AbortController();const {signal:inputSignal}=inputLifecycle;
@@ -17,7 +18,7 @@ const HIT_WINDOW=72;
 const LATE_LIMIT=50;
 const MAX_ACTIVE_GAP=5000;
 const GAME_ID='d5610516-feca-4b78-9c8a-fdad8e58926a';
-const GAME_SLUG='dj-radio-run';
+const GAME_SLUG='dj-radio-run',RELAY_CONTRACT='dj-score-relay-v1';
 const mount=document.querySelector<HTMLElement>('#app');
 if(!mount)throw new Error('Missing #app mount');const root:HTMLElement=mount;
 if(root.dataset.gameOwner)throw new Error(`Conflicting game owner: ${root.dataset.gameOwner}`);
@@ -42,8 +43,8 @@ root.innerHTML=`<main class="drr-shell"><div class="drr-wrap">
   <span id="announceRun" class="drr-sr" role="status"></span><p id="log" class="drr-log">Tap Start run. Use the four pads, A S K L, or arrow keys.</p>
  </section>
  <aside class="drr-side">
-  <section class="drr-card"><h2>Deck settings</h2><label for="mode">Play mode</label><select id="mode" class="drr-select"><option value="solo">Solo run</option><option value="local">Local score duel</option><option value="online">Online score race</option></select><label for="difficulty">Difficulty</label><select id="difficulty" class="drr-select"><option value="1">Rookie BPM</option><option value="2" selected>Elite BPM</option><option value="3">Boss BPM</option></select><p class="drr-log">Tap when the note crosses the bright line. The arrow on each note matches its pad.</p></section>
-  <section class="drr-card"><h2>Online room</h2><label for="roomCode">Room code</label><input id="roomCode" class="drr-input" maxlength="8" placeholder="Enter code" autocapitalize="characters" autocomplete="off"/><div class="drr-controls"><button id="createRoom" class="drr-btn primary">Create</button><button id="joinRoom" class="drr-btn">Join</button></div><p id="roomState" class="drr-log" aria-live="polite">Tap In required for realtime score racing.</p></section>
+  <section class="drr-card"><h2>Deck settings</h2><label for="mode">Play mode</label><select id="mode" class="drr-select"><option value="solo">Solo run</option><option value="local">Local score duel</option><option value="online">Private unranked score relay</option></select><label for="difficulty">Difficulty</label><select id="difficulty" class="drr-select"><option value="1">Rookie BPM</option><option value="2" selected>Elite BPM</option><option value="3">Boss BPM</option></select><p class="drr-log">Tap when the note crosses the bright line. The arrow on each note matches its pad.</p></section>
+  <section class="drr-card"><h2>Private friend score relay</h2><label for="roomCode">Room code</label><input id="roomCode" class="drr-input" maxlength="8" placeholder="Enter code" autocapitalize="characters" autocomplete="off"/><div class="drr-controls"><button id="createRoom" class="drr-btn primary">Create</button><button id="joinRoom" class="drr-btn">Join</button><button id="leaveRoom" class="drr-btn" disabled>Leave</button></div><p id="roomState" class="drr-log" aria-live="polite">Tap In and connect with a friend. Relay scores are unranked.</p></section>
   <section class="drr-card"><h2>Leaderboard</h2><div id="leaders" class="drr-board"></div></section>
  </aside>
 </section></div></main>`;
@@ -53,19 +54,23 @@ const context=canvas.getContext('2d',{alpha:false});if(!context)throw Error('Can
 const scene=createArcadeScene(canvas,ctx,paintDJStage,2.5),sprites=djSprites();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const reactedAt=[-Infinity,-Infinity,-Infinity,-Infinity];
-let notes:Note[]=[],running=false,paused=false,score=0,combo=0,lives=3,best=bestRecord.best(),difficulty=2,mode='solo',last=0,spawn=0,user:any=null,profile:any=null,room:any=null,channel:any=null,moveNo=0,remoteScore=0;
+let notes:Note[]=[],running=false,paused=false,score=0,combo=0,lives=3,best=bestRecord.best(),difficulty=2,mode='solo',last=0,spawn=0,user:any=null,profile:any=null,room:any=null,channel:any=null,remoteScore=0;
 function resize(){if(scene.resize())draw(0);}
 function stats(){$('#score').textContent=score.toLocaleString();$('#combo').textContent=String(combo);$('#best').textContent=best.toLocaleString();$('#lives').textContent=String(lives)}
 const pads=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-lane]'));
-let lastSync=0,syncing=false,roomBusy=false,roomRevision=0;
+let lastSync=0,syncing=false,roomBusy=false,roomRevision=0,peerCheck=0,relayConnected=false;
+const relayPeers=new Set<string>();
+const relayReady=()=>!!room&&relayConnected&&relayPeers.size>0&&getAuthSnapshot().user?.id===user?.id;
 function judgment(label:string,hint:string,tone='neutral'){
  $('#judgmentLabel').textContent=label;$('#timingHint').textContent=hint;$('#judgment').dataset.tone=tone;
 }
 function announce(text:string){$('#announceRun').textContent=text;}
 function controls(){
- $<HTMLButtonElement>('#start').disabled=running||finishing||roomBusy||!bestRecord.ready();
+ $<HTMLButtonElement>('#start').disabled=running||finishing||roomBusy||!bestRecord.ready()||($<HTMLSelectElement>('#mode').value==='online'&&!relayReady());
  for(const id of ['pause','reset','end'])$<HTMLButtonElement>('#'+id).disabled=!running;
- for(const id of ['mode','difficulty','createRoom','joinRoom'])$<HTMLButtonElement|HTMLSelectElement>('#'+id).disabled=running;
+ for(const id of ['mode','difficulty'])$<HTMLSelectElement>('#'+id).disabled=running||finishing;
+ for(const id of ['createRoom','joinRoom'])$<HTMLButtonElement>('#'+id).disabled=running||finishing||roomBusy;
+ $<HTMLButtonElement>('#leaveRoom').disabled=!room||roomBusy||finishing;
  for(const b of pads)b.setAttribute('aria-disabled',String(!running||paused));
 }
 function draw(t:number,sampleFrame=false){
@@ -119,7 +124,7 @@ function loop(t:number){
  if(disposed||document.hidden||!running||paused)return;
  advance(t);
  if(!running||paused)return;
- if(mode==='online'&&room&&t-lastSync>=500&&!syncing){
+ if(mode==='online'&&relayReady()&&t-lastSync>=500&&!syncing){
   lastSync=t;syncing=true;void syncScore().finally(()=>{syncing=false});
  }
  draw(t,true);lifecycle.frame(loop);
@@ -138,7 +143,7 @@ function hit(lane:number){
  if(good){
   notes.splice(chosen,1);combo++;
   const points=Math.round((120-dist)*Math.max(1,combo/5)*difficulty);
-  score+=points;best=bestRecord.record(score);
+  score+=points;if(mode!=='online')best=bestRecord.record(score);
   const label=dist<20?'Perfect drop!':dist<42?'Elite hit!':'Good hit';
   judgment(label,`+${points} pts · ${dist<20?'On the line':offset<0?'Early':'Late'}`,'hit');
   $('#log').textContent=label;
@@ -151,10 +156,12 @@ function hit(lane:number){
 }
 function startRun(reset=false){
  if(disposed||finishing||roomBusy||!bestRecord.ready()||(running&&!reset))return;
- if(!running){matchEpoch++;cloudGame.begin(bestRecord.cloudOwner());}
+ const nextMode=$<HTMLSelectElement>('#mode').value;
+ if(nextMode==='online'&&!relayReady()){setRoomStatus('Connect an authorized friend before starting.');return;}
+ if(!running){matchEpoch++;if(nextMode!=='online')cloudGame.begin(bestRecord.cloudOwner());}
  last=performance.now();spawn=0;
  difficulty=Math.max(1,Math.min(3,Number($<HTMLSelectElement>('#difficulty').value)||2));
- mode=$<HTMLSelectElement>('#mode').value;
+ mode=nextMode;lastSync=0;
  score=0;combo=0;lives=3;notes=[];running=true;paused=false;
  root.dataset.gameplayActive='true';$('#pause').textContent='Pause';$('#modeChip').textContent=mode.toUpperCase();
  $('#log').textContent='Frequency live. Match each note at the bright line.';
@@ -172,7 +179,8 @@ async function finish(result:string){
  $('#log').textContent='RUN COMPLETE — '+score.toLocaleString()+' POINTS';
  controls();
  try{
-  const status=await cloudGame.complete(score,mode,result,{score,combo,difficulty,best});
+  if(mode==='online'){await syncScore();if(!disposed&&epoch===matchEpoch)$('#log').textContent+=' • PRIVATE UNRANKED RELAY · NO RANKED RESULT';return;}
+   const status=await cloudGame.complete(score,mode,result,{score,combo,difficulty,best});
   if(!disposed&&epoch===matchEpoch){
    $('#log').textContent+=status==='synced'?' • CLOUD SAVED':status==='unconfirmed'?' • CLOUD UNCONFIRMED':' • LOCAL ONLY';
    if(status==='synced')await leaderboard();
@@ -180,11 +188,62 @@ async function finish(result:string){
  }finally{finishing=false;if(!disposed)controls();}
 }
 async function leaderboard(){const {data}=await supabase.from('game_scores').select('display_name,username,score').eq('game_slug',GAME_SLUG).order('score',{ascending:false}).limit(8);$('#leaders').innerHTML=(data||[]).map((x:any,i)=>`<article><b>#${i+1}</b><span>${escapeGameText(x.display_name||x.username||'Rich Player')}</span><strong>${Number(x.score||0).toLocaleString()}</strong></article>`).join('')||'<p class="drr-log">No ranked runs yet.</p>'}
-async function enterRoom(action:'create'|'join'){if(!user)return $('#roomState').textContent='Tap In required.';if(disposed||running||roomBusy)return;roomBusy=true;controls();const own=++roomRevision;try{const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();const r=await enterGameRoom(GAME_SLUG,action,action==='create'?{max_players:8,room_type:'score_race',game_state:{type:'score-race'}}:{room_code:code});if(disposed||own!==roomRevision)return;room=r;$<HTMLInputElement>('#roomCode').value=r.room_code;mode='online';$<HTMLSelectElement>('#mode').value='online';$('#modeChip').textContent='ONLINE';$('#roomState').textContent='ROOM '+r.room_code+' · SCORE RACE';subscribe();}catch(e){if(!disposed&&own===roomRevision)$('#roomState').textContent=e instanceof Error?e.message:'Room unavailable';}finally{roomBusy=false;if(!disposed)controls();}}
+function setRoomStatus(message:string){$('#roomState').textContent=message;controls();}
+function stopRelay(message:string){
+ relayPeers.clear();
+ if(running&&mode==='online'){running=false;paused=false;matchEpoch++;lifecycle.clearFrame();root.dataset.gameplayActive='false';$('#pause').textContent='Pause';$('#start').textContent='Start run';judgment('Relay ended','Reconnect with a friend');$('#log').textContent='Private relay ended • no ranked result saved.';draw(0);}
+ setRoomStatus(message);
+}
+async function clearRoom(){
+ roomRevision++;peerCheck++;relayConnected=false;lifecycle.clearRepeat();stopRelay('Private relay closed.');
+ const old=channel,previous=room;channel=null;remoteScore=0;
+ if(old)await releaseGameRealtimeChannel(old).catch(()=>undefined);
+ if(previous)await exitGameRoom(GAME_SLUG,previous.id);
+ room=null;
+}
+async function enterRoom(action:'create'|'join'){
+ if(!user)return setRoomStatus('Tap In required.');if(disposed||running||roomBusy||finishing)return;
+ const code=$<HTMLInputElement>('#roomCode').value.trim().toUpperCase();
+ if(action==='join'&&!code)return setRoomStatus('Enter a room code.');
+ roomBusy=true;controls();
+ try{await clearRoom();if(disposed)return;const own=++roomRevision;const next=await enterGameRoom(GAME_SLUG,action,action==='create'?{max_players:8,room_type:'private',metadata:{contract:RELAY_CONTRACT}}:{room_code:code,metadata:{contract:RELAY_CONTRACT}});if(disposed||own!==roomRevision)return;if(next.room_type!=='private'||next.max_players!==8||next.metadata?.contract!==RELAY_CONTRACT){await exitGameRoom(GAME_SLUG,next.id);throw Error('Older room version. Create a fresh relay.')}room=next;$<HTMLInputElement>('#roomCode').value=next.room_code;$<HTMLSelectElement>('#mode').value='online';$('#modeChip').textContent='UNRANKED';setRoomStatus('ROOM '+next.room_code+' • WAITING FOR FRIEND');subscribe();}
+ catch(e){if(!disposed)setRoomStatus(e instanceof Error?e.message:'Room unavailable');}
+ finally{roomBusy=false;if(!disposed)controls();}
+}
 function createRoom(){return enterRoom('create')}
 function joinRoom(){return enterRoom('join')}
-function subscribe(){const own=roomRevision,id=room.id;if(channel)void supabase.removeChannel(channel);channel=supabase.channel('dj-radio-run:'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'game_moves',filter:'room_id=eq.'+id},(p:any)=>{if(disposed||own!==roomRevision||room?.id!==id||p.new.user_id===user?.id)return;const n=Number(p.new.move_data?.score);if(!Number.isFinite(n)||n<0)return;remoteScore=n;$('#roomState').textContent='RIVAL '+remoteScore.toLocaleString()+' • YOU '+score.toLocaleString()}).subscribe((status:string)=>{if(!disposed&&own===roomRevision)$('#netState').textContent=status==='SUBSCRIBED'?'REALTIME LIVE':status});}
-async function syncScore(){if(!user||!room)return;moveNo++;await supabase.from('game_moves').insert({room_id:room.id,game_key:GAME_SLUG,user_id:user.id,username:profile?.username,display_name:profile?.display_name,move_number:moveNo,move_data:{score,combo,lives},turn:'race'})}
+async function leaveRoom(){if(disposed||roomBusy||finishing)return;roomBusy=true;controls();try{await clearRoom();}catch{if(!disposed)setRoomStatus('Room leave not confirmed. Rejoin to retry.');}finally{roomBusy=false;if(!disposed)controls()}}
+function subscribe(){
+ const own=roomRevision,id=room.id,uid=user.id;
+ const conn=trackGameRealtimeChannel(supabase.channel('dj-radio-run:'+id,{config:{broadcast:{self:false},presence:{key:uid}}}));channel=conn;
+ const current=()=>!disposed&&own===roomRevision&&room?.id===id&&channel===conn&&getAuthSnapshot().user?.id===uid;
+ async function updatePeers(){
+   if(!current()||!relayConnected)return;const check=++peerCheck;
+   const present=Object.keys(conn.presenceState()).slice(0,16);
+   const candidate=present.filter(x=>x!==uid);
+   if(!present.includes(uid)||!candidate.length){stopRelay('ROOM '+room.room_code+' • WAITING FOR FRIEND');return;}
+   if([...relayPeers].some(x=>!candidate.includes(x)))stopRelay('Friend left • reconnect before starting.');
+   try{
+    const {data,error}=await supabase.from('game_room_members').select('user_id,role,status').eq('room_id',id);
+    if(!current()||check!==peerCheck)return;
+    if(error)throw error;
+    const allowed=new Set((data??[]).filter(m=>(m.status==='active'||m.status==='ready')&&(m.role==='host'||m.role==='player')).map(m=>m.user_id).filter((id):id is string=>typeof id==='string'));
+    if(!allowed.has(uid))throw Error('Membership unavailable');
+    relayPeers.clear();for(const peer of candidate)if(allowed.has(peer))relayPeers.add(peer);
+    if(!relayPeers.size){stopRelay('Waiting for an authorized friend.');return;}
+    setRoomStatus('ROOM '+room.room_code+' • '+relayPeers.size+' FRIEND'+(relayPeers.size===1?'':'S')+' CONNECTED · UNRANKED');
+   }catch{if(current()&&check===peerCheck)stopRelay('Room membership could not be verified. Rejoin to retry.')}
+ }
+ conn.on('presence',{event:'sync'},()=>void updatePeers()).on('broadcast',{event:'score'},({payload})=>{
+   if(!current()||!relayReady()||!relayPeers.has(payload?.id)||!Number.isSafeInteger(payload?.score)||payload.score<0||payload.score>2147483647)return;
+   remoteScore=payload.score;$('#roomState').textContent='FRIEND '+remoteScore.toLocaleString()+' • YOU '+score.toLocaleString()+' · UNRANKED';
+ }).subscribe(async status=>{
+   if(!current())return;
+   if(status==='SUBSCRIBED'){relayConnected=true;$('#netState').textContent='RELAY CONNECTED';try{const tracked=await conn.track({ready:true});if(!current())return;if(tracked!=='ok')throw Error('Presence unavailable');await updatePeers();lifecycle.repeat(()=>void updatePeers(),2000);}catch{if(current()){relayConnected=false;stopRelay('Could not confirm your presence. Rejoin.');}}}
+   else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){relayConnected=false;peerCheck++;lifecycle.clearRepeat();$('#netState').textContent='RELAY DISCONNECTED';stopRelay('Friend relay disconnected. Rejoin to continue.');}
+ });
+}
+async function syncScore(){if(!user||!relayReady()||!channel)return;const conn=channel,own=roomRevision;try{const status=await conn.send({type:'broadcast',event:'score',payload:{id:user.id,score:Math.min(2147483647,Math.max(0,Math.floor(score)))}});if(status!=='ok'&&own===roomRevision&&channel===conn){relayConnected=false;stopRelay('Score relay interrupted. Rejoin before starting.');}}catch{if(!disposed&&own===roomRevision&&channel===conn){relayConnected=false;stopRelay('Score relay interrupted. Rejoin before starting.');}}}
 
 pads.forEach((b,lane)=>{
  b.addEventListener('pointerdown',e=>{
@@ -208,10 +267,11 @@ const setPaused=(value:boolean)=>{
  else{judgment('On air','Match the note to the bright line');lifecycle.frame(loop);}
  announce(paused?'Run paused.':'Run resumed.');controls();
 };
-$('#start').onclick=()=>startRun();$('#pause').onclick=()=>setPaused(!paused);$('#reset').onclick=()=>startRun(true);$('#end').onclick=()=>void finish('ended');$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();
+$('#start').onclick=()=>startRun();$('#pause').onclick=()=>setPaused(!paused);$('#reset').onclick=()=>startRun(true);$('#end').onclick=()=>void finish('ended');$('#createRoom').onclick=()=>void createRoom();$('#joinRoom').onclick=()=>void joinRoom();$('#leaveRoom').onclick=()=>void leaveRoom();$<HTMLSelectElement>('#mode').onchange=()=>{if($<HTMLSelectElement>('#mode').value==='online'&&!relayReady())$('#roomState').textContent='Create or join a room with an authorized friend first.';controls()};
 root.dataset.gameplayActive='false';
 window.addEventListener('resize',resize,{signal:inputSignal});
-const cleanup=()=>{if(disposed)return;disposed=true;matchEpoch++;running=false;inputLifecycle.abort();lifecycle.dispose();delete root.dataset.gameplayActive;if(channel)void supabase.removeChannel(channel);channel=null;};
+const unsubscribe=subscribeAuth(snapshot=>{if(snapshot.ready&&user&&snapshot.user?.id!==user.id){user=null;roomRevision++;peerCheck++;relayConnected=false;lifecycle.clearRepeat();const old=channel;channel=null;room=null;stopRelay('Account changed • Tap In again.');if(old)void releaseGameRealtimeChannel(old);}});
+const cleanup=()=>{if(disposed)return;disposed=true;unsubscribe();matchEpoch++;running=false;inputLifecycle.abort();lifecycle.dispose();delete root.dataset.gameplayActive;if(channel)void releaseGameRealtimeChannel(channel);channel=null;};
 (window as Window&{__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
 window.addEventListener('pagehide',cleanup,{once:true});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});document.addEventListener('visibilitychange',()=>{if(disposed)return;if(document.hidden){lifecycle.clearFrame();if(running)setPaused(true);}else{last=0;if(running&&!paused)lifecycle.frame(loop);}},{signal:inputSignal});
 resize();stats();controls();

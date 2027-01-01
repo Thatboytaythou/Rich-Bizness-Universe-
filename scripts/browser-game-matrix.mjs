@@ -1,3 +1,4 @@
+import {testDjRelay} from './browser-dj-relay.mjs';
 import {testCrownConnectFour} from "./browser-crown-connect-four.mjs";
 import {testCheckersElite} from "./browser-checkers-elite.mjs";
 import {testPartyRoyaleBrowser,testPartyRoyaleOnline,testPartyRoyaleVariety,testPartyRoyaleExpansion,testPartyRoyaleTagPractice,testPartyRoyaleAccountDesign,testPartyRoyaleSoloAI,testPartyRoyaleTournamentBrowser,testPartyRoyaleStaggeredCheckIn} from "./browser-party-royale.mjs";
@@ -912,6 +913,7 @@ try{
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      const stage=p.locator('#gameCanvas[data-scene-ready="true"]');await stage.waitFor();
      assert.ok(await stage.evaluate(el=>el.width*el.height<=1100000),'DJ stage pixel budget');
+     await p.locator('#mode').selectOption('online');assert.ok(await p.locator('#start').isDisabled(),'DJ guest must not start online without authorized room');await p.locator('#mode').selectOption('solo');
      await p.locator('#start').click();await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
      assert.ok(await paintDelta()>0,'DJ scene must paint during play');
@@ -971,6 +973,7 @@ try{
      await p.clock.resume();
      await p.locator('#rb-omni-mini').waitFor({state:'visible'});
      console.log('DJ Radio Run PASS: phone controls, real timing, single-touch, keyboard, pause, failure, replay and Mini Omni.');
+     await testDjRelay(browser,origin);
    }
    if(game.slug==='avatar-free-roam'){
      await p.locator('#historicalSave summary').click();
