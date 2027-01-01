@@ -9,7 +9,13 @@ export async function testPortalRift(browser,origin,{width=390,capture}={}){
  try{
   const tap=s=>p.locator(s).tap({timeout:8000}),save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-portal-rift-run'))?.state),active=()=>p.locator('#app').getAttribute('data-gameplay-active');
   await p.addInitScript(()=>{const old=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=function(a){if(a instanceof Uint32Array&&a.length===1){a[0]=20261227;return a}return old(a)}});await p.goto(origin+'/portal-room-rush.html',{waitUntil:'domcontentloaded'});await p.locator('#riftStart').waitFor();await p.locator('#riftDifficulty').selectOption('1');
-  assert.ok(await p.locator('#riftStart').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));assert.ok(await p.locator('#prrClassic').isHidden());await tap('#riftStart');
+  assert.ok(await p.locator('#riftStart').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));assert.ok(await p.locator('#prrClassic').isHidden());
+  // Classic online is an entry into genuine private Rift co-op, never a local AI receipt.
+  await tap('#classicToggle');await p.locator('#roomCode').fill('RFT123');await p.locator('#mode').selectOption('online');await tap('#start');
+  assert.ok(await p.locator('#prrClassic').isHidden());assert.ok(await p.locator('#riftNetwork').isVisible());assert.equal(await p.locator('#riftMode').inputValue(),'coop');assert.equal(await p.locator('#riftRoomCode').inputValue(),'RFT123');
+  assert.notEqual(await active(),'true');await tap('#riftStart');assert.match(await p.locator('#riftNetState').textContent(),/create or join a private room first/i);assert.notEqual(await active(),'true');
+  await tap('#classicToggle');assert.ok(await p.locator('#riftNetwork').isHidden());await tap('#joinRoom');assert.ok(await p.locator('#prrClassic').isHidden());assert.ok(await p.locator('#riftNetwork').isVisible());
+  await p.locator('#riftMode').selectOption('expedition');assert.ok(await p.locator('#riftNetwork').isHidden());await tap('#riftStart');
   assert.equal(await active(),'true');assert.ok(await p.locator('#riftCanvas').evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some(v=>v>100)}));
   if(capture)await capture(p,'entry');let snap=await save();let dir=routeRift(snap,snap.players.host,snap.shards[0])[0];await tap('[data-rift-dir="'+dir+'"]');let now=await save();assert.notEqual(now.players.host,snap.players.host,'native touch moves player');
   const nextDir=routeRift(now,now.players.host,snap.shards[0])[0];if(nextDir){const b=await p.locator('#riftJoystick').boundingBox();const dx=nextDir==='left'?-28:nextDir==='right'?28:0,dy=nextDir==='up'?-28:nextDir==='down'?28:0;await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.mouse.move(b.x+b.width/2+dx,b.y+b.height/2+dy);await p.mouse.up();assert.notEqual((await save()).players.host,now.players.host,'direct analog stick drag moves the explorer');}
