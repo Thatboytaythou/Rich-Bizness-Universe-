@@ -81,6 +81,12 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_crown_connect_four_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_crown_connect_four_fixture -v ON_ERROR_STOP=1 -f scripts/test-crown-connect-four-db.sql
+      - name: Verify canonical online score integrity in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_game_reward_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_game_reward_fixture -v ON_ERROR_STOP=1 -f scripts/test-game-reward-guard-db.sql
       - name: Validate authoritative Chess invites with disposable PostgreSQL
         env:
           PGPASSWORD: fixture_only
