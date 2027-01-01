@@ -9,7 +9,7 @@ export async function testCashTempest(browser,origin,{width=390,height=844,captu
  const epoch=new Date('2026-01-01T00:00:00Z');await p.clock.install({time:epoch});await p.clock.pauseAt(new Date(epoch.getTime()+60000));await p.addInitScript(()=>{localStorage.setItem('rb-cash-rain-v1',JSON.stringify({best:888,wins:3,xp:42,level:1,legacy:'preserve'}));Math.random=()=>.5;});
  await p.goto(origin+'/cash-rain-catcher.html',{waitUntil:'domcontentloaded'});await p.locator('#rb-omni-mini').waitFor({state:'visible'});await media('lobby');
  await p.locator('#roomCode').fill('ABCD');await p.locator('#roomCode').press('ArrowRight');assert.equal((await s()).x,180,'room typing does not move');
- await p.locator('#mode').selectOption('practice');await p.locator('#difficulty').selectOption('1');await tap('#start');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
+ await p.locator('#mode').selectOption('online');await tap('#start');assert.equal((await s()).state,'lobby');assert.match(await p.locator('#log').textContent(),/wait for a verified friend/);await p.locator('#mode').selectOption('practice');await p.locator('#difficulty').selectOption('1');await tap('#start');await p.locator('#rb-omni-mini').waitFor({state:'hidden'});
  const stage=p.locator('#storm[data-scene-ready=true]');await stage.waitFor();assert.ok(await stage.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&el.width*el.height<=1100000;}),'playfield fits viewport and budget');
  assert.ok(await p.locator('#armor').isDisabled());assert.ok(await p.locator('#magnet').isDisabled());assert.ok(await p.locator('#dash').isDisabled());
  const cdp=await ctx.newCDPSession(p);const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
@@ -22,4 +22,45 @@ export async function testCashTempest(browser,origin,{width=390,height=844,captu
  await p.evaluate(()=>{let n=0;Math.random=()=>{const j=n++;return j>=2&&(j-2)%3===0?.8:.5;};});await tap('#start');await p.clock.runFor(8500);assert.equal((await s()).state,'result');assert.equal((await s()).health,0);assert.ok((await s()).score>0);const career=await save();assert.equal(career.legacy,'preserve');assert.equal(career.wins,3);assert.equal(career.best,888);assert.ok(career.xp>42);await p.clock.runFor(1500);assert.deepEqual(await save(),career,'result is awarded once');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));assert.deepEqual(errors,[]);console.log('CASH_TEMPEST_BROWSER_PASS',width,height,'native drag no teleport, bounds, cancellation, joystick, room isolation, earned shields magnet dash, three stages, pause, timed finish, abandoned career, genuine collision loss and one-time legacy career save');
  }finally{await ctx.close();}
+ await testCashTempestRelay(browser,origin);
+}
+export async function testCashTempestRelay(browser,origin){
+ const slug='cash-rain-catcher',db='https://rb-browser-fixture.invalid',host='11111111-1111-4111-8111-111111111111',guest='22222222-2222-4222-8222-222222222222',outsider='33333333-3333-4333-8333-333333333333',rid='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const contexts=[],members=new Set(),peers=new Map(),calls=[],errors=[];let room=null;
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));
+ function presence(){const state={};for(const [id,peer] of peers){if(peer.tracked)state[id]={metas:[{...peer.tracked,phx_ref:peer.ref}]};}
+ // A forged unrelated presence may join the socket but cannot satisfy canonical membership.
+ state[outsider]={metas:[{room:rid,contract:'cash-rain-score-relay-v1',session:'33333333-3333-4333-8333-333333333333',sequence:100,score:999,phx_ref:'outsider'}]};
+ for(const peer of peers.values())if(peer.topic)peer.ws.send(JSON.stringify([peer.joinRef,null,peer.topic,'presence_state',state]));}
+ async function connect(uid,width){
+  const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});contexts.push(ctx);const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+  const user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(Date.now()/1000)+3600,token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.Zml4dHVyZQ';
+  await p.addInitScript(({user,token,exp})=>{Math.random=()=>.5;localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600}));if(!localStorage.getItem('rb-cash-rain-v1'))localStorage.setItem('rb-cash-rain-v1',JSON.stringify({best:888,wins:3,xp:42,level:1,legacy:'preserve'}));},{user,token,exp});
+  await ctx.routeWebSocket('**/*',ws=>{const peer={ws,topic:'',joinRef:null,tracked:null,ref:''};peers.set(uid,peer);ws.onMessage(raw=>{if(typeof raw!=='string'){errors.push('unexpected binary realtime payload');return;}const [joinRef,ref,topic,event,payload]=JSON.parse(raw);const reply=()=>ws.send(JSON.stringify([joinRef,ref,topic,'phx_reply',{status:'ok',response:{postgres_changes:[]}}]));
+    if(event==='phx_join'){peer.topic=topic;peer.joinRef=joinRef;reply();presence();}else if(event==='presence'&&payload.event==='track'){assert.ok(members.has(uid));peer.tracked=payload.payload;peer.ref=String(ref);reply();presence();}else if(event==='phx_leave'){peer.tracked=null;reply();presence();}else if(event==='heartbeat'||event==='access_token'){reply();}});ws.onClose(()=>{if(peers.get(uid)===peer)peers.delete(uid);presence();});});
+  await ctx.route('**/*',async route=>{const req=route.request(),u=new URL(req.url()),method=req.method();if(u.origin===origin)return route.continue();if(u.origin!==db)return route.abort();const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':origin,'access-control-allow-headers':req.headers()['access-control-request-headers']||'*','access-control-allow-methods':'GET,POST,OPTIONS'}});if(method==='OPTIONS')return reply({});if(u.pathname==='/auth/v1/user')return reply(user);const fn=u.pathname.split('/').pop();if(fn==='profiles')return reply({display_name:'Fixture',username:'fixture'});
+    if(['rb_game_action','rb_game_save_action'].includes(fn)){errors.push('Unranked relay sent a reward/save receipt');return reply({},400);}
+    if(fn==='rb_game_room_action'){const a=req.postDataJSON();calls.push([uid,a.p_action]);assert.equal(req.headers().authorization,'Bearer '+token);assert.equal(a.p_game_slug,slug);if(a.p_action==='create'&&uid===host){assert.equal(a.p_payload.max_players,2);room={id:rid,room_code:'RAIN01',game_key:slug,host_user_id:host,room_type:'private',max_players:2,status:'waiting',metadata:{contract:'cash-rain-score-relay-v1'}};members.add(uid);return reply({ok:true,room});}if(a.p_action==='join'&&room&&a.p_payload.room_code==='RAIN01'){members.add(uid);room.status='active';return reply({ok:true,room});}if(a.p_action==='leave'&&room){members.delete(uid);return reply({ok:true,room});}return reply({message:'Room unavailable'},400);}
+    if(fn==='game_room_members'){assert.equal(req.headers().authorization,'Bearer '+token);assert.equal(u.searchParams.get('room_id'),'eq.'+rid);return reply([...members].map(id=>({user_id:id,role:id===host?'host':'player',status:'active'})));}return reply([]);});
+  await p.clock.install();await p.goto(origin+'/'+slug+'.html');await p.waitForFunction(()=>document.querySelector('#net')?.textContent==='CLOUD');return p;
+ }
+
+
+ const tap=(p,id)=>p.locator(id).tap(),ready=p=>p.locator('#app').getAttribute('data-tempest-relay-ready'),active=p=>p.locator('#app').getAttribute('data-gameplay-active'),saved=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('rb-cash-rain-v1')));
+ try{
+  const [a,b]=await Promise.all([connect(host,390),connect(guest,320)]);const sa=await saved(a),sb=await saved(b);
+  await a.locator('#mode').selectOption('online');await tap(a,'#start');assert.equal(await active(a),'false');assert.match(await a.locator('#log').textContent(),/wait for a verified friend/);
+  await tap(a,'#createRoom');await a.waitForFunction(()=>document.querySelector('#roomState')?.textContent.includes('WAITING FOR VERIFIED FRIEND'));await tap(a,'#start');assert.equal(await active(a),'false');assert.notEqual(await ready(a),'true');
+  await b.locator('#roomCode').fill('RAIN01');await tap(b,'#joinRoom');await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#app')?.dataset.tempestRelayReady==='true',null,{timeout:15000})));
+  await a.locator('#difficulty').selectOption('1');await b.locator('#difficulty').selectOption('1');
+  await Promise.all([a,b].map(p=>p.evaluate(()=>{let n=0;Math.random=()=>{const j=n++;return j>=2&&(j-2)%3===0?.8:.5;};})));
+  await tap(a,'#start');await tap(b,'#start');assert.equal(await active(a),'true');assert.equal(await active(b),'true');
+  // Same deterministic collision sequence as the existing career regression.
+  for(let i=0;i<14&&await active(a)==='true';i++){await Promise.all([a.clock.runFor(1000),b.clock.runFor(1000)]);await pause(150);}
+  assert.equal(await active(a),'false');assert.match(await a.locator('#resultInfo').textContent(),/NO VERIFIED WINNER OR CAREER REWARDS/);assert.deepEqual(await saved(a),sa);assert.deepEqual(await saved(b),sb);assert.deepEqual(errors,[]);
+  await tap(a,'#next');if(await active(b)==='true')await tap(b,'#exit');else await tap(b,'#next');
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#app')?.dataset.tempestRelayReady==='true')));await tap(a,'#start');await tap(b,'#leaveRoom');await a.waitForFunction(()=>document.querySelector('#app')?.dataset.gameplayActive==='false');assert.match(await a.locator('#log').textContent(),/RELAY CONNECTION LOST/);await tap(a,'#start');assert.equal(await active(a),'false');assert.deepEqual(await saved(a),sa);assert.deepEqual(errors,[]);
+  assert.ok(calls.some(c=>c[0]===host&&c[1]==='create')&&calls.some(c=>c[0]===guest&&c[1]==='join')&&calls.some(c=>c[0]===guest&&c[1]==='leave'));
+  console.log('CASH_RELAY_BROWSER_PASS: canonical room, two authorized friends, no-room and one-seat denial, outsider presence ignored, genuine score-only completion without career/cloud reward, disconnect abandonment');
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
 }
