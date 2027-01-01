@@ -1302,6 +1302,11 @@ try{
        await p.locator('#draw').waitFor({state:'visible'});
        console.log('COLOR_MEMORY_MATRIX_PASS: default four seats, watch, locked pads, exit, classic deck');
      }
+     if(game.slug==='rich-spades-royale'){
+       await p.locator('#hand0 button').first().waitFor();
+       assert.equal(await p.locator('#hand0 button:disabled').count(),13);
+       assert.equal(await p.locator('#bidPanel [data-bid]').count(),14);
+     }
      const actions={
        'rich-chess':['[data-i="52"]','[data-i="36"]'],
        'rich-checkers-elite':['[data-i="40"]','[data-i="33"]'],
@@ -1316,6 +1321,13 @@ try{
      for(const selector of actions[game.slug]??['#start'])await press(selector);
      await mini('hidden');
      assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'true');
+     if(game.slug==='rich-spades-royale'){
+       await p.locator('#hand0 button:enabled').first().waitFor();
+       const before=await p.locator('#hand0 button').count();
+       await p.locator('#hand0 button:enabled').first().tap();
+       assert.equal(await p.locator('#hand0 button').count(),before-1);
+       console.log('SPADES_ROYALE_MATRIX_PASS: bid, actual legal card touch, game lifecycle');
+     }
      if(game.slug==='bizness-party-room'){
        assert.match(await p.locator('#log').textContent(),/Win each round/);
        await p.locator('[data-act=burst]').tap();

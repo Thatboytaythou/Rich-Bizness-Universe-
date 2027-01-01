@@ -88,8 +88,8 @@ try{
     loader:{'.css':'empty'},plugins:[{name:'isolated-spades-test',setup(b){
       b.onResolve({filter:/supabase\/client$|auth\/auth-store$|^\.\/arcade-persistence$/},args=>({path:args.path,namespace:'test'}));
       b.onLoad({filter:/.*/,namespace:'test'},args=>({contents:args.path.endsWith('arcade-persistence')?`
-        export const createArcadePersistence=()=>({begin(){},complete(){throw Error('Unexpected scoring write')}});
-        export const readArcadeSave=()=>null;
+        export const createArcadePersistence=()=>({begin(){},complete(score,mode,result){if(window.fixtureActor)throw Error('Unexpected scoring write');window.fixtureCompleted=(window.fixtureCompleted??[]).concat({score,mode,result});return Promise.resolve('local')}});
+        export const readArcadeSave=k=>{try{return JSON.parse(localStorage.getItem(k)??"{}")}catch{return {}}};
         export const writeArcadeSave=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
       `:`
         const user=window.fixtureActor?{id:window.fixtureActor}:null;
@@ -106,11 +106,11 @@ try{
     }}]});
   const productionCss=readFileSync('apps/web/src/pages/games/rich-spades-royale.css','utf8');
   const script=output.outputFiles[0].text;
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,...(process.env.RB_CHROMIUM_EXECUTABLE?{executablePath:process.env.RB_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
   const requests=[],errors=[];let dropFor=null;
   async function make(who,width=390){
     const ctx=await browser.newContext({viewport:{width,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
-    await ctx.addInitScript(id=>{window.fixtureActor=id;},who);
+    await ctx.addInitScript(id=>{window.fixtureActor=id;if(!id){let seed=963;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);}},who);
     await ctx.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.origin!=='http://spades-fixture.invalid')return route.abort();
@@ -143,6 +143,108 @@ try{
   await guest.page.locator('#bidPanel [data-bid="2"]').tap();
   assert.equal(requests.length,0,'Solo/guest may never touch the invite backend');
   await guest.ctx.close();
+  // Native touch, visible legal-state controls, 13 genuine tricks, and next hand.
+  for(const width of [320,390]){
+    const {ctx,page:p}=await make(null,width);
+    await p.clock.install();
+    assert.equal(await p.locator('#hand0 button:disabled').count(),13);
+    assert.equal(await p.locator('#bidPanel [data-bid]').count(),14);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    const geometry=await p.evaluate(()=>({north:document.querySelector('.rsr-seat.north').getBoundingClientRect().bottom,center:document.querySelector('.rsr-center').getBoundingClientRect().top}));assert.ok(geometry.north<=geometry.center,'partner must not overlap trick center '+JSON.stringify(geometry));
+    if(process.env.RB_SPADES_CAPTURE&&width===390)await p.screenshot({path:process.env.RB_SPADES_CAPTURE+'-bidding.png',fullPage:true});
+    await p.locator('#bidPanel [data-bid="2"]').tap();
+    let denied=0;
+    for(let i=0;i<13;i++){
+      for(let n=0;n<5&&!(await p.locator('#hand0 button:enabled').count());n++)await p.clock.runFor(1700);
+      assert.equal(await p.locator('#hand0 button').count(),13-i);
+      const enabled=p.locator('#hand0 button:enabled');assert.ok(await enabled.count()>0);
+      const lead=await p.locator('#suitRule').textContent();
+      const all=await p.locator('#hand0 button').evaluateAll(nodes=>nodes.map(n=>({suit:n.dataset.suit,disabled:n.disabled})));
+      const suit=lead.startsWith('FOLLOW ')?lead.slice(7).toLowerCase():null;
+      if(suit&&all.some(c=>c.suit.toLowerCase()===suit))assert.ok(all.every(c=>c.disabled===(c.suit.toLowerCase()!==suit)),'must follow actual lead');
+      denied+=all.filter(c=>c.disabled).length;
+      if(lead==='SPADES UNBROKEN'&&all.some(c=>c.suit!=='Spades'))assert.ok(all.every(c=>c.disabled===(c.suit==='Spades')));
+      if(process.env.RB_SPADES_CAPTURE&&width===390&&i===2)await p.screenshot({path:process.env.RB_SPADES_CAPTURE+'-play.png',fullPage:true});
+      await enabled.first().tap();
+      assert.equal(await p.locator('#hand0 button').count(),12-i);
+      if(i===0&&width===390){
+        await p.locator('[data-mode="online"]').tap();
+        const saved=await p.evaluate(()=>localStorage.getItem('rb-rich-spades-royale'));
+        const visibleTrick=await p.locator('#trick').innerHTML();
+        await p.clock.runFor(3000);
+        assert.equal(await p.locator('#trick').innerHTML(),visibleTrick,'hidden Solo must not advance');
+        assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-spades-royale')),saved);
+        await p.locator('#spadesExit').tap();
+      }
+      await p.clock.runFor(2400);
+    }
+    for(let n=0;n<5&&!(await p.locator('#nextHand').isVisible());n++)await p.clock.runFor(1500);
+    assert.ok(denied>0,'real follow-suit restrictions tested');
+    assert.equal(await p.locator('#hand0 button').count(),0);
+    const won=(await p.locator('#tricks').textContent()).split('-').map(Number);assert.equal(won[0]+won[1],13);
+    assert.equal(await p.locator('#handSummary').isVisible(),true);
+    assert.equal(await p.evaluate(()=>window.fixtureCompleted.length),1);
+    assert.equal(await p.locator('#app').getAttribute('data-gameplay-active'),'false');
+    if(process.env.RB_SPADES_CAPTURE&&width===390)await p.screenshot({path:process.env.RB_SPADES_CAPTURE+'-results.png',fullPage:true});
+    const score=await p.locator('#teamScoreLive').textContent();
+    await p.locator('#nextHand').tap();assert.equal(await p.locator('#hand0 button:disabled').count(),13);assert.equal(await p.locator('#handNo').textContent(),'2');assert.equal(await p.locator('#teamScoreLive').textContent(),score);
+    await ctx.close();
+  }
+  // Championship is local-only; human seat privacy and saved score remain isolated.
+  {
+    const {ctx,page:p}=await make(null,390);await p.clock.install();
+    const soloSave=await p.evaluate(()=>localStorage.getItem('rb-rich-spades-royale'));
+    await p.locator('#champHumans').selectOption('4');await p.locator('#champTarget').selectOption('500');await p.locator('#champStart').tap();
+    assert.equal(await p.locator('#hand0 button').count(),0);
+    assert.equal(await p.locator('#spadesCurtain').isVisible(),true);
+    const revealed=[];
+    for(let i=0;i<4;i++){
+      assert.match(await p.locator('#curtainText').textContent(),new RegExp('PLAYER '+(i+1)));
+      await p.locator('#revealHand').tap();assert.equal(await p.locator('#hand0 button:disabled').count(),13);
+      revealed.push(...await p.locator('#hand0 button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))));
+      if(process.env.RB_SPADES_CAPTURE&&i===0)await p.screenshot({path:process.env.RB_SPADES_CAPTURE+'-championship.png',fullPage:true});
+      await p.locator('#bidPanel [data-bid="2"]').tap();
+      assert.equal(await p.locator('#hand0 button').count(),0,'previous hand removed after bid');
+    }
+    assert.equal(new Set(revealed).size,52,'all four private hands deal unique cards');
+    for(let i=0;i<52;i++){
+      for(let n=0;n<5&&!(await p.locator('#revealHand').isVisible());n++)await p.clock.runFor(500);
+      assert.equal(await p.locator('#hand0 button').count(),0,'unrevealed hand must not exist in DOM');
+      await p.locator('#revealHand').tap();
+      const enabled=p.locator('#hand0 button:enabled');assert.ok(await enabled.count()>0);
+      await enabled.first().tap();
+      assert.equal(await p.locator('#hand0 button').count(),0,'hand removed after each human play');
+      await p.clock.runFor(500);
+    }
+    for(let n=0;n<5&&!(await p.locator('#nextHand').isVisible());n++)await p.clock.runFor(500);
+    assert.equal(await p.locator('#handSummary').isVisible(),true);
+    assert.equal((await p.locator('#tricks').textContent()).split('-').map(Number).reduce((a,b)=>a+b),13);
+    const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-spades-championship-v1')));
+    assert.equal(record.handNo,2);assert.equal(record.history.length,1);assert.deepEqual(record.history[0].scores,record.scores);
+    assert.equal(await p.evaluate(()=>window.fixtureCompleted??null),null,'championship cannot award solo or account rewards');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-spades-royale')),soloSave);
+    await p.reload();await p.locator('#champResume').tap();
+    assert.equal(await p.locator('#handNo').textContent(),'2');
+    assert.equal(await p.locator('#teamScoreLive').textContent(),String(record.scores[0]));
+    assert.equal(await p.locator('#hand0 button').count(),0);
+    await p.locator('[data-mode="solo"]').tap();assert.equal(await p.locator('#hand0 button:disabled').count(),13);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('rb-rich-spades-royale')),soloSave);
+    await p.evaluate(()=>{const old=JSON.parse(localStorage.getItem('rb-spades-championship-v1'));localStorage.setItem('rb-spades-championship-v1',JSON.stringify({...old,goal:100,scores:[110,90]}));});
+    await p.reload();await p.locator('#champResume').tap();
+    assert.match(await p.locator('#champStatus').textContent(),/EMERALD TEAM WINS/);assert.equal(await p.locator('#nextHand').isVisible(),false);
+    await ctx.close();
+  }
+  for(const humans of [1,2,3]){
+    const {ctx,page:p}=await make(null,320);await p.clock.install();
+    await p.locator('#champHumans').selectOption(String(humans));await p.locator('#champTarget').selectOption('100');await p.locator('#champStart').tap();
+    if(humans===1){assert.equal(await p.locator('#hand0 button:disabled').count(),13);const hand=await p.locator('#hand0 button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));await p.locator('[data-bid="2"]').tap();assert.deepEqual(await p.locator('#hand0 button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),hand);}
+    else {assert.equal(await p.locator('#hand0 button').count(),0);await p.locator('#revealHand').tap();assert.equal(await p.locator('#hand0 button:disabled').count(),13);}
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await ctx.close();
+  }
+  console.log('SPADES_CHAMPIONSHIP_BROWSER_PASS: four private human hands, 52 real taps, 13 tricks, one score, saved next hand, finished result, 1/2/3/4 local player setup, no account rewards');
+  assert.equal(requests.length,0,'Solo and championship cannot touch invite backend');
+  console.log('SPADES_SOLO_BROWSER_PASS: 320/390, real bid, legal locked cards, thirteen touch tricks, one score, next hand, no invite writes');
   const {page:a}=await make(fixtureA,320),{page:b}=await make(fixtureB);
   const oldSave=await a.evaluate(()=>localStorage.getItem('rb-rich-spades-royale'));
   for(const p of [a,b])await p.getByRole('button',{name:/^Invite table$/i}).tap();
@@ -165,6 +267,8 @@ try{
   await b.waitForFunction(()=>document.querySelector('#spadesSeats li')?.textContent.includes('bid 2'));
   await b.locator('[data-invite-bid="3"]').tap();
   await b.getByText('Your turn.',{exact:true}).waitFor();
+  if(process.env.RB_SPADES_CAPTURE)await b.screenshot({path:process.env.RB_SPADES_CAPTURE+'-online.png',fullPage:true});
+  assert.equal(await b.locator('#spadesTrickCards .rsr-empty, #spadesTrickCards .rsr-played').count(),4);
   assert.equal(await a.locator('#spadesHand button:enabled').count(),0);
   await b.reload();
   await b.getByRole('button',{name:'Reconnect',exact:true}).tap();

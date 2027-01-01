@@ -1,3 +1,4 @@
+import "./test-spades-solo.mjs";
 import "./test-color-memory.mjs";
 import "./test-party-royale.mjs";
 import "./test-party-royale-tournaments.mjs";

@@ -51,7 +51,7 @@ export function mountSpadesInvite({host,account,request,onExit,onPlaying,onReady
       <div class="rsr-invite-toolbar"><strong id="spadesCode"></strong><button type="button" id="spadesCopyCode" class="rsr-btn">Copy code</button>
       <button type="button" id="spadesRefresh" class="rsr-btn">Check table</button></div>
       <p id="spadesPhase"></p><ol id="spadesSeats" class="rsr-invite-seats"></ol>
-      <p id="spadesScore"></p><p id="spadesTrick" class="rsr-invite-trick"></p>
+      <p id="spadesScore" class="rsr-online-score"></p><div class="rsr-online-felt"><p id="spadesTrick" class="rsr-invite-trick"></p><div id="spadesTrickCards" class="rsr-trick" aria-label="Played cards"></div></div>
       <div id="spadesBids" class="rsr-bid"></div><div id="spadesHand" class="rsr-invite-hand" aria-label="Your private hand"></div>
       <button type="button" id="spadesNext" class="rsr-btn primary" hidden>Deal next hand</button>
     </section></section>`;
@@ -84,13 +84,14 @@ export function mountSpadesInvite({host,account,request,onExit,onPlaying,onReady
     q('spadesPhase').textContent=t.phase==='waiting'?'Share this code. Waiting for your friend to join.':
       t.phase==='bid'?(t.bids[t.you]===-1?'Choose your bid.':'Bid saved. Waiting for your friend.'):
       t.phase==='play'?(t.turn===t.you?'Your turn.':'Waiting for '+seatName(t.turn)+'.'):'Hand complete.';
-    q('spadesSeats').innerHTML=t.seats.map((_,seat)=>`<li><strong>${seatName(seat)}</strong> · ${t.counts[seat]} cards · bid ${t.bids[seat]===-1?'–':t.bids[seat]} · ${t.won[seat]} tricks</li>`).join('');
+    q('spadesSeats').innerHTML=t.seats.map((_,seat)=>`<li class="${t.phase==='play'&&t.turn===seat?'rsr-current':''}"><strong>${seatName(seat)}</strong> · ${t.counts[seat]} cards · bid ${t.bids[seat]===-1?'–':t.bids[seat]} · ${t.won[seat]} tricks</li>`).join('');
     q('spadesScore').textContent=`Hand ${t.handNo||1} · Your team ${t.score[t.you]} (${t.bags[t.you]} bags) · Rival team ${t.score[1-t.you]} (${t.bags[1-t.you]} bags)`;
     const shown=t.trick.length?t.trick:t.lastTrick, trickLabel=t.trick.length?'Current trick':t.lastWinner===null?'No trick yet':'Last trick: '+seatName(t.lastWinner)+' won';
     q('spadesTrick').textContent=trickLabel+(shown.length?' · '+shown.map(p=>seatName(p.seat)+' '+face(p.card)).join(' · '):'');
+    q('spadesTrickCards').innerHTML=[2,1,3,0].map(relative=>{const seat=(relative+t.you)%4,p=shown.find(x=>x.seat===seat);return p?'<div class="rsr-played rsr-pos'+relative+red(p.card)+'"><small>'+seatName(seat)+'</small><b>'+face(p.card)+'</b></div>':'<div class="rsr-empty rsr-pos'+relative+'">'+seatName(seat)+'</div>'}).join('');
     const mayAct=!busy&&!uncertain;
     bids.innerHTML=t.phase==='bid'&&t.bids[t.you]===-1?Array.from({length:14},(_,n)=>`<button type="button" class="rsr-btn" data-invite-bid="${n}" ${mayAct?'':'disabled'}>${n===0?'NIL':n}</button>`).join(''):'';
-    hand.innerHTML=t.hand.map(card=>`<button type="button" data-invite-card="${card}" class="rsr-cardface${red(card)}" aria-label="${cardName(card)}" ${mayAct&&t.legal.includes(card)?'':'disabled'}>${face(card)}</button>`).join('');
+    hand.innerHTML=t.hand.map(card=>`<button type="button" data-invite-card="${card}" class="rsr-cardface${red(card)}" aria-label="${cardName(card)}" ${mayAct&&t.legal.includes(card)?'':'disabled'}><span class="rsr-rank">${ranks[card%13]}</span><span class="rsr-suit">${suits[Math.floor(card/13)]}</span><small>${face(card)}</small></button>`).join('');
     next.hidden=t.phase!=='complete'||t.you!==0;next.disabled=!mayAct;
   };
   const sync=async(action:Action,code='',value:number|null=null)=>{
