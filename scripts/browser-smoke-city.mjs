@@ -1,3 +1,4 @@
+import {testSmokeCityCrew} from './browser-smoke-city-crew.mjs';
 import assert from 'node:assert/strict';
 export async function testSmokeCity(browser,origin,{width=390,capture}={}){
  await import('./test-smoke-city-engine.mjs');
@@ -10,6 +11,8 @@ export async function testSmokeCity(browser,origin,{width=390,capture}={}){
  await p.bringToFront();const epoch=new Date('2026-01-01T00:00:00Z');await p.clock.install({time:epoch});await p.clock.pauseAt(new Date(epoch.getTime()+60000));await p.goto(origin+'/smoke-city-hustle.html',{waitUntil:'domcontentloaded'});await p.locator('#start').waitFor({state:'visible'});
  assert.equal((await snap()).bank,3);assert.equal((await saved()).x,0);const mini=p.locator('#rb-omni-mini');await mini.waitFor({state:'visible'});
  if(capture)await capture(p,'garage');
+ // No anonymous or disconnected client can enter crew mode, and denial leaves solo progress unchanged.
+ const beforeCrew=await saved();await p.locator('#mode').selectOption('online');await tap('#start');assert.equal((await snap()).phase,'idle');assert.match(await p.locator('#log').textContent(),/verified crew/);assert.equal(await p.locator('#app').getAttribute('data-sch-crew-ready'),'false');await tap('#createRoom');assert.match(await p.locator('#roomState').textContent(),/Tap In required/);assert.deepEqual(await saved(),beforeCrew);await p.locator('#mode').selectOption('campaign');
  await p.locator('#difficulty').selectOption('1');await tap('#start');await mini.waitFor({state:'hidden'});assert.equal((await snap()).bank,3);
  assert.ok(await p.locator('#pause').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight+1),'portrait controls fit');assert.ok(await p.locator('#city').evaluate(c=>c.width*c.height<=900000),'bounded canvas');
  const cdp=await ctx.newCDPSession(p),stick=await p.locator('#joystick').boundingBox(),x=stick.x+stick.width/2,y=stick.y+stick.height/2;const before=await snap();
@@ -35,4 +38,5 @@ export async function testSmokeCity(browser,origin,{width=390,capture}={}){
  await tap('#start');assert.equal((await snap()).bank,bank);assert.equal((await snap()).earned,0);await tap('#pause');await mini.waitFor({state:'visible'});const frozen=await snap();await p.clock.runFor(500);assert.equal((await snap()).time,frozen.time);await tap('#resume');await mini.waitFor({state:'hidden'});await tap('#pause');await tap('#abort');assert.equal((await saved()).parts,bank);assert.equal((await snap()).phase,'idle');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));assert.deepEqual(errors,[]);
  console.log('SMOKE_CITY_BROWSER_PASS',width,'native diagonal touch/cancel, markers, real crew combat, banked reward, Turbo Engine, exact reload, next job, pause and abort');
  }finally{await ctx.close();}
+ if(width===390)await testSmokeCityCrew(browser,origin);
 }
