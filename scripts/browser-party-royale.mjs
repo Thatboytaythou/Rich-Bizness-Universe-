@@ -281,7 +281,7 @@ export async function testPartyRoyaleSoloAI(browser,origin,{capture}={}){
  }finally{await ctx.close()}
  }
 }
-import {upcomingTournaments,newTournament,registerTournament,advanceTournament,createTournamentRoom,tournamentView} from '../apps/web/src/games/bizness-party-room/party-royale-tournament.ts';
+import {upcomingTournaments,newTournament,registerTournament,advanceTournament,createTournamentRoom,tournamentView,checkInTournament,allCheckedIn} from '../apps/web/src/games/bizness-party-room/party-royale-tournament.ts';
 export async function testPartyRoyaleTournamentBrowser(browser,origin,{capture}={}){
  for(const width of [320,390]){
  const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -301,9 +301,11 @@ export async function testPartyRoyaleTournamentBrowser(browser,origin,{capture}=
    if(q.action==='tournament_list'){sync();return route.fulfill({json:listed()})}
    if(q.action==='tournament_register'||q.action==='tournament_withdraw'){assert.equal(q.event,slot.key);s=registerTournament(s,slot,uid,q.name,time,q.action==='tournament_withdraw');return route.fulfill({json:{ok:true,event:tournamentView(slot,s,rooms,uid,time)}})}
    if(q.action==='tournament_enter'){
-    sync();const stage=s.stages.find(x=>x.key===q.stage);assert.ok(stage.entrants.some(m=>m.id===uid));current=rooms.find(x=>x.stage===q.stage);
-    if(!current){current={stage:q.stage,code:codeFor(q.stage),state:createTournamentRoom(slot,stage,time,42,'fixture-'+q.stage),expiresAt:time+4*3600000};rooms.push(current)}
-    return route.fulfill({json:{ok:true,code:current.code}});
+    sync();let stage=s.stages.find(x=>x.key===q.stage);assert.ok(stage.entrants.some(m=>m.id===uid));current=rooms.find(x=>x.stage===q.stage);
+    if(!current){s=checkInTournament(s,q.stage,uid,time);stage=s.stages.find(x=>x.key===q.stage);
+     if(!allCheckedIn(stage))return route.fulfill({json:{ok:true,waiting:true,event:tournamentView(slot,s,rooms,uid,time)}});
+     current={stage:q.stage,code:codeFor(q.stage),state:createTournamentRoom(slot,stage,time,42,'fixture-'+q.stage),expiresAt:time+4*3600000};rooms.push(current)}
+    return route.fulfill({json:{ok:true,code:current.code,event:tournamentView(slot,s,rooms,uid,time)}});
    }
    assert.ok(current);assert.equal(q.code,current.code);current.state=roomAction(current.state,uid,q,time,42);version++;return route.fulfill({json:{ok:true,code:current.code,version,...roomView(current.state,uid,time),reward:current.state.board.phase==='finished'?(current.stage==='final'?{status:'awarded',xp:500}:{status:'qualifier',xp:0}):null}});
   }catch(e){return route.fulfill({status:409,json:{ok:false,error:e.message}})}
@@ -320,16 +322,72 @@ export async function testPartyRoyaleTournamentBrowser(browser,origin,{capture}=
  await card.locator('[data-pr=tournament-register]').tap();await card.locator('[data-pr=tournament-withdraw]').waitFor();
  for(let i=1;i<8;i++)s=registerTournament(s,slot,'test'+i,'Player '+(i+1),initial);
  time=slot.startsAt;await p.locator('[data-pr=tournament-refresh]').tap();await card.locator('[data-stage="heat-a"]').waitFor();assert.equal(await card.locator('.pr-bracket-stage').count(),2);if(capture&&width===390)await capture(p,'heats');
- await card.locator('[data-stage="heat-a"]').tap();await p.locator('[data-pr=roll]').waitFor();assert.match(await p.locator('.pr-header').innerText(),/QUALIFIER A/);assert.equal(current.state.board.seats.length,4);if(capture&&width===390)await capture(p,'heat-match');
+ await card.locator('[data-stage="heat-a"]').tap();await card.getByText('1 / 4 checked in',{exact:true}).waitFor();
+ assert.equal(rooms.length,0);assert.equal(await p.locator('[data-pr=roll]').count(),0);
+ const heat=s.stages[0];for(let i=1;i<heat.entrants.length;i++){time=slot.startsAt+(i===1?90000:i===2?300000:360000);s=checkInTournament(s,'heat-a',heat.entrants[i].id,time);}
+ await p.locator('[data-pr=tournament-refresh]').tap();await p.locator('#pr-cup-countdown').waitFor();
+ assert.equal(await p.locator('[data-pr=roll]').count(),0);time=current.state.startedAt;await p.locator('[data-pr=roll]').waitFor();assert.match(await p.locator('.pr-header').innerText(),/QUALIFIER A/);assert.equal(current.state.board.seats.length,4);if(capture&&width===390)await capture(p,'heat-match');
  // Full matches were replayed by the server unit test. Here finish fixtures are
  // used only to exercise player-facing progression and the final entry button.
  const finish=(r)=>{r.state.board=restoreBoard(r.state.board);r.state.board.phase='finished';r.state.board.round=r.state.board.turns;r.state.board.seats.forEach((x,i)=>{x.crowns=i%2===0?3:0;x.coins=40;x.last=400});r.state.participation=[5,5,5,5];r.state.finishedAt=r.state.startedAt+120000;return r};
- finish(current);const other=s.stages[1];rooms.push(finish({stage:'heat-b',code:codeFor('heat-b'),state:createTournamentRoom(slot,other,time,42,'fixture-b'),expiresAt:time+4*3600000}));
+ finish(current);let other=s.stages[1];for(const member of other.entrants)s=checkInTournament(s,'heat-b',member.id,time);other=s.stages[1];rooms.push(finish({stage:'heat-b',code:codeFor('heat-b'),state:createTournamentRoom(slot,other,time,42,'fixture-b'),expiresAt:time+4*3600000}));
  time+=120000;version++;await p.locator('[data-pr=tournaments]').waitFor({timeout:10000});await p.locator('[data-account-reward-state=qualifier]').waitFor();await p.locator('[data-pr=tournaments]').tap();await p.locator('[data-stage="final"]').waitFor();if(capture&&width===390)await capture(p,'final-bracket');
- await p.locator('[data-stage="final"]').tap();await p.locator('[data-pr=roll]').waitFor();assert.match(await p.locator('.pr-header').innerText(),/GRAND FINAL/);assert.equal(current.state.board.turns,10);assert.ok(current.state.members.some(m=>m.id===uid));
+ for(const m of s.stages.find(x=>x.key==='final').entrants.filter(m=>m.id!==uid))s=checkInTournament(s,'final',m.id,time);await p.locator('[data-stage="final"]').tap();await p.locator('#pr-cup-countdown').waitFor();time=current.state.startedAt;await p.locator('[data-pr=roll]').waitFor();assert.match(await p.locator('.pr-header').innerText(),/GRAND FINAL/);assert.equal(current.state.board.turns,10);assert.ok(current.state.members.some(m=>m.id===uid));
  finish(current);current.state.participation=[10,10,10,10];current.state.finishedAt=current.state.startedAt+220000;time+=220000;version++;await p.locator('[data-account-reward-state=awarded]').waitFor({timeout:10000});assert.match(await p.locator('[data-account-reward-state=awarded]').innerText(),/500 ACCOUNT XP/);if(capture&&width===390)await capture(p,'cup-reward');
  assert.deepEqual(errors,[]);
  console.log('PARTY_ROYALE_TOURNAMENT_BROWSER_PASS',width,'calendar, register, withdraw, scheduled bracket, enter heat, qualify, enter final, no horizontal overflow');
  }finally{await ctx.close()}
  }
+}
+
+// Four independent authenticated browser fixtures arrive at different times.
+// Nobody should lose a turn before all reserved humans have checked in.
+export async function testPartyRoyaleStaggeredCheckIn(browser,origin){
+ const contexts=[],pages=[],ids=Array.from({length:4},(_,i)=>'b0000000-0000-4000-8000-00000000000'+i);
+ const base=Date.now(),slot=upcomingTournaments(base).find(s=>s.format==='tag');let time=slot.startsAt,s=newTournament(),rooms=[],version=0;
+ for(let i=0;i<ids.length;i++)s=registerTournament(s,slot,ids[i],'Rival '+(i+1),base);
+ s=advanceTournament(s,slot,rooms,time);
+ try{
+  for(let i=0;i<4;i++){
+   const uid=ids[i],user={id:uid,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}},exp=Math.floor(base/1000)+3600;
+   const token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.fixture';
+   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});contexts.push(ctx);
+   await ctx.addInitScript(({user,token,exp})=>localStorage.setItem('rich-bizness-auth',JSON.stringify({user,access_token:token,token_type:'bearer',refresh_token:'offline-fixture',expires_at:exp,expires_in:3600})),{user,token,exp});
+   await ctx.routeWebSocket('**/*',ws=>ws.close());await ctx.route('**/*',async route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(u.origin===origin&&u.pathname==='/api/games/party-royale'){
+     const q=req.postDataJSON();assert.equal(req.headers().authorization,'Bearer '+token);assert.ok(validBody(q));
+     try{
+      s=advanceTournament(s,slot,rooms,time);
+      if(q.action==='tournament_list')return route.fulfill({json:{ok:true,events:[tournamentView(slot,s,rooms,uid,time)],serverTime:time}});
+      if(q.action==='tournament_enter'){
+       let room=rooms[0];if(!room){s=checkInTournament(s,'final',uid,time);const stage=s.stages[0];
+        if(!allCheckedIn(stage))return route.fulfill({json:{ok:true,waiting:true,event:tournamentView(slot,s,rooms,uid,time)}});
+        room={stage:'final',code:'C0FFEE123456',state:createTournamentRoom(slot,stage,time,42,'staggered'),expiresAt:time+4*3600000};rooms.push(room);
+       }
+       return route.fulfill({json:{ok:true,code:room.code,event:tournamentView(slot,s,rooms,uid,time)}});
+      }
+      const room=rooms[0];assert.ok(room);assert.equal(q.code,room.code);room.state=roomAction(room.state,uid,q,time,42);version++;
+      return route.fulfill({json:{ok:true,version,code:room.code,...roomView(room.state,uid,time)}});
+     }catch(e){return route.fulfill({status:409,json:{ok:false,error:e.message}})}
+    }
+    if(u.origin===origin)return route.continue();if(u.hostname!=='rb-browser-fixture.invalid')return route.abort();
+    return route.fulfill({json:u.pathname==='/auth/v1/user'?user:[],headers:{'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}});
+   });
+   const page=await ctx.newPage();pages.push(page);await page.goto(origin+'/bizness-party-room.html',{waitUntil:'domcontentloaded'});await page.locator('[data-pr=tournaments]').tap();await page.locator('[data-stage="final"]').waitFor();
+  }
+  for(let i=0;i<4;i++){
+   time=slot.startsAt+[0,90000,300000,360000][i];
+   await pages[i].locator('[data-stage="final"]').tap();
+   if(i<3){await pages[i].getByText((i+1)+' / 4 checked in',{exact:true}).waitFor();assert.equal(rooms.length,0);assert.equal(await pages[i].locator('[data-pr=roll]').count(),0);}
+   if(i===1){await pages[0].reload();await pages[0].locator('[data-pr=tournaments]').tap();await pages[0].getByText('2 / 4 checked in',{exact:true}).waitFor();await pages[0].locator('[data-stage="final"]').tap();await pages[0].getByText('2 / 4 checked in',{exact:true}).waitFor();assert.equal(rooms.length,0);}
+  }
+  for(const p of pages){await p.locator('#pr-cup-countdown').waitFor();assert.equal(await p.locator('[data-pr=roll]').count(),0);assert.match(await p.locator('.pr-header').innerText(),/ROUND 1/);}
+  assert.equal(rooms.length,1);assert.equal(rooms[0].state.board.active,0);assert.equal(rooms[0].state.board.round,1);assert.equal(rooms[0].state.startedAt,time+15000);assert.deepEqual(rooms[0].state.members.map(m=>m.id),[ids[0],ids[2],ids[1],ids[3]]);
+  time=rooms[0].state.startedAt;
+  await pages[0].locator('[data-pr=roll]').waitFor();assert.ok(await pages[0].locator('[data-pr=roll]').isEnabled());
+  for(const p of pages.slice(1))assert.equal(await p.locator('[data-pr=roll]').count(),0);
+  assert.equal(rooms[0].state.board.active,0);
+  console.log('PARTY_ROYALE_CHECKIN_BROWSER_PASS: four isolated sessions at 0/90/300/360 seconds, all round one, shared countdown, reconnect, exact tag seating, first turn intact');
+ }finally{for(const ctx of contexts)await ctx.close()}
 }

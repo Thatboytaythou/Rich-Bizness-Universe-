@@ -1,7 +1,7 @@
 import {randomBytes,randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {advanceTournament,createTournamentRoom,newTournament,registerTournament,resolveTournament,tournamentCalendar,tournamentView,type TournamentSlot,type TournamentState,type TournamentRoom,type StageKey} from './party-royale-tournament.ts';
+import {advanceTournament,createTournamentRoom,checkInTournament,allCheckedIn,newTournament,registerTournament,resolveTournament,tournamentCalendar,tournamentView,type TournamentSlot,type TournamentState,type TournamentRoom,type StageKey} from './party-royale-tournament.ts';
 const TABLE='party_royale_tournaments',ROOMS='party_royale_rooms';
 type Request={action:string,event?:string,name?:string,stage?:StageKey};
 type EventRow={event_key:string,starts_at:string,format:string,version:number,state:TournamentState};
@@ -27,6 +27,7 @@ async function reconcile(db:SupabaseClient,slot:TournamentSlot,id:string,now:num
   const rooms=row.state.status==='running'||now>=slot.startsAt?await readRooms(db,slot.key):[];
   let s=advanceTournament(row.state,slot,rooms,now);
   if(request?.action==='tournament_register'||request?.action==='tournament_withdraw')s=registerTournament(s,slot,id,request.name??'Player',now,request.action==='tournament_withdraw');
+  if(request?.action==='tournament_enter'&&!rooms.some(r=>r.stage===request.stage))s=checkInTournament(s,request.stage!,id,now);
   if(isDeepStrictEqual(s,row.state))return {s,rooms};
   const result=await db.from(TABLE).update({state:s,version:row.version+1}).eq('event_key',slot.key).eq('version',row.version).select('version').maybeSingle();
   if(result.error)throw Error('tournament_unavailable');if(result.data)return {s,rooms};
@@ -45,6 +46,7 @@ export async function tournamentRequest(db:SupabaseClient,id:string,request:Requ
   const stage=s.stages.find(st=>st.key===request.stage);
   if(s.status!=='running'||!stage||stage.status!=='ready'||!stage.entrants.some(m=>m.id===id))throw Error('not_qualified');
   let room=rooms.find(r=>r.stage===stage.key);
+  if(!room&&!allCheckedIn(stage))return {ok:true,waiting:true,event:tournamentView(slot,s,rooms,id,now)};
   if(!room){
    const state=createTournamentRoom(slot,stage,now,randomBytes(4).readUInt32LE(),randomUUID());
    const code=randomBytes(6).toString('hex').toUpperCase();

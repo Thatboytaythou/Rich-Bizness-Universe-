@@ -46,6 +46,7 @@ export function roomAction(raw:RoomState,id:string,act:RoomAction,now:number,see
  let seat=r.members.findIndex(x=>x.id===id);
  if(act.action==='join'&&seat<0){if(r.board||r.members.length>=(r.capacity??4))throw Error('room_unavailable');r.members.push({id,name:memberName(act.name)});return r}
  if(seat<0)throw Error('room_unavailable');
+ if(r.tournamentKey&&r.startedAt&&now<r.startedAt){if(act.action==='read'||act.action==='join')return r;throw Error('match_countdown');}
  advance(r,now);
  if(act.action==='read'||act.action==='join')return r;
  if(act.action==='start'){
@@ -67,5 +68,5 @@ export function roomAction(raw:RoomState,id:string,act:RoomAction,now:number,see
 }
 export function roomView(r:RoomState,id:string,now:number){
  const seat=r.members.findIndex(x=>x.id===id);if(seat<0)throw Error('room_unavailable');
- return {seat,members:r.members.map(x=>x.name),turns:r.turns,world:r.world,relaxed:r.relaxed,teams:r.teams??false,capacity:r.capacity??4,tagMode:r.tagMode??false,tournamentKey:r.tournamentKey??null,tournamentStage:r.tournamentStage??null,deadline:r.deadline,miniStart:r.miniStart,submitted:r.submitted.map(x=>x!==null),serverTime:now,board:r.board?{...r.board,seed:0}:null};
+ return {seat,members:r.members.map(x=>x.name),turns:r.turns,world:r.world,relaxed:r.relaxed,teams:r.teams??false,capacity:r.capacity??4,tagMode:r.tagMode??false,tournamentKey:r.tournamentKey??null,tournamentStage:r.tournamentStage??null,startAt:r.tournamentKey?r.startedAt??0:0,deadline:r.deadline,miniStart:r.miniStart,submitted:r.submitted.map(x=>x!==null),serverTime:now,board:r.board?{...r.board,seed:0}:null};
 }

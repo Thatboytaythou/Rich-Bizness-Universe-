@@ -1,9 +1,9 @@
 import {PartyRoyale,championshipDeck} from './party-royale-engine.ts';
-import {newRoom,roomAction,restoreBoard,memberName,type RoomState,type RoomMember} from './party-royale-room.ts';
+import {newRoom,roomAction,restoreBoard,memberName,phaseAllowance,type RoomState,type RoomMember} from './party-royale-room.ts';
 export type TournamentFormat='solo'|'tag';
 export type TournamentSlot={key:string,format:TournamentFormat,startsAt:number,title:string};
 export type StageKey='heat-a'|'heat-b'|'final';
-export type TournamentStage={key:StageKey,entrants:RoomMember[],readyAt:number,checkInUntil:number,status:'ready'|'complete'|'expired',qualified:RoomMember[],champions:RoomMember[],tie:boolean};
+export type TournamentStage={key:StageKey,entrants:RoomMember[],readyAt:number,checkInUntil:number,checkedIn?:string[],status:'ready'|'complete'|'expired',qualified:RoomMember[],champions:RoomMember[],tie:boolean};
 export type TournamentState={members:RoomMember[],status:'registration'|'running'|'complete'|'cancelled',stages:TournamentStage[],reason:string};
 export type TournamentRoom={stage:StageKey,code:string,state:RoomState,expiresAt:number};
 const DAY=86400000;
@@ -28,19 +28,29 @@ export function registerTournament(raw:TournamentState,slot:TournamentSlot,id:st
  if(exists>=0)return s;if(s.members.length>=8)throw Error('tournament_full');
  s.members.push({id,name:memberName(name)});return s;
 }
-function stage(key:StageKey,entrants:RoomMember[],readyAt:number):TournamentStage{return {key,entrants,readyAt,checkInUntil:readyAt+20*60000,status:'ready',qualified:[],champions:[],tie:false}}
+function stage(key:StageKey,entrants:RoomMember[],readyAt:number):TournamentStage{return {key,entrants,readyAt,checkInUntil:readyAt+20*60000,status:'ready',checkedIn:[],qualified:[],champions:[],tie:false}}
 export function arrangeTournamentSeats(entrants:RoomMember[],format:TournamentFormat){
  if(format==='solo')return entrants.slice();
  // Pair consecutive registrations. Leads occupy the first half; anchors the
  // second. With an odd number, the last human lead gets the unfilled AI anchor.
  return entrants.filter((_,i)=>i%2===0).concat(entrants.filter((_,i)=>i%2===1));
 }
+export const CUP_START_GRACE=15000;
+export function allCheckedIn(stage:TournamentStage){return stage.entrants.length>0&&stage.entrants.every(p=>(stage.checkedIn??[]).includes(p.id))}
+export function checkInTournament(raw:TournamentState,key:StageKey,id:string,now:number){
+ const s=structuredClone(raw),st=s.stages.find(x=>x.key===key);
+ if(s.status!=='running'||!st||st.status!=='ready'||!st.entrants.some(m=>m.id===id))throw Error('not_qualified');
+ if((st.checkedIn??[]).includes(id))return s;
+ if(now<st.readyAt||now>st.checkInUntil)throw Error('check_in_closed');
+ st.checkedIn=[...(st.checkedIn??[]),id];return s;
+}
 export function createTournamentRoom(slot:TournamentSlot,stage:TournamentStage,now:number,seed:number,matchId:string):RoomState{
- if(stage.status!=='ready'||now<stage.readyAt||now>stage.checkInUntil)throw Error('check_in_closed');
+ if(stage.status!=='ready'||now<stage.readyAt||now>stage.checkInUntil+120000)throw Error('check_in_closed');
+ if(!allCheckedIn(stage))throw Error('awaiting_check_in');
  const members=arrangeTournamentSeats(stage.entrants,slot.format),cap=Math.max(4,Math.ceil(members.length/2)*2),teams=slot.format==='tag';
  const room=newRoom(members[0]!.id,members[0]!.name,stage.key==='final'?10:5,stage.key==='final'?3:1,false,teams,cap,teams);
  room.members=members;room.matchId=matchId;room.tournamentKey=slot.key;room.tournamentStage=stage.key;
- const started=roomAction(room,members[0]!.id,{action:'start'},now,seed);if(started.board)started.board.miniOrder=championshipDeck(cupDeckSeed(slot.key,stage.key),teams);return started;
+ const started=roomAction(room,members[0]!.id,{action:'start'},now,seed);if(started.board)started.board.miniOrder=championshipDeck(cupDeckSeed(slot.key,stage.key),teams);started.startedAt=now+CUP_START_GRACE;started.deadline=started.startedAt+phaseAllowance('roll',false);return started;
 }
 function verifiedStage(slot:TournamentSlot,s: TournamentStage,r:RoomState){
  const b=r.board?restoreBoard(r.board):null;
@@ -75,7 +85,7 @@ export function advanceTournament(raw:TournamentState,slot:TournamentSlot,rooms:
    const finished=verifiedStage(slot,st,found.state);
    if(finished){s.stages[i]=finished;continue}
    if(now>=found.expiresAt+60000){st.status='expired';s.status='cancelled';s.reason='A scheduled match expired before completion.';return s}
-  }else if(now>st.checkInUntil+120000){st.status='expired';s.status='cancelled';s.reason='A match was not entered during check-in.';return s}
+  }else if(now>st.checkInUntil+120000){st.status='expired';s.status='cancelled';s.reason='Not all reserved players checked in. No match or XP was awarded.';return s}
  }
  const final=s.stages.find(st=>st.key==='final');
  if(final?.status==='complete'){s.status='complete';s.reason=final.tie?'Final ended in a tie.':final.champions.length?'Champion confirmed.':'No eligible human champion.';return s}
@@ -90,6 +100,6 @@ export function tournamentView(slot:TournamentSlot,s:TournamentState,rooms:Tourn
  const member=s.members.some(m=>m.id===id);
  return {...slot,status:s.status,registered:member,entries:s.members.length,entriesOpen:s.status==='registration'&&now<slot.startsAt&&s.members.length<8,reason:s.reason,
   stages:s.stages.map(st=>({key:st.key,readyAt:st.readyAt,checkInUntil:st.checkInUntil,status:st.status==='ready'&&rooms.some(r=>r.stage===st.key)?'live':st.status,
-    entrants:st.entrants.map(m=>m.name),qualified:st.qualified.map(m=>m.name),champions:st.champions.map(m=>m.name),tie:st.tie,
-    canEnter:s.status==='running'&&st.status==='ready'&&st.entrants.some(m=>m.id===id)&&(rooms.some(r=>r.stage===st.key&&r.expiresAt>now)||now>=st.readyAt&&now<=st.checkInUntil)}))};
+    checkedIn:(st.checkedIn??[]).length,youCheckedIn:(st.checkedIn??[]).includes(id),entrants:st.entrants.map(m=>m.name),qualified:st.qualified.map(m=>m.name),champions:st.champions.map(m=>m.name),tie:st.tie,
+    canEnter:s.status==='running'&&st.status==='ready'&&st.entrants.some(m=>m.id===id)&&(rooms.some(r=>r.stage===st.key&&r.expiresAt>now)||now>=st.readyAt&&(now<=st.checkInUntil||allCheckedIn(st)&&now<=st.checkInUntil+120000))}))};
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {upcomingTournaments,resolveTournament,newTournament,registerTournament,advanceTournament,createTournamentRoom,tournamentView} from '../apps/web/src/games/bizness-party-room/party-royale-tournament.ts';
+import {upcomingTournaments,resolveTournament,newTournament,registerTournament,advanceTournament,createTournamentRoom,tournamentView,checkInTournament,CUP_START_GRACE} from '../apps/web/src/games/bizness-party-room/party-royale-tournament.ts';
 import {roomAction,restoreBoard} from '../apps/web/src/games/bizness-party-room/party-royale-room.ts';
 import {MiniTrial,championshipDeck} from '../apps/web/src/games/bizness-party-room/party-royale-engine.ts';
 import {tournamentRequest} from '../apps/web/src/games/bizness-party-room/party-royale-tournament-server.ts';
@@ -18,7 +18,7 @@ function actualInput(kind,seed,relaxed,role){
  return inputs;
 }
 function playRoom(room,now){
- let r=room,time=now;const act=(id,action,extra)=>{r=roomAction(r,id,{action,...extra},time,42)};
+ let r=room,time=Math.max(now,room.startedAt??now);const act=(id,action,extra)=>{r=roomAction(r,id,{action,...extra},time,42)};
  for(let round=1;round<=r.board.turns;round++){
   for(const m of r.members){if(r.board.phase!=='roll')break;act(m.id,'roll',{round});if(['shop','crown','portal'].includes(r.board.phase))act(m.id,'skip',{round})}
   assert.equal(r.board.phase,'minigame');const k=r.board.mini,seed=r.board.miniSeed;time=r.miniStart+12001;
@@ -35,14 +35,16 @@ for(const slot of slots.slice(0,2)){
  assert.throws(()=>registerTournament(s,slot,'extra','Extra',slot.startsAt),/closed/);
  s=advanceTournament(s,slot,[],slot.startsAt);assert.equal(s.stages.length,2);
  assert.throws(()=>createTournamentRoom(slot,s.stages[0],slot.startsAt-1,1,'match'),/check_in_closed/);
+ assert.throws(()=>createTournamentRoom(slot,s.stages[0],slot.startsAt,1,'match'),/awaiting_check_in/);
+ for(const st of s.stages)for(const p of st.entrants)s=checkInTournament(s,st.key,p.id,slot.startsAt);
  const deckA=createTournamentRoom(slot,s.stages[0],slot.startsAt,42,'deck-a').board.miniOrder,deckB=createTournamentRoom(slot,s.stages[1],slot.startsAt,97,'deck-b').board.miniOrder;assert.deepEqual(deckA,deckB,'both heats share the same challenge lineup');
  const rooms=[];for(const stage of s.stages){const created=createTournamentRoom(slot,stage,slot.startsAt,42,stage.key);assert.equal(created.board.seats.length,4);assert.throws(()=>roomAction(created,'outsider',{action:'join',name:'Intruder'},slot.startsAt,42),/room_unavailable/);const {r,time}=playRoom(created,slot.startsAt);assert.ok(r.participation.every(n=>n>=3),JSON.stringify(r.participation));rooms.push({stage:stage.key,code:stage.key,state:r,expiresAt:time+1000000})}
- const finishTime=Math.max(...rooms.map(r=>r.state.finishedAt));s=advanceTournament(s,slot,rooms,finishTime);assert.equal(s.stages.length,3);const final=s.stages[2];assert.equal(final.entrants.length,4);assert.ok(final.entrants.every(p=>s.stages.slice(0,2).some(h=>h.qualified.some(q=>q.id===p.id))));
- const grand=createTournamentRoom(slot,final,finishTime,55,'final-match');const f=playRoom(grand,finishTime);rooms.push({stage:'final',code:'final',state:f.r,expiresAt:f.time+1000000});
+ const finishTime=Math.max(...rooms.map(r=>r.state.finishedAt));s=advanceTournament(s,slot,rooms,finishTime);assert.equal(s.stages.length,3);let final=s.stages[2];assert.equal(final.entrants.length,4);assert.ok(final.entrants.every(p=>s.stages.slice(0,2).some(h=>h.qualified.some(q=>q.id===p.id))));
+ for(const p of final.entrants)s=checkInTournament(s,'final',p.id,finishTime);final=s.stages[2];const grand=createTournamentRoom(slot,final,finishTime,55,'final-match');const f=playRoom(grand,finishTime);rooms.push({stage:'final',code:'final',state:f.r,expiresAt:f.time+1000000});
  const result=advanceTournament(s,slot,rooms,f.time);assert.equal(result.status,'complete');assert.ok(result.stages[2].champions.every(x=>final.entrants.some(p=>p.id===x.id)));
  const view=tournamentView(slot,result,rooms,people[0].id,f.time);assert.ok(!JSON.stringify(view).includes('"id"'));assert.ok(!JSON.stringify(view).includes('"code"'));
 }
-let partial=newTournament();for(const p of people.slice(0,5))partial=registerTournament(partial,slots[1],p.id,p.name,now);partial=advanceTournament(partial,slots[1],[],slots[1].startsAt);assert.equal(partial.stages.length,1);const mixed=createTournamentRoom(slots[1],partial.stages[0],slots[1].startsAt,1,'mixed');assert.equal(mixed.board.capacity,6);assert.equal(mixed.board.seats.filter(s=>s.bot).length,1);assert.equal(mixed.board.seats[5].bot,true);assert.equal(advanceTournament(partial,slots[1],[],slots[1].startsAt+23*60000).status,'cancelled');
+let partial=newTournament();for(const p of people.slice(0,5))partial=registerTournament(partial,slots[1],p.id,p.name,now);partial=advanceTournament(partial,slots[1],[],slots[1].startsAt);assert.equal(partial.stages.length,1);for(const p of partial.stages[0].entrants)partial=checkInTournament(partial,'final',p.id,slots[1].startsAt);const mixed=createTournamentRoom(slots[1],partial.stages[0],slots[1].startsAt,1,'mixed');assert.equal(mixed.board.capacity,6);assert.equal(mixed.board.seats.filter(s=>s.bot).length,1);assert.equal(mixed.board.seats[5].bot,true);assert.equal(advanceTournament(partial,slots[1],[],slots[1].startsAt+23*60000).status,'cancelled');
 assert.equal(advanceTournament(newTournament(),slots[0],[],slots[0].startsAt).status,'cancelled');
 console.log('PARTY_ROYALE_TOURNAMENT_PASS: recurring schedule, capped registration, withdrawal, no early entry, real solo and tag heats/finals, verified ranking, AI fill, closure, private identity');
 
@@ -62,13 +64,29 @@ class FixtureDB{
 const db=new FixtureDB(),slot=slots[0];for(const p of people)await tournamentRequest(db,p.id,{action:'tournament_register',event:slot.key,name:p.name},now);
 await assert.rejects(()=>tournamentRequest(db,'outsider',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt),/not_qualified/);
 const first=await tournamentRequest(db,'p0',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt);
-const second=await tournamentRequest(db,'p1',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt);
-assert.equal(first.code,second.code);assert.equal(db.tables.party_royale_rooms.length,1);
+assert.equal(first.waiting,true);assert.equal(first.code,undefined);assert.equal(db.tables.party_royale_rooms.length,0);
+const second=await tournamentRequest(db,'p1',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt+90000);
+assert.equal(second.waiting,true);assert.equal(db.tables.party_royale_rooms.length,0);
+const duplicate=await tournamentRequest(db,'p1',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt+91000);
+assert.equal(duplicate.event.stages[0].checkedIn,2);
+const third=await tournamentRequest(db,'p2',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt+300000);
+assert.equal(third.waiting,true);assert.equal(db.tables.party_royale_rooms.length,0);
+const last=await tournamentRequest(db,'p3',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt+360000);
+assert.ok(last.code);assert.equal(db.tables.party_royale_rooms.length,1);
+const rowA=db.tables.party_royale_rooms[0];const start=rowA.state.startedAt;
+assert.equal(start,slot.startsAt+360000+CUP_START_GRACE);
+assert.equal(rowA.state.board.round,1);assert.equal(rowA.state.board.active,0);assert.equal(rowA.state.deadline,start+30000);
+assert.throws(()=>roomAction(rowA.state,'p0',{action:'roll',round:1},start-1,42),/match_countdown/);
+assert.equal(roomAction(rowA.state,'p0',{action:'join'},start-1,42).board.active,0);
+for(const p of people.slice(0,4)){const entry=await tournamentRequest(db,p.id,{action:'tournament_enter',event:slot.key,stage:'heat-a'},start);assert.equal(entry.code,last.code);}
+assert.equal(db.tables.party_royale_rooms.length,1);
+console.log('PARTY_ROYALE_CHECKIN_SERVER_PASS: four staggered arrivals, no early room or turns, duplicate check-in, shared countdown, reconnect');
+
 await assert.rejects(()=>tournamentRequest(db,'p5',{action:'tournament_enter',event:slot.key,stage:'heat-a'},slot.startsAt),/not_qualified/);
-await tournamentRequest(db,'p4',{action:'tournament_enter',event:slot.key,stage:'heat-b'},slot.startsAt);
+for(const p of people.slice(4))await tournamentRequest(db,p.id,{action:'tournament_enter',event:slot.key,stage:'heat-b'},slot.startsAt+360000);
 for(const row of db.tables.party_royale_rooms){const played=playRoom(row.state,slot.startsAt);row.state=played.r}
 const nextTime=Math.max(...db.tables.party_royale_rooms.map(x=>x.state.finishedAt));const listing=await tournamentRequest(db,'p0',{action:'tournament_list'},nextTime);
-const event=listing.events.find(x=>x.key===slot.key);assert.equal(event.stages.length,3);const state=db.tables.party_royale_tournaments[0].state,final=state.stages[2];await tournamentRequest(db,final.entrants[0].id,{action:'tournament_enter',event:slot.key,stage:'final'},nextTime);
+const event=listing.events.find(x=>x.key===slot.key);assert.equal(event.stages.length,3);const state=db.tables.party_royale_tournaments[0].state,final=state.stages[2];for(const p of final.entrants)await tournamentRequest(db,p.id,{action:'tournament_enter',event:slot.key,stage:'final'},nextTime);
 assert.equal(db.tables.party_royale_rooms.length,3);
 const finalRow=db.tables.party_royale_rooms.find(x=>x.tournament_stage==='final');const played=playRoom(finalRow.state,nextTime);finalRow.state=played.r;
 const done=await tournamentRequest(db,final.entrants[0].id,{action:'tournament_list'},played.time);assert.equal(done.events.find(x=>x.key===slot.key).status,'complete');
