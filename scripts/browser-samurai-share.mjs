@@ -10,7 +10,9 @@ export async function testSamuraiShare(browser,origin){
   await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
   return {seat,id:'${matchId}',code:'${code}',source,ownerId:seat==='host'?'98fa0222-1111-4111-8111-111111111111':'98fa0333-1111-4111-8111-111111111111',send:async bytes=>ws.send(JSON.stringify([...bytes])),close:async()=>ws.close()};
  };export async function cancelPixelMatchmaking(){return {ok:true,cancelled:true}};export async function leavePixelMatchmaking(){return {ok:true,left:true}};`;
- const [mobile,desktop]=await Promise.all([browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true}),browser.newContext({viewport:{width:1366,height:768}})]);
+ // Use independent browser processes for both live seats, matching the pixel-match transport fixture.
+ const [hostBrowser,guestBrowser]=await Promise.all([browser.browserType().launch(),browser.browserType().launch()]);
+ const [mobile,desktop]=await Promise.all([hostBrowser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'}),guestBrowser.newContext({viewport:{width:1366,height:768},reducedMotion:'reduce'})]);
  try{
   for(const ctx of [mobile,desktop]){
    await ctx.addInitScript(()=>{
@@ -62,7 +64,7 @@ export async function testSamuraiShare(browser,origin){
   // Public host seat must not reveal a new invite sharing action.
   await guest.close();await host.close();const p=await mobile.newPage();await p.goto(origin+path);await p.locator('#quickPrivate').click();await p.locator('#pixelFind').click();await p.waitForFunction(c=>document.querySelector('#pixelCode').value===c,code);assert.ok(await p.locator('#pixelShareInvite').isHidden());await p.locator('#pixelLeave').click();assert.ok(await p.locator('#pixelShareInvite').isHidden());
   console.log('SAMURAI_SHARE_BROWSER_PASS 320px share controls, native handoff/cancel, desktop copy/manual, actual direct-link lobby, explicit sign-in return/join, private host only, no links in live fight, static social card');
- }finally{await Promise.all([mobile.close(),desktop.close()]);}
+ }finally{await Promise.all([mobile.close(),desktop.close()]);await Promise.all([hostBrowser.close(),guestBrowser.close()]);}
 }
 
 export async function testSamuraiInviteAuthRecovery(browser,origin){
