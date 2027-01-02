@@ -87,7 +87,7 @@ export async function mountGamingPage():Promise<void>{
  let disposed=false;
  const identity=bindSectionIdentity(root);
  const isCurrent=()=>identity.current()&&!disposed&&root.dataset.pageEpoch===mountEpoch&&root.dataset.pageOwner===OWNER;
- const auth=getAuthSnapshot(),user=auth.user,userId=user?.id??null;let snap:Row={},games:Row[]=[],tournaments:Row[]=[],missions:Row[]=[],rooms:Row[]=[],clips:Row[]=[],progress:Row[]=[],rewards:Row[]=[],profile:Row={};let lane:Lane='games',category='all',query='',playFilter:'all'|'friends'='all',sortMode:'canonical'|'alphabetical'|'recent'='canonical',featured:Row|null=null,channel:Channel|null=null,loading:Promise<void>|null=null,queued=false,refreshTimer:number|undefined;const params=new URLSearchParams(location.search),requested=params.get('id'),requestedSlug=params.get('game');const requestedLane=params.get('lane') as Lane|null;if(user&&requestedLane&&laneNames.includes(requestedLane))lane=requestedLane;let launching=false;let inspectorRequested=false;let selectedRowId='';let gridMarkup='';let gridLane:Lane|null=null;const laneQueries:Partial<Record<Lane,string>>={};const launchChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel(`rb-gaming-runtime:${mountEpoch||'mount'}`):null;
+ const auth=getAuthSnapshot(),user=auth.user,userId=user?.id??null;let snap:Row={},games:Row[]=[],tournaments:Row[]=[],missions:Row[]=[],rooms:Row[]=[],clips:Row[]=[],progress:Row[]=[],rewards:Row[]=[],profile:Row={};let lane:Lane='games',category='all',query='',playFilter:'all'|'friends'='all',sortMode:'canonical'|'alphabetical'|'recent'='canonical',featured:Row|null=null,channel:Channel|null=null,loading:Promise<void>|null=null,queued=false,refreshTimer:number|undefined;const params=new URLSearchParams(location.search),requested=params.get('id'),requestedSlug=params.get('game');const requestedLane=params.get('lane') as Lane|null;if(user&&requestedLane&&laneNames.includes(requestedLane))lane=requestedLane;let launching=false;let inspectorRequested=false;let selectedRowId='';const cardCache=new Map<string,{markup:string,node:HTMLElement}>();const laneQueries:Partial<Record<Lane,string>>={};const launchChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel(`rb-gaming-runtime:${mountEpoch||'mount'}`):null;
  root.innerHTML=`<main class="gv-shell"><div class="gv-wrap"><header class="gv-top"><a href="/portal.html" aria-label="Back">←</a><div class="gv-brand"><small>RICH BIZNESS • THE ARCADE</small><h1>GAMING <em>UNIVERSE</em></h1></div><div id="gvPlayer" class="gv-player"></div></header><nav class="gv-network" aria-label="Gaming network"><a href="/watch.html?lane=gaming"><b aria-hidden="true">▶</b>Watch</a><a href="/live.html"><b aria-hidden="true">◉</b>Live</a><a href="/feed.html?section=gaming"><b aria-hidden="true">✦</b>Feed</a><a href="/upload.html?route=game-clips"><b aria-hidden="true">＋</b>Upload</a><a href="/store.html?lane=gaming"><b aria-hidden="true">◇</b>Store</a></nav><nav class="gv-deck" aria-label="Quick arcade access">
  <button type="button" data-deck="games"><b aria-hidden="true">◈</b><span>All games</span><small id="gvDeckCount">Game worlds</small></button>
  <button type="button" data-deck="friends"><b aria-hidden="true">◉</b><span>With friends</span><small>Invite play</small></button>
@@ -201,7 +201,31 @@ export async function mountGamingPage():Promise<void>{
  function renderPlayer(){if(!isCurrent())return;const avatar=profile.avatar_url;$('#gvPlayer').innerHTML=`<a class="gv-profile-link" href="/profile.html" aria-label="Open profile">${avatar?`<img src="${esc(avatar)}" alt="">`:'<span>♛</span>'}<div><strong>${esc(profile.display_name||profile.username||(user?'Rich Player':'Public Player'))}</strong><small>${esc(user?(profile.rank_title||`LEVEL ${profile.rich_level||1}`):'PUBLIC ARCADE')}</small></div></a>`}
  function renderMetrics(){if(!isCurrent())return;const m=snap.metrics??{};const ready=games.filter(runtimeReady).length;$('#gvMetrics').innerHTML=`<article><small>CANONICAL WORLDS</small><strong>${games.length}</strong><span>${games.length===28?'Game worlds':'Catalog check required'}</span></article><article><small>PLAYABLE</small><strong>${ready}</strong><span>Ready to play</span></article><article><small>ACTIVE PLAYERS</small><strong>${compact(m.active_players??0)}</strong><span>Across the network</span></article><article><small>OPEN ROOMS</small><strong>${m.open_rooms??rooms.length}</strong><span>Visible sessions</span></article>`;$('#gvTournaments').innerHTML=tournaments.slice(0,5).map(t=>`<div class="gv-row"><div><strong>${esc(t.title||'Elite Tournament')}</strong><span>${esc(label(t.status||'open'))}</span></div><b>${money(t.prize_pool_cents)}</b></div>`).join('')||'<p class="gv-empty">No active tournaments.</p>';$('#gvRewards').innerHTML=user?(rewards.slice(0,5).map(r=>`<div class="gv-row"><div><strong>${esc(r.reward_type||r.badge||'Game Reward')}</strong><span>${esc(r.status||'earned')}</span></div><b>${r.xp?`+${compact(r.xp)} XP`:money(r.amount_cents)}</b></div>`).join('')||'<p class="gv-empty">Rewards appear here.</p>'):'<p class="gv-empty">Tap in to open your vault.</p>'}
  function renderHero(){if(!isCurrent())return;if(!featured){$('#gvHero').innerHTML='<p class="gv-empty">No active worlds.</p>';return}const p=progressFor(featured),ready=runtimeReady(featured);$('#gvHero').innerHTML=`<article><div class="gv-hero-visual">${visual(featured)}</div><div class="gv-hero-copy"><div class="gv-badges"><span>● ${ready?'PLAYABLE CATALOG':'CHECKING'}</span><span>${esc(label(featured.game_type))}</span><span>${esc(label(featured.engine_type||featured.platform_type||'WEB'))}</span><span>WORLD ${String(featured.metadata?.catalog_order||GAMES.findIndex(x=>x.slug===featured?.slug)+1).padStart(2,'0')} / 28</span></div><h2 aria-live="polite">${esc(featured.title)}</h2><p>${esc(gamePitch(featured))}</p><div class="gv-hero-stats"><div><small>PLAY MIN</small><strong>${compact(Math.floor(Number(p?.total_play_seconds||0)/60))}</strong></div><div><small>BEST</small><strong>${compact(p?.best_score||0)}</strong></div><div><small>PLAYS</small><strong>${compact(featured.total_plays||0)}</strong></div><div><small>ACTIVE</small><strong>${compact(featured.active_players||0)}</strong></div></div><div class="gv-actions">${ready?`<a class="primary" data-launch-game href="${esc(GAME_BY_SLUG[featured.slug as keyof typeof GAME_BY_SLUG].route)}">PLAY NOW →</a>`:'<span class="gv-unavailable" role="status">Not available yet</span>'}<button id="gvDetail">GAME DETAILS</button><a href="/watch.html?lane=gaming">WATCH CLIPS</a></div></div></article>`;$('#gvDetail').onclick=()=>{if(lane!=='games')$('[data-lane=games]').click();inspectorRequested=true;open(featured!);$('#gvInspector').scrollIntoView({block:'nearest'});$('#gvInspector').querySelector<HTMLElement>('h3')?.focus({preventScroll:true})};bindLaunches(featured,$('#gvHero'));bindCarousel()}
- function renderCategories(){if(!isCurrent())return;const host=$('#gvCategories');if(lane!=='games'){host.hidden=true;host.innerHTML='';return}host.hidden=false;const values=[...new Set(games.map(g=>String(g.game_type||'other').toLowerCase()))].sort();host.innerHTML=[`<button class="${category==='all'?'active':''}" data-cat="all" aria-pressed="${category==='all'}">ALL <b>${games.length}</b></button>`,...values.map(v=>`<button class="${category===v?'active':''}" data-cat="${esc(v)}" aria-pressed="${category===v}">${esc(label(v))} <b>${games.filter(g=>String(g.game_type||'other').toLowerCase()===v).length}</b></button>`)].join('');host.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat||'all';renderCategories();renderGrid()})}
+ function renderCategories(){
+   if(!isCurrent())return;
+   const host=$('#gvCategories');
+   host.hidden=lane!=='games';
+   if(host.hidden)return;
+   const values=['all',...new Set(games.map(g=>String(g.game_type||'other').toLowerCase()))].filter((v,i,a)=>a.indexOf(v)===i);
+   values.splice(1,values.length-1,...values.slice(1).sort());
+   if(!values.includes(category))category='all';
+   // Preserve button identity and focus when a filter changes or a read-only
+   // realtime refresh arrives. Never recreate a control between pointer events.
+   const existing=new Map(Array.from(host.querySelectorAll<HTMLButtonElement>('[data-cat]')).map(b=>[b.dataset.cat!,b]));
+   const desired:HTMLButtonElement[]=[];
+   for(const v of values){
+     let button=existing.get(v);
+     if(!button){button=document.createElement('button');button.type='button';button.dataset.cat=v;button.append(document.createTextNode(v==='all'?'ALL ':label(v)+' '),document.createElement('b'));}
+     const count=v==='all'?games.length:games.filter(g=>String(g.game_type||'other').toLowerCase()===v).length;
+     const counter=button.querySelector('b')!;
+     if(counter.textContent!==String(count))counter.textContent=String(count);
+     button.classList.toggle('active',category===v);
+     button.setAttribute('aria-pressed',String(category===v));
+     desired.push(button);
+   }
+   // Reorder only if the actual set of catalog genres changed.
+   if(host.children.length!==desired.length||desired.some((b,i)=>host.children[i]!==b))host.replaceChildren(...desired);
+ }
  function watchClip(r:Row){return lane==='clips'&&r.clip_url&&typeof r.id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(r.id)
    ? '<a class="gv-action" data-watch-clip href="/watch.html?lane=gaming&amp;type=game_clip&amp;id='+encodeURIComponent(r.id)+'">Watch clip</a>' : ''}
  function card(r:Row,index:number){
@@ -212,18 +236,35 @@ export async function mountGamingPage():Promise<void>{
    return `<article class="gv-card ${isGame&&!ready?'runtime-warning':''}" data-id="${esc(r.id)}" ${isGame?'data-world-card="true"':''}><div class="gv-card-art">${game?visual(game):`<div class="gv-visual procedural"><i>${lane==='tournaments'?'♛':lane==='missions'?'✦':lane==='rooms'?'◉':lane==='clips'?'▶':'↑'}</i></div>`}<em>${String(index+1).padStart(2,'0')}</em>${isGame?`<span class="gv-ready">${ready?'READY':'CHECKING'}</span>`:''}</div><div class="gv-card-body"><small>${esc(label(r.game_type||lane))}</small><h3>${esc(title)}</h3><p>${esc(isGame?gamePitch(r):r.description||r.caption||r.mission_type||'Open details for more information.')}</p>${isGame&&friendMode(r)?`<span class="gv-friend-label">${esc(friendMode(r))}</span>`: ''}<footer><span>${esc(metric)}</span>${!isGame?`<b>${esc(label(r.status||'details'))}</b>`:''}</footer><div class="gv-card-actions">${launch}<button type="button" data-card-details aria-label="Details for ${esc(title)}">DETAILS</button>${watchClip(r)}</div></div></article>`;
  }
  function renderGrid(){
-   if(!isCurrent())return;const list=rows();const grid=$('#gvGrid');
-   $('#gvCount').textContent=`${list.length} of ${sources()[lane].length} ${laneLabels[lane]}`;$('#gvReset').hidden=!query&&(lane!=='games'||category==='all'&&playFilter==='all'&&sortMode==='canonical');
-   const markup=list.map(user?card:publicCard).join('')||`<div class="gv-empty"><strong>${query||category!=='all'||playFilter!=='all'?'No matches.':'Nothing here yet.'}</strong><p>${query||category!=='all'||playFilter!=='all'?'Try a different search or clear your filters.':lane==='rooms'?'Open a multiplayer game to create or join an eligible room.':'New activity will appear here when available.'}</p>${query||lane==='games'&&(category!=='all'||playFilter!=='all')?'<button type="button" data-clear-results>Clear filters</button>':lane!=='games'?'<button type="button" data-back-worlds>Browse game worlds</button>':''}</div>`;
-   if(gridMarkup===markup&&gridLane===lane)return;gridMarkup=markup;gridLane=lane;grid.innerHTML=markup;
-   grid.querySelector<HTMLButtonElement>('[data-clear-results]')?.addEventListener('click',clearFilters);
-   grid.querySelector<HTMLButtonElement>('[data-back-worlds]')?.addEventListener('click',()=>$('[data-lane=games]').click());
-   if(!user)return;
-   grid.querySelectorAll<HTMLElement>('[data-id]').forEach(el=>{
-     const currentRow=()=>rows().find(x=>String(x.id)===el.dataset.id);if(!currentRow())return;
-     el.querySelector<HTMLButtonElement>('[data-card-details]')?.addEventListener('click',()=>{const row=currentRow();if(!row)return;if(lane==='games')selectedDetails(row);else{inspectorRequested=true;open(row);$('#gvInspector').scrollIntoView({block:'nearest'});$('#gvInspector').querySelector<HTMLElement>('h3')?.focus({preventScroll:true})}});
-     el.querySelector<HTMLAnchorElement>('[data-card-launch]')?.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const row=currentRow();if(!row)return;const g=lane==='games'?row:gameFor(row);if(g)void launchGame(g,e.currentTarget as HTMLElement)});
+   if(!isCurrent())return;
+   const list=rows(),grid=$('#gvGrid');
+   $('#gvCount').textContent=`${list.length} of ${sources()[lane].length} ${laneLabels[lane]}`;
+   $('#gvReset').hidden=!query&&(lane!=='games'||category==='all'&&playFilter==='all'&&sortMode==='canonical');
+   // Cache actual catalog nodes, not merely the combined HTML string. A filter
+   // or sort changes which nodes are in the grid without decoding 28 images
+   // again, dropping focus, or changing a game's canonical world number.
+   const current=sources()[lane],key=(row:Row)=>lane+':'+String(lane==='games'?row.slug:row.id);
+   const valid=new Set(current.map(key));
+   for(const k of cardCache.keys())if(k.startsWith(lane+':')&&!valid.has(k))cardCache.delete(k);
+   const wanted=list.map(r=>{
+     const index=lane==='games'?GAMES.findIndex(g=>g.slug===r.slug):current.indexOf(r);
+     const markup=(user?card:publicCard)(r,Math.max(index,0)),k=key(r),cached=cardCache.get(k);
+     if(cached?.markup===markup)return cached.node;
+     const template=document.createElement('template');template.innerHTML=markup;
+     const node=template.content.firstElementChild as HTMLElement;
+     cardCache.set(k,{markup,node});return node;
    });
+   if(!wanted.length){
+     const markup=`<div class="gv-empty"><strong>${query||category!=='all'||playFilter!=='all'?'No matches.':'Nothing here yet.'}</strong><p>${query||category!=='all'||playFilter!=='all'?'Try a different search or clear your filters.':lane==='rooms'?'Open a multiplayer game to create or join an eligible room.':'New activity will appear here when available.'}</p>${query||lane==='games'&&(category!=='all'||playFilter!=='all')?'<button type="button" data-clear-results>Clear filters</button>':lane!=='games'?'<button type="button" data-back-worlds>Browse game worlds</button>':''}</div>`;
+     if(grid.innerHTML!==markup)grid.innerHTML=markup;
+     return;
+   }
+   // Remove excluded nodes, then insert only new or moved ones. The remaining
+   // nodes keep their listeners, art and focus; filtered nodes are not exposed
+   // in the live DOM and the same nodes return when filters are cleared.
+   const keep=new Set(wanted);
+   for(const child of Array.from(grid.children))if(!keep.has(child as HTMLElement))child.remove();
+   wanted.forEach((node,i)=>{if(grid.children[i]!==node)grid.insertBefore(node,grid.children[i]??null)});
  }
  function clearFilters(){category='all';playFilter='all';sortMode='canonical';query='';laneQueries[lane]='';$<HTMLInputElement>('#gvSearch').value='';renderCategories();syncFilters();renderGrid();$('#gvSearch').focus({preventScroll:true});}
  function open(r:Row){
@@ -262,6 +303,25 @@ export async function mountGamingPage():Promise<void>{
    $('#gvHero').innerHTML='<p class="gv-empty" role="status">Loading game worlds…</p>';
  }
  root.querySelectorAll<HTMLButtonElement>('[data-lane]').forEach(b=>b.onclick=()=>{if(!isCurrent())return;laneQueries[lane]=query;inspectorRequested=false;selectedRowId='';lane=b.dataset.lane as Lane;query=laneQueries[lane]||'';$<HTMLInputElement>('#gvSearch').value=query;root.querySelectorAll('[data-lane]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});setLaneUrl();render()});$('#gvSearch').oninput=e=>{if(!isCurrent())return;query=(e.currentTarget as HTMLInputElement).value.trim().toLowerCase();laneQueries[lane]=query;renderGrid()};
+ $('#gvCategories').onclick=e=>{
+   if(!isCurrent()||lane!=='games')return;
+   const button=e.target instanceof Element?e.target.closest<HTMLButtonElement>('[data-cat]'):null;
+   if(!button)return;
+   category=button.dataset.cat||'all';renderCategories();renderGrid();
+ };
+ $('#gvGrid').onclick=e=>{
+   if(!isCurrent()||!(e.target instanceof Element))return;
+   if(e.target.closest('[data-clear-results]')){clearFilters();return}
+   if(e.target.closest('[data-back-worlds]')){$('[data-lane=games]').click();return}
+   if(!user)return;
+   const detail=e.target.closest<HTMLButtonElement>('[data-card-details]'),launch=e.target.closest<HTMLAnchorElement>('[data-card-launch]');
+   if(!detail&&!launch)return;
+   const id=(detail||launch)?.closest<HTMLElement>('[data-id]')?.dataset.id;
+   const row=rows().find(r=>String(r.id)===id);if(!row)return;
+   if(detail){if(lane==='games')selectedDetails(row);else{inspectorRequested=true;open(row);$('#gvInspector').scrollIntoView({block:'nearest'});$('#gvInspector').querySelector<HTMLElement>('h3')?.focus({preventScroll:true})}return}
+   if(!launch||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();const g=lane==='games'?row:gameFor(row);if(g)void launchGame(g,launch);
+ };
  root.querySelectorAll<HTMLButtonElement>('[data-deck]').forEach(b=>b.onclick=()=>deckAction(b.dataset.deck||'games'));
  root.querySelectorAll<HTMLButtonElement>('[data-play-filter]').forEach(b=>b.onclick=()=>{if(lane!=='games')return;playFilter=b.dataset.playFilter==='friends'?'friends':'all';syncFilters();renderGrid()});
  $<HTMLSelectElement>('#gvSort').onchange=e=>{const v=(e.currentTarget as HTMLSelectElement).value;sortMode=v==='alphabetical'?'alphabetical':v==='recent'&&user?'recent':'canonical';renderGrid()};
@@ -270,7 +330,7 @@ export async function mountGamingPage():Promise<void>{
  root.querySelectorAll<HTMLButtonElement>('[data-open-lane]').forEach(b=>b.onclick=()=>{const target=root.querySelector<HTMLButtonElement>('[data-lane='+b.dataset.openLane+']');if(target){target.click();$('#gvTitle').scrollIntoView({block:'start'});}});
  $('[data-all-worlds]').onclick=()=>{if(user&&lane!=='games')$('[data-lane=games]').click();if(query||category!=='all'||playFilter!=='all'||sortMode!=='canonical')clearFilters();};
  const recover=()=>{if(isCurrent()&&document.visibilityState==='visible')scheduleLoad();};window.addEventListener('online',recover);document.addEventListener('visibilitychange',recover);
- const cleanup=()=>{if(disposed)return;disposed=true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);if(refreshTimer)clearTimeout(refreshTimer);if(channel)void supabase.removeChannel(channel);launchChannel?.close();upgradedList.onclick=null;root.querySelectorAll<HTMLElement>('[data-launch-game],[data-lane],[data-cat]').forEach(el=>(el.onclick=null));const search=root.querySelector<HTMLInputElement>('#gvSearch');if(search)search.oninput=null};
+ const cleanup=()=>{if(disposed)return;disposed=true;identity.dispose();window.removeEventListener('online',recover);document.removeEventListener('visibilitychange',recover);if(refreshTimer)clearTimeout(refreshTimer);if(channel)void supabase.removeChannel(channel);launchChannel?.close();upgradedList.onclick=null;$('#gvCategories').onclick=null;$('#gvGrid').onclick=null;cardCache.clear();root.querySelectorAll<HTMLElement>('[data-launch-game],[data-lane],[data-cat]').forEach(el=>(el.onclick=null));const search=root.querySelector<HTMLInputElement>('#gvSearch');if(search)search.oninput=null};
  (window as Window & {__rbPageCleanup?:()=>void}).__rbPageCleanup=cleanup;
  window.addEventListener('pagehide',cleanup,{once:true});window.addEventListener('beforeunload',cleanup,{once:true});
  await load();if(!user||!isCurrent())return;channel=supabase.channel(`gaming-v6:${userId||'public'}:${mountEpoch||'mount'}`).on('postgres_changes',{event:'*',schema:'public',table:'games'},scheduleLoad).on('postgres_changes',{event:'*',schema:'public',table:'game_sessions'},scheduleLoad).on('postgres_changes',{event:'*',schema:'public',table:'game_rooms'},scheduleLoad).subscribe();

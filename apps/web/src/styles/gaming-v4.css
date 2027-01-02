@@ -231,3 +231,8 @@
  .gv-sort select{max-width:none;flex:1;text-align:right}
 }
 @media(max-width:360px){.gv-deck button>span{font-size:11px}.gv-deck button>small{font-size:8px}.gv-hero-stats,.gv-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gv-social-card h3{font-size:15px}}
+
+/* Filtering must not move the tap target while the catalog shrinks or grows. */
+html:has(body[data-page="gaming"]){scrollbar-gutter:stable}
+.gv-command{overflow-anchor:none}
+.gv-categories button{flex:0 0 auto;box-sizing:border-box}
