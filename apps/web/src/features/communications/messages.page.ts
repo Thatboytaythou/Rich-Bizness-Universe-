@@ -49,7 +49,7 @@ export async function mount(): Promise<void> {
 
   root.innerHTML = `<main class="comm-shell messages-shell"><div class="comm-wrap">
     <header class="comm-head"><a href="${ROUTES.portal}" aria-label="Back to Portal">←</a><div><p>RICH BIZNESS • INBOX</p><h1>Messages</h1></div><div class="message-head-actions"><a href="${ROUTES.notifications}" class="comm-button">ALERTS</a><a href="${ROUTES.settings}" class="comm-button">SETTINGS</a></div></header>
-    <section class="dm-command-summary"><article><small>CONVERSATIONS</small><strong id="threadCount">0</strong><span>Synced private rooms</span></article><article><small>UNREAD</small><strong id="unreadCount">0</strong><span>Messages waiting</span></article><article><small>ACTIVE THREAD</small><strong id="activeState">NONE</strong><span>Realtime room state</span></article><article><small>ATTACHMENTS</small><strong id="attachmentState">CHECK IN CHAT</strong><span>Images, video, audio, files</span></article></section>
+    <section class="dm-command-summary"><article><small>CONVERSATIONS</small><strong id="threadCount">0</strong><span>Your private chats</span></article><article><small>UNREAD</small><strong id="unreadCount">0</strong><span>Messages waiting</span></article><article><small>ACTIVE THREAD</small><strong id="activeState">NONE</strong><span>Current conversation</span></article><article><small>ATTACHMENTS</small><strong id="attachmentState">CHECK IN CHAT</strong><span>Images, video, audio, files</span></article></section>
     <p id="messageStatus" class="status-line" role="status"></p>
     <section class="message-layout"><aside class="comm-card thread-list-shell"><div class="thread-toolbar"><input id="threadSearch" placeholder="Search conversations" autocomplete="off"/><button id="newThread" class="comm-button primary" type="button" aria-label="New conversation">＋</button></div><div id="threadList" class="comm-list thread-list"></div></aside><section id="threadPanel" class="comm-card thread-panel"><div class="comm-empty rich-dm-empty"><span aria-hidden="true">✧</span><h2>Choose a conversation</h2><p>Open a private realtime room or start a new conversation.</p></div></section></section>
   </div></main>`;
@@ -348,13 +348,18 @@ export async function mount(): Promise<void> {
 
   const openNewThread = () => {
     if (!isCurrent() || document.querySelector('.new-thread-modal')) return;
-    const modal = document.createElement('div');
+    const modal = document.createElement('dialog');
+    modal.setAttribute('aria-labelledby','newThreadHeading');
+    modal.style.cssText = 'width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;border:0;color:inherit';
     modal.className = 'new-thread-modal';
-    modal.innerHTML = `<section class="comm-card new-thread-card"><header class="thread-title"><div><strong>${sharedPostPending ? 'Share Rich Feed post' : 'New Rich-DM'}</strong><p>${sharedPostPending ? 'Choose who receives this post.' : 'Search people by name or username.'}</p></div><button id="closeNew" class="comm-button">✕</button></header><input id="profileSearch" placeholder="Search Rich Bizness members" autocomplete="off"/><div id="profileResults" class="profile-results"></div></section>`;
+    modal.innerHTML = `<section class="comm-card new-thread-card"><header class="thread-title"><div><strong id="newThreadHeading">${sharedPostPending ? 'Share Rich Feed post' : 'New Rich-DM'}</strong><p>${sharedPostPending ? 'Choose who receives this post.' : 'Search people by name or username.'}</p></div><button id="closeNew" aria-label="Close new conversation" class="comm-button">✕</button></header><input id="profileSearch" aria-label="Search members" placeholder="Search Rich Bizness members" autocomplete="off"/><div id="profileResults" class="profile-results"></div></section>`;
     document.body.append(modal);
+    const dismiss = () => { modal.close(); modal.remove(); };
+    modal.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+    modal.showModal();
     const box = modal.querySelector<HTMLInputElement>('#profileSearch')!;
     const results = modal.querySelector<HTMLElement>('#profileResults')!;
-    modal.querySelector<HTMLButtonElement>('#closeNew')!.onclick = () => modal.remove();
+    modal.querySelector<HTMLButtonElement>('#closeNew')!.onclick = dismiss;
     let searchRevision=0;
     box.oninput = async () => {
       const revision=++searchRevision;
@@ -364,7 +369,7 @@ export async function mount(): Promise<void> {
       if (!isCurrent() || !document.body.contains(modal)||revision!==searchRevision) return;
       if (error) { results.innerHTML = `<div class="comm-empty">${esc(error.message)}</div>`; return; }
       results.innerHTML = ((data ?? []) as Profile[]).map((profile) => `<article class="profile-result"><a href="/profile.html?id=${encodeURIComponent(profile.id)}"><img src="${esc(profile.avatar_url || '/brand/icons/profile-placeholder.svg')}" alt=""><div><strong>${esc(profile.display_name || profile.username || 'Rich Member')}</strong><p>@${esc(profile.username || 'member')} · ${esc(profile.online_status || 'offline')}</p></div></a><button class="comm-button primary" data-user="${profile.id}">${sharedPostPending ? 'SHARE' : 'MESSAGE'}</button></article>`).join('') || '<div class="comm-empty">No message-ready members found.</div>';
-      results.querySelectorAll<HTMLButtonElement>('[data-user]').forEach((button) => button.onclick = async () => { modal.remove(); await openDirectFor(String(button.dataset.user || '')); });
+      results.querySelectorAll<HTMLButtonElement>('[data-user]').forEach((button) => button.onclick = async () => { dismiss(); await openDirectFor(String(button.dataset.user || '')); });
     };
     box.focus();
   };
