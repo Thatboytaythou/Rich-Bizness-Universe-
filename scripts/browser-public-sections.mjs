@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {testStoreShowroom} from './browser-store-showroom.mjs';
 import { GAMES, GAME_BY_SLUG } from '../packages/config/src/games.ts';
 
 const upgradedSlugs=['rich-court-king','portal-dash','cash-rain-catcher','money-road-runner','dj-radio-run'];
@@ -165,6 +166,7 @@ export async function testPublicSections(browser,origin){
   }finally{await ctx.close();}
   await checkMemberSelection(browser,origin,width,games);
  }
+ await testStoreShowroom(browser,origin);
 }
 
 // A filtered list must never rebind the hero button to the first matching card.

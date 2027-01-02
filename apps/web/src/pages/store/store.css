@@ -29,3 +29,72 @@ body:has(.store-private) #rbXpDock{display:none}
 .store-private-payment button{min-height:44px;padding:0 14px;border:1px solid #78643c;border-radius:6px;background:#14281e;color:#f7edcd;font:inherit}
 .store-private-payment p{color:#e5e8e0;margin:10px 0 0;line-height:1.5}
 .store-private-payment p:empty{display:none}
+
+/* Store showroom: one discovery flow, non-overlapping controls, original art. */
+.store-shell{background:radial-gradient(ellipse at 82% 0%,#1d3a2c 0,transparent 42%),linear-gradient(150deg,#08140f,#040a08 55%,#020604);padding-bottom:max(110px,calc(env(safe-area-inset-bottom) + 80px));font-family:system-ui,sans-serif}
+.store-shell:before,.store-shell:after{display:none}
+.store-head{position:relative;top:auto;padding:12px 16px;border-radius:18px;background:#0d1b15;box-shadow:none}
+.store-head h1{font:600 clamp(26px,5vw,43px)/1 Georgia,serif;letter-spacing:-.04em;color:#fff3d3}
+.store-head p{color:#b7d9b9;letter-spacing:.13em;font-size:9px}
+.store-head a,.store-cart-pill{min-height:44px;min-width:44px;color:#ffe0a1;background:#17261b;border-color:#89764b}
+#app .store-shell .store-hero{border-radius:22px;min-height:380px;background:linear-gradient(90deg,#04100de8,#04100da0 42%,transparent 80%),linear-gradient(0deg,#07110c,transparent 70%),var(--scene) right center/cover no-repeat}
+#app .store-shell .store-hero-copy h2{font:600 clamp(43px,7vw,83px)/.98 Georgia,serif;color:#fff4dc;letter-spacing:-.055em}
+#app .store-shell .store-hero-copy em{color:#e7be76}
+.store-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.store-shell .store-btn,.store-modal .store-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:0;border-radius:10px}
+.store-shell .store-btn.primary,.store-modal .store-btn.primary{background:#e6be79;color:#142217;box-shadow:none}
+.store-shell .store-network{position:relative;top:auto;z-index:auto;margin:15px 0 26px;background:#0c1914;display:flex;flex-wrap:wrap;gap:6px;border-radius:14px}
+.store-network :is(a,button){min-height:44px;padding:0 12px;border:1px solid #3f5145;background:#101f18;border-radius:9px;color:#e0e9dd;font:600 12px system-ui;cursor:pointer;text-decoration:none}
+.store-catalog{scroll-margin-top:14px}
+.store-catalog-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 15px}
+.store-catalog-heading span{font-size:10px;letter-spacing:.15em;color:#d8b674;font-weight:750}
+.store-catalog-heading h2{font:600 clamp(28px,4vw,46px)/1.15 Georgia,serif;margin:4px 0;color:#f9eed4}
+.store-toolbar{position:relative;top:auto;z-index:auto;grid-template-columns:minmax(0,1fr) minmax(120px,220px);background:#0d1b15;box-shadow:none;border-radius:14px}
+.store-search-label,.store-sort-label{display:grid;gap:6px;min-width:0;font-size:11px;color:#cdd5c7}
+.store-search,.store-sort-label select{width:100%;min-width:0;min-height:48px;border:1px solid #4b6051;border-radius:9px;background:#07120d;color:#f5f3e8;font:14px system-ui;padding:10px}
+.store-filters{grid-column:1/-1;flex-wrap:wrap;overflow:visible}
+.store-chip{min-height:44px;border-radius:9px;font:600 12px system-ui;color:#e1e8db;background:#14221a}
+.store-chip.active{color:#122016;background:#e6be79;border-color:#e6be79;box-shadow:none}
+.store-results{display:flex;justify-content:space-between;align-items:center;min-height:46px;color:#becfc1;font-size:13px}
+.store-link{border:0;background:none;color:#ffdf9b;min-height:44px;font:600 12px system-ui;cursor:pointer}
+.store-card{border-radius:15px;background:#101d17;box-shadow:none;border-color:#34483b}
+.store-card:hover{transform:none;box-shadow:none}
+.store-media{aspect-ratio:4/3;background:#0c1914}
+.store-media img{object-fit:contain}
+.store-card:hover .store-media img{transform:none}
+.store-like{width:44px;height:44px}
+.store-card h3{overflow-wrap:anywhere;color:#fff3d5}
+.store-card p{color:#ccd6cc}
+.store-card .store-price{color:#e8c280}
+.store-empty{padding:34px 20px;background:#0b1812;border-color:#567050;color:#c6d5c8}
+.store-empty>span{font-size:40px;color:#edc882}
+.store-empty h3{font:600 25px Georgia;color:#faecd0;margin:12px 0}
+.store-empty p{margin:10px auto 18px;max-width:42ch;line-height:1.6}
+.store-account{margin-top:24px;background:#111e17;border:1px solid #344b3c;border-radius:12px;padding:14px;color:#dce7dc}
+.store-account summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+.store-modal-status{position:sticky;bottom:0;background:#17291e;color:#ffda92;margin:0;padding:12px;font-size:13px}
+.store-modal-status:empty{display:none}
+.store-modal{background:#0d1b15}
+.store-modal-media img{object-fit:contain}
+.store-qty button{width:44px;height:44px}
+.store-shell :focus-visible,.store-modal :focus-visible{outline:2px solid #f6ce8a;outline-offset:3px}
+@media(max-width:620px){
+ #app .store-shell .store-hero{min-height:0;padding:180px 18px 22px;background:linear-gradient(0deg,#06110d 24%,#06110d5c 68%,transparent),var(--scene) center top/cover no-repeat}
+ #app .store-shell .store-hero-copy h2{font-size:43px}
+ .store-head{padding:10px;gap:10px}
+ .store-toolbar{grid-template-columns:minmax(0,1fr)}
+ .store-shell .store-network{margin-bottom:20px}
+ .store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .store-card-body{padding:10px}
+ .store-card .store-actions{grid-template-columns:1fr;gap:5px}
+ .store-card .store-seller img{width:28px;height:28px}
+ .store-card .store-price-row{align-items:flex-start;flex-direction:column;gap:5px}
+ .store-card .store-meta{text-align:left}
+ .store-badge{max-width:calc(100% - 65px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;left:6px;top:8px;padding:5px}
+ .store-like{right:5px;top:5px}
+ .store-modal{max-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+ .store-cart-item{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:350px){.store-grid{grid-template-columns:1fr}}
+.store-no-art{display:grid;place-content:center;text-align:center;height:100%;min-height:120px;color:#c7a86e;font-size:40px;background:radial-gradient(ellipse,#273c2e,#0b1710)}
+.store-no-art small{display:block;color:#c8d1c4;font:600 12px system-ui}
