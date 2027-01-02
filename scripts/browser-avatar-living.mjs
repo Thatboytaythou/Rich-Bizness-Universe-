@@ -38,7 +38,14 @@ export async function testAvatarLiving(browser,origin,{width=390,capture,throttl
  // Desktop pointers exercise the same capture/release path without touch emulation.
  const m=await pos(),[sx,sy]=route(m,false);await p.mouse.move(cx,cy);await p.mouse.down();await p.mouse.move(cx+sx*31,cy+sy*31);try{await p.waitForFunction(({m,sx,sy})=>{const d=document.querySelector('#world')?.dataset;return d&&(sx*(Number(d.x)-m.x)+sy*(Number(d.y)-m.y))>25},{m,sx,sy},{timeout:10000})}finally{await p.mouse.up()}await still('touch release');
  const charge=Number((await state()).energy);await tap('[data-act="dash"]');await p.waitForFunction(e=>Number(document.querySelector('#world')?.dataset.energy)<e-5,charge,{timeout:5000});await tap('[data-act="power"]');
- await tap('#pause');assert.equal(await active(),'false');const stop=await state();await p.waitForTimeout(350);assert.deepEqual(await state(),stop);await tap('#pause');assert.equal(await active(),'true');
+ await tap('#pause');assert.equal(await active(),'false');const stop=await state();const pausedWrites=await p.locator('#world').evaluate(canvas=>new Promise(resolve=>{
+   let writes=0;
+   const observer=new MutationObserver(records=>{writes+=records.length});
+   observer.observe(canvas,{attributes:true,attributeFilter:['data-sim-time']});
+   setTimeout(()=>{observer.disconnect();resolve(writes)},350);
+ }));
+ assert.equal(pausedWrites,0,'Paused Free Roam must stop frame snapshots');
+ assert.deepEqual(await state(),stop);await tap('#pause');assert.equal(await active(),'true');
  assert.ok(await p.locator('#abort').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight+2),'combat controls fit portrait screen');
  assert.ok(await p.locator('#world').evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d.some(v=>v>150)}));
  await tap('#abort');assert.equal(await active(),'false');assert.equal(await p.locator('#best').textContent(),'20');assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('rb-afr-v1')).portalShards),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));assert.deepEqual(errors,[]);
