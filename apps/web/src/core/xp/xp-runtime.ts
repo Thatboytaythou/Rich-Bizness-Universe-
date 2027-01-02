@@ -30,6 +30,10 @@ function removeStaleDocks():void{
 }
 
 function placeDock(dock:HTMLElement,section:string):void{
+  if(section==='admin'){
+    const overview=document.querySelector<HTMLElement>('#app .deep-wrap > .deep-hero');
+    if(overview){dock.classList.add('rb-xp-dock--inline');overview.after(dock);return;}
+  }
   if(section==='creator'||section==='creator-dimensions'||section==='secret-world'||section==='on-the-go-dash'||section==='store'){
     const header=document.querySelector('#app [data-creator-header]');
     if(header){
