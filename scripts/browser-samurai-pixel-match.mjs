@@ -50,7 +50,7 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      if(elementTest?.action==='forge'){const json=Buffer.from(body).toString('utf8');assert.ok(!json.includes('DEVICE ONLY HOST')&&!json.includes('DEVICE ONLY GUEST'),'Private fighter names never travel in transport');}
      assert.equal(sent.reliable,seat==='guest','Guest input uses ordered reliable data; snapshots remain replaceable');
      if(seat==='host')count.snapshot++;else count.input++;
-     if(['family','mobility','chain'].includes(elementTest?.action)){const packet=JSON.parse(Buffer.from(body).toString('utf8'));if(seat==='host')latestHostFrame=packet;else for(const a of packet.actions??[])familyInputs.set(a.action,(familyInputs.get(a.action)??0)+1);}
+     if(['family','mobility','chain','physical-contact'].includes(elementTest?.action)){const packet=JSON.parse(Buffer.from(body).toString('utf8'));if(seat==='host')latestHostFrame=packet;else for(const a of packet.actions??[])familyInputs.set(a.action,(familyInputs.get(a.action)??0)+1);}
      if(elementTest?.action==='reconnect'||elementTest?.action==='public-recovery'){
       const packet=JSON.parse(Buffer.from(body).toString('utf8'));
       if(seat==='host')latestHostFrame=packet;
@@ -444,15 +444,34 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await press(page,'flight');
      await host.waitForFunction(side=>+document.querySelector('#fightCanvas').dataset['p'+side+'Y']>=25,side);
      const away=expected===1?'a':'d';
-     await page.keyboard.down(away);
-     await press(page,'quick');
-     await host.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='wind',side);
-     const start=+await host.locator('#fightCanvas').getAttribute('data-p'+side+'-x');
-     await host.waitForFunction(({side,start,expected})=>{
-      const d=document.querySelector('#fightCanvas').dataset;
-      return (+d['p'+side+'X']-start)*-expected>=3&&+d['p'+side+'Y']>0&&['wind','quick'].includes(d['p'+side+'Pose']);
-     },{side,start,expected},{timeout:1200});
-     await page.keyboard.up(away);
+     // Pause before input so a slow CDP round trip cannot skip the windup.
+     await host.clock.pauseAt(new Date(await host.evaluate(()=>Date.now()+150)));
+     try{
+      await page.keyboard.down(away);
+      await press(page,'quick');
+      const state=()=>host.evaluate(side=>{
+       const d=document.querySelector('#fightCanvas').dataset;
+       return {pose:d['p'+side+'Pose'],x:+d['p'+side+'X'],y:+d['p'+side+'Y']};
+      },side);
+      let start=null,frame=await state(),steered=false;
+      for(let elapsed=0;elapsed<=1200;elapsed+=16){
+       if(start===null&&frame.pose==='wind'&&frame.y>0)start=frame.x;
+       if(start!==null){
+        if(frame.y<=0||!['wind','quick'].includes(frame.pose))break;
+        if((frame.x-start)*-expected>=3){steered=true;break;}
+       }
+       if(elapsed===1200)break;
+       await host.clock.runFor(16);
+       // The guest socket uses wall time even while the host simulation is stepped.
+       if(page===guest)await new Promise(resolve=>setTimeout(resolve,10));
+       frame=await state();
+      }
+      const detail=JSON.stringify({side,start,frame,expected});
+      assert.notEqual(start,null,'Airborne windup missing '+detail);
+      assert.ok(steered,'No three-pixel steering during this airborne strike '+detail);
+     }finally{
+      try{await page.keyboard.up(away);}finally{await host.clock.resume();}
+     }
      console.log('MATCH_AIR_STEER_PASS',school,'seat',side,'world-axis movement during committed airborne strike');continue;
     }
     if(action==='buffered-power'){
