@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {testStoreSeller} from './browser-store-seller.mjs';
 import {testStoreShowroom} from './browser-store-showroom.mjs';
 import { GAMES, GAME_BY_SLUG } from '../packages/config/src/games.ts';
 
@@ -167,6 +168,7 @@ export async function testPublicSections(browser,origin){
   await checkMemberSelection(browser,origin,width,games);
  }
  await testStoreShowroom(browser,origin);
+ await testStoreSeller(browser,origin);
 }
 
 // A filtered list must never rebind the hero button to the first matching card.

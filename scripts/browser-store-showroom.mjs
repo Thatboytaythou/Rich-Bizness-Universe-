@@ -19,7 +19,8 @@ export async function testStoreShowroom(browser,origin,{captureDir}={}){
     const name=url.pathname.split('/').pop(),headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET, POST, OPTIONS'};
     if(method==='OPTIONS')return route.fulfill({status:204,headers});
     if(name==='rb_store_catalog'){if(error)return route.fulfill({status:500,headers,json:{message:'fixture error'}});return route.fulfill({headers,json:catalog});}
-    if(name==='rb_store_cart_set'){const body=route.request().postDataJSON();calls.push(body);cart=cart.filter(r=>r.product_id!==body.p_product_id);const p=products.find(p=>p.id===body.p_product_id);const row={product_id:p.id,quantity:body.p_quantity,price_cents:p.price_cents,currency:p.currency};if(row.quantity>0)cart.push(row);return route.fulfill({headers,json:row});}
+    if(name==='store_cart_items'&&method==='DELETE'){assert.equal(url.searchParams.get('user_id'),'eq.'+user.id);const id=url.searchParams.get('product_id').slice(3);cart=cart.filter(r=>r.product_id!==id);return route.fulfill({headers,status:204});}
+    if(name==='rb_store_cart_set'){const body=route.request().postDataJSON();calls.push(body);cart=cart.filter(r=>r.product_id!==body.p_product_id);const p=catalog.find(p=>p.id===body.p_product_id)??products.find(p=>p.id===body.p_product_id);const row={product_id:p.id,quantity:body.p_quantity,price_cents:p.price_cents,currency:p.currency};if(row.quantity>0)cart.push(row);return route.fulfill({headers,json:row});}
     if(name==='rb_store_toggle_like'){const id=route.request().postDataJSON().p_product_id;likes=likes.includes(id)?likes.filter(x=>x!==id):[...likes,id];return route.fulfill({headers,json:{liked:likes.includes(id),count:likes.length}});}
     const json=({user,profiles:{id:user.id},store_cart_items:cart,product_likes:likes.map(product_id=>({product_id})),store_orders:[],store_seller_profiles:null,creator_available_balances:null})[name]??[];
     return route.fulfill({headers,json});
@@ -47,9 +48,21 @@ export async function testStoreShowroom(browser,origin,{captureDir}={}){
     await page.locator('[data-add]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('2'));
     assert.deepEqual(calls.map(c=>c.p_quantity),[1,2]);
     await page.locator('#cartPill').click();await page.locator('[data-minus]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('1'));
-    await page.locator('#checkoutBtn').click();await page.locator('.store-modal-status').getByText(/temporarily unavailable/).waitFor();
+    assert.ok(await page.locator('#checkoutBtn').isDisabled(),'physical checkout must be disabled');
+    assert.match(await page.locator('.store-checkout-note').innerText(),/USD digital products only/);
+    await page.locator('[data-remove]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('0'));await page.locator('#closeStore').click();
+    await page.locator('#storeReset').click();
+    await page.locator('[data-add="'+ids[1]+'"]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('1'));
+    await page.locator('#cartPill').click();await page.locator('#checkoutBtn').click();await page.locator('.store-modal-status').getByText(/temporarily unavailable/).waitFor();
     assert.equal(posts,0,'unavailable checkout must not POST');
     await page.locator('#closeStore').click();
+    if(width===390){
+     catalog=[products[0],{...products[1],price_cents:1200}];
+     await page.locator('#storeRefresh').click();await page.getByText('$12.00',{exact:true}).waitFor();
+     await page.locator('#cartPill').click();assert.ok(await page.locator('#checkoutBtn').isDisabled());assert.match(await page.locator('.store-checkout-note').innerText(),/Refresh changed product prices/);await page.locator('[data-price-refresh]').click();await page.waitForFunction(()=>document.querySelector('#checkoutBtn')&&!document.querySelector('#checkoutBtn').disabled);assert.match(await page.locator('.store-cart-list').innerText(),/12.00/);await page.locator('#closeStore').click();
+     catalog=[products[0]];await page.locator('#storeRefresh').click();await page.waitForFunction(()=>document.querySelectorAll('.store-card').length===1);
+     await page.locator('#cartPill').click();assert.match(await page.locator('.store-checkout-note').innerText(),/Remove unavailable products/);await page.locator('[data-remove]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('0'));await page.locator('#closeStore').click();
+    }
     await page.locator('#myOrders').click();await page.getByText('No purchases yet.').waitFor();await page.locator('#closeStore').click();
    }else{
     await page.locator('[data-add]').click();await page.waitForURL('**/tap-in.html?next=*');assert.equal(calls.length,0);

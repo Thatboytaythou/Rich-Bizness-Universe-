@@ -192,6 +192,8 @@ export type Database = {
       rb_start_live_stream: { Args: { p_title: string; p_description?: string | null; p_category?: string; p_access_type?: string; p_price_cents?: number; p_thumbnail_url?: string | null; p_cover_url?: string | null; p_is_chat_enabled?: boolean; p_is_cohost_enabled?: boolean; p_recording_enabled?: boolean; p_transcription_enabled?: boolean }; Returns: Json };
       rb_store_cart_set: { Args: { p_product_id: string; p_quantity?: number }; Returns: Json };
       rb_store_catalog: { Args: { p_limit?: number }; Returns: Row[] };
+      rb_store_seller_workspace: { Args: Record<string, never>; Returns: Row[] };
+      rb_store_save_private_draft: { Args: { p_id: string; p_expected_updated_at: string | null; p_title: string; p_description: string; p_category: string; p_product_type: string; p_price_cents: number; p_quantity: number; p_image_url: string | null }; Returns: Row };
       rb_store_record_view: { Args: { p_product_id: string; p_anonymous_id?: string | null }; Returns: undefined };
       rb_store_toggle_like: { Args: { p_product_id: string }; Returns: Json };
       rb_sync_avatar_motion: { Args: { p_position: Json; p_rotation: Json; p_velocity: Json; p_locomotion_state: string; p_action_state?: string; p_active_clip_key?: string; p_input_state?: Json; p_sequence?: number }; Returns: Json };
