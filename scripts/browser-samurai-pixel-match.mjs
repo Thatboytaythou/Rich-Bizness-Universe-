@@ -444,15 +444,30 @@ export async function testPixelMatch(browser,origin,styleTest=false){
      await press(page,'flight');
      await host.waitForFunction(side=>+document.querySelector('#fightCanvas').dataset['p'+side+'Y']>=25,side);
      const away=expected===1?'a':'d';
-     await page.keyboard.down(away);
-     await press(page,'quick');
-     await host.waitForFunction(side=>document.querySelector('#fightCanvas').dataset['p'+side+'Pose']==='wind',side);
-     const start=+await host.locator('#fightCanvas').getAttribute('data-p'+side+'-x');
-     await host.waitForFunction(({side,start,expected})=>{
-      const d=document.querySelector('#fightCanvas').dataset;
-      return (+d['p'+side+'X']-start)*-expected>=3&&+d['p'+side+'Y']>0&&['wind','quick'].includes(d['p'+side+'Pose']);
-     },{side,start,expected},{timeout:1200});
-     await page.keyboard.up(away);
+     // Record actual rendered frames before the input. Waiting for the short
+     // wind pose only after the touch/keyboard round trip can miss it entirely.
+     // Keep the original wind, airborne and >=3 world-unit steering assertions.
+     await host.evaluate(({side,expected})=>{
+      const c=document.querySelector('#fightCanvas'),d=c.dataset;
+      const trace={windX:null,moved:false,frames:[]};
+      const sample=()=>{
+       const pose=d['p'+side+'Pose'],x=+d['p'+side+'X'],y=+d['p'+side+'Y'];
+       if(trace.frames.length<120&&(['wind','quick'].includes(pose)||trace.windX!==null))trace.frames.push({pose,x,y});
+       if(trace.windX===null&&pose==='wind'&&y>0)trace.windX=x;
+       if(trace.windX!==null&&y>0&&['wind','quick'].includes(pose)&&(x-trace.windX)*-expected>=3)trace.moved=true;
+      };
+      const observer=new MutationObserver(sample);
+      observer.observe(c,{attributes:true,attributeFilter:['data-p'+side+'-pose','data-p'+side+'-x','data-p'+side+'-y']});
+      window.__airSteerTrace=trace;window.__airSteerObserver=observer;
+     },{side,expected});
+     try{
+      await page.keyboard.down(away);
+      await press(page,'quick');
+      await host.waitForFunction(()=>window.__airSteerTrace?.windX!==null&&window.__airSteerTrace?.moved===true,undefined,{timeout:3500});
+      const trace=await host.evaluate(()=>window.__airSteerTrace);
+      assert.ok(Number.isFinite(trace.windX)&&trace.moved,'Actual airborne windup followed by committed world-axis steering');
+     }catch(err){console.log('AIR_STEER_TRACE',side,await host.evaluate(()=>window.__airSteerTrace));throw err;}
+     finally{await page.keyboard.up(away);await host.evaluate(()=>{window.__airSteerObserver?.disconnect();delete window.__airSteerObserver;delete window.__airSteerTrace;});}
      console.log('MATCH_AIR_STEER_PASS',school,'seat',side,'world-axis movement during committed airborne strike');continue;
     }
     if(action==='buffered-power'){
