@@ -1,3 +1,4 @@
+import {testCrownSpectator} from './browser-crown-spectator.mjs';
 import assert from 'node:assert/strict';
 import {newRoom,roomAction,roomView} from '../apps/web/src/pages/games/connect-four.engine.ts';
 import {validBody} from '../api/games/crown-connect-four.js';
@@ -109,4 +110,5 @@ export async function testCrownConnectFour(browser,origin,{capture}={}){
   assert.equal(errors.length,0,errors.join('; '));assert.match(await exa.locator('#gravityStatus').textContent(),/DOWN/);console.log('CROWN_CONNECT_FOUR_GRAVITY_BROWSER_PASS 320/390: actual flip, shifted crowns, upward drop, reload undo, private persisted gravity and charge reset');console.log('CROWN_CONNECT_FOUR_EXTREME_BROWSER_PASS 320/390: 63 cells, real power moves, independent saves, undo, CPU, private duel and power reconnect, rematch');
 
  }finally{for(const c of contexts)await c.close().catch(()=>{})}
+ await testCrownSpectator(browser,origin);
 }

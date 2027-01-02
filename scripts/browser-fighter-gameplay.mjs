@@ -24,12 +24,27 @@ export async function testFighterGameplay(page, slug){
  assert.equal(await health(),full,'melee cannot damage outside range');
  assert.match(await cue(),/Out of reach/);
 
- const roomCode=page.locator('#roomCode');
- await roomCode.fill('ABC');
- await roomCode.press('KeyF');
- assert.equal((await roomCode.inputValue()).toUpperCase(),'ABCF','combat shortcut must not swallow room input');
- assert.equal(await health(),full);
- await roomCode.blur();
+ if(smoke){
+  const roomCode=page.locator('#roomCode');
+  await roomCode.fill('ABC');
+  await roomCode.press('KeyF');
+  assert.equal((await roomCode.inputValue()).toUpperCase(),'ABCF','combat shortcut must not swallow room input');
+  assert.equal(await health(),full);
+  await roomCode.blur();
+ }else{
+  // Skyline retired its unsafe legacy room input; the real native select
+  // must still own keyboard events, not dispatch hidden combat shortcuts.
+  assert.equal(await page.locator('#roomCode,#createRoom,#joinRoom').count(),0);
+  assert.equal(await page.locator('#onlineTrainerArena').getAttribute('href'),'/hero-villain-showdown.html#evoOnline');
+  const difficulty=page.locator('#difficulty'),selected=await difficulty.inputValue();
+  await difficulty.focus();
+  await difficulty.press('KeyF');
+  assert.equal(await difficulty.inputValue(),selected);
+  assert.equal(await page.locator('#player').getAttribute('data-fighter-cue'),null,'focused select must not start a light windup');
+  await page.clock.runFor(390);
+  assert.equal(await health(),full,'focused selector must not dispatch combat');
+  await difficulty.blur();
+ }
 
  for(let i=0;i<4;i++)await press(right);
  assert.equal(await page.locator('#player').evaluate(el=>el.style.left),'54%','touch must move once per tap');
