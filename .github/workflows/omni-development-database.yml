@@ -43,6 +43,8 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rb_store_fixture -v ON_ERROR_STOP=1 -f scripts/test-store-checkout-db.sql
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_store_seller_fixture'
           psql -h 127.0.0.1 -U postgres -d rb_store_seller_fixture -v ON_ERROR_STOP=1 -f scripts/test-store-seller-workspace-db.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rb_store_delivery_fixture'
+          psql -h 127.0.0.1 -U postgres -d rb_store_delivery_fixture -v ON_ERROR_STOP=1 -f scripts/test-store-delivery-db.sql
       - name: Race two Runner players against the canonical room RPC in disposable PostgreSQL
         env:
           PGPASSWORD: fixture_only

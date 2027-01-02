@@ -97,10 +97,12 @@ export default async function handler(req,res){
   if(req.query?.view!=='readiness')return json(res,200,{ok:true,service:'rich-bizness-store-checkout',settlement:'webhook-only',scope:'api_liveness_only'});
   const connection=serverConnection();
   let ready=false;
+  // The public readiness contract exposes a scope, not an unpublished product ID.
+  const cartPolicy=tax.product?{mode:"single-copy"}:null;
   if(tax.valid&&process.env.RB_STORE_CHECKOUT_V2_ENABLED==='true'&&paymentConfigured(connection)){
-   try{const admin=createClient(connection.url,connection.service,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(5000)})}});ready=await checkoutReady(admin,tax);}catch{/* Readiness is unavailable, not enabled. */}
+   try{const admin=createClient(connection.url,connection.service,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(5000)})}});ready=await checkoutReady(admin,tax);if(ready&&cartPolicy){const {data,error}=await admin.from('products').select('id').eq('id',tax.product).eq('status','active').eq('is_public',true).maybeSingle();ready=!error&&data?.id===tax.product;if(ready)cartPolicy.productId=tax.product;}}catch{ready=false;/* Readiness is unavailable, not enabled. */}
   }
-  return json(res,200,{ok:true,available:ready,scope:'configuration_and_database_contract'});
+  return json(res,200,{ok:true,available:ready,scope:'configuration_and_database_contract',...(cartPolicy?{cartPolicy}:{})});
  }
  if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return json(res,405,{error:'method_not_allowed'});}
  const token=String(req.headers.authorization??'');if(!token.startsWith('Bearer '))return json(res,401,{error:'missing_session'});

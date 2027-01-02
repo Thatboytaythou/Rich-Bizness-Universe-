@@ -5,14 +5,14 @@ const products=[{id:ids[0],title:'Fixture jacket',category:'apparel',description
 export async function testStoreShowroom(browser,origin,{captureDir}={}){
  for(const width of [320,390,1440]) for(const member of [false,true]){
   const ctx=await browser.newContext({viewport:{width,height:width<=390?844:900},hasTouch:width<=390,isMobile:width<=390,reducedMotion:'reduce'});
-  let catalog=[],cart=[],likes=[],calls=[],error=false,posts=0;
+  let catalog=[],cart=[],likes=[],calls=[],error=false,posts=0,policy=null;
   try{
    if(member) await ctx.addInitScript(data=>localStorage.setItem('rich-bizness-auth',JSON.stringify(data)),{user,access_token:'local-fixture',refresh_token:'local-fixture',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600});
    await ctx.routeWebSocket(/.*/,ws=>ws.close());
    await ctx.route('**/*',async route=>{
     const url=new URL(route.request().url()),method=route.request().method();
     if(url.origin===origin){
-     if(url.pathname==='/api/store/checkout'){if(method==='POST')posts++;return route.fulfill({status:200,json:{available:false}});}
+     if(url.pathname==='/api/store/checkout'){if(method==='POST')posts++;return route.fulfill({status:200,json:{available:false,...(policy?{cartPolicy:policy}:{})}});}
      return route.continue();
     }
     if(!/^\/(auth|rest)\/v1\//.test(url.pathname))return route.abort();
@@ -57,6 +57,27 @@ export async function testStoreShowroom(browser,origin,{captureDir}={}){
     assert.equal(posts,0,'unavailable checkout must not POST');
     await page.locator('#closeStore').click();
     if(width===390){
+     // Existing two-copy bag from before a scoped rollout: verify the actual
+     // visible control and recovery, with no nonce or POST ever created.
+     await page.locator('[data-add="'+ids[1]+'"]').click();
+     await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('2'));
+     policy={mode:'single-copy'};
+     await page.locator('#cartPill').click();
+     await page.getByText(/first digital drop allows one copy/i).waitFor();
+     assert.ok(await page.locator('#checkoutBtn').isDisabled());
+     assert.ok(await page.locator('[data-plus]').isDisabled());
+     assert.equal(posts,0);
+     await page.locator('[data-minus]').click();
+     await page.waitForFunction(()=>document.querySelector('#checkoutBtn')&&!document.querySelector('#checkoutBtn').disabled);
+     assert.match(await page.locator('.store-checkout-note').innerText(),/One copy of the digital drop/);
+     await page.locator('#checkoutBtn').click();
+     await page.locator('.store-modal-status').getByText(/temporarily unavailable/).waitFor();
+     assert.equal(posts,0);
+     assert.equal(await page.evaluate(id=>sessionStorage.getItem('rb_store_checkout_v2:'+id),user.id),null);
+     if(captureDir)await page.screenshot({path:captureDir+'/Money-Road-single-copy-fixture.png',fullPage:true});
+     await page.locator('#closeStore').click();
+     policy=null;
+     console.log('STORE_SINGLE_COPY_BROWSER_PASS',width,'existing two-copy bag corrected through decrease button; no payment reference or checkout POST');
      catalog=[products[0],{...products[1],price_cents:1200}];
      await page.locator('#storeRefresh').click();await page.getByText('$12.00',{exact:true}).waitFor();
      await page.locator('#cartPill').click();assert.ok(await page.locator('#checkoutBtn').isDisabled());assert.match(await page.locator('.store-checkout-note').innerText(),/Refresh changed product prices/);await page.locator('[data-price-refresh]').click();await page.waitForFunction(()=>document.querySelector('#checkoutBtn')&&!document.querySelector('#checkoutBtn').disabled);assert.match(await page.locator('.store-cart-list').innerText(),/12.00/);await page.locator('#closeStore').click();
@@ -64,6 +85,16 @@ export async function testStoreShowroom(browser,origin,{captureDir}={}){
      await page.locator('#cartPill').click();assert.match(await page.locator('.store-checkout-note').innerText(),/Remove unavailable products/);await page.locator('[data-remove]').click();await page.waitForFunction(()=>document.querySelector('#cartPill')?.textContent.includes('0'));await page.locator('#closeStore').click();
     }
     await page.locator('#myOrders').click();await page.getByText('No purchases yet.').waitFor();await page.locator('#closeStore').click();
+    if(width===390){
+     await page.goto(origin+'/store.html?checkout=return');
+     await page.getByRole('heading',{name:'Check your purchase'}).waitFor();
+     assert.match(await page.locator('.store-return').innerText(),/does not confirm payment/);
+     assert.equal(posts,0);
+     await page.locator('.store-return').getByRole('link',{name:'My downloads'}).click();
+     await page.getByText('No confirmed digital purchases yet.').waitFor();
+     assert.equal(posts,0);
+     console.log('STORE_PAYMENT_RETURN_PASS: return is never payment proof and links to verified downloads');
+    }
    }else{
     await page.locator('[data-add]').click();await page.waitForURL('**/tap-in.html?next=*');assert.equal(calls.length,0);
    }

@@ -79,3 +79,53 @@ try{
  const live=fakeResponse();await checkoutHandler({method:'GET',query:{}},live);assert.equal(live.body.scope,'api_liveness_only');
 }finally{if(oldFlag===undefined)delete process.env.RB_STORE_CHECKOUT_V2_ENABLED;else process.env.RB_STORE_CHECKOUT_V2_ENABLED=oldFlag;}
 console.log('SHARED_CONNECTION_PASS: one database target, supported aliases, conflicting origins rejected, webhook requirement, read-only checkout readiness.');
+
+// Readiness advertises the scoped one-copy rule without exposing a draft product ID.
+const oldTax=process.env.RB_STORE_WALLPAPER_TAX_ENABLED,oldTaxProduct=process.env.RB_STORE_WALLPAPER_TAX_PRODUCT_ID;
+try{
+ process.env.RB_STORE_CHECKOUT_V2_ENABLED='false';process.env.RB_STORE_WALLPAPER_TAX_ENABLED='true';process.env.RB_STORE_WALLPAPER_TAX_PRODUCT_ID=wallpaper;
+ const res=fakeResponse();await checkoutHandler({method:'GET',query:{view:'readiness'}},res);
+ assert.equal(res.statusCode,200);assert.deepEqual(res.body,{ok:true,available:false,scope:'configuration_and_database_contract',cartPolicy:{mode:'single-copy'}});
+ assert.ok(!JSON.stringify(res.body).includes(wallpaper));
+}finally{
+ for(const [name,value] of [['RB_STORE_CHECKOUT_V2_ENABLED',oldFlag],['RB_STORE_WALLPAPER_TAX_ENABLED',oldTax],['RB_STORE_WALLPAPER_TAX_PRODUCT_ID',oldTaxProduct]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}
+}
+const {assessStoreBag,parseStoreCartPolicy}=await import('../apps/web/src/pages/store/store.checkout-eligibility.ts');
+const catalog=[{id:wallpaper,price_cents:299,currency:'usd',is_digital:true,fulfillment_type:'digital'},{id:other,price_cents:299,currency:'usd',is_digital:true,fulfillment_type:'digital'}];
+const bag={product_id:wallpaper,quantity:1,price_cents:299,currency:'usd'},policy=parseStoreCartPolicy({cartPolicy:{mode:'single-copy',productId:wallpaper}});
+assert.ok(assessStoreBag([bag],catalog,true,policy).eligible);
+assert.match(assessStoreBag([{...bag,quantity:2}],catalog,true,policy).reason,/one copy/i);
+assert.equal(assessStoreBag([{...bag,quantity:2}],catalog,true,policy).eligible,false);
+assert.equal(assessStoreBag([bag,{...bag,product_id:other}],catalog,true,policy).eligible,false);
+assert.equal(assessStoreBag([{...bag,product_id:other}],catalog,true,policy).eligible,false);
+assert.equal(assessStoreBag([{...bag,quantity:2}],catalog,true,null).eligible,true);
+assert.deepEqual(parseStoreCartPolicy({cartPolicy:{mode:'single-copy',productId:'private-invalid'}}),{mode:'single-copy'});
+assert.equal(parseStoreCartPolicy(null),null);
+console.log('STORE_SINGLE_COPY_POLICY_PASS: disabled readiness redacts draft ID, one-copy and exact public product rules, general digital cart preserved.');
+// Exercise the real readiness handler with a strictly intercepted database.
+// No production env, credentials, API calls or Stripe operations.
+{
+ const fixtureEnv={SUPABASE_URL:'https://store-policy.invalid',NEXT_PUBLIC_SUPABASE_URL:'https://store-policy.invalid',VITE_SUPABASE_URL:'',SUPABASE_PUBLISHABLE_KEY:'fixture_public',SUPABASE_SERVICE_ROLE_KEY:'fixture_service',STRIPE_SECRET_KEY:'sk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',RB_STORE_CHECKOUT_V2_ENABLED:'true',RB_STORE_WALLPAPER_TAX_ENABLED:'true',RB_STORE_WALLPAPER_TAX_PRODUCT_ID:wallpaper};
+ const prior=Object.fromEntries(Object.keys(fixtureEnv).map(k=>[k,process.env[k]])),originalFetch=globalThis.fetch;
+ let published=false,fail=false;
+ try{
+  Object.assign(process.env,fixtureEnv);
+  globalThis.fetch=async(input,init)=>{
+   const url=new URL(typeof input==='string'?input:input.url??input.href);
+   assert.equal(url.origin,'https://store-policy.invalid');
+   if(url.pathname.endsWith('/rpc/rb_store_checkout_v2_ready'))return Response.json('owner-bound-digital-v2');
+   if(url.pathname.endsWith('/rpc/rb_store_wallpaper_tax_ready'))return Response.json('wallpaper-exclusive-v1');
+   assert.equal(url.pathname,'/rest/v1/products');assert.equal(url.searchParams.get('id'),'eq.'+wallpaper);assert.equal(url.searchParams.get('status'),'eq.active');assert.equal(url.searchParams.get('is_public'),'eq.true');
+   if(fail)throw Error('unavailable fixture');
+   return Response.json(published?[{id:wallpaper}]:[]);
+  };
+  const check=async()=>{const res=fakeResponse();await checkoutHandler({method:'GET',query:{view:'readiness'}},res);assert.equal(res.statusCode,200);return res.body;};
+  const draft=await check();assert.equal(draft.available,false);assert.deepEqual(draft.cartPolicy,{mode:'single-copy'});
+  published=true;const active=await check();assert.equal(active.available,true);assert.deepEqual(active.cartPolicy,{mode:'single-copy',productId:wallpaper});
+  fail=true;const unavailable=await check();assert.equal(unavailable.available,false);assert.deepEqual(unavailable.cartPolicy,{mode:'single-copy'});
+ }finally{
+  globalThis.fetch=originalFetch;
+  for(const [k,v] of Object.entries(prior)){if(v===undefined)delete process.env[k];else process.env[k]=v;}
+ }
+ console.log('STORE_SCOPE_READINESS_PASS: only public active exact product ID exposed, draft and failed lookup fail closed');
+}
